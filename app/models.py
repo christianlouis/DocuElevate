@@ -3519,6 +3519,63 @@ class ReceiptReminder(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class EmergencyFolder(Base):
+    """What a person set for their emergency folder (#1543): the waiting period and a note for the trusted people.
+
+    No row means the defaults. ``note`` is encrypted with ``app.utils.encryption``.
+    """
+
+    __tablename__ = "emergency_folders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    wait_days = Column(Integer, nullable=False, default=7, server_default="7")
+    note = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class EmergencyDocument(Base):
+    """A document its owner put into the emergency folder by hand (#1543)."""
+
+    __tablename__ = "emergency_documents"
+    __table_args__ = (UniqueConstraint("owner_id", "file_id", name="uq_emergency_documents_owner_file"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class EmergencyContact(Base):
+    """A trusted person and the state of their access (#1543); rules in ``app.services.emergency_folder``.
+
+    ``status`` is ``idle``, ``requested`` (the owner was not told yet), ``waiting``, ``open`` or ``refused``. Only
+    hashes of the two secrets are stored: ``token_hash`` belongs to the lasting link that can only ask,
+    ``access_hash`` to the link that shows the documents while the folder is open.
+    """
+
+    __tablename__ = "emergency_contacts"
+    __table_args__ = (UniqueConstraint("owner_id", "email", name="uq_emergency_contacts_owner_email"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    email = Column(String(320), nullable=False)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    access_hash = Column(String(64), nullable=True, unique=True, index=True)
+    status = Column(String(12), nullable=False, default="idle", server_default="idle", index=True)
+    requested_at = Column(DateTime(timezone=True), nullable=True)
+    opens_at = Column(DateTime(timezone=True), nullable=True)
+    reminded_at = Column(DateTime(timezone=True), nullable=True)
+    opened_at = Column(DateTime(timezone=True), nullable=True)
+    closes_at = Column(DateTime(timezone=True), nullable=True)
+    access_sent_at = Column(DateTime(timezone=True), nullable=True)
+    viewed_at = Column(DateTime(timezone=True), nullable=True)
+    refused_at = Column(DateTime(timezone=True), nullable=True)
+    attention_item_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class ArchiveSortRun(Base):
     """One run of "sort the archive as copies" (#1610): the stored dry-run plan of an imported Dropbox archive."""
 

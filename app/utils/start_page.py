@@ -170,17 +170,21 @@ def pending_review_count(db: Session, request: Request, owner_id: str | None) ->
 
 def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
     """Count what waits for the user: failures, reviews, paused destinations and questions of assistants."""
-    from app.models import InboundAddress
+    from app.models import EmergencyContact, InboundAddress
+    from app.services.emergency_folder import WAITING_STATES
     from app.services.mail_copies import paused_query
     from app.utils.agent_questions import open_questions_query
     from app.utils.attention_items import waiting_mails_query
 
     counts = attention_counts(db, request, owner_id)
     # Both numbers in one statement: the start page has a budget of SQL statements.
-    review_count, questions, mails, copies_paused = db.query(
+    review_count, questions, mails, emergency, copies_paused = db.query(
         _pending_review_query(db, request, owner_id).with_entities(func.count(DocumentReviewItem.id)).scalar_subquery(),
         open_questions_query(db, owner_id).with_entities(func.count(AttentionItem.id)).scalar_subquery(),
         waiting_mails_query(db, owner_id).with_entities(func.count(AttentionItem.id)).scalar_subquery(),
+        db.query(func.count(EmergencyContact.id))
+        .filter(EmergencyContact.owner_id == (owner_id or "default"), EmergencyContact.status.in_(WAITING_STATES))
+        .scalar_subquery(),
         paused_query(db, owner_id).with_entities(func.count(InboundAddress.id)).scalar_subquery(),
     ).one()
     paused = sum(
@@ -192,6 +196,7 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
         "paused_count": paused,
         "questions": questions,
         "mails": mails,
+        "emergency": emergency,
         "copies_paused": copies_paused,
         "total": sum(counts.values()) + review_count + paused,
     }
@@ -280,6 +285,7 @@ def empty_start_page() -> dict[str, Any]:
         "upcoming": 0,
         "questions": 0,
         "mails": 0,
+        "emergency": 0,
         "copies_paused": 0,
         "checklist": {"steps": [], "done_count": 0, "total": 0, "show": False, "server_state": False},
     }
@@ -305,7 +311,7 @@ def build_start_page(
         system_destinations: Number of destinations configured for the whole instance.
 
     Returns:
-        ``{"attention", "upcoming", "questions", "mails", "copies_paused", "checklist"}``.
+        ``{"attention", "upcoming", "questions", "mails", "emergency", "copies_paused", "checklist"}``.
     """
     integrations = _own_integrations(db, owner_id)
     state = load_checklist_state(profile)
@@ -317,6 +323,7 @@ def build_start_page(
         "upcoming": _upcoming(db, request, owner_id),
         "questions": attention.pop("questions"),
         "mails": attention.pop("mails"),
+        "emergency": attention.pop("emergency"),
         "copies_paused": attention.pop("copies_paused"),
         "checklist": _checklist(
             db,

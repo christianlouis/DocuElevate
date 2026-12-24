@@ -4427,6 +4427,22 @@ Returns who a document is shared with.  Accessible to any user with at least `vi
 ]
 ```
 
+## Emergency folder
+
+Documents that trusted people may open after a waiting period (#1543). See the [guide](howto/EmergencyFolder.md). All
+calls work on the caller's own folder and answer `404` while `FEATURE_SHARING` is off. Only the owner in person can
+change something or answer a request: assistants and restricted API tokens are refused.
+
+- **GET** `/api/emergency-folder`: documents, trusted people with their state, waiting period and note
+- **PUT** `/api/emergency-folder`: change the waiting period (1, 3, 7, 14 or 30 days) or the note
+- **GET** `/api/emergency-folder/candidates?q=`: own documents that can be added
+- **GET**, **PUT**, **DELETE** `/api/emergency-folder/documents/{file_id}`: is it in the folder, add it, take it out
+- **POST** `/api/emergency-folder/contacts`: name a trusted person; they get a mail with their link
+- **POST** `/api/emergency-folder/contacts/{contact_id}/refuse`, `/open` or `/resend`: refuse or close, open at once, send the link again
+- **DELETE** `/api/emergency-folder/contacts/{contact_id}`: remove a person; their links stop working at once
+
+The trusted person uses `/emergency/<token>` without an account. The token is stored only as a hash.
+
 ## Account deletion
 
 `DELETE /api/account` requires authentication and the JSON body `{"confirmation":"DELETE MY ACCOUNT"}`. Browser requests require the session CSRF token; mobile clients use bearer authentication. The target is always the authenticated account. `GET /api/account` returns its lifecycle status. Legal holds or unsafe paths return `409`; cleanup errors return `503` and can be retried through the same endpoint. Successful completion returns `status: deleted`. See [AccountDeletion.md](AccountDeletion.md) for ownership, index cleanup and retention boundaries.

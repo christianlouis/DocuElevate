@@ -14,6 +14,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_REVIEW,
     KIND_SPLIT,
@@ -29,7 +30,15 @@ from app.views.base import render_next_page
 from app.views.next_ask import ASK_PATH
 from app.views.start_tasks import PAYMENTS_PATH
 
-QUESTION_ORDER = (KIND_ASSIGN, KIND_SPLIT, KIND_REVIEW, KIND_AGENT_QUESTION, KIND_FACT_DUE, KIND_DELIVERY)
+QUESTION_ORDER = (
+    KIND_EMERGENCY,
+    KIND_ASSIGN,
+    KIND_SPLIT,
+    KIND_REVIEW,
+    KIND_AGENT_QUESTION,
+    KIND_FACT_DUE,
+    KIND_DELIVERY,
+)
 """Kinds of questions in the order of their cards."""
 
 LETTERS_PER_COMPARTMENT = 3
@@ -46,6 +55,7 @@ def _question_path(item: AttentionItem) -> str:
         KIND_REVIEW: "/attention/review",
         KIND_DELIVERY: "/attention/delivery",
         KIND_AGENT_QUESTION: "/attention/questions",
+        KIND_EMERGENCY: "/account/emergency-folder",
     }.get(str(item.kind), "/")
 
 
@@ -85,6 +95,8 @@ def _open_work(
 
     items = visible_items(db, owner_id)
     cards = _question_cards(db, items)
+    if mobile_app:  # apps in use have no text for this card; push, mail and the conversation tell about it
+        cards = [card for card in cards if card["key"] != KIND_EMERGENCY]
     total = len(items)
     if incomplete := incomplete_letters(db, request, owner_id):
         total += len(incomplete)

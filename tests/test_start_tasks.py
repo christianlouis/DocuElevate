@@ -25,6 +25,7 @@ def _card(ctx: StartContext, key: str) -> dict:
 def test_registry_order_and_unique_keys() -> None:
     keys = [task.key for task in START_TASKS]
     assert keys == [
+        "emergency",
         "scan",
         "review",
         "questions",
@@ -64,6 +65,7 @@ def test_every_card_visible_when_every_rule_holds() -> None:
         mails=1,
         copies_paused=1,
         payments={2026: 3},
+        emergency=1,
     )
     assert _keys(ctx) == [task.key for task in START_TASKS]
     assert _card(ctx, "tax")["path"] == "/tax/2026" and _card(ctx, "tax")["year"] == 2026

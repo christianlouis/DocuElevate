@@ -106,6 +106,12 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem(
                 "shared_links", "/account/shared-links", "fas fa-share-alt", enabled=feature_switch("sharing")
             ),
+            AccountNavItem(
+                "emergency_folder",
+                "/account/emergency-folder",
+                "fas fa-life-ring",
+                enabled=feature_switch("sharing"),
+            ),
             AccountNavItem("plan", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
         ),
     ),
