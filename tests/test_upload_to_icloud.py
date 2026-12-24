@@ -105,34 +105,36 @@ class TestNavigateToFolder:
         result = _navigate_to_folder(root, "")
         assert result is root
 
+    @staticmethod
+    def _folder(name: str, children: list | None = None):
+        """A real pyicloud node with its children already loaded, so the test follows the library's types."""
+        from pyicloud.services.drive import DriveNode
+
+        node = DriveNode(MagicMock(), {"name": name, "type": "FOLDER", "drivewsid": f"FOLDER::{name}"})
+        node._children = children or []
+        node.data["items"] = []
+        return node
+
     def test_navigates_existing_folders(self):
         from app.tasks.upload_to_icloud import _navigate_to_folder
 
-        # Build a mock folder tree: root -> Documents -> Uploads
-        uploads_node = MagicMock()
-        uploads_node.name = "Uploads"
+        uploads = self._folder("Uploads")
+        root = self._folder("root", [self._folder("Documents", [uploads])])
 
-        docs_node = MagicMock()
-        docs_node.name = "Documents"
-        docs_node.dir.return_value = [uploads_node]
-
-        root = MagicMock()
-        root.dir.return_value = [docs_node]
-
-        result = _navigate_to_folder(root, "Documents/Uploads")
-        assert result is uploads_node
+        assert _navigate_to_folder(root, "Documents/Uploads") is uploads
 
     def test_creates_missing_folder(self):
         from app.tasks.upload_to_icloud import _navigate_to_folder
 
-        new_folder = MagicMock()
-        root = MagicMock()
-        root.dir.return_value = []  # No children
-        root.mkdir.return_value = new_folder
+        root = self._folder("root")
+        root.connection.get_node_data.return_value = {
+            "items": [{"name": "NewFolder", "type": "FOLDER", "drivewsid": "FOLDER::new"}]
+        }
 
         result = _navigate_to_folder(root, "NewFolder")
-        root.mkdir.assert_called_once_with("NewFolder")
-        assert result is new_folder
+
+        root.connection.create_folders.assert_called_once_with("FOLDER::root", "NewFolder")
+        assert result.name == "NewFolder"
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +174,7 @@ class TestUploadIcloudHandler:
         # drive.dir() returns nothing -> mkdir will be called
         mock_folder = MagicMock()
         mock_api.drive.dir.return_value = []
-        mock_api.drive.mkdir.return_value = mock_folder
+        mock_api.drive.__getitem__.return_value = mock_folder
 
         with patch.dict("sys.modules", {"pyicloud": _mock_pyicloud_module(mock_api)}):
             result = self._call(
@@ -275,7 +277,7 @@ class TestUploadToIcloudTask:
 
         mock_folder = MagicMock()
         mock_api.drive.dir.return_value = []
-        mock_api.drive.mkdir.return_value = mock_folder
+        mock_api.drive.__getitem__.return_value = mock_folder
 
         upload_to_icloud.request.id = TASK_ID
         with patch.dict("sys.modules", {"pyicloud": _mock_pyicloud_module(mock_api)}):
@@ -332,7 +334,7 @@ class TestUploadToIcloudTask:
 
         mock_folder = MagicMock()
         mock_api.drive.dir.return_value = []
-        mock_api.drive.mkdir.return_value = mock_folder
+        mock_api.drive.__getitem__.return_value = mock_folder
 
         upload_to_icloud.request.id = TASK_ID
         with patch.dict("sys.modules", {"pyicloud": _mock_pyicloud_module(mock_api)}):

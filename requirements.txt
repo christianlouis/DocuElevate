@@ -37,7 +37,7 @@ boto3>=1.43.60
 paramiko>=5.0.0  # SSH/SFTP implementation for Python (LGPL license)
 
 # iCloud Drive
-pyicloud>=2.6.5  # Unofficial Apple iCloud API client (MIT license)
+pyicloud>=2026.12.4  # Unofficial Apple iCloud API client (MIT license)
 
 # Bank accounts over FinTS, read-only (#1633)
 fints>=5.0.1,<6  # LGPL-3.0 license, used unmodified
