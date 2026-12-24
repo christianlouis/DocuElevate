@@ -208,6 +208,13 @@ def _retire(db: Session, address: InboundAddress) -> None:
     row.holder_hash = _holder(str(address.owner_id), address.tribe_id)
 
 
+def _tell_worker() -> None:
+    """Pass a changed address on to the Cloudflare Email Worker, where one sends copies (#1634)."""
+    from app.services.mail_copies import request_sync
+
+    request_sync()
+
+
 def _sync_source(db: Session, address: InboundAddress) -> None:
     """Create or update the source the documents of *address* carry."""
     source = db.get(UserIntegration, address.integration_id) if address.integration_id else None
@@ -224,9 +231,21 @@ def _sync_source(db: Session, address: InboundAddress) -> None:
 
 
 def create(
-    db: Session, owner_id: str, name: str, *, with_secret: bool, tribe_id: str | None, senders: list[str]
+    db: Session,
+    owner_id: str,
+    name: str,
+    *,
+    with_secret: bool,
+    tribe_id: str | None,
+    senders: list[str],
+    kind: str = "scanner",
 ) -> InboundAddress:
-    """Create the address of *owner_id*, or of a Tribe they administer. Commits; raises :class:`AddressError`."""
+    """Create an address of *owner_id*, or of a Tribe they administer. Commits; raises :class:`AddressError`.
+
+    A person can have one address per *kind*. The one for ``shops`` takes mail from every confirmed sender (#1634).
+    """
+    if kind != "scanner" and tribe_id is not None:
+        raise AddressError("copy_kind")
     name = clean_name(name)
     senders = clean_senders(senders)
     if tribe_id is not None and tribe_id not in admin_tribe_ids(db, owner_id):
@@ -235,7 +254,9 @@ def create(
     if tribe_id is not None:
         existing = existing.filter(InboundAddress.tribe_id == tribe_id)
     else:
-        existing = existing.filter(InboundAddress.owner_id == owner_id, InboundAddress.tribe_id.is_(None))
+        existing = existing.filter(
+            InboundAddress.owner_id == owner_id, InboundAddress.tribe_id.is_(None), InboundAddress.kind == kind
+        )
     if existing.first():
         raise AddressError("exists")
     secret = _new_secret() if with_secret else None
@@ -249,7 +270,8 @@ def create(
         secret_part=secret,
         local_part=local_part,
         allowed_senders=json.dumps(senders),
-        hold_unknown=True,
+        hold_unknown=kind != "shops",
+        kind=kind,
     )
     db.add(address)
     try:
@@ -260,6 +282,7 @@ def create(
         db.rollback()
         raise AddressError("taken") from None
     logger.info("Mail address %s created", address.id)
+    _tell_worker()
     return address
 
 
@@ -270,6 +293,7 @@ def rotate(db: Session, address: InboundAddress) -> InboundAddress:
     address.local_part = f"{address.name}.{address.secret_part}"
     _sync_source(db, address)
     db.commit()
+    _tell_worker()
     return address
 
 
@@ -286,6 +310,7 @@ def remove(db: Session, address: InboundAddress) -> None:
         db.delete(source)
     db.delete(address)
     db.commit()
+    _tell_worker()
     for path in paths:
         path.unlink(missing_ok=True)
 

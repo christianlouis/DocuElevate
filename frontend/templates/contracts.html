@@ -26,6 +26,12 @@
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
     {{ ui.button(_("contracts.filter_open"), size="sm", attrs={"@click": "show('open')", ":aria-pressed": "status === 'open'", ":class": "status === 'open' ? '' : 'opacity-70'"}) }}
     {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? '' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":aria-pressed": "status === 'dismissed'", ":class": "status === 'dismissed' ? '' : 'opacity-70'"}) }}
+  </div>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
+       x-show="oneOffs().length > 1" x-cloak>
+    <span x-text="oneOffText()"></span>
+    {{ ui.button(_("contracts.dismiss_all"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss(oneOffs())", ":disabled": "busy"}) }}
   </div>
   <p class="mb-4 text-sm text-red-800" role="alert" x-show="error" x-cloak>{{ _("upcoming.error") }}</p>
 
@@ -46,6 +52,8 @@
               <span x-text="contract.kind || ''"></span>
               <span x-show="contract.reference" x-text="' · ' + contract.reference"></span>
             </p>
+            <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.one_off">{{ _("contracts.one_off") }}</p>
+            <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.same_as" x-text="sameText(contract)"></p>
             <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
               <div><dt class="text-gray-500">{{ _("contracts.price") }}</dt><dd x-text="priceText(contract)"></dd></div>
               <div><dt class="text-gray-500">{{ _("contracts.since") }}</dt><dd x-text="date(contract.start_date) || '–'"></dd></div>
@@ -67,8 +75,17 @@
             <template x-if="contract.status === 'suggested'">
               {{ ui.button(_("contracts.confirm"), size="sm", icon="fas fa-check", attrs={"@click": "save(contract, {status: 'active'})", ":disabled": "busy"}) }}
             </template>
+            <template x-if="contract.status === 'suggested'">
+              {{ ui.button(_("contracts.dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss([contract.id])", ":disabled": "busy"}) }}
+            </template>
+            <template x-if="contract.same_as">
+              {{ ui.button(_("contracts.merge"), variant="secondary", size="sm", icon="fas fa-code-merge", attrs={"@click": "mergeInto(contract)", ":disabled": "busy"}) }}
+            </template>
+            <template x-if="contract.status === 'dismissed'">
+              {{ ui.button(_("contracts.put_back"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'suggested'})", ":disabled": "busy"}) }}
+            </template>
             {{ ui.button(_("upcoming.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "startEdit(contract)", ":disabled": "busy"}) }}
-            <template x-if="contract.status !== 'ended'">
+            <template x-if="contract.status === 'suggested' || contract.status === 'active'">
               {{ ui.button(_("contracts.end"), variant="secondary", size="sm", icon="fas fa-flag-checkered", attrs={"@click": "save(contract, {status: 'ended'})", ":disabled": "busy"}) }}
             </template>
           </div>
@@ -112,6 +129,8 @@ function contractsPage(locale) {
   const i18n = {{ {
     "periods": {"month": _("contracts.period_month"), "quarter": _("contracts.period_quarter"), "half_year": _("contracts.period_half_year"), "year": _("contracts.period_year")},
     "until": _("contracts.price_until"),
+    "sameAs": _("contracts.same_as"),
+    "oneOffs": _("contracts.one_offs"),
   } | tojson }};
   return {
     locale, status: 'open', contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
@@ -134,6 +153,13 @@ function contractsPage(locale) {
     historyText(old) {
       return String(i18n.until).replace('{price}', this.money(old.price_cents, old.currency)).replace('{date}', this.date(old.valid_until) || '?') + ' ';
     },
+
+    sameText(c) {
+      if (!c.same_as) return '';
+      return String(i18n.sameAs).replace('{contract}', () => c.same_as.provider + (c.same_as.reference ? ' · ' + c.same_as.reference : ''));
+    },
+    oneOffs() { return this.contracts.filter((c) => c.one_off).map((c) => c.id); },
+    oneOffText() { return String(i18n.oneOffs).replace('{count}', this.oneOffs().length); },
 
     async load() {
       this.error = false;
@@ -169,6 +195,13 @@ function contractsPage(locale) {
 
     async save(c, body) {
       if (await this.request('/api/contracts/' + encodeURIComponent(c.id), 'PATCH', body)) await this.load();
+    },
+
+    async dismiss(ids) {
+      if (await this.request('/api/contracts/dismiss', 'POST', { ids })) await this.load();
+    },
+    async mergeInto(c) {
+      if (await this.request('/api/contracts/' + encodeURIComponent(c.same_as.id) + '/merge', 'POST', { other_id: c.id })) await this.load();
     },
 
     async saveEdit(c) {

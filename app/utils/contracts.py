@@ -2,13 +2,15 @@
 
 When a contract, policy or price notice is filed, :func:`attach_document` either joins it to the owner's contract
 with the same provider **and** the same reference number, or suggests a new contract. Matching never crosses
-providers and never guesses: a document without a reference number does not start a contract. Dates and prices
-come from the document's facts; an earlier price is kept in ``contract_prices``.
+providers and never guesses: a document without a reference number does not start a contract, nor does a ticket or
+voucher (#1903). Two spellings of one number are only reported (:func:`same_contract`); a person merges them. Dates
+and prices come from the document's facts; an earlier price is kept in ``contract_prices``.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import re
 from typing import Any
@@ -21,9 +23,26 @@ logger = logging.getLogger(__name__)
 
 #: Months per billing period, for the monthly total.
 PERIOD_MONTHS = {"month": 1, "quarter": 3, "half_year": 6, "year": 12}
-STATUSES = ("suggested", "active", "ended")
+#: ``dismissed``: a person said this is no contract. The row stays, so that its number is not suggested again.
+STATUSES = ("suggested", "active", "ended", "dismissed")
+OPEN_STATUSES = ("suggested", "active")
 #: Words in ``document_type`` that mark a contract, a policy or a price notice.
 _CONTRACT_TYPE_RE = re.compile(r"vertrag|contract|police|policy|versicherungsschein|preis|price|tarif", re.IGNORECASE)
+#: Kinds of documents that are used once: they have a number and a last day, but are no contract (#1903).
+#: ``gutsche`` also finds a kind that was cut off after 40 characters, and never a "Gutschrift".
+_ONE_OFF_RE = re.compile(
+    r"ticket|fahrkarte|fahrschein|flugschein|eintrittskarte|bordkarte|boarding\s?pass"
+    r"|gutsche|voucher|gift\s?card|geschenkkarte",
+    re.IGNORECASE,
+)
+#: Words that make it a contract all the same, such as a "Deutschlandticket-Abonnement".
+_LASTING_RE = re.compile(
+    r"vertrag|contract|police|policy|versicherungsschein|tarif|subscription|abonnement|\babo\b"
+    r"|(deutschland|job|monats|jahres|semester|saison)-?ticket|season\s?ticket",
+    re.IGNORECASE,
+)
+#: A few letters in front of a long number: "L 1234567" and "1234567" may be one number.
+_LETTERS_RE = re.compile(r"[a-z]{1,3}(?=\d{6,}$)")
 _KEY_RE = re.compile(r"[^0-9a-z]+")
 _LEGAL_FORMS = re.compile(r"\b(gmbh|ag|se|kg|ohg|ug|mbh|co|inc|ltd|llc|sarl|sa|eu|deutschland|germany)\b")
 
@@ -39,8 +58,16 @@ def reference_key(reference: str | None) -> str:
     return _KEY_RE.sub("", (reference or "").lower())
 
 
+def is_one_off(document_type: str | None) -> bool:
+    """Return whether a kind of document is a ticket, voucher or gift card: used once, not a contract."""
+    text = str(document_type or "")
+    return bool(_ONE_OFF_RE.search(text)) and not _LASTING_RE.search(text)
+
+
 def is_contract_document(metadata: dict[str, Any], facts: list[DocumentFact]) -> bool:
     """Return whether a document is a contract, a policy or a price notice."""
+    if is_one_off(metadata.get("document_type")):
+        return False
     if str(metadata.get("kommunikationsart") or "").strip().lower() == "vertrag":
         return True
     if _CONTRACT_TYPE_RE.search(str(metadata.get("document_type") or "")):
@@ -83,6 +110,60 @@ def _apply_facts(db: Session, contract: Contract, record: FileRecord, facts: lis
             contract.currency = fact.currency or contract.currency or "EUR"
 
 
+def same_number(one: str | None, other: str | None) -> bool:
+    """Return whether two normalised numbers differ only in a few leading letters that one of them lacks.
+
+    Two numbers with different letters stay apart: they may be two contracts.
+    """
+    if not one or not other or one == other:
+        return False
+    return _LETTERS_RE.sub("", one) == other or _LETTERS_RE.sub("", other) == one
+
+
+def same_contract(contracts: list[Contract]) -> dict[int, Contract]:
+    """Map the id of each open contract that is probably listed twice to the contract it could be merged into.
+
+    Only contracts of one owner and one provider are compared. The one a person confirmed or edited is kept,
+    otherwise the older one.
+    """
+    groups: dict[tuple[str | None, str], list[Contract]] = {}
+    for contract in contracts:
+        if contract.status in OPEN_STATUSES and contract.reference_key:
+            groups.setdefault((contract.owner_id, contract.provider_key), []).append(contract)
+    found: dict[int, Contract] = {}
+    for group in groups.values():
+        kept: list[Contract] = []
+        for contract in sorted(group, key=lambda c: (c.status != "active", c.source != "user", c.id)):
+            twin = next((k for k in kept if same_number(k.reference_key, contract.reference_key)), None)
+            if twin is None:
+                kept.append(contract)
+            else:
+                found[contract.id] = twin
+    return found
+
+
+def _merged_contract(db: Session, contracts: Any, record: FileRecord, ref_key: str) -> Contract | None:
+    """Return the contract that already holds a document with this number.
+
+    That happens after a person merged two contracts: later letters with the old number belong to the merged one.
+    """
+    rows = (
+        contracts.join(ContractDocument, ContractDocument.contract_id == Contract.id)
+        .join(FileRecord, FileRecord.id == ContractDocument.file_id)
+        .filter(FileRecord.id != record.id, FileRecord.ai_metadata.isnot(None))
+        .order_by(Contract.id)
+        .with_entities(Contract.id, FileRecord.ai_metadata)
+    )
+    for contract_id, raw in rows:
+        try:
+            metadata = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(metadata, dict) and reference_key(str(metadata.get("reference_number") or "")) == ref_key:
+            return db.get(Contract, contract_id)
+    return None
+
+
 def attach_document(db: Session, record: FileRecord, metadata: dict[str, Any]) -> Contract | None:
     """Join *record* to its contract or suggest a new one; return the contract or ``None``.
 
@@ -95,12 +176,10 @@ def attach_document(db: Session, record: FileRecord, metadata: dict[str, Any]) -
     facts = db.query(DocumentFact).filter(DocumentFact.file_id == record.id).all()
     prov_key = provider_key(provider)
     owner_filter = Contract.owner_id.is_(None) if record.owner_id is None else Contract.owner_id == record.owner_id
-    contract = (
-        db.query(Contract)
-        .filter(owner_filter, Contract.provider_key == prov_key, Contract.reference_key == ref_key)
-        .order_by(Contract.id)
-        .first()
-    )
+    contracts = db.query(Contract).filter(owner_filter, Contract.provider_key == prov_key)
+    contract = contracts.filter(Contract.reference_key == ref_key).order_by(Contract.id).first()
+    if contract is None:
+        contract = _merged_contract(db, contracts, record, ref_key)
     if contract is None:
         if not is_contract_document(metadata, facts):
             return None
@@ -232,6 +311,7 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         "renews_on": contract.renews_on.isoformat() if contract.renews_on else None,
         "cancel_by": contract.cancel_by.isoformat() if contract.cancel_by else None,
         "status": contract.status,
+        "one_off": contract.status == "suggested" and is_one_off(contract.kind),
         "documents": [
             {"id": fid, "title": title or name or f"#{fid}", "created_at": created.isoformat() if created else None}
             for fid, title, name, created in links

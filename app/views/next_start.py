@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.models import AttentionItem, FileRecord, IntegrationDirection, UserIntegration
+from app.services.mail_copies import paused_query
 from app.services.payment_matching import open_suggestions
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -75,7 +76,9 @@ def _question_cards(db: Session, items: list[AttentionItem]) -> list[dict[str, A
     ]
 
 
-def _open_work(db: Session, request: Request, owner_id: str | None) -> tuple[int, list[dict[str, Any]]]:
+def _open_work(
+    db: Session, request: Request, owner_id: str | None, mobile_app: bool
+) -> tuple[int, list[dict[str, Any]]]:
     """Return how many things are open for the user, and the cards that lead to them."""
     from app.auth import get_current_user
     from app.services.bootstrap_admin import needs_own_admin_account
@@ -112,18 +115,20 @@ def _open_work(db: Session, request: Request, owner_id: str | None) -> tuple[int
             UserIntegration.paused_at.isnot(None),
         )
         add("paused", paused.count(), "/integrations")
+        if not mobile_app:  # apps in use have no text for this card
+            add("mail_copies", paused_query(db, owner_id).count(), "/account/mail-address")
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
     return total, cards
 
 
-def start_context(db: Session, request: Request, name: str) -> dict[str, Any]:
+def start_context(db: Session, request: Request, name: str, *, mobile_app: bool = False) -> dict[str, Any]:
     """Return what the start page shows. The iPhone app gets the same through ``/api/mobile/start``."""
     owner_id = get_current_owner_id(request)
     people = tribe_people(db, owner_id, name)
     per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
     shelf = build_shelf(db, request, people, per_person)
-    total, cards = _open_work(db, request, owner_id)
+    total, cards = _open_work(db, request, owner_id, mobile_app)
     return {
         "me": people[0],
         "greeting_name": name,
