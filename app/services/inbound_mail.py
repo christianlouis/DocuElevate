@@ -17,7 +17,7 @@ import os
 import re
 import tempfile
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from email import message_from_bytes, policy
 from email.header import decode_header, make_header
@@ -69,6 +69,8 @@ class IncomingMail:
     #: Headers the receiving mail server added, for its spam and SPF verdict.
     verdict_headers: list[tuple[str, str]] = field(default_factory=list)
     fallback_id: str | None = None
+    #: The provider's own checks say that the mail is spam or that its sender may be forged.
+    suspicious: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -162,6 +164,36 @@ def from_raw(body: bytes, recipients: list[str]) -> IncomingMail:
         recipients = [address for _name, address in getaddresses(values)]
     verdict = [(name, str(value)) for name, value in message.items()]
     return IncomingMail(provider="raw", raw=body, recipients=recipients, verdict_headers=verdict)
+
+
+def _cloudflare_doubts_sender(message: Message) -> bool:
+    """Whether Cloudflare could not confirm the sender; also when its result is missing or unreadable.
+
+    Cloudflare puts its ``Authentication-Results`` field above all others. Only the first one counts: any field
+    further down may come from the sender, whatever name it carries.
+    """
+    fields = message.get_all("Authentication-Results", [])
+    # Comments and quoted parts can hold text of the sender, for example a semicolon and a false result.
+    value = re.sub(r'"(?:\\.|[^"\\])*"|\([^()]*\)', "", str(fields[0])) if fields else ""
+    server, *parts = value.lower().split(";")
+    if server.split()[:1] != ["mx.cloudflare.net"]:
+        return True
+    results: dict[str, set[str]] = {}
+    for part in parts:
+        if found := re.match(r"\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)", part):
+            results.setdefault(found[1], set()).add(found[2])
+    if dmarc := results.get("dmarc", set()) - {"none"}:
+        return dmarc != {"pass"}
+    # The sender's domain has no DMARC policy: then one of the two other checks has to confirm the mail.
+    return "pass" not in results.get("spf", set()) | results.get("dkim", set())
+
+
+def from_cloudflare(body: bytes, recipients: list[str]) -> IncomingMail:
+    """Read the mail that the Email Worker in ``examples/cloudflare-email-worker`` passes on."""
+    mail = from_raw(body, recipients)
+    return replace(
+        mail, provider="cloudflare", verdict_headers=[], suspicious=_cloudflare_doubts_sender(message_from_bytes(body))
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +291,7 @@ def receive(db: Session, incoming: IncomingMail) -> list[InboundMail]:
     message_id = str(message.get("Message-ID") or "").strip() or incoming.fallback_id
     key = hashlib.sha256(message_id.encode("utf-8", "replace") if message_id else incoming.raw).hexdigest()
     sender, subject = sender_of(message), _decoded(message, "Subject")[:255]
-    suspicious = looks_suspicious(incoming.verdict_headers)
+    suspicious = incoming.suspicious or looks_suspicious(incoming.verdict_headers)
     created: list[InboundMail] = []
     full = False
     for address in _matching_addresses(db, incoming.recipients):

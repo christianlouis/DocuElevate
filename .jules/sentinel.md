@@ -521,3 +521,13 @@ only known after the text was read. A decision taken once at task start is too e
 **Prevention:** `app/utils/intake_people.py` recognises the recipients from locally read text, without AI, before the first
 AI call. `ai_enabled_for_file` and `ai_enabled_file_condition` then ask those people. While the recipient is open and the
 answer could depend on them, AI and cloud OCR stay off. Tests in `test_tribe_ai_settings.py`.
+
+## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
+**Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have
+got through, because Cloudflare reports its SPF, DKIM and DMARC results only in `Authentication-Results`, and a sender can
+add fields of that name too.
+**Learning:** A field name or server name inside a mail proves nothing. Only the position does: the receiving server puts
+its result above everything the sender wrote.
+**Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
+unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
+host only. Tests in `test_inbound_mail.py`.

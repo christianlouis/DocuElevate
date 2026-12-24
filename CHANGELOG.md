@@ -10,6 +10,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.24 (2026-12-24)
+
+### Features
+
+- **mail**: Receive documents by mail through Cloudflare Email Workers
+  ([#1881](https://github.com/christianlouis/DocuElevate/pull/1881),
+  [`dc4fd71`](https://github.com/christianlouis/DocuElevate/commit/dc4fd71381933d4bd32159364d1ea690bc60e4a4))
+
+
+## v0.276.23 (2026-12-24)
+
+### Bug Fixes
+
+- **ui**: Add the German texts of the new settings, tax and sign-in pages
+  ([#1879](https://github.com/christianlouis/DocuElevate/pull/1879),
+  [`731f6a2`](https://github.com/christianlouis/DocuElevate/commit/731f6a288648c238a23d2c544e92afa496145aba))
+
+### Documentation
+
+- Refresh the roadmap tables ([#1878](https://github.com/christianlouis/DocuElevate/pull/1878),
+  [`4873431`](https://github.com/christianlouis/DocuElevate/commit/48734319f9bcc0d4e18ed26624d458925a7c3a41))
+
+- Restore runbook follows the separate nightly file backup
+  ([#1874](https://github.com/christianlouis/DocuElevate/pull/1874),
+  [`3175576`](https://github.com/christianlouis/DocuElevate/commit/31755762b90827b4d8e3ad796c0243e5378a359a))
+
+- **changelog**: Update changelog [skip ci]
+  ([`05d5e6c`](https://github.com/christianlouis/DocuElevate/commit/05d5e6c286ad0c55a32eebf519392f9930d9b7dd))
+
+- **changelog**: Update changelog [skip ci]
+  ([`03ec79c`](https://github.com/christianlouis/DocuElevate/commit/03ec79c57768309ff929d6ff05efb14aabac3476))
+
+
 ## Unreleased
 
 ### Documentation
