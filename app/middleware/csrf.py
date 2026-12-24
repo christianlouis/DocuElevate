@@ -38,6 +38,8 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, RedirectResponse
 
+from app.middleware.scan_app_auth import is_scan_app_path
+
 logger = logging.getLogger(__name__)
 
 # HTTP methods that change server state and therefore require a valid CSRF token.
@@ -137,6 +139,11 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         if request.url.path.startswith(CSRF_EXEMPT_PREFIX):
+            return await call_next(request)
+
+        # Scan apps and scanners (#1737) sign in with every request. ScanAppAuthMiddleware removes the cookies, so a
+        # browser session never counts here, and no session is started for them.
+        if is_scan_app_path(request.url.path):
             return await call_next(request)
 
         if ANSWER_LINK_PATH.fullmatch(request.url.path) or EMERGENCY_PATH.fullmatch(request.url.path):

@@ -459,6 +459,11 @@ partial result for about five minutes. Suggestions do not change which names Doc
 title, correspondent, type, tags and date, without OCR or AI. Start with a dry run. Step by step:
 [Import from Paperless-ngx](howto/PaperlessImport.md).
 
+### Scan apps and WebDAV
+
+**Account → Scan apps and WebDAV** gives a scan app or scanner its own upload-only password. It works with apps that save
+to WebDAV and with apps that upload to Paperless-ngx. Step by step: [Scan apps](howto/ScanApps.md).
+
 ### Scanner upload over SFTP
 
 If your operator has switched it on, **Account → Scanner upload (SFTP)** gives you a login that a network scanner

@@ -96,6 +96,12 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("notifications", "/account/notifications", "fas fa-bell"),
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             AccountNavItem(
+                "scan_apps",
+                "/account/scan-apps",
+                "fas fa-mobile-screen-button",
+                enabled=lambda: bool(settings.scan_app_intake_enabled),
+            ),
+            AccountNavItem(
                 "sftp", "/account/sftp", "fas fa-server", enabled=lambda: bool(settings.sftp_intake_enabled)
             ),
             AccountNavItem(
