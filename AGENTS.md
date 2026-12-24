@@ -117,6 +117,7 @@ Merged is not live. Real-world checks named in an issue (a scan on the real scan
 - A **major** release (1.x → 2.0.0) marks a whole new aspect of the product: a large milestone or epic (for example "tax for the self-employed", or core job plus splitting for 1.0) is closed and every issue in it meets the Definition of Done. Never cut a major for anything less, and never for a set of unrelated small items. Add the major's codename to `release_names.json` (major prefix key, e.g. `"2"`) in a PR before you cut it.
 - A **minor** release (1.0.x → 1.1.0) marks a finished smaller milestone or a finished part of an epic that users notice, with the Definition of Done met. The thread that closes the last issue cuts it.
 - Claude threads decide minor or major themselves (Christian delegated this on 2026-12-20). When in doubt, cut a minor. Say in the thread which release you cut and why.
+- Before a minor or major release, run `python scripts/translate_texts.py`. It shows how many texts the other languages lack and what filling them costs. Fill them with `--apply` in a PR (see `docs/InternationalizationGuide.md`).
 - Cut it after the last PR is merged and the release run for that merge has finished:
   `gh api -X POST repos/christianlouis/DocuElevate/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[bump]=minor'` (or `major`).
 - Then rewrite the GitHub Release notes for minor and major releases: what is in it and what changes for users, not only the commit list.

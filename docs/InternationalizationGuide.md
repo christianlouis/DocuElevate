@@ -263,6 +263,50 @@ example "Bild wählen" followed by an invisible character and `06`). `tests/test
 in CI when one arrives, so the sync cannot be merged with it. If a damaged text is there anyway,
 the app ignores it and shows the English one. Delete the damaged key and let the sync fill it again.
 
+### Filling the Other Languages
+
+English and German are written by hand. All other languages are filled by a script in this repository.
+It does not run by itself: whoever cuts a minor or major release starts it before the release, so the
+time and the cost stay in our hands.
+
+```bash
+python scripts/translate_texts.py            # what is missing per language, and the cost; no AI call
+
+export TRANSLATION_API_KEY=...               # key for an OpenAI-compatible service
+export TRANSLATION_BASE_URL=https://...      # default: https://api.openai.com/v1
+python scripts/translate_texts.py --languages fr,nl --prefix front. --apply   # start with a slice
+python scripts/translate_texts.py --apply --max-cost 10                       # then everything
+pytest tests/test_i18n.py tests/test_translate_texts.py -q --no-cov
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--languages fr,nl` | Only these languages. `en` and `de` are refused. |
+| `--prefix front.` | Only keys that start with this |
+| `--limit 50` | At most this many texts per language |
+| `--changed` | Also renew texts whose English original changed since the translation. Without it, existing translations are never touched. |
+| `--max-cost 1` | Stop at this many US dollars (default 1). Start again to continue. |
+| `--model`, `--price IN OUT` | Another model and its price per million tokens |
+| `--check` | Exit with 1 while texts are missing |
+
+What the script takes care of:
+
+- It sends only the texts of `en.json` and `de.json` and existing translations, never documents.
+- It drops an answer that loses a placeholder, a line break or the names "DocuElevate" and "Tribe", or that is
+  damaged. It asks once more for those texts; what still fails is listed and stays English.
+- It saves each finished batch, so an interrupted run continues where it stopped.
+- `translation_state.json` keeps a fingerprint of the English text behind each translation. `--changed` uses it.
+
+**Who notices when texts are missing:** nothing breaks, the page shows the English text. The first command above
+is part of the release steps in `AGENTS.md`, so the missing texts are seen before each minor and major release.
+
+**Quality (December 2026):** a stronger model (`gpt-6.3-astra`) rated 375 texts in French, Dutch, Polish, Japanese
+and Swahili without knowing which model wrote them. About 3 in 100 texts of the default model (`gpt-6-luna`) had a
+clear error; `gpt-6.1-terra` was about as good (2 in 100) at ten times the price. Nobody who speaks these languages
+has checked them.
+
+Before December 2026 a job outside this repository did this work. Its last run was on 2026-03-16.
+
 ### AI Fallback Translation
 
 When a translation key exists in English but not in the target language,
