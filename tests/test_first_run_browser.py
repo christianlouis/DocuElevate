@@ -229,6 +229,10 @@ def test_unreadable_folder(at_home, db_session, browser, tmp_path):
     with signed_in(at_home, CHRIS, interface="classic", is_admin=True), live_app(at_home) as address:
         page = browser.new_context(locale="en-US").new_page()
         page.set_default_timeout(15000)
+        loads: list[str] = []
+        page.on(
+            "request", lambda request: loads.append(request.url) if request.url.endswith("/integrations/") else None
+        )
         page.goto(address + "/onboarding")
         page.get_by_text(_text("home_intake_folder"), exact=True).click()
         path = page.locator("#wf-path")
@@ -246,6 +250,7 @@ def test_unreadable_folder(at_home, db_session, browser, tmp_path):
             page.get_by_text(ENGLISH["integrations.watch_test_local_unreadable"]).wait_for()
         test.click()
         page.get_by_text(ENGLISH["integrations.watch_test_local_ok"]).wait_for()
+        assert len(loads) == 1  # a second load opened the form again and emptied what the person had typed
         page.get_by_role("button", name=ENGLISH["common.save"], exact=True).click()
         page.wait_for_url("**/onboarding")
         page.get_by_text(_text("home_intake_ready")).wait_for()
