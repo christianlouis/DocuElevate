@@ -28,10 +28,10 @@ _WAITING = "attention_events"
 
 def _payload(db: Session, item: AttentionItem) -> dict[str, Any]:
     """Return what both events say about *item*; it needs an id, so flush before."""
-    from app.utils.attention_items import KIND_MAIL, describe, is_sensitive, options_of, without_later
+    from app.utils.attention_items import KIND_EMERGENCY, KIND_MAIL, describe, is_sensitive, options_of, without_later
 
     record = db.get(FileRecord, item.file_id) if item.file_id else None
-    hidden = item.kind == KIND_MAIL or is_sensitive(record)
+    hidden = item.kind in (KIND_MAIL, KIND_EMERGENCY) or is_sensitive(record)
     return {
         "item_id": item.id,
         "kind": item.kind,

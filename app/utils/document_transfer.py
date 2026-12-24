@@ -29,6 +29,7 @@ from app.config import settings
 from app.models import (
     DocumentFact,
     DocumentRecipient,
+    EmergencyDocument,
     FileRecord,
     FileShare,
     SharedLink,
@@ -156,6 +157,7 @@ def transfer(
     db.query(SharedLink).filter(SharedLink.file_id.in_(file_ids), SharedLink.is_active.is_(True)).update(
         {SharedLink.is_active: False, SharedLink.revoked_at: datetime.now(timezone.utc)}, synchronize_session=False
     )
+    db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(file_ids)).delete(synchronize_session=False)
     # The new owner no longer needs a recipient copy entry.
     db.query(DocumentRecipient).filter(
         DocumentRecipient.file_id.in_(file_ids), DocumentRecipient.user_id == target_id

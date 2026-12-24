@@ -57,6 +57,7 @@ from app.tasks.document_merge import apply_document_merge  # noqa: F401
 from app.tasks.document_split import recalculate_split_proposal, scan_split_candidates  # noqa: F401
 from app.tasks.dropbox_corpus_import import run_dropbox_corpus_import  # noqa: F401
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf  # noqa: F401
+from app.tasks.emergency_folder import advance_emergency_folders  # noqa: F401
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt  # noqa: F401
 from app.tasks.fact_backfill import run_fact_backfill  # noqa: F401
 from app.tasks.fact_reminders import send_fact_reminders  # noqa: F401
@@ -208,6 +209,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.attention_digest.send_attention_digests",
         "schedule": crontab(minute="15"),
         "options": {"expires": 2400},
+    },
+    # Emergency folder (#1543): tell owners, remind them, open after the waiting period, close again
+    "advance-emergency-folders": {
+        "task": "app.tasks.emergency_folder.advance_emergency_folders",
+        "schedule": crontab(minute="*/10"),
+        "options": {"expires": 540},
     },
     "send-receipt-reminders": {
         "task": "app.tasks.receipt_reminders.send_receipt_reminders",

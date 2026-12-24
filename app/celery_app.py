@@ -124,6 +124,7 @@ celery.conf.task_routes = {
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
     "app.tasks.attention_digest.send_attention_digests": {"queue": "upload_maintenance"},
+    "app.tasks.emergency_folder.advance_emergency_folders": {"queue": "upload_maintenance"},
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
     "app.tasks.subscription_tasks.advance_tribe_trials": {"queue": "upload_maintenance"},
     "app.tasks.subscription_tasks.send_tribe_fair_use_notes": {"queue": "upload_maintenance"},

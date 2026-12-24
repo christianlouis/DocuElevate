@@ -19,6 +19,7 @@ from app.models import (
     DocumentFact,
     DocumentReviewItem,
     DocumentSplitProposal,
+    EmergencyContact,
     FileProcessingStep,
     FileRecord,
     InboundMail,
@@ -30,6 +31,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_MAIL,
     KIND_REVIEW,
@@ -202,6 +204,17 @@ def _mail(db: Session, item: AttentionItem, record: FileRecord | None, locale: s
     return card
 
 
+def _emergency(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
+    """A trusted person's request (#1543). No recommendation: only the owner knows whether it is an emergency."""
+    from app.services.emergency_folder import when
+
+    card = CardDetails(consequences={key: _say(f"emergency.{key}", locale) for key in ("emergency_refuse", OPEN_WEB)})
+    contact = db.get(EmergencyContact, context_of(item).get("contact_id") or 0)
+    if contact is not None and contact.attention_item_id == item.id and contact.opens_at:
+        card.background = _say("emergency.known", locale, date=when(contact.opens_at, locale or "en"))
+    return card
+
+
 def tax_consequence(decision: dict[str, Any], locale: str | None) -> str:
     """Say what an answer of an assistant's question does to the tax entry it is about."""
     if not decision.get("counts"):
@@ -245,6 +258,7 @@ _BUILDERS = {
     KIND_FACT_DUE: _fact_due,
     KIND_AGENT_QUESTION: _agent_question,
     KIND_MAIL: _mail,
+    KIND_EMERGENCY: _emergency,
 }
 
 
