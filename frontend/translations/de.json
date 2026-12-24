@@ -5080,6 +5080,8 @@
   "assistants.extra_tasks_text": "Er darf Prüfungen und Trennvorschläge bestätigen, Dokumente Personen in deinem Tribe geben, fehlgeschlagene Zustellungen neu starten und Fristen als erledigt markieren.",
   "assistants.extra_profile": "Mein Kontext-Profil lesen und ausfüllen",
   "assistants.extra_profile_text": "Zum Beispiel deinen Arbeitgeber, dein Gewerbe und deine Immobilien. Deine Kalenderadresse bleibt verborgen.",
+  "assistants.extra_payments": "Sehen, zu welchen Zahlungen ein Beleg fehlt",
+  "assistants.extra_payments_text": "Datum, Betrag und Empfänger der Zahlungen von deinen Geschäftskonten, zu denen es noch keinen Beleg gibt. Deine anderen Zahlungen, Kontostände und Kontonummern sieht er nicht, und er kann nichts ändern.",
   "protection.label": "Schutzstufe",
   "protection.none": "Noch nicht festgelegt",
   "protection.a": "A: öffentlich",
