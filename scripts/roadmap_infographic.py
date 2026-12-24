@@ -52,84 +52,57 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
         },
     ),
     (
-        "Selbstbetrieb",
-        "major",
+        "Alltag",
+        "1.0",
         0,
         {
-            "en": ("Self-hosting", "One container for NAS, Raspberry Pi", "or a small VM, with local AI"),
-            "de": ("Selbstbetrieb", "Ein Container für NAS, Raspberry Pi", "oder kleine VM, mit lokaler KI"),
+            "en": ("Daily use", "A whole month of real mail", "without cleaning up afterwards"),
+            "de": ("Alltag", "Ein ganzer Monat echte Post,", "ohne dass jemand nacharbeitet"),
         },
     ),
     (
-        "Kontext für Agenten",
-        "major",
-        0,
-        {
-            "en": ("Context for agents", "A readable note beside every PDF,", "MCP with rights for AI agents"),
-            "de": ("Kontext für Agenten", "Lesbare Begleitdatei neben jedem PDF,", "MCP mit Rechten für KI-Agenten"),
-        },
-    ),
-    (
-        "Belege und Steuer",
+        "Vorgänge",
         "major",
         1,
         {
-            "en": ("Receipts and tax", "From a box of receipts to a file", "your tax adviser and tools can use"),
-            "de": ("Belege und Steuer", "Vom Schuhkarton zur Akte, mit der", "Steuerberater und Tools arbeiten"),
+            "en": ("Matters", "Invoice, reminder and reply", "belong together, with a next step"),
+            "de": ("Vorgänge", "Rechnung, Mahnung und Antwort", "gehören zusammen, mit nächstem Schritt"),
         },
     ),
     (
-        "Mitglieder an Bord",
+        "Antworten",
         "minor",
         1,
         {
-            "en": ("Members on board", "From the invitation to your own", "documents in a few minutes"),
-            "de": ("Mitglieder an Bord", "Von der Einladung zu den eigenen", "Dokumenten in wenigen Minuten"),
+            "en": ("Replies", "Draft, check and send,", "with the proof filed"),
+            "de": ("Antworten", "Entwerfen, prüfen, verschicken,", "der Nachweis liegt dabei"),
         },
     ),
     (
-        "Ohne Login",
+        "Vollständig",
         "minor",
         1,
         {
-            "en": ("Without login", "Answer questions by link, mail,", "push or your assistant"),
-            "de": ("Ohne Login", "Rückfragen per Link, Mail, Push", "oder über deinen Assistenten klären"),
+            "en": ("Complete", "Notice what did not arrive", "and where the paper is"),
+            "de": ("Vollständig", "Merken, was nicht gekommen ist,", "und wo das Papier liegt"),
         },
     ),
     (
-        "Nach dem Ablegen",
-        "minor",
-        1,
-        {
-            "en": ("After filing", "Deadlines, payments, tax folder,", "e-invoices, contracts"),
-            "de": ("Nach dem Ablegen", "Fristen, Zahlungen, Steuerordner,", "E-Rechnungen, Verträge"),
-        },
-    ),
-    (
-        "Mobile",
+        "Geld zurück",
         "minor",
         2,
         {
-            "en": ("Mobile", "The app shows what needs you", "and lets you fix it"),
-            "de": ("Mobile", "Die App zeigt, was dich braucht,", "und lässt es dich erledigen"),
+            "en": ("Money back", "Track refunds from the invoice", "to the money, if it is wanted"),
+            "de": ("Geld zurück", "Erstattungen verfolgen, bis das Geld", "da ist, wenn es gebraucht wird"),
         },
     ),
     (
-        "Einstieg",
+        "Verbreiten",
         "minor",
         2,
         {
-            "en": ("Getting started", "First filed letter in ten minutes,", "own mail address, measured quality"),
-            "de": ("Einstieg", "Erster Brief in zehn Minuten,", "eigene Post-Adresse, gemessene Qualität"),
-        },
-    ),
-    (
-        "Oberfläche",
-        "minor",
-        2,
-        {
-            "en": ("Interface", "Slim pages, account area,", "admin area"),
-            "de": ("Oberfläche", "Schlanke Seiten, Kontobereich,", "Admin-Bereich"),
+            "en": ("Reach", "Other households use DocuElevate", "and stay"),
+            "de": ("Verbreiten", "Andere Haushalte nutzen DocuElevate", "und bleiben dabei"),
         },
     ),
     (

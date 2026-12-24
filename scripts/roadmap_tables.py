@@ -38,6 +38,12 @@ ROADMAP = Path(__file__).resolve().parent.parent / "ROADMAP.md"
 MILESTONE_ORDER = [
     "Kernjob",
     "Trennung",
+    "Alltag",
+    "Vorgänge",
+    "Antworten",
+    "Vollständig",
+    "Geld zurück",
+    "Verbreiten",
     "Selbstbetrieb",
     "Kontext für Agenten",
     "Belege und Steuer",
