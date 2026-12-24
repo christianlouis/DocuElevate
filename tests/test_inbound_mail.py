@@ -22,6 +22,7 @@ from app.models import (
     DocumentIntake,
     FileRecord,
     InboundAddress,
+    InboundCopyTarget,
     InboundMail,
     InboundMailFile,
     RetiredInboundName,
@@ -253,8 +254,14 @@ def test_cloudflare_worker_script():
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    script = Path(__file__).parents[1] / "examples" / "cloudflare-email-worker" / "worker.test.mjs"
-    done = subprocess.run([node, "--test", str(script)], capture_output=True, text=True, timeout=60, check=False)  # noqa: S603
+    folder = Path(__file__).parents[1] / "examples" / "cloudflare-email-worker"
+    done = subprocess.run(  # noqa: S603
+        [node, "--test", *map(str, sorted(folder.glob("*.test.mjs")))],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert done.returncode == 0, done.stdout + done.stderr
 
 
@@ -656,34 +663,38 @@ def test_mail_is_exempt_from_csrf_and_the_account_api_is_not():
     assert not "/api/mail-address".startswith(CSRF_EXEMPT_PREFIX)
 
 
-def test_migration_matches_the_models(tmp_path):
-    """Migration 157 creates the tables of the models, may run twice and can be undone."""
+def test_migrations_match_the_models(tmp_path):
+    """Migrations 157 and 162 create the tables of the models, may run twice and can be undone."""
     import importlib.util
 
     import sqlalchemy as sa
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    path = Path(__file__).parents[1] / "migrations" / "versions" / "157_inbound_mail.py"
-    spec = importlib.util.spec_from_file_location("inbound_mail_migration", path)
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
-    models = (InboundAddress, RetiredInboundName, InboundMail, InboundMailFile)
+    migrations = []
+    for name in ("157_inbound_mail", "162_mail_copies"):
+        path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        migrations.append(importlib.util.module_from_spec(spec))
+        spec.loader.exec_module(migrations[-1])
+    models = (InboundAddress, RetiredInboundName, InboundMail, InboundMailFile, InboundCopyTarget)
     engine = sa.create_engine(os.environ.get("MIGRATION_TEST_URL") or f"sqlite:///{tmp_path / 'm.db'}")
     with engine.begin() as connection:
         connection.execute(sa.text("CREATE TABLE files (id INTEGER PRIMARY KEY)"))
         connection.execute(sa.text("CREATE TABLE user_integrations (id INTEGER PRIMARY KEY)"))
         connection.execute(sa.text("CREATE TABLE tribes (id VARCHAR(64) PRIMARY KEY)"))
-        migration.op = Operations(MigrationContext.configure(connection))
-        migration.upgrade()
-        migration.upgrade()
+        for migration in migrations:
+            migration.op = Operations(MigrationContext.configure(connection))
+            migration.upgrade()
+            migration.upgrade()
         inspector = sa.inspect(connection)
         for model in models:
             columns = {c["name"]: c["nullable"] for c in inspector.get_columns(model.__tablename__)}
             assert columns == {c.name: c.nullable for c in model.__table__.columns}
             indexes = {i["name"] for i in inspector.get_indexes(model.__tablename__)}
             assert {i.name for i in model.__table__.indexes} <= indexes
-        migration.downgrade()
+        for migration in reversed(migrations):
+            migration.downgrade()
         assert not {m.__tablename__ for m in models} & set(sa.inspect(connection).get_table_names())
 
 

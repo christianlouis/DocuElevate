@@ -13,5 +13,18 @@ DOCUELEVATE_URL = "https://docs.example.com"
 
 # The secret does not belong in this file: npx wrangler secret put INBOUND_MAIL_SECRET
 
+# Only for addresses for online shops with a copy to the user's own mailbox. Remove the "#" and enter the id of your
+# namespace; the same id goes into MAIL_COPY_CLOUDFLARE_NAMESPACE_ID. See docs/howto/InboundMail.md.
+# [[kv_namespaces]]
+# binding = "ROUTES"
+# id = "00000000000000000000000000000000"
+#
+# [[r2_buckets]]
+# binding = "BUFFER"
+# bucket_name = "docuelevate-mail"
+#
+# [triggers]
+# crons = ["*/10 * * * *"]
+
 [observability]
 enabled = true

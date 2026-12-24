@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.40 (2026-12-24)
+
+### Features
+
+- **mail**: Addresses for online shops with a copy to the user's own mailbox
+  ([#1889](https://github.com/christianlouis/DocuElevate/pull/1889),
+  [`eb68f46`](https://github.com/christianlouis/DocuElevate/commit/eb68f46bccd335a52b4561562401883ad524310d))
+
+
+## v0.276.39 (2026-12-24)
+
+### Bug Fixes
+
+- Recognise tickets, vouchers and contracts that are listed twice
+  ([#1908](https://github.com/christianlouis/DocuElevate/pull/1908),
+  [`54c97ed`](https://github.com/christianlouis/DocuElevate/commit/54c97ed8afa859e2987c1c56d86ce5ec1398b625))
+
+
 ## v0.276.38 (2026-12-24)
 
 ### Bug Fixes

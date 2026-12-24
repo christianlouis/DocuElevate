@@ -17,6 +17,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, ContractDocument, ContractPrice, FileRecord
 from app.utils.contracts import (
+    OPEN_STATUSES,
     PERIOD_MONTHS,
     STATUSES,
     contract_to_dict,
@@ -24,6 +25,7 @@ from app.utils.contracts import (
     merge_contracts,
     monthly_total,
     next_cancel_dates,
+    same_contract,
 )
 from app.utils.protection import LEVEL_E
 from app.utils.token_scopes import is_limited_token
@@ -52,6 +54,12 @@ class ContractBody(BaseModel):
     renews_on: dt.date | None = None
     cancel_by: dt.date | None = None
     status: str | None = None
+
+
+class DismissBody(BaseModel):
+    """Suggestions that are no contracts."""
+
+    ids: list[int] = Field(min_length=1, max_length=1000)
 
 
 class MergeBody(BaseModel):
@@ -88,21 +96,45 @@ def list_contracts(request: Request, db: DbSession, status: str = "open") -> dic
     """List the caller's contracts (``open`` = suggested and active), with the monthly total and next dates."""
     contracts = _own(db, request).order_by(Contract.provider, Contract.id).all()
     if status == "open":
-        shown = [c for c in contracts if c.status != "ended"]
+        shown = [c for c in contracts if c.status in OPEN_STATUSES]
     elif status in STATUSES:
         shown = [c for c in contracts if c.status == status]
     elif status == "all":
         shown = contracts
     else:
         raise HTTPException(status_code=422, detail="Unknown status")
+    twins = same_contract(contracts)
+    rows = []
+    for contract in shown:
+        twin = twins.get(contract.id)
+        # Only a hint: nothing is merged or dismissed without a click (#1903).
+        same_as = {"id": twin.id, "provider": twin.provider, "reference": twin.reference} if twin else None
+        rows.append({**contract_to_dict(db, contract), "same_as": same_as})
     return {
-        "contracts": [contract_to_dict(db, c) for c in shown],
+        "contracts": rows,
         "monthly_total_cents": monthly_total(contracts),
         "next_cancel": [
             {"id": c.id, "provider": c.provider, "cancel_by": c.cancel_by.isoformat() if c.cancel_by else None}
             for c in next_cancel_dates(contracts, dt.date.today())
         ],
     }
+
+
+@router.post("/contracts/dismiss")
+@require_login
+def dismiss_contracts(request: Request, body: DismissBody, db: DbSession) -> dict[str, int]:
+    """Take suggestions that are no contracts off the list. They stay stored and can be put back."""
+    ids = set(body.ids)
+    contracts = _own(db, request).filter(Contract.id.in_(ids)).all()
+    if len(contracts) != len(ids):
+        raise HTTPException(status_code=404, detail="Contract not found")
+    dismissed = 0
+    for contract in contracts:
+        if contract.status == "suggested":
+            contract.status = "dismissed"
+            dismissed += 1
+    db.commit()
+    return {"dismissed": dismissed}
 
 
 @router.patch("/contracts/{contract_id}")

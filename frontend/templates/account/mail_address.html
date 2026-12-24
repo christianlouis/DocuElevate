@@ -12,16 +12,42 @@
 
   <template x-for="item in addresses" :key="item.id">
     {% call ui.card(extra_class="mb-6") %}
-      <h2 class="text-base font-semibold text-gray-900" x-text="item.tribe ? fill(text.tribeAddress, { name: item.tribe.name }) : text.yourAddress"></h2>
+      <h2 class="text-base font-semibold text-gray-900" x-text="item.tribe ? fill(text.tribeAddress, { name: item.tribe.name }) : (item.kind === 'shops' ? text.shopsAddress : text.yourAddress)"></h2>
       <p class="mt-3 break-all rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-base text-gray-900" x-text="item.address"></p>
       <p class="mt-2 text-sm text-gray-600" x-show="item.tribe">{{ _("mail_address.tribe_hint") }}</p>
+      <p class="mt-2 text-sm text-gray-600" x-show="item.kind === 'shops'">{{ _("mail_address.shops_hint") }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
         {{ ui.button(_("mail_address.copy"), size="sm", icon="fas fa-copy", attrs={"@click": "copy(item)"}) }}
         <a class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
            :href="testMail(item)"><i class="fas fa-paper-plane mr-2" aria-hidden="true"></i>{{ _("mail_address.test_mail") }}</a>
       </div>
 
+      <section class="mt-6" x-show="item.kind === 'shops'">
+        <h3 class="text-sm font-semibold text-gray-900">{{ _("mail_address.copy_title") }}</h3>
+        <p class="mt-1 text-sm" role="status" x-show="item.copy_state"
+           :class="item.copy_state === 'verified' ? 'text-gray-700' : 'rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900'"
+           x-text="fill(text.copyStates[item.copy_state] || '', { email: item.copy_to })"></p>
+        <form class="mt-2" x-show="!item.copy_state" @submit.prevent="startCopy(item, item.copyText)">
+          <p class="text-sm text-gray-600">{{ _("mail_address.copy_hint") }}</p>
+          <label class="mt-2 block text-sm font-medium text-gray-700">
+            {{ _("mail_address.copy_email") }}
+            <input type="email" x-model="item.copyText" maxlength="90" required autocomplete="email" class="{{ field }}" :disabled="busy">
+          </label>
+          <div class="mt-3">
+            {{ ui.button(_("mail_address.copy_start"), type="submit", size="sm", icon="fas fa-share", attrs={":disabled": "busy"}) }}
+          </div>
+        </form>
+        <div class="mt-3 flex flex-wrap gap-2" x-show="item.copy_state">
+          {{ ui.button(_("mail_address.copy_check"), size="sm", attrs={"x-show": "item.copy_state === 'pending'", "@click": "checkCopy(item)", ":disabled": "busy"}) }}
+          {{ ui.button(_("mail_address.copy_again"), variant="secondary", size="sm",
+                       attrs={"x-show": "item.copy_state === 'pending'", "@click": "startCopy(item, item.copy_to)", ":disabled": "busy"}) }}
+          {{ ui.button(_("mail_address.copy_resume"), size="sm", attrs={"x-show": "item.copy_state === 'paused'", "@click": "checkCopy(item)", ":disabled": "busy"}) }}
+          {{ ui.button(_("mail_address.copy_stop"), variant="secondary", size="sm", attrs={"@click": "stopCopy(item)", ":disabled": "busy"}) }}
+        </div>
+      </section>
+
       <form class="mt-6" @submit.prevent="save(item)">
+        <div x-show="item.kind !== 'shops'">
         <label class="block text-sm font-medium text-gray-700">
           {{ _("mail_address.senders") }}
           <textarea x-model="item.senderText" rows="4" class="{{ field }} font-mono" :disabled="busy" spellcheck="false"></textarea>
@@ -32,6 +58,7 @@
           <span><span class="font-medium">{{ _("mail_address.hold") }}</span><br>
             <span class="text-gray-600">{{ _("mail_address.hold_hint") }}</span></span>
         </label>
+        </div>
         <label class="mt-3 flex items-start gap-3 text-sm text-gray-900">
           <input type="checkbox" x-model="item.ai_processing" class="mt-0.5 h-4 w-4" :disabled="busy">
           <span class="font-medium">{{ _("mail_address.ai") }}</span>
@@ -54,9 +81,10 @@
     {% endcall %}
   </template>
 
-  <template x-for="draft in drafts" :key="draft.tribeId || 'own'">
+  <template x-for="draft in drafts" :key="draft.tribeId || draft.kind">
     {% call ui.card(extra_class="mb-6") %}
-      <h2 class="text-base font-semibold text-gray-900" x-text="draft.tribeId ? fill(text.newTribe, { name: draft.tribeName }) : text.newOwn"></h2>
+      <h2 class="text-base font-semibold text-gray-900" x-text="draft.tribeId ? fill(text.newTribe, { name: draft.tribeName }) : (draft.kind === 'shops' ? text.newShops : text.newOwn)"></h2>
+      <p class="mt-1 text-sm text-gray-600" x-show="draft.kind === 'shops'">{{ _("mail_address.new_shops_hint") }}</p>
       <p class="mt-1 text-sm text-gray-600" x-show="draft.tribeId">{{ _("mail_address.tribe_hint") }}</p>
       <form class="mt-3" @submit.prevent="create(draft)">
         <label class="block text-sm font-medium text-gray-700">
@@ -98,6 +126,7 @@
             <p class="break-all text-sm text-gray-600"><span x-text="mail.sender || text.noSender"></span>,
               <span x-text="date(mail.received_at)"></span></p>
             <p class="text-sm text-gray-600" x-show="text.reasons[mail.reason]" x-text="text.reasons[mail.reason]"></p>
+            <p class="text-sm text-gray-600" x-show="text.copyResults[mail.copy]" x-text="text.copyResults[mail.copy]"></p>
             <ul class="mt-1 text-sm">
               <template x-for="doc in mail.documents" :key="doc.id">
                 <li><a class="break-words font-medium text-blue-600 hover:underline" :href="'/files/' + doc.id" x-text="doc.title"></a></li>
@@ -124,6 +153,20 @@ function mailAddress() {
   const text = {
     yourAddress: {{ _("mail_address.your_address")|tojson }},
     tribeAddress: {{ _("mail_address.tribe_address")|tojson }},
+    shopsAddress: {{ _("mail_address.shops_address")|tojson }},
+    newShops: {{ _("mail_address.new_shops")|tojson }},
+    copyStopped: {{ _("mail_address.copy_stopped")|tojson }},
+    copyNotYet: {{ _("mail_address.copy_not_yet")|tojson }},
+    copyStates: {
+      {% for state in ["pending", "verified", "paused"] %}
+      {{ state }}: {{ _("mail_address.copy_" ~ state)|tojson }},
+      {% endfor %}
+    },
+    copyResults: {
+      {% for result in ["copied", "auth", "cap", "failed"] %}
+      {{ result }}: {{ _("mail_address.copy_result_" ~ result)|tojson }},
+      {% endfor %}
+    },
     newOwn: {{ _("mail_address.new_own")|tojson }},
     newTribe: {{ _("mail_address.new_tribe")|tojson }},
     random: {{ _("mail_address.random")|tojson }},
@@ -156,7 +199,7 @@ function mailAddress() {
   };
   return {
     text, addresses: [], drafts: [], mails: [], pattern: '', keepDays: 30,
-    loading: true, busy: false, status: '', error: '', confirming: null,
+    loading: true, busy: false, status: '', error: '', confirming: null, timer: null, looks: 0,
 
     fill(template, values) {
       return template.replace(/\{(\w+)\}/g, (match, key) => (key in values ? String(values[key]) : match));
@@ -197,13 +240,15 @@ function mailAddress() {
       const data = await this.call('GET', '/api/mail-address');
       this.loading = false;
       if (!data) return;
-      this.addresses = data.addresses.map((item) => ({ ...item, senderText: item.allowed_senders.join('\n') }));
-      const draft = (tribe) => ({ tribeId: tribe ? tribe.id : null, tribeName: tribe ? tribe.name : '', name: '',
+      this.addresses = data.addresses.map((item) => ({ ...item, senderText: item.allowed_senders.join('\n'), copyText: data.email }));
+      const draft = (tribe, kind = 'scanner') => ({ kind, tribeId: tribe ? tribe.id : null, tribeName: tribe ? tribe.name : '', name: '',
         withSecret: true, free: null, suggestion: null });
-      this.drafts = [...(data.can_create_own ? [draft(null)] : []), ...data.tribes.map(draft)];
+      this.drafts = [...(data.can_create_own ? [draft(null)] : []),
+        ...(data.can_create_shops ? [draft(null, 'shops')] : []), ...data.tribes.map((tribe) => draft(tribe))];
       this.mails = data.mails;
       this.pattern = data.pattern;
       this.keepDays = data.keep_days;
+      this.waitForLink();
     },
 
     // Reload and keep the message of the action that just finished.
@@ -232,9 +277,49 @@ function mailAddress() {
 
     async create(draft) {
       const data = await this.call('POST', '/api/mail-address', {
-        name: draft.name.trim(), with_secret: draft.withSecret, tribe_id: draft.tribeId,
+        name: draft.name.trim(), with_secret: draft.withSecret, tribe_id: draft.tribeId, kind: draft.kind,
       });
       if (data) await this.done('');
+    },
+
+    // While a mailbox waits for its confirmation, look again every 20 seconds, for at most 10 minutes.
+    waitForLink() {
+      clearTimeout(this.timer);
+      const item = this.addresses.find((one) => one.copy_state === 'pending');
+      if (!item || this.looks >= 30) return;
+      this.timer = setTimeout(async () => {
+        this.looks += 1;
+        const data = document.hidden ? null : await this.call('POST', `/api/mail-address/${item.id}/copy/check`, undefined, true);
+        if (data) this.showCopy(item, data);
+        this.waitForLink();
+      }, 20000);
+    },
+
+    showCopy(item, data) {
+      item.copy_to = data.copy_to;
+      item.copy_state = data.copy_state;
+    },
+
+    async startCopy(item, email) {
+      const data = await this.call('PUT', `/api/mail-address/${item.id}/copy`, { email });
+      if (!data) return;
+      this.looks = 0;
+      this.showCopy(item, data);
+      this.waitForLink();
+    },
+
+    async checkCopy(item) {
+      const data = await this.call('POST', `/api/mail-address/${item.id}/copy/check`);
+      if (!data) return;
+      this.showCopy(item, data);
+      if (data.copy_state === 'pending') this.status = text.copyNotYet;
+    },
+
+    async stopCopy(item) {
+      const data = await this.call('DELETE', `/api/mail-address/${item.id}/copy`);
+      if (!data) return;
+      this.showCopy(item, data);
+      this.status = text.copyStopped;
     },
 
     async copy(item) {
