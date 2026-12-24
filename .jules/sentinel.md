@@ -557,3 +557,11 @@ Tribe inbox was enough, and the owner of that storage could only delete the dest
 consent has to sit on the destination and be read right before the upload, otherwise waiting copies ignore a withdrawal.
 **Prevention:** `tribe_deliveries` in the destination's config, `tribe_blocked` in `app/utils/destination_rules.py`, checked
 in `upload_to_user_integration` and for companion files. New destinations start with no. Tests in `tests/test_tribe_routing.py`.
+
+## 2026-12-24 - Signed-in mailboxes were read completely and at once (#1536)
+**Vulnerability:** After a Google or Microsoft sign-in the whole mailbox was read without a further question, Gmail mails
+were starred and labelled, and deleting the mailbox in DocuElevate left the access at Google in place.
+**Learning:** The sign-in grants more than the person has in mind. What is read has to be shown and chosen first.
+**Prevention:** Such a mailbox starts switched off and is opened read-only (`MailRules` in `app/utils/mail_collect.py`).
+Deleting it ends the Google access unless Google Drive uses it too. An ended sign-in is not asked about again. The fake
+mailbox in `tests/test_mailbox_collect.py` fails on every command that could change something.
