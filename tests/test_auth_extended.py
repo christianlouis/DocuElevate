@@ -1477,6 +1477,12 @@ class TestCreateMobileRedirect:
 class TestAuthLocalUserPaths:
     """Tests for auth() covering LocalUser authentication and multi-user mode."""
 
+    @pytest.fixture(autouse=True)
+    def _no_second_factor(self):
+        """The mocked database would answer "on"; sign-in with a second factor is in test_second_factor.py."""
+        with patch("app.auth.second_factor.is_on", return_value=False):
+            yield
+
     def _make_local_user(
         self,
         *,

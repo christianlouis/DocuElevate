@@ -59,6 +59,7 @@ BOOTSTRAP = {
 NOT_MOVED = {
     ("audit_logs", "user"),
     ("documents", "recipient"),
+    ("local_user_passkeys", "user_handle"),  # random WebAuthn handle, not an owner id
     ("local_users", "username"),
     ("settings_audit_log", "changed_by"),
     ("login_identities", "username"),  # Cleared instead, see test_everything_moves_to_the_new_account.
