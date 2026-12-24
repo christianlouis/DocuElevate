@@ -17,6 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refresh the roadmap tables ([#1878](https://github.com/christianlouis/DocuElevate/pull/1878),
   [`4873431`](https://github.com/christianlouis/DocuElevate/commit/48734319f9bcc0d4e18ed26624d458925a7c3a41))
 
+- Restore runbook follows the separate nightly file backup
+  ([#1874](https://github.com/christianlouis/DocuElevate/pull/1874),
+  [`3175576`](https://github.com/christianlouis/DocuElevate/commit/31755762b90827b4d8e3ad796c0243e5378a359a))
+
+- **changelog**: Update changelog [skip ci]
+  ([`03ec79c`](https://github.com/christianlouis/DocuElevate/commit/03ec79c57768309ff929d6ff05efb14aabac3476))
+
+
+## Unreleased
+
+### Documentation
+
+- Refresh the roadmap tables ([#1878](https://github.com/christianlouis/DocuElevate/pull/1878),
+  [`4873431`](https://github.com/christianlouis/DocuElevate/commit/48734319f9bcc0d4e18ed26624d458925a7c3a41))
+
 
 ## v0.276.22 (2026-12-23)
 
