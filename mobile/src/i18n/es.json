@@ -249,6 +249,8 @@
     "more_on_web": "Más opciones en la web",
     "lists": "Todas las listas",
     "feed_empty": "Nada requiere tu atención ahora mismo.",
+    "recommended": "Recomendado",
+    "why": "Por qué: {reason}",
     "one_more": "Después hay una pregunta más.",
     "many_more": "Después hay {count} preguntas más.",
     "later": "Más tarde:",

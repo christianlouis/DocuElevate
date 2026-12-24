@@ -249,6 +249,8 @@
     "more_on_web": "Mehr Optionen im Web",
     "lists": "Alle Listen",
     "feed_empty": "Gerade braucht dich nichts.",
+    "recommended": "Empfohlen",
+    "why": "Warum: {reason}",
     "one_more": "Danach kommt noch eine Frage.",
     "many_more": "Danach kommen noch {count} Fragen.",
     "later": "Später:",

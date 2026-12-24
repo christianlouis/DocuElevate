@@ -1,0 +1,87 @@
+/* Decision cards (components/decision_cards.html), the same in both interfaces. Plain CSS, no build step. The colours
+   come from the interface around the cards: --surface and so on in the new one, the theme of the account in classic. */
+.decisions {
+  --d-surface: var(--surface, #fff);
+  --d-ink: var(--ink, var(--color-gray-900, #111827));
+  --d-muted: var(--muted, var(--color-gray-600, #4b5563));
+  --d-line: var(--line, var(--color-gray-200, #e5e7eb));
+  --d-edge: var(--edge, var(--color-gray-400, #9ca3af));
+  --d-tint: var(--pale, var(--color-blue-50, #eff6ff));
+  --d-link: var(--link, var(--color-blue-700, #1d4ed8));
+  --d-fill: var(--blue, var(--color-blue-600, #2563eb));
+  --d-danger: var(--danger, #a3271c);
+  color: var(--d-ink);
+}
+html.dark .decisions {
+  --d-surface: var(--surface, var(--dk-surface, #1f2937));
+  --d-ink: var(--ink, var(--dk-text-strong, #f9fafb));
+  --d-muted: var(--muted, var(--dk-text-soft, #d1d5db));
+  --d-line: var(--line, var(--dk-surface-3, #4b5563));
+  --d-edge: var(--edge, var(--dk-muted-2, #6b7280));
+  --d-tint: var(--pale, var(--dk-primary-tint, #1e3a5f));
+  --d-link: var(--link, var(--dk-primary-text, #93c5fd));
+  --d-danger: var(--danger, #ffb4a8);
+}
+.decisions [hidden] { display: none !important; }
+.decisions :is(h1, h2, p) { margin: 0; }
+.decisions :is(h1, h2):focus { outline: none; }
+.decisions :is(a, button, summary, textarea):focus-visible { outline: 3px solid var(--d-link); outline-offset: 2px; }
+.decisions p { color: var(--d-muted); font-size: 16px; line-height: 1.45; }
+
+.decisions-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 22px; }
+.decisions-head h1 { flex: 1 1 100%; color: var(--d-ink); font-size: clamp(28px, 4vw, 42px); font-weight: 750; line-height: 1.15; }
+.decision-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--d-link); font-weight: 600; text-decoration: none; }
+.decision-link:hover { text-decoration: underline; text-underline-offset: .25em; }
+
+.decision { margin-bottom: 18px; padding: 22px 22px 12px; border: 1.5px solid var(--d-line); border-radius: 20px; background: var(--d-surface); }
+.decision-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+.decision-words { min-width: 0; }
+.decision h2 { color: var(--d-ink); font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.decisions .decision-known { margin-top: 6px; overflow-wrap: anywhere; }
+.decisions .decision-note { font-size: 14px; }
+.decision-page { flex: none; overflow: hidden; width: 84px; height: 119px; border: 1px solid var(--d-line); border-radius: 6px; background: #fff; }
+.decision-page img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+.decision-options { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.decision-option { display: block; width: 100%; min-height: 56px; padding: 12px 16px; border: 1.5px solid var(--d-line); border-radius: 14px; background: none; color: var(--d-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: border-color .16s, background .16s; }
+.decision-option.is-best { border-color: var(--d-link); background: var(--d-tint); }
+.decision-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 17px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.decision-best { padding: 2px 10px; border-radius: 20px; background: var(--d-fill); color: #fff; font-size: 13px; }
+.decision-effect { display: block; margin-top: 3px; color: var(--d-muted); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.decisions .decision-why { margin-top: 12px; font-size: 15px; overflow-wrap: anywhere; }
+.decision-why strong { color: var(--d-ink); }
+
+.decision-own { margin-top: 8px; }
+.decision-own summary { display: flex; align-items: center; min-height: 44px; color: var(--d-link); font-weight: 600; cursor: pointer; }
+.decision-own label { display: block; margin: 0 0 6px; color: var(--d-muted); font-size: 15px; }
+.decision-own textarea { display: block; box-sizing: border-box; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: 1.5px solid var(--d-edge); border-radius: 10px; background: var(--d-surface); color: var(--d-ink); font: inherit; }
+.decision-send { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 22px; border: 0; border-radius: 14px; background: var(--d-fill); color: #fff; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+.decisions .decision-error { margin-top: 10px; color: var(--d-danger); }
+
+.decision-skip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 8px; color: var(--d-muted); font-size: 15px; }
+.decision-skip button, .decision-done button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--d-link); font: inherit; font-weight: 600; cursor: pointer; }
+.decision-skip button:hover, .decision-done button:hover { text-decoration: underline; text-underline-offset: .25em; }
+
+.decision.is-settled { padding: 12px 22px; background: none; }
+.decision-done { display: flex; align-items: center; gap: 14px; }
+.decision-done svg { flex: none; color: var(--d-link); }
+.decision-done > div { flex: 1; min-width: 0; }
+.decision-done p { overflow-wrap: anywhere; }
+.decisions .decision-was { font-size: 14px; }
+.decisions .decision-choice { color: var(--d-ink); font-weight: 650; }
+.decisions .decision-result { font-size: 15px; }
+
+.decisions-end { padding: 26px 0; text-align: center; }
+.decisions-end h2 { color: var(--d-ink); font-size: 26px; font-weight: 700; }
+.decisions-end p { margin: 8px 0 18px; }
+
+@media (hover: hover) {
+  .decision-option:hover { border-color: var(--d-link); }
+}
+
+@media (max-width: 760px) {
+  .decision { padding: 18px 16px 10px; border-radius: 18px; }
+  .decision-skip span { flex: 1 1 100%; margin-top: 8px; }
+  .decision.is-settled { padding: 10px 16px; }
+  .decision-page { width: 64px; height: 91px; }
+}

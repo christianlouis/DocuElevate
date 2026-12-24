@@ -52,6 +52,18 @@ test("'remind me later' replaces the older snooze answers", () => {
   assert.deepEqual(question.answers.map((a) => a.key), ["done"]);
 });
 
+test("a card says what an answer does and recommends one only with a reason", () => {
+  const card = { options: [{ key: "ok", label: "Passt", consequence: "Gilt als geprüft." }], background: "Von A", recommended: "ok" };
+  const map = (more) => conversation.mapQuestions({ items: [{ ...review, ...card, ...more }] }).questions[0];
+  const question = map({ reason: "Darum" });
+  assert.equal(question.answers[0].consequence, "Gilt als geprüft.");
+  assert.deepEqual([question.background, question.recommended, question.reason], ["Von A", "ok", "Darum"]);
+  assert.equal(map({}).recommended, null);
+  assert.equal(map({ recommended: "gone", reason: "Darum" }).recommended, null);
+  const older = conversation.mapQuestions({ items: [review] }).questions[0];
+  assert.deepEqual([older.background, older.recommended, older.reason], ["", null, ""]);
+});
+
 test("broken lists are empty lists", () => {
   for (const raw of [null, undefined, {}, { items: "x" }, { items: [null] }]) {
     assert.deepEqual(conversation.mapQuestions(raw), { total: 0, questions: [] });

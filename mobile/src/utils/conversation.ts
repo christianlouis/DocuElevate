@@ -10,6 +10,8 @@
 export interface Answer {
   key: string;
   label: string;
+  /** One sentence about what the answer does; missing on older servers. */
+  consequence?: string;
 }
 
 /** One open question of GET /api/attention/items. */
@@ -19,6 +21,11 @@ export interface Question {
   fileId: number | null;
   text: string;
   answers: Answer[];
+  /** What is known, on one line, such as sender and date; empty on older servers. */
+  background: string;
+  /** Key of the recommended answer, only together with a reason. */
+  recommended: string | null;
+  reason: string;
   /** "Remind me later": these answers hide the question for a while. */
   later: Answer[];
   /** Page on the server where the matter can be fixed. */
@@ -48,9 +55,10 @@ const REPLACED_BY_LATER = new Set(["later", "remind_3d"]);
 function mapAnswers(raw: unknown): Answer[] {
   if (!Array.isArray(raw)) return [];
   const answers: Answer[] = [];
-  for (const entry of raw as { key?: unknown; label?: unknown }[]) {
+  for (const entry of raw as { key?: unknown; label?: unknown; consequence?: unknown }[]) {
     if (typeof entry?.key !== "string" || !entry.key) continue;
-    answers.push({ key: entry.key, label: typeof entry.label === "string" && entry.label ? entry.label : entry.key });
+    const consequence = textOrNull(entry.consequence);
+    answers.push({ key: entry.key, label: textOrNull(entry.label) ?? entry.key, ...(consequence && { consequence }) });
   }
   return answers;
 }
@@ -71,12 +79,18 @@ export function mapQuestions(raw: { total?: unknown; items?: unknown } | null | 
     const id = positiveId(item?.id);
     const text = textOrNull(item?.question);
     if (id === null || text === null) continue;
+    const answers = mapAnswers(item.options).filter((answer) => !REPLACED_BY_LATER.has(answer.key));
+    const reason = textOrNull(item.reason) ?? "";
+    const recommended = reason && answers.some((answer) => answer.key === item.recommended) ? item.recommended : null;
     questions.push({
       id,
       kind: textOrNull(item.kind) ?? "",
       fileId: positiveId(item.file_id),
       text,
-      answers: mapAnswers(item.options).filter((answer) => !REPLACED_BY_LATER.has(answer.key)),
+      answers,
+      background: textOrNull(item.background) ?? "",
+      recommended: recommended as string | null,
+      reason: recommended ? reason : "",
       later: mapAnswers(item.later),
       url: textOrNull(item.url) ?? "/",
       thumbnail: item.thumbnail === true,

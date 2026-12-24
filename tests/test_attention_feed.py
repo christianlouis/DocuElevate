@@ -68,7 +68,8 @@ def test_question_and_answers_are_in_the_readers_language(client: TestClient, db
     german, english = _get(client)["items"][0], _get(client, language="en")["items"][0]
     assert german["question"] == "Stimmen die Angaben zu „Titel a.pdf“?"
     assert english["question"] != german["question"]
-    assert german["options"][0] == {"key": "ok", "label": "Passt"}
+    assert (german["options"][0]["key"], german["options"][0]["label"]) == ("ok", "Passt")
+    assert german["options"][0]["consequence"].startswith("Die Angaben gelten als geprüft.")
 
 
 def test_no_picture_of_private_or_sensitive_documents(client: TestClient, db: Session) -> None:

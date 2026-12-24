@@ -151,7 +151,9 @@
     "onboarding.personal": "88464961a843dde894f0174d2877fd96",
     "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
     "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
-    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3",
+    "attention.recommended": "654866693fd91ce8e9764a218f569918",
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -292,7 +294,9 @@
     "onboarding.personal": "88464961a843dde894f0174d2877fd96",
     "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
     "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
-    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3",
+    "attention.recommended": "654866693fd91ce8e9764a218f569918",
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -432,6 +436,8 @@
     "onboarding.personal": "88464961a843dde894f0174d2877fd96",
     "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
     "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
-    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3",
+    "attention.recommended": "654866693fd91ce8e9764a218f569918",
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
   }
 }

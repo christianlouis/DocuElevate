@@ -138,8 +138,9 @@ class TestQuestions:
         _ask(db_session, "assign_person", None, waiting, tribe_id="sonntag", answerable_by='"tribe_admin"')
         html = _home(client, "anna", given_name="Anna")
         assert "3 questions left, Anna." in html
+        assert 'class="primary" href="/attention/cards"' in html
         cards = re.findall(r'class="askcard" href="(.*?)"', html)
-        assert cards == ["/attention/ask", "/attention/review"]
+        assert cards == ["/attention/ask", "/attention/cards?kind=review"]
         assert "Second · 1 more" in html
         # Ben is no admin: neither the question nor the title is his to see.
         other = _home(client, "ben", given_name="Ben")
