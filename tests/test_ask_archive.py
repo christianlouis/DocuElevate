@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.models import FileRecord, KnowledgeResearchJob, UserProfile
-from app.services.archive_questions import ANALYSIS, LIST, LOOKUP, QuestionPlan, read_plan
+from app.models import DocumentFact, FileRecord, KnowledgeResearchJob, UserProfile
+from app.services.archive_questions import ANALYSIS, DEADLINES, LIST, LOOKUP, QuestionPlan, read_plan
 from app.services.mcp_tools import Hit
 from app.utils.ai_consent import ai_owner_scope
 from tests.browser import launch_browser
@@ -169,6 +169,85 @@ class TestAnswers:
         hits = [{"score": 0.9, "payload": {"document_id": meaning, "text": "a passage"}}]
         with patch("app.utils.vector_index.QdrantVectorIndex.search", return_value=hits):
             assert sorted(archive.used()) == [words, meaning]
+
+    def test_newer_document_first_when_both_fit_equally(self, archive, db_session, monkeypatch):
+        """The current contract must not be hidden by an old one."""
+        new = letter(db_session, "New insurer", day="2026-11-23")
+        old = letter(db_session, "Old insurer", day="2009-05-16")
+        monkeypatch.setattr(settings, "vector_index_enabled", True)
+        archive.finds = [old, new]
+        hits = [{"score": 0.9, "payload": {"document_id": file_id, "text": "a passage"}} for file_id in (new, old)]
+        with patch("app.utils.vector_index.QdrantVectorIndex.search", return_value=hits):
+            archive.ask()
+        prompt = archive.prompts[-1][-1]["content"]
+        assert prompt.index("New insurer") < prompt.index("Old insurer")
+
+    def test_german_answers_say_du(self, archive, db_session):
+        letter(db_session, "Vertrag")
+        archive.ask()
+        assert "address the user with 'du'" in archive.prompts[-1][0]["content"]
+
+
+def fact(db, file_id: int, due: date | None, label: str, owner: str = "anna", **fields) -> None:
+    db.add(DocumentFact(file_id=file_id, owner_id=owner, kind="deadline", due_date=due, label=label, **fields))
+    db.commit()
+
+
+@pytest.mark.integration
+class TestDeadlines:
+    @pytest.fixture(autouse=True)
+    def january(self, archive):
+        archive.plan = {
+            "kind": DEADLINES,
+            "queries": ["Frist"],
+            "date_from": "2027-01-01",
+            "date_to": "2027-01-31",
+        }
+
+    def test_known_deadlines_of_the_period_soonest_first(self, archive, db_session):
+        late = letter(db_session, "Late")
+        soon = letter(db_session, "Soon", day="2026-12-01")
+        other = letter(db_session, "Other")
+        fact(db_session, late, date(2027, 1, 31), "Object", amount_cents=1250, currency="EUR", payee="Stadt")
+        fact(db_session, soon, date(2027, 1, 1), "Pay")
+        fact(db_session, other, date(2027, 2, 1), "Too late")
+        fact(db_session, other, date(2027, 1, 5), "Ticked off", status="done")
+        fact(db_session, other, None, "Without a day")
+        data = archive.ask().json()
+        assert [source["document_id"] for source in data["sources"]] == [soon, late]
+        assert data["coverage"]["strategy"] == "known_deadlines"
+        prompt = archive.prompts[-1][-1]["content"]
+        assert "2027-01-31, Object, Stadt, 12.50 EUR" in prompt
+        assert "Too late" not in prompt
+        assert "Ticked off" not in prompt
+
+    def test_without_a_period_everything_from_today_on(self, archive, db_session):
+        file_id = letter(db_session, "Letter")
+        fact(db_session, file_id, date.today() - timedelta(days=1), "Yesterday")
+        fact(db_session, file_id, date.today(), "Today")
+        archive.plan = {"kind": DEADLINES, "queries": ["Frist"]}
+        archive.ask()
+        prompt = archive.prompts[-1][-1]["content"]
+        assert "Today" in prompt
+        assert "Yesterday" not in prompt
+
+    def test_only_own_documents_that_may_go_to_the_ai(self, archive, db_session):
+        mine = letter(db_session, "Mine")
+        secret = letter(db_session, "Secret", protection_level="E")
+        bens = letter(db_session, "Of Ben", owner="ben", is_private=True)
+        foreign = letter(db_session, "Foreign", owner="zoe", tribe_id="other")
+        for file_id, owner in ((mine, "anna"), (secret, "anna"), (bens, "ben"), (foreign, "zoe")):
+            fact(db_session, file_id, date(2027, 1, 10), f"Fact of {file_id}", owner=owner)
+        assert archive.used("anna") == [mine]
+        sent = json.dumps(archive.prompts)
+        assert not [file_id for file_id in (secret, bens, foreign) if f"Fact of {file_id}" in sent]
+        assert archive.used("zoe") == [foreign]
+
+    def test_nothing_known_searches_the_texts_and_says_so(self, archive, db_session):
+        only = letter(db_session, "Letter", day="2025-03-03")
+        data = archive.ask().json()
+        assert [source["document_id"] for source in data["sources"]] == [only]
+        assert data["coverage"]["strategy"] == "no_known_deadline_in_period"
 
 
 @pytest.mark.integration
