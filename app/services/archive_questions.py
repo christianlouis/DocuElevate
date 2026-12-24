@@ -1,7 +1,7 @@
 """Find the documents that answer a question about the whole archive (#478).
 
 One small AI request turns the question into a plan: words to search for, and a period, sender or amount when the
-question names one.  The search itself runs without AI: full text and, unless a filter narrows the list, meaning.
+question names one.  A question about what is due uses the deadlines DocuElevate already recognised.  The search itself runs without AI: full text and, unless a filter narrows the list, meaning.
 Only documents the user may open are searched, and only those that may go to an AI: the owner (or the recipients of
 shared post) did not object, and the protection level is not ``E``.  :mod:`app.services.mcp_tools` applies the same
 rules for connected assistants, so its search is used here.
@@ -22,7 +22,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileRecord
+from app.models import DocumentFact, FileRecord
 from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_SENSITIVE
 from app.services.mcp_tools import (
     Caller,
@@ -44,18 +44,21 @@ logger = logging.getLogger(__name__)
 LOOKUP = "lookup"
 LIST = "list"
 ANALYSIS = "analysis"
+DEADLINES = "deadlines"
 
 #: Documents that go to the AI for a question with a period, a sender or an amount.
-LIST_LIMIT = 50
+LIST_LIMIT = 100
 #: The same when the user does not want a list but one answer.
 LOOKUP_LIMIT = 20
 _MAX_QUERIES = 3
 _RANK_CONSTANT = 60
+#: How much the age of a document counts next to one search.
+_NEWNESS_WEIGHT = 0.5
 
 
 @dataclass(frozen=True)
 class QuestionPlan:
-    """What to search for."""
+    """What to search for. For ``DEADLINES`` the period is when something is due, not when a document was written."""
 
     kind: str
     queries: tuple[str, ...] = ()
@@ -108,12 +111,14 @@ _PLAN_PROMPT = (
     "Plan how to search a private document archive (letters, invoices, contracts, statements) for the question below. "
     "Do not answer it. Return one JSON object only with these keys:\n"
     'kind: "analysis" when the answer needs counting, adding up, comparing or a trend over many documents; '
-    '"list" when the user wants to see the documents that fit; otherwise "lookup".\n'
+    '"deadlines" when the user asks in general what is due, to be paid or to be done in a period, not about one named '
+    'letter, contract or sender; "list" when the user wants to see the documents that fit; otherwise "lookup".\n'
     "queries: 1 to 3 short full-text queries of one to four words each. Use only words that stand in the documents, "
     "such as names, subjects and document types, in the language the documents are probably written in; add a second "
     "query with a synonym or the other language when it helps. No filler words, no periods, no amounts.\n"
     "sender: name of the sender, only when the question asks for post from that sender, else null.\n"
-    "date_from, date_to: YYYY-MM-DD, only when the question limits when the document was written, else null.\n"
+    "date_from, date_to: YYYY-MM-DD, only when the question limits when the document was written, or for "
+    '"deadlines" when things are due, else null.\n'
     "min_amount, max_amount: numbers, only when the question limits the amount, else null."
 )
 
@@ -146,7 +151,7 @@ def read_plan(answer: str, fallback: QuestionPlan) -> QuestionPlan:
     first, last = _day(data.get("date_from")), _day(data.get("date_to"))
     low, high = _amount(data.get("min_amount")), _amount(data.get("max_amount"))
     return QuestionPlan(
-        kind=data["kind"] if data.get("kind") in (LOOKUP, LIST, ANALYSIS) else fallback.kind,
+        kind=data["kind"] if data.get("kind") in (LOOKUP, LIST, ANALYSIS, DEADLINES) else fallback.kind,
         queries=tuple(dict.fromkeys(text for text in words if text))[:_MAX_QUERIES] or fallback.queries,
         sender=" ".join(sender.split())[:200] or None if isinstance(sender, str) else None,
         date_from=None if first and last and first > last else first,
@@ -257,6 +262,37 @@ def _by_meaning(
     return {hit["document_id"]: hit for hit in _search_knowledge(request, body, db)["results"]}
 
 
+def _deadline_line(fact: DocumentFact) -> str:
+    amount = f"{fact.amount_cents / 100:.2f} {fact.currency or ''}".strip() if fact.amount_cents is not None else ""
+    return ", ".join(str(part) for part in (fact.due_date, fact.label, fact.payee, amount) if part)
+
+
+def _deadlines(caller: Caller, plan: QuestionPlan, query: str) -> Evidence | None:
+    """Return the documents with an open deadline in the period, soonest first; None when there is none.
+
+    Without a period everything from today on counts.
+    """
+    from app.utils.upcoming import facts_query
+
+    facts = facts_query(caller.db, caller.request, caller.owner_id or None).filter(DocumentFact.due_date.isnot(None))
+    first = plan.date_from or (None if plan.date_to else date.today())
+    if first:
+        facts = facts.filter(DocumentFact.due_date >= first)
+    if plan.date_to:
+        facts = facts.filter(DocumentFact.due_date <= plan.date_to)
+    lines: dict[int, list[str]] = {}
+    for fact, _record in facts.order_by(DocumentFact.due_date, DocumentFact.id):
+        lines.setdefault(fact.file_id, []).append(_deadline_line(fact))
+    allowed = visible_documents(caller, list(lines)) if lines else {}
+    ids = [file_id for file_id in lines if file_id in allowed and allowed[file_id].content_allowed]
+    if not ids:
+        return None
+    results = _results(caller, ids[:LIST_LIMIT], {}, query, "deadline")
+    for result in results:
+        result["deadlines"] = lines[result["document_id"]]
+    return Evidence(results, len(ids), "known_deadlines")
+
+
 def find_evidence(
     request: Request, db: Session, plan: QuestionPlan, query: str, limit: int, score_threshold: float | None
 ) -> Evidence:
@@ -271,6 +307,13 @@ def find_evidence(
         score_threshold: Least similarity for the search by meaning.
     """
     caller = _caller(request, db)
+    if plan.kind == DEADLINES:
+        known = _deadlines(caller, plan, query)
+        if known:
+            return known
+        # Nothing recognised as due: look in the texts, and tell the AI so.
+        found = find_evidence(request, db, replace(without_filters(plan), kind=LOOKUP), query, limit, score_threshold)
+        return replace(found, strategy="no_known_deadline_in_period")
     try:
         fitting, hits = _full_text(caller, plan)
         text_failed = not settings.enable_search
@@ -299,6 +342,11 @@ def find_evidence(
     for ordered in (list(passages), list(hits)[: limit * 3]):
         for rank, file_id in enumerate(ordered):
             ranks[file_id] = ranks.get(file_id, 0.0) + 1 / (_RANK_CONSTANT + rank)
+    # Of documents that fit equally well the newer one counts: last year's contract is seldom the question.
+    candidates = visible_documents(caller, list(ranks)) if ranks else {}
+    newest = sorted(candidates, key=lambda file_id: (candidates[file_id].day or date.min, file_id), reverse=True)
+    for rank, file_id in enumerate(newest):
+        ranks[file_id] += _NEWNESS_WEIGHT / (_RANK_CONSTANT + rank)
     ids = sorted(ranks, key=lambda file_id: (-ranks[file_id], -file_id))
     results = _results(caller, ids, passages, query, "keyword")[:limit]
     return Evidence(results, len(results), "focused_answer")
