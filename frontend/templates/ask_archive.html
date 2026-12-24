@@ -1,0 +1,58 @@
+{# Ask questions about the whole archive (#478). ask-archive.js fills the templates; next/ask_archive.html is the same page. #}
+{% extends "base.html" %}
+{% import "components/ui.html" as ui %}
+{% block title %}{{ _("ask_archive.title") }} - DocuElevate{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+  {{ ui.page_header(_("ask_archive.title"), subtitle=_("ask_archive.intro"), icon="fas fa-comments") }}
+  {% if not ai_enabled %}
+  {% call ui.card() %}
+  <p class="mb-4 text-gray-700">{{ _("ask_archive.ai_off") }}</p>
+  <div class="flex flex-wrap gap-4 text-sm">
+    <a class="text-blue-600 hover:underline dark:text-blue-400" href="/account/privacy">{{ _("ask_archive.ai_settings") }}</a>
+    <a class="text-blue-600 hover:underline dark:text-blue-400" href="/search">{{ _("ask_archive.to_search") }}</a>
+  </div>
+  {% endcall %}
+  {% else %}
+  <div id="ask-archive">
+    <div data-log aria-live="polite" class="space-y-4"></div>
+    <form data-form class="mt-4 rounded-lg bg-white p-4 shadow">
+      <label for="ask-archive-question" class="sr-only">{{ _("ask_archive.label") }}</label>
+      <textarea id="ask-archive-question" name="question" rows="2" maxlength="4000" required placeholder="{{ _('ask_archive.placeholder') }}"
+                class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500">{{ question }}</textarea>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        {{ ui.button(_("ask_archive.send"), type="submit", icon="fas fa-paper-plane", attrs={"data-send": ""}) }}
+        <button type="button" data-new hidden class="min-h-[44px] text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("ask_archive.new") }}</button>
+      </div>
+    </form>
+    <div data-examples class="mt-6">
+      <h2 class="text-sm font-semibold text-gray-700">{{ _("ask_archive.examples") }}</h2>
+      {% for number in (1, 2, 3) %}
+      <button type="button" data-example class="block min-h-[44px] text-left text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("ask_archive.example_" ~ number) }}</button>
+      {% endfor %}
+    </div>
+    <p class="mt-6 text-xs text-gray-500">{{ _("ask_archive.privacy") }}</p>
+    <template data-turn>
+      <article class="rounded-lg bg-white p-4 shadow">
+        <h2 data-question class="whitespace-pre-wrap break-words font-semibold text-gray-900"></h2>
+        <p data-answer class="mt-2 whitespace-pre-wrap break-words leading-relaxed text-gray-700"></p>
+        <button type="button" data-stop hidden class="min-h-[44px] text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("ask_archive.stop") }}</button>
+        <p data-note hidden class="mt-2 text-sm text-gray-500"></p>
+        <section data-sources hidden class="mt-3 border-t border-gray-200 pt-3">
+          <h3 class="text-sm font-semibold text-gray-700">{{ _("ask_archive.sources") }}</h3>
+          <ol data-list></ol>
+        </section>
+      </article>
+    </template>
+    <template data-source>
+      <li><a target="_blank" rel="noopener" class="flex min-h-[44px] items-center gap-3 py-1 text-sm hover:underline">
+        <span data-number class="flex-shrink-0 text-gray-500"></span>
+        <span class="min-w-0"><span data-title class="block break-words text-blue-600 dark:text-blue-400"></span><span data-details class="block break-words text-gray-500"></span></span>
+      </a></li>
+    </template>
+  </div>
+  {% include "components/ask_archive_texts.html" %}
+  <script src="/static/js/ask-archive.js?v={{ version | urlencode }}" defer></script>
+  {% endif %}
+</div>
+{% endblock %}

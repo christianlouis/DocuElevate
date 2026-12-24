@@ -12,6 +12,7 @@ from app.views.admin_users import router as admin_users_router
 from app.views.answer_link import router as answer_link_router
 from app.views.api_tokens import router as api_tokens_router
 from app.views.app_login import router as app_login_router  # App sign-in with a mailed code (#1595)
+from app.views.ask_archive import router as ask_archive_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
@@ -97,6 +98,7 @@ router.include_router(license_router)  # Include the license router
 router.include_router(settings_router)
 router.include_router(filemanager_router)
 router.include_router(search_router)
+router.include_router(ask_archive_router)
 router.include_router(queue_router)
 router.include_router(subscriptions_router)  # Pricing + subscription pages
 router.include_router(plans_router)  # Admin Plan Designer

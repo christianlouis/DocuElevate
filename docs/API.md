@@ -291,8 +291,19 @@ filename/title, and `source_url`. Use the cited-document endpoint only when the 
 OCR text is needed.
 
 The chat endpoint accepts `message`, optional `history`, `limit`, and
-`score_threshold`. It uses the independently configured `RAG_CHAT_MODEL`. Questions
-about counts, maxima, or trends trigger broader semantic plus full-text retrieval.
+`score_threshold`. It uses the independently configured `RAG_CHAT_MODEL`. A short AI
+request first turns the question into search words and, when it names them, a period, a
+sender and an amount; full text and meaning are then searched together. Each source has
+`number`, `document_id`, `title`, `date`, `sender` and an `excerpt`.
+
+Questions about counts, sums or trends are worked on in the background: the endpoint
+answers 202 with a `job_id`. Ask `GET /api/knowledge/research/{job_id}` until `state` is
+`completed`, or end it with `POST /api/knowledge/research/{job_id}/cancel`. An account can
+have three such questions at once; more are answered with 429.
+
+Only documents the caller may open are used. Documents whose owner objected to AI,
+documents of protection level E and replaced versions are never used. 403 means that AI is
+switched off for the account, 404 that the operator has not switched the feature on.
 The response includes a `coverage` object; when `coverage.truncated` is true, the
 answer is an evidence-backed lower bound rather than a claim about the complete
 corpus.

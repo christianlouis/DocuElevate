@@ -1559,7 +1559,7 @@ class Settings(BaseSettings):
     # stay, so an operator can switch it back on at any time.
     feature_document_chat: bool = Field(
         default=False,
-        description="Show the document chat and research mode on the search page. Plain search is not affected.",
+        description="Show the page /ask, where people ask questions about their whole archive. Search is not affected.",
     )
     feature_comments_annotations: bool = Field(
         default=False,

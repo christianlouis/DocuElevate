@@ -53,6 +53,9 @@
                class="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
         {{ ui.button(_("start.task.find_submit"), type="submit", size="sm", icon="fas fa-magnifying-glass") }}
       </div>
+      {% if archive_questions_enabled() %}
+      <a href="/ask" class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("ask_archive.link") }}</a>
+      {% endif %}
     </form>
     {% else %}
     {% set is_setup = task.key == "setup" %}

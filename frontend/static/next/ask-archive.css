@@ -1,0 +1,25 @@
+/* Questions about the whole archive in the new interface (#478). */
+.question { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 25px; }
+.question textarea { flex: 1 0 100%; width: 100%; min-width: 0; padding: 14px 18px; border: 1.5px solid var(--edge); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; }
+.question textarea::placeholder { color: var(--muted); opacity: 1; }
+.question textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.examples { margin-top: 30px; }
+.examples h2 { color: var(--muted); font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.examples .textbtn { display: flex; justify-content: flex-start; font-weight: 550; text-align: left; }
+.turn-of-talk { margin-top: 26px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.turn-of-talk h2 { font-size: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-of-talk h3 { margin: 18px 0 0; color: var(--muted); font-size: 16px; font-weight: 600; }
+.turn-of-talk [data-answer] { margin-top: 10px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-of-talk [data-answer] a { color: var(--link); font-weight: 650; }
+.turn-of-talk ol { margin: 0; padding: 0; list-style: none; }
+.turn-of-talk li + li { border-top: 1px solid var(--line); }
+.turn-of-talk .row { min-height: 58px; padding: 8px 4px; }
+.turn-of-talk .row .tag { min-width: 32px; justify-content: center; text-align: center; }
+.turn-of-talk .row strong { font-size: 17px; }
+.small { margin-top: 24px; color: var(--muted); font-size: 14px; }
+.turn-of-talk .small { margin-top: 10px; }
+
+@media (max-width: 760px) {
+  .question textarea { font-size: 16px; }
+  .question .primary { flex: 1; }
+}

@@ -146,6 +146,12 @@ setup. Files that still have to be chosen again after an interruption are listed
 - **Classic list:** any other filter in the address (`status`, `tags`, dates, sorting …) opens the classic list, and so
   does the link at the end of the page. Working on several letters at once, saved searches and the trash are there.
 
+## Questions about the archive
+
+`/ask` (only with `FEATURE_DOCUMENT_CHAT`) has a template in each interface and one script, `static/js/ask-archive.js`.
+The templates bring the markup in `<template>` elements marked with `data-…`; the script only fills in text.
+`/ask?q=…` fills the field and never sends by itself, so that a link cannot cause AI costs.
+
 ## One letter
 
 `/files/<id>` shows the paper and what was read from it. Whoever may edit the letter corrects title, sender, amount,

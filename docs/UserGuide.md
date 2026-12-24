@@ -790,6 +790,14 @@ For a more focused content-finding experience, use the **Search** page (`/search
    - **Content preview** with highlighted matching terms
 5. Use pagination to browse through large result sets
 
+### Ask Your Archive
+
+If the operator has switched it on, **Ask a question about your documents** on the start page, the search page or
+**Find** opens `/ask`. Ask in your own words, for example "Which invoices over 500 euros did I get last month?". The
+answer links every document it uses. See [Ask your archive](howto/AskYourArchive.md).
+
+### Search over the API
+
 API clients can choose `mode=keyword`, `mode=semantic`, or `mode=hybrid` on
 `GET /api/search`. Hybrid mode also finds documents that say the same in other words.
 The operator can make it the standard for everybody, and administrators can request

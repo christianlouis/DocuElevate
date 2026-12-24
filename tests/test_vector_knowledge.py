@@ -711,7 +711,8 @@ def test_document_chat_uses_independent_rag_model_and_returns_sources(client, db
     assert data["sources"][0]["document_id"] == 4
     assert data["sources"][0]["number"] == 1
     assert data["sources"][0]["source_url"] == "/files/4"
-    get_provider.assert_called_once_with()
+    get_provider.assert_called_with()
+    assert completion.call_count == 2  # plan and answer
     assert completion.call_args.kwargs["model"] == "gpt-5-nano"
     prompt = completion.call_args.kwargs["messages"]
     assert "untrusted data" in prompt[0]["content"]
@@ -725,6 +726,8 @@ def test_document_chat_uses_recent_user_history_for_follow_up_retrieval(client):
         patch("app.utils.vector_index.QdrantVectorIndex.search", return_value=[]) as search,
         patch("app.utils.ai_provider.get_ai_provider") as get_provider,
     ):
+        completion = get_provider.return_value.chat_completion
+        completion.return_value = "no plan"
         response = client.post(
             "/api/knowledge/chat",
             json={
@@ -740,7 +743,8 @@ def test_document_chat_uses_recent_user_history_for_follow_up_retrieval(client):
     assert response.json()["retrieved_count"] == 0
     retrieval_query = search.call_args.args[0]
     assert retrieval_query == "Tell me about the lease.\nWhen does it end?"
-    get_provider.assert_not_called()
+    completion.assert_called_once()  # the plan; without documents there is nothing to answer from
+    assert "Tell me about the lease." in completion.call_args.kwargs["messages"][-1]["content"]
 
 
 def test_document_chat_returns_clear_gateway_error_when_model_fails(client, db_session):

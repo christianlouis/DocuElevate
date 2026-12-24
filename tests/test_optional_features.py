@@ -155,6 +155,7 @@ def test_template_link_tracks_feature(features_off) -> None:
     [
         ("document_chat", "post", "/api/knowledge/chat"),
         ("document_chat", "get", "/api/knowledge/research/abc"),
+        ("document_chat", "get", "/ask"),
         ("comments_annotations", "get", "/api/files/1/comments"),
         ("comments_annotations", "get", "/api/files/1/annotations"),
         ("comments_annotations", "get", "/files/1/annotations"),
@@ -213,14 +214,11 @@ def test_inbound_pipeline_trigger_is_not_an_outgoing_webhook(client, features_of
 
 
 @pytest.mark.integration
-@patch.object(settings, "vector_index_enabled", True)
 def test_search_page_hides_chat_and_saved_searches(client, features_off) -> None:
-    """The chat tabs and the saved-search bar are hidden and the page does not call their APIs."""
+    """The link to the question page is gone, the saved-search bar is hidden and its API is not called."""
     features_off("document_chat", "saved_searches")
     html = client.get("/search").text
-    assert 'class="search-mode-tabs"' in html
-    tabs = html.split('class="search-mode-tabs"', 1)[1].split(">", 1)[0]
-    assert "hidden" in tabs
+    assert "/ask" not in html
     bar = html.split('id="saved-searches-bar"', 1)[1].split(">", 1)[0]
     assert "hidden" in bar
     assert "const SAVED_SEARCHES_ON = false;" in html
@@ -254,8 +252,7 @@ def test_search_page_shows_chat_when_on(client, monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(settings, "vector_index_enabled", True)
     html = client.get("/search").text
-    tabs = html.split('class="search-mode-tabs"', 1)[1].split(">", 1)[0]
-    assert "hidden" not in tabs
+    assert 'href="/ask"' in html
     assert "const SAVED_SEARCHES_ON = true;" in html
 
 
