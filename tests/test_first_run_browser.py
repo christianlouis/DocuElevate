@@ -83,8 +83,13 @@ class Person:
             )
         )
 
+    def get(self, path: str) -> tuple[int, dict]:
+        """Read with the session of this browser, but not from the page, which may move on by itself meanwhile."""
+        answer = self.page.context.request.get(self.address + path)
+        return answer.status, answer.json()
+
     def files(self) -> dict[str, int]:
-        status, answer = self.call("GET", "/api/files?per_page=50")
+        status, answer = self.get("/api/files?per_page=50")
         assert status == 200
         return {file["original_filename"]: file["id"] for file in answer["files"]}
 
@@ -97,7 +102,7 @@ class Person:
         detail: dict = {}
         while time.monotonic() < deadline:
             if (file_id := self.files().get(name)) is not None:
-                detail = self.call("GET", f"/api/files/{file_id}")[1]
+                detail = self.get(f"/api/files/{file_id}")[1]
                 state = detail.get("processing_status") or {}
                 assert not state.get("has_errors"), state
                 if state.get("status") == "completed" and line in (detail.get("text_excerpt") or ""):
@@ -156,7 +161,7 @@ def test_from_an_empty_folder_to_the_first_result(browser, tmp_path):
 
         assert (set(chris.files()), set(julia.files())) == ({"water-bill.pdf"}, {"rent.pdf"})
         for person, foreign, name in ((chris, rent, "rent.pdf"), (julia, letter, "water-bill.pdf")):
-            assert person.call("GET", f"/api/files/{foreign}")[0] in (403, 404)
+            assert person.get(f"/api/files/{foreign}")[0] in (403, 404)
             for path in ("/files", f"/files/{foreign}/detail"):
                 person.page.goto(address + path)
                 assert name not in person.page.content(), path
