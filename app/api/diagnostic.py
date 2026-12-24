@@ -46,7 +46,7 @@ async def liveness_probe() -> JSONResponse:
 
 
 @router.get("/diagnostic/healthz/ready")
-async def readiness_probe() -> JSONResponse:
+def readiness_probe() -> JSONResponse:
     """Readiness probe for Kubernetes.
 
     Verifies that the application can serve traffic by checking the database
@@ -55,6 +55,10 @@ async def readiness_probe() -> JSONResponse:
 
     Returns **200 OK** when all critical subsystems are reachable, or
     **503 Service Unavailable** when the database is down.
+
+    The checks wait for the network and the shared work directory. This is a plain
+    function so that they run in a worker thread: a storage or database failover must
+    not stop the event loop, or the liveness probe would restart a healthy pod.
 
     **Authentication:** None (designed for kubelet probes).
     """
@@ -91,7 +95,7 @@ async def readiness_probe() -> JSONResponse:
 
 
 @router.get("/diagnostic/healthz/scheduler")
-async def scheduler_probe() -> JSONResponse:
+def scheduler_probe() -> JSONResponse:
     """Probe the dedicated Beat heartbeat without taking the API offline."""
     status = freshness(SCHEDULER_KEY)
     if status == "healthy":

@@ -40,7 +40,9 @@ def _get_redis() -> redis.Redis | None:
     try:
         from app.config import settings
 
-        _redis_client = redis.from_url(settings.redis_url, socket_connect_timeout=2, decode_responses=True)
+        _redis_client = redis.from_url(
+            settings.redis_url, socket_connect_timeout=2, socket_timeout=2, decode_responses=True
+        )
         # Quick connectivity check
         _redis_client.ping()
         return _redis_client

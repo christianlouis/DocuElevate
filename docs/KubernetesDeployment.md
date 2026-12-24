@@ -16,6 +16,7 @@ This guide covers deploying DocuElevate on Kubernetes using the provided Helm ch
 - [Ingress & TLS](#ingress--tls)
 - [Scaling & Autoscaling](#scaling--autoscaling)
 - [Monitoring & Health Checks](#monitoring--health-checks)
+- [Losing a Server](#losing-a-server)
 - [Upgrades](#upgrades)
 - [Uninstalling](#uninstalling)
 - [Troubleshooting](#troubleshooting)
@@ -516,6 +517,75 @@ spec:
       app.kubernetes.io/instance: docuelevate
 EOF
 ```
+
+---
+
+## Losing a Server
+
+With three or more servers DocuElevate can keep running when one of them fails. This section says what
+that needs, and what still pauses.
+
+### What has to be there twice
+
+| Part | Needed |
+|---|---|
+| Pages and API | Two or more replicas on different servers |
+| Workers | Two or more replicas on different servers |
+| Database | PostgreSQL with automatic failover, for example CloudNativePG with three instances. Run its operator twice too: the operator is what appoints the new primary |
+| Redis | Three instances with Sentinel, behind a service that always points to the primary |
+| `/workdir` | A `ReadWriteMany` volume whose data **and whose file service** survive the loss of a server. With CephFS, both metadata servers (MDS) must run on different servers |
+| Scheduler (`beat`) | Exactly **one** replica with the `Recreate` strategy, separate from the workers. Kubernetes starts it again on another server |
+| Search (Meilisearch, Qdrant) | One replica is enough if a pause is acceptable, see below |
+
+"Two replicas" only helps when they are not on the same server. `whenUnsatisfiable: ScheduleAnyway` is a wish,
+`DoNotSchedule` is a rule:
+
+```yaml
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor        # do not count a server that has failed
+    matchLabelKeys: [pod-template-hash]
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/component: api
+```
+
+Kubernetes waits five minutes before it replaces pods of a server that no longer answers. For parts without
+their own data you can shorten that:
+
+```yaml
+tolerations:
+  - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+  - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+```
+
+The remaining servers also need enough free CPU, memory and pod slots for the pods that move.
+
+> **A `StatefulSet` does not move.** Kubernetes never replaces a StatefulSet pod of a server that merely stopped
+> answering, because it cannot know whether the pod still runs. Somebody has to confirm that the server is off
+> (taint `node.kubernetes.io/out-of-service`) or delete the pod by force. A `Deployment` with the `Recreate`
+> strategy and one `ReadWriteOnce` volume moves by itself, about six minutes later when the volume is released.
+
+### What users notice
+
+- **Pages and uploads** may fail for a short time while the database, Redis and the file service switch over.
+  DocuElevate gives up on dead database and Redis connections after seconds and opens new ones, so nothing has
+  to be restarted.
+- **Rate limits** are counted by each API process for itself until Redis answers again.
+- **Search** pauses until Meilisearch runs again. `GET /api/search` then answers `503` with `Retry-After`, and the
+  search page says so instead of showing "no results". The document list and the iPhone app search by file name and
+  title meanwhile. Documents that arrive during the pause are added by the hourly `sync-search-index` run.
+- **Documents in progress** on the lost server are delivered to another worker once the broker's visibility
+  timeout is over (one hour by default). The second run continues with the record of the first one, so the document
+  appears once. Until then the document may be shown as failed; **Reprocess** starts it at once.
+
+### Try it
+
+Pick a quiet hour, make a fresh backup and tell the people who use the system. Switch one server off, not only its
+pods, because a deleted pod skips every waiting time described above. Check that you can sign in, upload a
+document and see it finished, and that exactly one `beat` pod runs. Repeat it for each server.
 
 ---
 
