@@ -251,6 +251,8 @@
     "more_on_web": "Lisää vaihtoehtoja verkkosovelluksessa",
     "lists": "Kaikki luettelot",
     "feed_empty": "Mikään ei vaadi huomiotasi juuri nyt.",
+    "recommended": "Suositus",
+    "why": "Miksi: {reason}",
     "one_more": "Sen jälkeen on vielä yksi kysymys.",
     "many_more": "Sen jälkeen on vielä kysymyksiä: {count}.",
     "later": "Myöhemmin:",

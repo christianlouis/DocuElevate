@@ -63,11 +63,15 @@ def ask_user(
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] = "EUR",
     date: Annotated[dt.date | None, Field(description="Day it is about (YYYY-MM-DD)")] = None,
     person: Annotated[str | None, Field(max_length=100, description="Person it is about")] = None,
+    reason: Annotated[
+        str | None, Field(max_length=200, description="Why you recommend the answer marked as recommended")
+    ] = None,
 ) -> dict[str, Any]:
     """Ask the user something you cannot find out, e.g. a missing receipt or whether a trip was for work.
 
     The question waits in DocuElevate under the user's tasks; read the answer later with list_answers. The user can
-    also answer in their own words or dismiss it. Ask only what matters, one thing per question. Send no lists of
+    also answer in their own words or dismiss it. The question appears as a card: give each answer a consequence, and
+    mark one as recommended with a reason if you have good grounds. Ask only what matters, one thing per question. Send no lists of
     bank transactions or calendar entries, and never ask for passwords or PINs.
     """
     with open_caller("ask_user") as caller:
@@ -83,6 +87,7 @@ def ask_user(
                 currency=currency,
                 date=date,
                 person=person,
+                reason=reason,
             )
             grant = caller.db.get(McpOAuthGrant, caller.grant_id) if caller.grant_id else None
             item, created = agent_questions.ask(

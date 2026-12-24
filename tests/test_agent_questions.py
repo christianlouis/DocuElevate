@@ -112,7 +112,7 @@ def test_question_is_asked_once_and_answered(client, db_session):
     for text in ("Claude asks", "Is there a receipt for this?", "47.00 EUR", "Alex", "Document 1"):
         assert text in page
     assert client.get("/api/attention/summary").json()["questions"] == 1
-    assert "/attention/questions" in client.get("/").text
+    assert "/attention/cards?kind=agent_question" in client.get("/").text
 
     done = answer(client, db_session, first["question_id"], answer_key="a2", text="Lost it")
     assert done.status_code == 200, done.text
@@ -143,6 +143,12 @@ def test_own_words_and_dismiss(client, db_session):
         ({"options": [{"label": "Same"}, {"label": " same "}]}, "must differ"),
         ({"options": OPTIONS}, "tax_item_id"),
         ({"tax_item_id": 99}, "Tax entry not found"),
+        ({"options": [{"label": "A", "recommended": True}, {"label": "B"}]}, "reason"),
+        ({"reason": "Because"}, "reason"),
+        (
+            {"options": [{"label": "A", "recommended": True}, {"label": "B", "recommended": True}], "reason": "Both"},
+            "one",
+        ),
     ],
 )
 def test_bad_questions_are_refused(client, db_session, change, problem):

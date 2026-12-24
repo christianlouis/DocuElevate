@@ -251,6 +251,8 @@
     "more_on_web": "Flere muligheder på nettet",
     "lists": "Alle lister",
     "feed_empty": "Der er ikke noget, du skal tage dig af lige nu.",
+    "recommended": "Anbefalet",
+    "why": "Hvorfor: {reason}",
     "one_more": "Derefter er der endnu et spørgsmål.",
     "many_more": "Yderligere spørgsmål derefter: {count}.",
     "later": "Senere:",

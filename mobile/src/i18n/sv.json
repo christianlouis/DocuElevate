@@ -251,6 +251,8 @@
     "more_on_web": "Fler alternativ på webben",
     "lists": "Alla listor",
     "feed_empty": "Inget behöver din uppmärksamhet just nu.",
+    "recommended": "Rekommenderas",
+    "why": "Varför: {reason}",
     "one_more": "Sedan finns det ytterligare en fråga.",
     "many_more": "Sedan finns det ytterligare {count} frågor.",
     "later": "Senare:",

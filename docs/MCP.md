@@ -78,12 +78,13 @@ supplier, period and amount, and tell me what is missing or unclear."
 With `ask_user` an assistant asks what it cannot find out, for example whether a receipt exists or whether a trip
 was for work. The question appears on your start page under **Answer questions**, with two to four answers, the
 documents it is about and, if it matters, amount, date and person. You pick an answer, write your own words or
-choose **Do not answer**.
+choose **Do not answer**. The question is a [decision card](howto/NewInterface.md#decide-with-cards): the assistant can
+give every answer a `consequence` of one sentence, and mark one answer as `recommended` together with a `reason`.
 
 - The assistant gives each question a key. The same key never asks twice, also after a new connection; it returns
   your answer instead.
 - A question can be about a tax entry. Each answer then says what it does, for example "Confirms the tax entry.
-  Purpose: Business. Share in %: 50." Such questions can only be answered on the web page while you are signed in,
+  Purpose: Business. Share in %: 50." DocuElevate writes this sentence itself, whatever the assistant sent. Such questions can only be answered on the web page while you are signed in,
   so an assistant cannot confirm its own suggestion.
 - DocuElevate stores the question, the answer and the references, no bank transactions and no calendar entries.
 - At most 50 questions wait at a time.
