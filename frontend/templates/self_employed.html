@@ -1,0 +1,56 @@
+{# For self-employed visitors (#1625). Only name something under "today" when it is merged. #}
+{% extends "base.html" %}
+{% import "components/ui.html" as ui %}
+{% block title %}{{ _("self_employed.title") }} - DocuElevate{% endblock %}
+
+{% macro points(prefix, keys) %}
+<ul class="list-disc space-y-2 pl-5 text-gray-600">
+  {% for key in keys %}<li>{{ _("self_employed." ~ prefix ~ "_" ~ key) }}</li>{% endfor %}
+</ul>
+{% endmacro %}
+
+{% block content %}
+{% set action = "inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" %}
+<div class="mx-auto max-w-6xl px-4 py-10">
+  <section class="grid items-center gap-10 lg:grid-cols-2" aria-labelledby="self-employed-heading">
+    <div>
+      <h1 id="self-employed-heading" class="mb-4 text-3xl font-extrabold leading-tight text-gray-900 sm:text-4xl">{{ _("self_employed.title") }}</h1>
+      <p class="mb-8 text-lg text-gray-600">{{ _("self_employed.lead") }}</p>
+      <div class="flex flex-wrap gap-4">
+        <a href="{{ guide_url }}" rel="noopener" class="{{ action }} bg-blue-600 text-white hover:bg-blue-700">{{ _("self_employed.guide") }}</a>
+        {% if not is_logged_in %}
+        <a href="{{ '/signup' if allow_signup else '/login' }}" class="{{ action }} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">{{ _("front.create_account") if allow_signup else _("auth.sign_in") }}</a>
+        {% endif %}
+      </div>
+    </div>
+    <img src="/static/images/art/tine.webp" alt="{{ _('self_employed.picture') }}" width="1024" height="1024" class="brand-art mx-auto h-auto w-full max-w-md rounded-lg shadow-lg">
+  </section>
+
+  <section class="mt-16 max-w-3xl" aria-labelledby="self-employed-story">
+    <h2 id="self-employed-story" class="mb-4 text-2xl font-bold text-gray-900">{{ _("self_employed.story_heading") }}</h2>
+    <blockquote class="text-lg text-gray-900">{{ _("self_employed.story_quote") }}</blockquote>
+    <p class="mt-2 text-sm text-gray-600">{{ _("self_employed.story_who") }}</p>
+  </section>
+
+  <section class="mt-16" aria-labelledby="self-employed-steps">
+    <h2 id="self-employed-steps" class="mb-6 text-2xl font-bold text-gray-900">{{ _("self_employed.steps_heading") }}</h2>
+    <ol class="grid gap-6 lg:grid-cols-3">
+      {% for step in ("collect", "presort", "handover") %}
+      <li class="flex items-start gap-4 rounded-lg bg-white p-6 shadow">
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 font-bold text-white" aria-hidden="true">{{ loop.index }}</span>
+        <div>
+          <h3 class="font-semibold text-gray-900">{{ _("self_employed." ~ step) }}</h3>
+          <p class="mt-1 text-gray-600">{{ _("self_employed." ~ step ~ "_text") }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <div class="mt-16 grid items-start gap-6 lg:grid-cols-3">
+    {% call ui.card(_("self_employed.today_heading")) %}{{ points("today", ("session", "match", "package", "datev", "inbox", "binder")) }}{% endcall %}
+    {% call ui.card(_("self_employed.planned_heading")) %}{{ points("planned", ("copy", "ai")) }}{% endcall %}
+    {% call ui.card(_("self_employed.not_heading")) %}{{ points("not", ("books", "advice", "transfers")) }}{% endcall %}
+  </div>
+</div>
+{% endblock %}
