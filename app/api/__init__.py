@@ -41,6 +41,7 @@ from app.api.document_transfer import router as document_transfer_router
 from app.api.dropbox import router as dropbox_router
 from app.api.dropbox_imports import router as dropbox_imports_router
 from app.api.duplicates import router as duplicates_router
+from app.api.emergency_folder import router as emergency_folder_router  # Emergency folder (#1543)
 from app.api.facts import router as facts_router
 from app.api.files import router as files_router
 from app.api.financial_accounts import router as financial_accounts_router  # Accounts list (#1629)
@@ -217,6 +218,7 @@ router.include_router(archive_sort_router)
 router.include_router(calendar_feed_router)
 router.include_router(setup_interview_router)
 router.include_router(topic_folders_router)
+router.include_router(emergency_folder_router)
 router.include_router(account_context_router)
 router.include_router(financial_accounts_router)
 router.include_router(bank_connections_router)

@@ -25,6 +25,7 @@ Exempt paths (CSRF is not checked even for state-changing methods):
   cryptographically-random, single-use challenge token provides equivalent
   protection.
 - ``/api/inbound/mail/…`` – Called by mail providers; protected by the shared secret.
+- ``/emergency/<token>`` – pages for trusted people without a session; the routes check their own token.
 - ``/a/<token>`` – answer links without a session; the routes check their own token.
 """
 
@@ -71,6 +72,9 @@ APPLE_CALLBACK_PATH = "/social-callback/apple"
 #: Pages that answer one question from a link (#1586). They must not create a session, so they check a CSRF token of
 #: their own that is derived from the secret in the address (``app.views.answer_link``).
 ANSWER_LINK_PATH = re.compile(r"/a/[A-Za-z0-9_-]{1,128}(/undo|/mail|/page/\d+)?")
+
+#: Pages for a trusted person (#1543), built the same way (``app.views.emergency_folder``).
+EMERGENCY_PATH = re.compile(r"/emergency/[A-Za-z0-9_-]{1,128}(/ask|/withdraw|/resend|/files/\d+)?")
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
@@ -142,7 +146,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         if is_scan_app_path(request.url.path):
             return await call_next(request)
 
-        if ANSWER_LINK_PATH.fullmatch(request.url.path):
+        if ANSWER_LINK_PATH.fullmatch(request.url.path) or EMERGENCY_PATH.fullmatch(request.url.path):
             return await call_next(request)
 
         # Generate or retrieve the per-session CSRF token.

@@ -14,6 +14,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_MAIL,
     KIND_REVIEW,
@@ -31,7 +32,16 @@ from app.views.decisions import CARDS_PATH
 from app.views.next_ask import ASK_PATH
 from app.views.start_tasks import PAYMENTS_PATH
 
-QUESTION_ORDER = (KIND_ASSIGN, KIND_SPLIT, KIND_REVIEW, KIND_AGENT_QUESTION, KIND_MAIL, KIND_FACT_DUE, KIND_DELIVERY)
+QUESTION_ORDER = (
+    KIND_EMERGENCY,
+    KIND_ASSIGN,
+    KIND_SPLIT,
+    KIND_REVIEW,
+    KIND_AGENT_QUESTION,
+    KIND_MAIL,
+    KIND_FACT_DUE,
+    KIND_DELIVERY,
+)
 """Kinds of questions in the order of their cards."""
 
 CARD_KINDS = frozenset({KIND_REVIEW, KIND_AGENT_QUESTION, KIND_MAIL, KIND_FACT_DUE})
@@ -53,6 +63,7 @@ def _question_path(item: AttentionItem, mobile_app: bool) -> str:
         KIND_REVIEW: "/attention/review",
         KIND_DELIVERY: "/attention/delivery",
         KIND_AGENT_QUESTION: "/attention/questions",
+        KIND_EMERGENCY: "/account/emergency-folder",
     }.get(str(item.kind), "/")
 
 
@@ -79,7 +90,8 @@ def _question_cards(db: Session, items: list[AttentionItem], mobile_app: bool) -
             "more": counts[kind] - 1,
         }
         for kind in QUESTION_ORDER
-        if kind in first and not (mobile_app and kind == KIND_MAIL)  # apps in use have no text for this card
+        # Apps in use have no text for these two cards. Push, mail and the conversation tell about them.
+        if kind in first and not (mobile_app and kind in (KIND_MAIL, KIND_EMERGENCY))
     ]
 
 

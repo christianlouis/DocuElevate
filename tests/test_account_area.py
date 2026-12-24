@@ -45,6 +45,7 @@ _GUARDED_VIEWS = [
     ("app.views.devices", "devices_page", "/account/devices"),
     ("app.views.api_tokens", "api_tokens_page", "/account/api-tokens"),
     ("app.views.shared_links", "shared_links_page", "/account/shared-links"),
+    ("app.views.emergency_folder", "emergency_folder_page", "/account/emergency-folder"),
     ("app.views.subscriptions", "my_subscription_page", "/account/plan"),
 ]
 
@@ -79,6 +80,7 @@ def test_account_nav_lists_the_sections_in_order():
         "scan_apps",
         "api_tokens",
         "shared_links",
+        "emergency_folder",
         "plan",
         "delete",
     ]
