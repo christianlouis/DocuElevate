@@ -8,6 +8,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
+from app.services.matters import attach as attach_matter
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import business_receipts, known_names, log_task_progress
@@ -246,6 +247,20 @@ def _assign_projects(file_id: int | None, metadata: dict, text: str) -> None:
                 db.commit()
     except Exception as exc:  # noqa: BLE001 - projects are optional
         logger.warning("Could not assign file %s to projects (%s)", file_id, type(exc).__name__)
+
+
+def _attach_matter(file_id: int | None, metadata: dict, text: str) -> None:
+    """Link the letter to its matter by a shared number, or ask once (#1936). A failure never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None:
+                attach_matter(db, record, metadata, text)
+                db.commit()
+    except Exception as exc:  # noqa: BLE001 - matters are optional
+        logger.warning("Could not look for the matter of file %s (%s)", file_id, type(exc).__name__)
 
 
 def _describe_pictures(
@@ -560,6 +575,7 @@ def extract_metadata_with_gpt(
         _store_tax(file_id, metadata, raw_tax)
         _store_protection_level(file_id, metadata, raw_level)
         _assign_projects(file_id, metadata, cleaned_text)
+        _attach_matter(file_id, metadata, cleaned_text)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

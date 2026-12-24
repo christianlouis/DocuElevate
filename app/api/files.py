@@ -50,6 +50,7 @@ from app.models import (
     ProcessingLog,
     TribeMembership,
 )
+from app.services.matters import follow_owner
 from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
@@ -3243,6 +3244,7 @@ def claim_file(request: Request, file_id: int, db: DbSession):
     file_record.filing_tribe_id = None
     try:
         delete_password_logs(db, [file_id])
+        follow_owner(db, file_record)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -3284,6 +3286,7 @@ def bulk_claim_files(request: Request, file_ids: list[int], db: DbSession):
             rec.tenant_id = tenant_id
             rec.tribe_id = tribe_id
             rec.filing_tribe_id = None
+            follow_owner(db, rec)
             claimed.append(rec.id)
         else:
             skipped.append({"file_id": rec.id, "reason": "already owned"})
@@ -3372,6 +3375,7 @@ def assign_owner(
 
     for file_record in assignable:
         file_record.owner_id = owner_id
+        follow_owner(db, file_record)
     updated = len(assignable)
 
     try:

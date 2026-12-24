@@ -1,0 +1,62 @@
+# Keep the Letters of One Matter Together
+
+An invoice, the reminder and the letter of the collection agency belong together, even when they arrive months apart.
+DocuElevate links such letters into a **matter** when they share a number. This happens as letters arrive, without AI.
+Your documents stay where they are filed; a matter only remembers which letters belong together.
+
+There is no page for matters yet. For now they show up in questions and decision cards, and through the
+[API](../API.md#matters).
+
+## When letters are linked
+
+| What DocuElevate finds | What happens |
+|---|---|
+| Same sender and the same invoice, claim or file number | The letters go into one matter. It starts with the second letter |
+| Another sender with the same number, and the first sender is named in the letter | You are asked |
+| The number fits two matters | You are asked which one |
+| The same number, but more than 270 days apart | You are asked, because authorities use file numbers again |
+| An order number | It joins a matter that exists, but never starts one |
+| The same letter scanned twice | Nothing, it is a copy |
+
+Customer, contract, insurance and tax numbers link nothing. They stay the same for years, so every bill of a provider
+would end up in the same matter. The number of a contract that DocuElevate knows does not count either.
+
+At most five of these questions are open at a time. The others wait their turn.
+
+## Your choice counts
+
+- After a **No** DocuElevate never links that letter by this number again.
+- When you move a letter or take it out, no rule changes that, even when the document is processed again.
+- When a document gets a new owner, it leaves the matter. DocuElevate then looks for a fitting one of the new owner.
+
+## When a matter is done
+
+A matter is open until you set it to done, or until nothing has arrived for 90 days and none of its letters has an open
+date or payment. You can open it again at any time, and a new letter opens it by itself. If you are waiting for a reply,
+set it to **waiting** with a date; it then stays as it is.
+
+## Who sees a matter
+
+A matter belongs to the person who owns its letters. Other people in your Tribe see it only if they may see **every**
+letter in it. One private letter hides the whole matter from them, with its title. Only the owner can change it.
+
+## Link older letters
+
+Only letters that arrive after the update are linked from the start. A new reminder does not find an invoice that was
+there before, until an operator has run the older letters through once. The run reads the stored text only and uses no
+AI. `--days` counts from the day a document arrived in DocuElevate, and the API token must belong to the account.
+
+1. Look at what would happen. Nothing is changed:
+
+    ```bash
+    docuelevate matters-link --owner anna@example.com --days 90
+    ```
+
+2. Check some of the listed matters against the letters.
+3. Set `MATTERS_BACKFILL_ENABLED=true` and link them:
+
+    ```bash
+    docuelevate matters-link --owner anna@example.com --days 90 --apply
+    ```
+
+4. Repeat with more days once you are happy with the result.

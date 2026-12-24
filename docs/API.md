@@ -881,6 +881,7 @@ Questions name the document title only, never its text.
 | `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | `correct` splits the scan as proposed after one minute (not when an assistant answers over MCP, and not when the proposal has one part); `wrong` and `later` store the verdict |
 | `assign_person` | a Tribe intake document waits in the Tribe inbox | `person_1`…`person_3`, `open_web` | gives the document to that member like the Tribe inbox; Tribe admins answer |
 | `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every failed delivery step again |
+| `matter` | a letter may belong to an earlier one (see [Matters](#matters)) | `matter_yes` or `matter_1`…, `matter_no` | links the letters, or remembers that this number never links the letter |
 | `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d` | marks it done, or hides the question for three days |
 
 `open_web` never changes anything; it returns the page to fix the item on. Resolving a source on its own
@@ -2106,6 +2107,23 @@ properties of the context profile) and `other`; marks are `address`, `name`, `pe
 
 Only the caller's own projects and documents are reachable; another user's get `404`. A token with the scope `read`
 may read projects but not change them, and never sees documents of level E.
+
+## Matters
+
+A matter links the letters that belong together, such as an invoice and its reminders. See
+[Matters](howto/Matters.md) for the rules.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/matters?state=open` | The matters the caller may see (`open`, `waiting`, `done` or `all`), each with its `letters` (`file_id`, `title`, `date`, `direction` `in` or `out`, `source` `rule` or `user`) |
+| `GET /api/matters/{id}` | One matter |
+| `PATCH /api/matters/{id}` | `title`, or `state`: `done`, `open`, or `waiting` together with `waiting_until` (a date) |
+| `GET /api/files/{id}/matter` | The `matter` of a letter, or a `hint` at a recent one of the same sender without a shared number |
+| `PUT /api/files/{id}/matter` | `{"matter_id": n}` moves the letter there, `{"with_file_id": n}` puts it together with another letter, `{}` takes it out. No rule changes this later |
+
+`done_reason` is `quiet` (nothing arrived for 90 days) or `user`. Other people in the Tribe see a matter only when they
+may see every letter in it; otherwise they get `404`. Only the owner (`is_owner`) can change it. API tokens with limited
+scopes cannot use these endpoints.
 
 ## Contracts
 

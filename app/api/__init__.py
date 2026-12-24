@@ -56,6 +56,7 @@ from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
 from app.api.letters import router as letters_router  # Printed letters
 from app.api.logs import router as logs_router
+from app.api.matters import router as matters_router
 from app.api.mobile import router as mobile_router
 from app.api.mobile_next import router as mobile_next_router
 from app.api.notifications import router as notifications_router
@@ -192,6 +193,7 @@ router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
+router.include_router(matters_router)
 router.include_router(projects_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)

@@ -67,6 +67,7 @@ from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.inbound_mail import process_inbound_mail, sweep_inbound_mails, sync_mail_copies  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
 from app.tasks.letters import refresh_letters  # noqa: F401
+from app.tasks.matters import tend_matters  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 from app.tasks.original_copy import copy_new_originals  # noqa: F401
 
@@ -250,6 +251,12 @@ celery.conf.beat_schedule = {
     "suggest-projects": {
         "task": "app.tasks.projects.suggest_projects_for_all",
         "schedule": crontab(minute="15", hour="3", day_of_week="sun"),
+        "options": {"expires": 3600},
+    },
+    # Matters (#1936): ask what had to wait for a free place, close what has been quiet for 90 days
+    "tend-matters": {
+        "task": "app.tasks.matters.tend_matters",
+        "schedule": crontab(minute="5", hour="4"),
         "options": {"expires": 3600},
     },
     # Notes for a second brain (#1775): only destinations with notes on, only what changed
