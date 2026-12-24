@@ -48,7 +48,7 @@ nav:
       - Watched Folder: howto/WatchedFolderSetup.md
       - Email Ingestion: howto/EmailIngestion.md
       - Answer Questions from Your Own Channel: howto/AnswerFromYourOwnChannel.md
-      - Own Mail Address (Postmark): howto/InboundMail.md
+      - Own Mail Address: howto/InboundMail.md
       - Durable Bulk Uploads: BulkUploads.md
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md

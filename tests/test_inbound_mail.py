@@ -5,6 +5,8 @@ from __future__ import annotations
 import base64
 import json
 import os
+import shutil
+import subprocess
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
@@ -198,6 +200,61 @@ def test_raw_adapter(client, db_session, enabled):
     url = "/api/inbound/mail/raw?recipient=unknown@inbox.example.org"
     assert client.post(url, content=other, headers=headers).json()["mails"] == 0
     assert client.post("/api/inbound/mail/raw", content=b"", headers=headers).status_code == 400
+
+
+CLOUDFLARE = "/api/inbound/mail/cloudflare?recipient=alex@inbox.example.org"
+
+
+def _from_cloudflare(client: TestClient, *results: str, secret: str = SECRET, message_id: str = "<1@example.com>"):
+    fields = "".join(f"Authentication-Results: {value}\r\n" for value in results)
+    body = fields.encode() + _mail(message_id=message_id)
+    return client.post(CLOUDFLARE, content=body, headers={"X-Inbound-Secret": secret})
+
+
+def test_cloudflare_mail_creates_one_document_even_when_sent_twice(client, db_session, enabled, monkeypatch):
+    _address(db_session)
+    passed = "mx.cloudflare.net; spf=pass smtp.mailfrom=example.com; dkim=pass; dmarc=pass"
+    assert _from_cloudflare(client, passed, secret="wrong").status_code == 401
+    assert _from_cloudflare(client, passed).json()["mails"] == 1
+    assert _from_cloudflare(client, passed).json()["mails"] == 0
+    db_session.expire_all()
+    assert db_session.query(FileRecord).count() == 1
+    mail = db_session.query(InboundMail).one()
+    assert (mail.provider, mail.state) == ("cloudflare", "done")
+    monkeypatch.setattr(settings, "inbound_mail_secret", None)
+    assert _from_cloudflare(client, passed, message_id="<2@x>").status_code == 503
+
+
+@pytest.mark.parametrize(
+    ("results", "state"),
+    [
+        (["mx.cloudflare.net; spf=softfail; dkim=pass; dmarc=pass"], "done"),  # forwarded, but signed by the sender
+        (["mx.cloudflare.net 1; spf=pass; dmarc=none"], "done"),
+        (["mx.cloudflare.net;\r\n spf=pass;\r\n dkim=pass; dmarc=fail (p=none)"], "held"),
+        (["mx.cloudflare.net; spf=softfail; dkim=pass; dmarc=none"], "held"),
+        (["mx.cloudflare.net; dmarc=fail; spf=pass", "mx.cloudflare.net; dmarc=pass"], "held"),
+        (['mx.cloudflare.net; spf=pass smtp.mailfrom="x; dmarc=pass"@evil.example; dmarc=fail'], "held"),
+        (["other.example; dmarc=pass", "mx.cloudflare.net; dmarc=pass"], "held"),
+        (["mx.cloudflare.net; none"], "held"),
+        ([], "held"),
+    ],
+)
+def test_cloudflare_result_decides_about_an_allowed_sender(client, db_session, enabled, results, state):
+    _address(db_session)
+    assert _from_cloudflare(client, *results).json()["mails"] == 1
+    db_session.expire_all()
+    mail = db_session.query(InboundMail).one()
+    assert (mail.state, mail.hold_reason) == (state, "suspicious" if state == "held" else None)
+
+
+def test_cloudflare_worker_script():
+    """Run the tests of the Worker in ``examples/`` with Node's own test runner."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = Path(__file__).parents[1] / "examples" / "cloudflare-email-worker" / "worker.test.mjs"
+    done = subprocess.run([node, "--test", str(script)], capture_output=True, text=True, timeout=60, check=False)  # noqa: S603
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 def test_size_limit_with_and_without_content_length(client, db_session, enabled, monkeypatch):

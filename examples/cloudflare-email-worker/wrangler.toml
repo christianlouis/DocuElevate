@@ -1,0 +1,17 @@
+name = "docuelevate-mail"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+# Which mail goes to this Worker. A catch-all works for a whole domain only; for a subdomain use one address
+# with subaddressing, see docs/howto/InboundMail.md. Or leave this out and set the rule in the dashboard.
+# addresses = ["*@example.com"]
+# addresses = ["docs@inbox.example.com"]
+
+[vars]
+DOCUELEVATE_URL = "https://docs.example.com"
+
+# The secret does not belong in this file: npx wrangler secret put INBOUND_MAIL_SECRET
+
+[observability]
+enabled = true
