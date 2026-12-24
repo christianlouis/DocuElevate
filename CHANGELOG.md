@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.58 (2026-12-24)
+
+### Bug Fixes
+
+- **attention**: Count every open question in the daily mail
+  ([#1958](https://github.com/christianlouis/DocuElevate/pull/1958),
+  [`b4e43e9`](https://github.com/christianlouis/DocuElevate/commit/b4e43e9bf7e1b38d2a4c1ff23355d47b6e4dc545))
+
+
 ## v0.276.57 (2026-12-24)
 
 ### Features
