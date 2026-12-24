@@ -1241,6 +1241,29 @@ class WebhookDeliveryAttempt(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class OutgoingWebhookCall(Base):
+    """One call of a webhook destination (#1558), without its payload: that would be a second copy of the document.
+
+    ``owner_id`` is the owner of the destination; account deletion removes rows by this column.
+    """
+
+    __tablename__ = "outgoing_webhook_calls"
+
+    id = Column(Integer, primary_key=True, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=True, index=True)
+    delivery_id = Column(String(36), nullable=False)
+    event = Column(String(40), nullable=False)
+    status = Column(String(12), nullable=False)  # "delivered", "failed" (will be repeated) or "given_up"
+    attempt = Column(Integer, nullable=False, default=1, server_default="1")
+    response_status = Column(Integer, nullable=True)
+    error = Column(String(300), nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    is_test = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
 class DocumentReviewItem(Base):
     """Document queued for human review."""
 
@@ -2254,6 +2277,8 @@ class IntegrationType:
     ICLOUD = "ICLOUD"
     VECTOR_DATABASE = "VECTOR_DATABASE"
     NOTION = "NOTION"
+    #: Calls a web address with a payload of the person's own design (#1558). ``WEBHOOK`` above is a source.
+    OUTGOING_WEBHOOK = "OUTGOING_WEBHOOK"
 
     ALL = {
         IMAP,
@@ -2274,6 +2299,7 @@ class IntegrationType:
         ICLOUD,
         VECTOR_DATABASE,
         NOTION,
+        OUTGOING_WEBHOOK,
     }
 
 

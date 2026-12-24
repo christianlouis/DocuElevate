@@ -34,6 +34,8 @@ documents of level D1, D2 and E stay out. See [Protection levels](ProtectionLeve
 A document **without a level** counts as D2, so "Up to D1" keeps it out. It is not sent later on its own when it gets
 a level: process it again. If many of your older documents have no level yet, classify them before you rely on this.
 
+A [webhook](OutgoingWebhook.md) always has a limit. It starts with "Up to C".
+
 ## Documents from your Tribe
 
 **Documents from my Tribe may arrive here** decides whether a destination takes documents that reach you through your

@@ -66,6 +66,14 @@
               <p x-show="!tribe.personal" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 <span class="rounded-full bg-indigo-100 px-2 py-0.5 font-medium text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200" x-text="roleLabel(tribe.role)"></span>
               </p>
+              <div x-show="(tribe.webhooks || []).length" class="mt-2 text-xs text-gray-600 dark:text-gray-300">
+                <p>{{ _("tribes.webhooks_note") }}</p>
+                <ul>
+                  <template x-for="hook in (tribe.webhooks || [])" :key="hook.name + hook.host">
+                    <li class="break-words"><span x-text="hook.name"></span> (<span x-text="hook.host"></span>, <span x-text="i18n.webhookLevel.replace('__level__', hook.max_protection_level)"></span>)</li>
+                  </template>
+                </ul>
+              </div>
             </div>
             <div class="flex gap-2">
             <a x-show="tribe.role === 'admin' && !tribe.personal" :href="'/tribe/' + encodeURIComponent(tribe.tribe_id)"
@@ -159,6 +167,7 @@ const tribeI18n = {
   working: {{ _("tribes.working") | tojson }},
   showMembers: {{ _("tribes.show_members") | tojson }},
   personalSpace: {{ _("tribes.personal_space") | tojson }},
+  webhookLevel: {{ _("tribes.webhook_level") | tojson }},
   hideDetails: {{ _("tribes.hide_details") | tojson }},
   removeMember: {{ _("tribes.remove_member") | tojson }},
   copied: {{ _("tribes.copied") | tojson }},

@@ -1,0 +1,130 @@
+{#- Form of a webhook destination (#1558). State and actions: static/js/outgoing-webhook.js, mixed into the page. -#}
+<div class="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-3">
+  <p class="text-sm text-gray-600 dark:text-gray-300">{{ _("outgoing_webhook.intro") }}</p>
+  <div>
+    <label for="webhook-preset" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.preset") }}</label>
+    <select id="webhook-preset" @change="useWebhookPreset($event.target.value); $event.target.value = ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+      <option value="">{{ _("outgoing_webhook.preset_none") }}</option>
+      <template x-for="preset in webhook.presets" :key="preset.key">
+        <option :value="preset.key" x-text="preset.label"></option>
+      </template>
+    </select>
+  </div>
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+    <div class="sm:col-span-3">
+      <label for="webhook-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.url") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+      <input id="webhook-url" type="url" x-model.trim="form.config.url" required maxlength="2000" placeholder="https://n8n.example.com/webhook/post" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+    </div>
+    <div>
+      <label for="webhook-method" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.method") }}</label>
+      <select id="webhook-method" x-model="form.config.method" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+        <option value="POST">POST</option>
+        <option value="PUT">PUT</option>
+        <option value="PATCH">PATCH</option>
+      </select>
+    </div>
+  </div>
+  <template x-if="adminTribes.length">
+    <div>
+      <label for="webhook-scope" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.scope") }}</label>
+      <select id="webhook-scope" :value="form.config.scope === 'tribe' ? form.config.tribe_id : ''" @change="setWebhookScope($event.target.value)" aria-describedby="webhook-scope-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+        <option value="">{{ _("outgoing_webhook.scope_me") }}</option>
+        <template x-for="t in adminTribes" :key="t.tribe_id">
+          <option :value="t.tribe_id" :selected="form.config.tribe_id === t.tribe_id" x-text="webhookI18n.scopeTribe.replace('__name__', () => t.name)"></option>
+        </template>
+      </select>
+      <p id="webhook-scope-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.scope_hint") }}</p>
+    </div>
+  </template>
+  <div>
+    <label for="webhook-event" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.event") }}</label>
+    <select id="webhook-event" x-model="form.config.event" aria-describedby="webhook-event-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+      <option value="document.processed">{{ _("outgoing_webhook.event_processed") }}</option>
+      <option value="document.distributed">{{ _("outgoing_webhook.event_distributed") }}</option>
+    </select>
+    <p id="webhook-event-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.event_hint") }}</p>
+  </div>
+  <fieldset aria-describedby="webhook-headers-hint">
+    <legend class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.headers") }}</legend>
+    <p id="webhook-headers-hint" class="mb-2 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.headers_hint") }}</p>
+    <template x-for="(header, index) in webhook.headers" :key="header.key">
+      <div class="mb-2 flex items-center gap-2">
+        <input type="text" x-model.trim="header.name" :readonly="header.stored" maxlength="100" aria-label="{{ _("outgoing_webhook.header_name") }}" placeholder="Authorization" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+        <input type="password" autocomplete="new-password" x-model="header.value" maxlength="4000" aria-label="{{ _("outgoing_webhook.header_value") }}" :placeholder="header.stored ? webhookI18n.headerStored : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+        <button type="button" @click="webhook.headers.splice(index, 1)" class="min-h-10 min-w-10 rounded text-gray-500 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-500" aria-label="{{ _("outgoing_webhook.header_remove") }}"><i class="fas fa-times" aria-hidden="true"></i></button>
+      </div>
+    </template>
+    <button type="button" @click="addWebhookHeader('')" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"><i class="fas fa-plus mr-2" aria-hidden="true"></i>{{ _("outgoing_webhook.header_add") }}</button>
+  </fieldset>
+  <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+    <input id="webhook-text" type="checkbox" x-model="form.config.include_text" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" /> {{ _("outgoing_webhook.include_text") }}
+  </label>
+  <div>
+    <label for="webhook-file" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.file_mode") }}</label>
+    <select id="webhook-file" x-model="form.config.file_mode" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+      <option value="none">{{ _("outgoing_webhook.file_none") }}</option>
+      <option value="link">{{ _("outgoing_webhook.file_link") }}</option>
+      <option value="base64">{{ _("outgoing_webhook.file_base64") }}</option>
+      <option value="multipart">{{ _("outgoing_webhook.file_multipart") }}</option>
+    </select>
+  </div>
+  <div x-show="form.config.file_mode === 'link'">
+    <label for="webhook-link-days" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.link_days") }}</label>
+    <input id="webhook-link-days" type="number" min="1" max="30" x-model.number="form.config.link_days" aria-describedby="webhook-link-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+    <p id="webhook-link-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.link_hint") }}</p>
+  </div>
+  <div>
+    <label for="webhook-template" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.template") }}</label>
+    <textarea id="webhook-template" x-model="form.config.template" rows="8" maxlength="20000" spellcheck="false" aria-describedby="webhook-template-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white font-mono text-xs"></textarea>
+    <p id="webhook-template-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.template_hint") }}</p>
+    <details class="mt-2 text-xs text-gray-600 dark:text-gray-300">
+      <summary class="cursor-pointer">{{ _("outgoing_webhook.fields") }}</summary>
+      <p class="mt-1 break-words font-mono">{% raw %}event, id, sent_at, document.id, document.title, document.date, document.received, document.sender, document.recipient, document.persons, document.type, document.topic, document.protection_level, document.amounts, document.reference, document.tags, document.summary, document.url, document.text, deadlines (kind, label, due_date, amount, currency), destinations (name, type, status), file.name, file.content_type, file.size, file.url, file.base64{% endraw %}</p>
+      <p class="mt-1 break-words font-mono">tojson, default("–"), join(", "), truncate(100), upper, lower, trim, length, urlencode</p>
+      <p class="mt-1 break-words font-mono">{% raw %}{% if document.date %} … {% endif %} · {% for tag in document.tags %} … {% endfor %}{% endraw %}</p>
+    </details>
+  </div>
+  <div>
+    <label for="webhook-format" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("outgoing_webhook.content_type") }}</label>
+    <select id="webhook-format" x-model="form.config.content_type" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+      <option value="application/json">{{ _("outgoing_webhook.content_json") }}</option>
+      <option value="application/x-www-form-urlencoded">{{ _("outgoing_webhook.content_form") }}</option>
+    </select>
+  </div>
+  <div>
+    <button type="button" @click="previewWebhook()" :disabled="webhook.busy" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50">{{ _("outgoing_webhook.preview") }}</button>
+    <p x-show="webhook.previewFile" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.preview_file") }}</p>
+    <pre x-show="webhook.preview" x-text="webhook.preview" tabindex="0" role="status" class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-gray-100 p-3 text-xs dark:bg-gray-900"></pre>
+  </div>
+  <p x-show="webhook.error" x-text="webhook.error" role="alert" class="rounded bg-red-50 p-2 text-sm text-red-700"></p>
+  <template x-if="editingIntegration">
+    <div class="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-3">
+      <button type="button" @click="replaceWebhookKey()" :disabled="webhook.busy" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"><i class="fas fa-key mr-2" aria-hidden="true"></i>{{ _("outgoing_webhook.key_replace") }}</button>
+      <div>
+        <h3 class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("outgoing_webhook.calls") }}</h3>
+        <p x-show="!webhook.calls.length" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("outgoing_webhook.calls_empty") }}</p>
+        <ul class="mt-1 max-h-56 divide-y divide-gray-100 overflow-auto text-xs dark:divide-gray-700" x-show="webhook.calls.length">
+          <template x-for="call in webhook.calls" :key="call.id">
+            <li class="py-1.5">
+              <span class="font-medium" :class="call.status === 'delivered' ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'" x-text="webhookCallStatus(call)"></span>
+              <span x-text="formatDate(call.created_at)"></span>
+              <span x-text="call.is_test ? webhookI18n.callTest : (call.title || '#' + call.file_id)"></span>
+              <span x-show="call.attempt > 1" x-text="webhookI18n.callAttempt.replace('__n__', call.attempt)"></span>
+              <p x-show="call.error" class="break-words text-gray-500 dark:text-gray-400" x-text="call.error"></p>
+            </li>
+          </template>
+        </ul>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <label for="webhook-hours">{{ _("outgoing_webhook.resend_label") }}</label>
+        <input id="webhook-hours" type="number" min="1" max="168" x-model.number="webhook.hours" @input="webhook.plan = null" class="w-20 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white text-sm" />
+        <label class="flex items-center gap-2"><input type="checkbox" x-model="webhook.failedOnly" @change="webhook.plan = null" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" /> {{ _("outgoing_webhook.resend_failed_only") }}</label>
+        <button type="button" @click="resendWebhook(false)" :disabled="webhook.busy" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50">{{ _("outgoing_webhook.resend_count") }}</button>
+      </div>
+      <div x-show="webhook.plan" role="status" class="text-sm">
+        <p x-text="webhookPlanText()"></p>
+        <button type="button" x-show="webhook.plan && webhook.plan.dry_run && webhook.plan.documents" @click="resendWebhook(true)" :disabled="webhook.busy" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50">{{ _("outgoing_webhook.resend_start") }}</button>
+      </div>
+    </div>
+  </template>
+</div>

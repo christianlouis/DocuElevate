@@ -117,6 +117,28 @@ def is_blocked_integration_host(hostname: str) -> bool:
     return not (entries and _is_allowlisted(hostname, entries))
 
 
+def resolve_allowed_address(hostname: str, port: int) -> str | None:
+    """Resolve a user-supplied host once and return an address to connect to, or None when it is not allowed.
+
+    The caller connects to exactly this address, so the name cannot point somewhere else between check and
+    connection. Every address the name resolves to must be public or on the operator's allow-list.
+    """
+    entries = _allowed_private_entries()
+    listed_name = hostname.strip().lower().rstrip(".") in entries
+    try:
+        found = [info[4][0] for info in socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)]
+    except (OSError, UnicodeError) as exc:
+        logger.warning("Could not resolve the host of an integration (%s)", type(exc).__name__)
+        return None
+    for text in found:
+        ip = ipaddress.ip_address(text)
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if (not ip.is_global or ip.is_multicast) and not listed_name and not _is_allowlisted(str(ip), entries):
+            logger.warning("Integration host resolves to an address that is not allowed")
+            return None
+    return str(found[0]) if found else None
+
+
 def _extract_hostname(value: object) -> str | None:
     """Return the hostname from a URL (``https://host:8000/x``) or a bare ``host[:port]`` value."""
     text = str(value or "").strip()
@@ -146,6 +168,7 @@ _INTEGRATION_HOST_KEYS: dict[str, tuple[str, ...]] = {
     "SFTP": ("host",),
     "EMAIL": ("host",),
     "PAPERLESS": ("host", "url"),
+    "OUTGOING_WEBHOOK": ("url",),
 }
 # Watch-folder sources whose config carries a user-supplied endpoint.
 _WATCH_FOLDER_HOST_KEYS: dict[str, tuple[str, ...]] = {

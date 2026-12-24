@@ -55,6 +55,7 @@ nav:
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Carve-out (copies per person): howto/CarveOut.md
       - Choose What Goes to a Destination: howto/DestinationRules.md
+      - Send Documents to Any Service (Webhook): howto/OutgoingWebhook.md
       - Collect a House or Another Matter in a Project: howto/Projects.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
       - Notes for a Second Brain: howto/NotesForSecondBrain.md

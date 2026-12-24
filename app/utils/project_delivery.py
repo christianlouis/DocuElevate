@@ -12,10 +12,10 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, IntegrationDirection, Project, ProjectDocument, UserIntegration
+from app.models import FileRecord, IntegrationDirection, IntegrationType, Project, ProjectDocument, UserIntegration
 from app.utils.protection import LEVEL_E
 from app.utils.receipt_inbox import already_sent, delivery_path_of
 
@@ -38,9 +38,20 @@ def is_project_destination(cfg: Any) -> bool:
     return isinstance(cfg, dict) and cfg.get(PROJECTS_KEY) is not None
 
 
+def tribe_webhooks() -> Any:
+    """SQL condition: a webhook that belongs to a Tribe (#1558) and not to the person who set it up."""
+    return and_(
+        UserIntegration.integration_type == IntegrationType.OUTGOING_WEBHOOK,
+        UserIntegration.config.contains('"scope": "tribe"'),
+    )
+
+
 def everyday_destinations() -> Any:
-    """SQL condition: the destination takes part in the normal filing."""
-    return or_(UserIntegration.config.is_(None), ~UserIntegration.config.contains(f'"{PROJECTS_KEY}"'))
+    """SQL condition: the destination takes part in the normal filing of its owner."""
+    return or_(
+        UserIntegration.config.is_(None),
+        and_(~UserIntegration.config.contains(f'"{PROJECTS_KEY}"'), ~tribe_webhooks()),
+    )
 
 
 def _ids(cfg: dict[str, Any]) -> set[int]:

@@ -20,6 +20,7 @@ from app.api.tribes import _current_user_id, _require_routing
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, LearnedIdentifier
+from app.services.outgoing_webhook import queue_tribe_webhooks
 from app.utils.document_transfer import drop_vector_chunks, queue_vector_reindex
 from app.utils.learned_identifiers import learn, suggest
 from app.utils.protection import rank
@@ -148,7 +149,11 @@ def _deliver_now(record: FileRecord, people: list[str]) -> int:
     new owner and recipients when it runs.
     """
     path = record.processed_file_path
-    if not people or not path or not os.path.isfile(path):
+    if not path or not os.path.isfile(path):
+        return 0
+    # The document waited without going to the Tribe's webhooks (#1558); now it has its people.
+    queue_tribe_webhooks(int(record.id))
+    if not people:
         return 0
     from app.tasks.send_to_all import get_user_destination_count, send_to_user_destinations
 

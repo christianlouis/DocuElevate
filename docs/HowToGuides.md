@@ -33,6 +33,7 @@ Choose the method that matches your hardware or workflow:
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
 | [Collect a House or Another Matter in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
+| [Send Documents to Any Service](howto/OutgoingWebhook.md) | Call n8n, a mail service or your own script for every document, with a payload you design |
 | [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |
 | [Notes for a Second Brain](howto/NotesForSecondBrain.md) | Let DocuElevate write a Markdown note for what needs action, and one page per contract and project |
 | [Send receipts to your tax software](howto/ReceiptInbox.md) | Mail confirmed tax receipts to WISO Steuer-Box, Lexware Office and similar inboxes |

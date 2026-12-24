@@ -46,6 +46,7 @@ PROVIDER_NAMES: dict[str, str] = {
     IntegrationType.PAPERLESS: "Paperless",
     IntegrationType.NOTION: "Notion",
     IntegrationType.EMAIL: "E-Mail",
+    IntegrationType.OUTGOING_WEBHOOK: "Webhook",
 }
 
 #: The folder the upload uses when the config names none (``_upload_dropbox``).
@@ -130,7 +131,7 @@ def describe_destination(
         segments.insert(0, str(cfg.get("bucket") or ""))
     elif itype == IntegrationType.SHAREPOINT:
         segments.insert(0, str(cfg.get("document_library") or "Documents"))
-    elif itype in (IntegrationType.WEBDAV, IntegrationType.NEXTCLOUD):
+    elif itype in (IntegrationType.WEBDAV, IntegrationType.NEXTCLOUD, IntegrationType.OUTGOING_WEBHOOK):
         segments.insert(0, _host(cfg.get("url")))
     elif itype in (IntegrationType.FTP, IntegrationType.SFTP, IntegrationType.PAPERLESS):
         segments.insert(0, _host(cfg.get("host") or cfg.get("url")))

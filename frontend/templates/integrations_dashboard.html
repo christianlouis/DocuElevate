@@ -851,7 +851,7 @@
             </div>
             <label for="document-rule-level" class="block text-sm font-medium">{{ _("integrations.rule_level_title") }}</label>
             <select id="document-rule-level" x-model="documentRule.level" aria-describedby="document-rule-level-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
-              <option value="">{{ _("integrations.rule_level_all") }}</option>
+              <option value="" x-show="form.integration_type !== 'OUTGOING_WEBHOOK'" :disabled="form.integration_type === 'OUTGOING_WEBHOOK'">{{ _("integrations.rule_level_all") }}</option>
               <option value="B">{{ _("integrations.rule_level_b") }}</option>
               <option value="C">{{ _("integrations.rule_level_c") }}</option>
               <option value="D1">{{ _("integrations.rule_level_d1") }}</option>
@@ -863,7 +863,7 @@
         </template>
 
         <!-- Documents that come through the Tribe (#1146) -->
-        <template x-if="form.direction === 'DESTINATION' && sharedTribes.length">
+        <template x-if="form.direction === 'DESTINATION' && sharedTribes.length && !isTribeWebhook()">
           <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
             <label class="flex items-center gap-2 text-sm">
               <input id="tribe-deliveries" type="checkbox" x-model="tribeDeliveries" aria-describedby="tribe-deliveries-hint" /> {{ _("integrations.tribe_consent_label") }}
@@ -883,7 +883,7 @@
         </template>
 
         <!-- Only for certain projects (#1564) -->
-        <template x-if="form.direction === 'DESTINATION' && projects.length">
+        <template x-if="form.direction === 'DESTINATION' && projects.length && !isTribeWebhook()">
           <fieldset class="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm" aria-describedby="projects-hint">
             <legend class="font-medium">{{ _("integrations.projects_label") }}</legend>
             <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
@@ -1214,6 +1214,11 @@
           </div>
         </template>
 
+        <!-- Webhook destination (#1558) -->
+        <template x-if="form.integration_type === 'OUTGOING_WEBHOOK'">
+          {% include "components/outgoing_webhook_form.html" %}
+        </template>
+
         <!-- Paperless fields -->
         <template x-if="form.integration_type === 'PAPERLESS'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
@@ -1404,6 +1409,7 @@ print(response.json())</code></pre>
                  testResult.code === 'unknown_host_key' ? integrationI18n.fingerprintTitle :
                  (testResult.success ? integrationI18n.connectionSuccess : integrationI18n.connectionFailed)"></p>
             <p class="text-xs mt-0.5" x-text="testResult.message"></p>
+            <p class="mt-1 break-words font-mono text-xs" x-show="testResult.answer" x-text="testResult.answer"></p>
             <template x-if="testResult.host_key">
               <div class="mt-2">
                 <p class="font-mono text-xs break-all" x-text="testResult.key_type + ' ' + testResult.fingerprint"></p>
@@ -1472,6 +1478,20 @@ print(response.json())</code></pre>
     </div>
   </div>
 
+  <!-- Signing key of a webhook (#1558), shown once -->
+  <div x-show="webhook.newKey" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-modal="true" aria-labelledby="webhook-key-title">
+    <div class="w-full max-w-lg space-y-3 rounded-lg bg-white p-6 shadow-xl dark:bg-gray-800">
+      <h2 id="webhook-key-title" class="break-words text-lg font-semibold text-gray-900 dark:text-white" x-text="webhookI18n.keyTitle.replace('__name__', () => webhook.newKeyName)"></h2>
+      <p class="text-sm text-gray-600 dark:text-gray-300">{{ _("outgoing_webhook.key_once") }}</p>
+      <p x-show="webhook.newKeyOverlap" class="text-sm text-gray-600 dark:text-gray-300">{{ _("outgoing_webhook.key_overlap") }}</p>
+      <input id="webhook-new-key" type="text" readonly :value="webhook.newKey" @focus="$event.target.select()" aria-labelledby="webhook-key-title" class="w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="copyWebhookKey()" class="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" x-text="webhook.keyCopied ? webhookI18n.keyCopied : webhookI18n.keyCopy"></button>
+        <button type="button" @click="webhook.newKey = ''" class="rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ _("common.close") }}</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Delete confirmation modal ────────────────────────────────────────── -->
   <div
     x-show="deleteModalOpen"
@@ -1519,7 +1539,25 @@ print(response.json())</code></pre>
 
 </div>
 
+<script src="/static/js/outgoing-webhook.js"></script>
 <script>
+const webhookI18n = {
+  scopeTribe: {{ _("outgoing_webhook.scope_tribe") | tojson }},
+  headerStored: {{ _("outgoing_webhook.header_stored") | tojson }},
+  presetReplace: {{ _("outgoing_webhook.preset_replace") | tojson }},
+  keyTitle: {{ _("outgoing_webhook.key_title") | tojson }},
+  keyCopy: {{ _("outgoing_webhook.key_copy") | tojson }},
+  keyCopied: {{ _("outgoing_webhook.key_copied") | tojson }},
+  keyReplaceConfirm: {{ _("outgoing_webhook.key_replace_confirm") | tojson }},
+  call_delivered: {{ _("outgoing_webhook.call_delivered") | tojson }},
+  call_failed: {{ _("outgoing_webhook.call_failed") | tojson }},
+  call_given_up: {{ _("outgoing_webhook.call_given_up") | tojson }},
+  callTest: {{ _("outgoing_webhook.call_test") | tojson }},
+  callAttempt: {{ _("outgoing_webhook.call_attempt") | tojson }},
+  resendPlan: {{ _("outgoing_webhook.resend_plan") | tojson }},
+  resendDone: {{ _("outgoing_webhook.resend_done") | tojson }},
+  actionFailed: {{ _("outgoing_webhook.action_failed") | tojson }}
+};
 const FOLDER_CHECK_TYPES = ['DROPBOX', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'S3', 'SFTP'];
 const integrationI18n = {
   folderCheck: {{ _("folder_check.button") | tojson }},
@@ -1570,8 +1608,8 @@ function integrationsDashboard() {
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
   const SOURCE_TYPES = ['IMAP', 'WATCH_FOLDER', 'WEBHOOK'];
-  const DEST_TYPES = ['VECTOR_DATABASE', 'NOTION', 'S3', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'EMAIL', 'PAPERLESS', 'RCLONE'];
-  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS']);
+  const DEST_TYPES = ['VECTOR_DATABASE', 'NOTION', 'S3', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'EMAIL', 'PAPERLESS', 'RCLONE', 'OUTGOING_WEBHOOK'];
+  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS', 'OUTGOING_WEBHOOK']);
   const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE']);
 
   const TYPE_LABELS = {
@@ -1591,6 +1629,7 @@ function integrationsDashboard() {
     PAPERLESS: 'Paperless NGX',
     NOTION: 'Notion',
     RCLONE: 'Rclone',
+    OUTGOING_WEBHOOK: {{ _("outgoing_webhook.type") | tojson }},
     VECTOR_DATABASE: {{ _("connections.type_vector_database") | tojson }},
   };
 
@@ -1611,10 +1650,12 @@ function integrationsDashboard() {
     PAPERLESS: 'fa-file-pdf text-red-500',
     NOTION: 'fa-book text-gray-700',
     RCLONE: 'fa-sync text-teal-500',
+    OUTGOING_WEBHOOK: 'fa-bolt text-purple-500',
     VECTOR_DATABASE: 'fa-database text-purple-500',
   };
 
   return {
+    ...outgoingWebhookForm(webhookI18n),
     // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month},
     // {Bereich}/{area} (#1609; the preview shows the fallback topic).
     folderHasTemplate(value) {
@@ -1891,6 +1932,10 @@ function integrationsDashboard() {
       } else if (this.form.integration_type === 'PAPERLESS') {
         this.form.config = { url: '' };
         this.form.credentials = { api_token: '' };
+      } else if (this.form.integration_type === 'OUTGOING_WEBHOOK') {
+        this.form.config = this.webhookDefaults();
+        this.documentRule.level = 'C';
+        this.loadWebhookForm();
       } else if (this.form.integration_type === 'NOTION') {
         this.form.config = { data_source_id: '', database_id: '', title_property: '', document_url_base: '', attach_pdf: false, size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
         this.form.credentials = { api_token: '' };
@@ -2016,6 +2061,7 @@ function integrationsDashboard() {
         credentials: {},
         is_active: intg.is_active,
       };
+      if (intg.integration_type === 'OUTGOING_WEBHOOK') this.loadWebhookForm();
       this.showPassword = false;
       this.testResult = null;
       this.formError = null;
@@ -2085,8 +2131,12 @@ function integrationsDashboard() {
       if (this.editingIntegration || Object.keys(cfg).length > 0) {
         payload.config = cfg;
       }
+      if (this.isTribeWebhook()) {
+        delete cfg.project_ids;
+        delete cfg.tribe_deliveries;
+      }
       // Include credentials only if user entered values
-      const creds = this.form.credentials;
+      const creds = this.form.integration_type === 'OUTGOING_WEBHOOK' ? this.webhookCredentials() : this.form.credentials;
       if (creds && Object.keys(creds).length > 0) {
         const hasValue = Object.values(creds).some(v => v !== '' && v !== null && v !== undefined);
         if (hasValue) payload.credentials = creds;
@@ -2234,7 +2284,8 @@ function integrationsDashboard() {
         }
         const wasEditing = Boolean(this.editingIntegration);
         this.closeModal();
-        if (ONBOARDING_MODE && !wasEditing) {
+        if (data.signing_key) this.showWebhookKey(data.name, data.signing_key, false);
+        if (ONBOARDING_MODE && !wasEditing && !data.signing_key) {
           window.location.href = '/onboarding';
           return;
         }
@@ -2277,6 +2328,10 @@ function integrationsDashboard() {
             !Object.values(this.form.credentials).some(Boolean)) {
           payload.integration_id = saved.id;
           payload.credentials = null;
+        }
+        if (this.form.integration_type === 'OUTGOING_WEBHOOK') {
+          payload.integration_id = saved?.id;
+          payload.credentials = this.webhookCredentials();
         }
         const resp = await fetch('/api/integrations/test', {
           method: 'POST',
