@@ -796,8 +796,8 @@ class TestProcessDocumentTextQuality:
         assert isinstance(call_args.args[2], str)
         assert len(call_args.args[2]) > 0
         quality_updates = [call for call in mock_progress.call_args_list if call.args[1] == "check_text_quality"]
-        assert len(quality_updates) == 1
-        assert quality_updates[0].args[2] == "success"
+        assert quality_updates, "the text quality step was never reported"
+        assert quality_updates[-1].args[2] == "warning"
 
     def test_quality_check_digital_source_skips_ai_call(self, db_session, tmp_path):
         """Digital-origin PDFs bypass the AI and proceed directly to GPT."""

@@ -876,7 +876,11 @@ LOG_SYSLOG_ENABLED=true
 
 ### Audit Logging
 
-DocuElevate provides comprehensive audit logging that records significant actions (logins, document CRUD, settings changes) to an append-only database table. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details.
+DocuElevate provides comprehensive audit logging that records significant actions to an append-only database table: sign-ins and sign-outs, API tokens (created, revoked, reactivated, deleted), documents moved to the trash, restored or deleted for good, workflow changes, and actions of the operator and of Tribe admins. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details. Entries name documents by their id, never by title or content.
+
+Settings changes have their own history under **Admin > Settings > Audit log**. What happened to a single document during processing and delivery is in its processing log.
+
+The operator can filter the entries under **Admin > Audit logs** and download the matching ones as CSV or JSON (`GET /api/audit-logs/export`, at most 100,000 entries per file).
 
 | **Variable**                   | **Description**                                                                                   | **Default** |
 |--------------------------------|---------------------------------------------------------------------------------------------------|-------------|
@@ -1301,6 +1305,7 @@ Other languages are translated **on the fly** via the AI provider and are not pe
 |------------------------------|-----------------------------------------------------------------------------------------------------------|-------------|
 | `DEFAULT_DOCUMENT_LANGUAGE`  | ISO 639-1 code for the default translation target (e.g. `en`, `de`, `fr`). Documents whose detected language differs are automatically translated into this language after processing. | `en`        |
 | `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `false`     |
+| `AUTO_TRANSLATE_MAX_CHARS`   | Longest document text, in characters, that is translated automatically. Longer documents are skipped, and the reason is shown in the processing log. `0` means no limit. | `400000`    |
 
 Each user can override this global default in their profile (`UserProfile.default_document_language`).
 
@@ -1308,9 +1313,10 @@ Each user can override this global default in their profile (`UserProfile.defaul
 
 1. During metadata extraction the AI detects the document language (stored as `detected_language` on the file record).
 2. If the detected language differs from the default target language, a background Celery task (`translate_to_default_language`) translates the extracted text.
-3. The translated text is persisted in `default_language_text` and the target code in `default_language_code`.
-4. The file detail view shows both the original text and the default-language version.
-5. Users can also request on-the-fly translations to any language via the **Translate** dropdown.
+3. Long texts are translated in parts of up to 12,000 characters. If a part fails, the finished parts are kept and a retry continues there. The translation is only shown once all parts are done.
+4. The translated text is persisted in `default_language_text` and the target code in `default_language_code`.
+5. The file detail view shows both the original text and the default-language version.
+6. Users can also request on-the-fly translations to any language via the **Translate** dropdown.
 
 #### API Endpoints
 

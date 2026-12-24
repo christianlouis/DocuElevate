@@ -106,6 +106,15 @@ class TestParseLogsToStepStates:
         assert result["hash_file"]["started_at"] == ts
         assert result["hash_file"]["completed_at"] == ts
 
+    def test_warning_finishes_the_step(self):
+        """A degraded result ends the step and stays visible as a warning."""
+        ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+        result = _parse_logs_to_step_states([_make_log(1, "check_text_quality", "warning", timestamp=ts)])
+
+        assert result["check_text_quality"]["status"] == "warning"
+        assert result["check_text_quality"]["completed_at"] == ts
+
     def test_failure_without_in_progress(self):
         """Test step that goes directly to failure without in_progress."""
         ts = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)

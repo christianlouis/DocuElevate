@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.middleware.audit_log import get_client_ip, get_username
-from app.models import AuditLog
+from app.models import AuditLog, TribeMembership
+from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +122,45 @@ def record_event_from_request(
         details=details,
         severity=severity,
     )
+
+
+def record_change(
+    db: Session,
+    request: Request,
+    *,
+    action: str,
+    resource_type: str,
+    resource_id: str | int | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Record a change that is already committed. A failure here is logged and never undoes the change.
+
+    Callers pass ids and counts in *details*, never names or contents of documents. The ids of the person's
+    Tribes are added, so that the scope of a change stays known when memberships change later.
+    """
+    try:
+        owner_id = get_current_owner_id(request)
+        user = get_username(request)
+        if user == "anonymous":
+            # API tokens have no session; name their owner instead.
+            user = owner_id or user
+        details = dict(details or {})
+        memberships = db.query(TribeMembership.tribe_id).filter(TribeMembership.user_id == owner_id)
+        tribes = sorted(str(tribe_id) for (tribe_id,) in memberships) if owner_id else []
+        if tribes:
+            details["tribe_ids"] = tribes
+        record_event(
+            db,
+            action=action,
+            user=user,
+            resource_type=resource_type,
+            resource_id=str(resource_id) if resource_id is not None else None,
+            ip_address=get_client_ip(request) if settings.audit_log_include_client_ip else None,
+            details=details,
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Could not write the audit event %s", action)
 
 
 def query_events(

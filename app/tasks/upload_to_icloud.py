@@ -94,12 +94,11 @@ def _navigate_to_folder(drive_root, folder_path: str):
 
     parts = [p for p in folder_path.strip("/").split("/") if p]
     for part in parts:
-        children = {child.name: child for child in node.dir()}
-        if part in children:
-            node = children[part]
-        else:
-            # Create the missing folder
-            node = node.mkdir(part)
+        # dir() lists names, and mkdir() answers with raw JSON instead of a node.
+        if part not in node.dir():
+            node.mkdir(part)
+            node.get_children(force=True)
+        node = node[part]
     return node
 
 

@@ -256,6 +256,11 @@ def check_credentials():
     provider_status = get_provider_status()
     storage_configs = validate_storage_configs()
 
+    def is_active(provider_name: str) -> bool:
+        """Whether a provider is configured and not switched off (providers without a switch count as on)."""
+        status = provider_status.get(provider_name, {})
+        return bool(status.get("configured", False) and status.get("enabled", True))
+
     # Define services with their test functions and configuration status
     services = [
         {
@@ -273,22 +278,19 @@ def check_credentials():
         {
             "name": "Dropbox",
             "check_func": sync_test_dropbox_token,
-            "configured": provider_status.get("Dropbox", {}).get("configured", False)
-            and provider_status.get("Dropbox", {}).get("enabled", True),
+            "configured": is_active("Dropbox"),
             "config_issues": storage_configs.get("dropbox", []),
         },
         {
             "name": "Google Drive",
             "check_func": sync_test_google_drive_token,
-            "configured": provider_status.get("Google Drive", {}).get("configured", False)
-            and provider_status.get("Google Drive", {}).get("enabled", True),
+            "configured": is_active("Google Drive"),
             "config_issues": storage_configs.get("google_drive", []),
         },
         {
             "name": "OneDrive",
             "check_func": sync_test_onedrive_token,
-            "configured": provider_status.get("OneDrive", {}).get("configured", False)
-            and provider_status.get("OneDrive", {}).get("enabled", True),
+            "configured": is_active("OneDrive"),
             "config_issues": storage_configs.get("onedrive", []),
         },
     ]

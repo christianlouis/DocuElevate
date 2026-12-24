@@ -162,12 +162,12 @@ def _parse_logs_to_step_states(logs: List[ProcessingLog]) -> Dict[str, Dict]:
                 step_states[step_name]["started_at"] = log.timestamp
             step_states[step_name]["status"] = "in_progress"
 
-        elif status == "success":
-            # Step completed successfully
+        elif status in ("success", "warning"):
+            # Step completed; "warning" means with a degraded result
             if step_states[step_name]["started_at"] is None:
                 # If we never saw in_progress, assume it started around this time
                 step_states[step_name]["started_at"] = log.timestamp
-            step_states[step_name]["status"] = "success"
+            step_states[step_name]["status"] = status
             step_states[step_name]["completed_at"] = log.timestamp
             step_states[step_name]["error_message"] = None
 
