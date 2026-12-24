@@ -3533,6 +3533,26 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "original_copy_destination": {
+        "category": "Backup",
+        "description": (
+            "Copy each new original document to external storage within about a minute. s3 uses the AWS settings, "
+            "s3_secondary the secondary S3 settings. Empty: off. Copies cost storage at that provider."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "options": ["", "s3", "s3_secondary"],
+    },
+    "original_copy_folder": {
+        "category": "Backup",
+        "description": "Folder in the bucket for the external copies of new originals.",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "backup_retain_hourly": {
         "category": "Backup",
         "description": "Number of hourly backups to retain (default 96 = 4 days × 24 h).",

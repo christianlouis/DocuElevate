@@ -165,6 +165,26 @@
     </div>
   </div>
 
+  {% if original_copies.destination or original_copies.copies %}
+  <!-- External copies of new originals (#1829) -->
+  <section class="mb-8 rounded-lg border {% if original_copies.overdue %}border-red-200{% else %}border-gray-200{% endif %} bg-white p-4 text-sm" aria-labelledby="original-copies-heading">
+    <h2 id="original-copies-heading" class="font-semibold text-gray-900">{{ _("backup.originals_heading") }}</h2>
+    <p class="mt-1 text-gray-600">
+      {% if original_copies.destination %}{{ _("backup.originals_on", destination=original_copies.destination) }}{% else %}{{ _("backup.originals_off") }}{% endif %}
+    </p>
+    <p class="mt-1 text-gray-600">
+      {{ _("backup.originals_count", count=original_copies.copies, size=(original_copies.bytes / 1048576) | round(1)) }}
+      {% if original_copies.last_copied_at %}{{ _("backup.originals_last", time=original_copies.last_copied_at.strftime('%Y-%m-%d %H:%M')) }}{% endif %}
+    </p>
+    {% if original_copies.waiting %}
+    <p class="mt-1 {% if original_copies.overdue %}text-red-700{% else %}text-gray-600{% endif %}"{% if original_copies.overdue %} role="alert"{% endif %}>
+      {{ _("backup.originals_waiting", count=original_copies.waiting) }}
+      {% if original_copies.overdue %}{{ _("backup.originals_overdue") }}{% endif %}
+    </p>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <!-- Upload restore section -->
   <div class="bg-white shadow rounded-lg p-6 mb-8">
     <h2 class="text-lg font-semibold text-gray-900 mb-1">

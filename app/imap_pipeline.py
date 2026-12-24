@@ -202,8 +202,12 @@ def scan_lane_windows(
     deadline: float,
     legacy_last_uid: int = 0,
     uidnext: int | None = None,
+    criteria: tuple[str, ...] = (),
 ) -> dict[str, int]:
-    """Advance backlog and fresh cursors with bounded SEARCH/FETCH windows."""
+    """Advance backlog and fresh cursors with bounded SEARCH/FETCH windows.
+
+    ``criteria`` are extra SEARCH words, such as ``SINCE`` and a date; mails that do not match are passed over.
+    """
     if uidnext is None:
         uidnext = int(mail.response("UIDNEXT")[1][0])
     highwater = max(0, uidnext - 1)
@@ -230,7 +234,7 @@ def scan_lane_windows(
         position = initial_position
         while position <= end and time.monotonic() < deadline:
             stop = min(position + settings.imap_pipeline_metadata_batch_size - 1, end)
-            status, data = mail.uid("search", None, "UID", f"{position}:{stop}")
+            status, data = mail.uid("search", None, "UID", f"{position}:{stop}", *criteria)
             if status != "OK":
                 break
             uids = [int(value) for value in (data[0] or b"").split() if position <= int(value) <= stop]

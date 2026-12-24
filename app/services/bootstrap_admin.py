@@ -28,6 +28,7 @@ from app.models import (
     FileProcessingStep,
     FileRecord,
     LocalUser,
+    LoginIdentity,
     Tribe,
     TribeMembership,
     UserIntegration,
@@ -228,6 +229,8 @@ def move_owner(db: Session, old: str, new: str) -> list[int]:
                 _replace_value(db, table, column.name, old, new)
             elif column.name in OWNER_LIST_COLUMNS:
                 _replace_in_json_lists(db, table, column.name, old, new)
+    # A connected sign-in brings the old name along. Without one it uses the new owner id, where the data is now.
+    db.query(LoginIdentity).filter(LoginIdentity.username == old).update({"username": None})
     # The statements above went past the identity map.
     db.expire_all()
     _move_personal_tribe(db, old, new)

@@ -239,6 +239,7 @@ button above the page) leads to its sections:
 | Section | Address | What you do there |
 |---|---|---|
 | **Profile** | `/account/profile` | Picture, name, contact email, language, theme, password, signed-in sessions |
+| **Sign-ins** | `/account/logins` | Connect Google or another sign-in to your account, or disconnect it; shown only when such a sign-in is set up. See [how it works](SocialLoginSetup.md#connect-a-sign-in-to-an-existing-account) |
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
 | **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
 | **Where your documents are** | `/account/places` | The folders your documents are filed in, with a link where the service has one. It says so when a folder is in someone else's account and has to be shared with you |
@@ -338,6 +339,29 @@ app password. As with Microsoft, the mailbox shows **Sign in again** when Google
 appears when your administrator has set up the Google client for it (see
 [Google Drive setup](GoogleDriveSetup.md#reading-gmail-mailboxes-imap-sign-in)). An app password in the form above still
 works.
+
+**What is collected from a mailbox you signed in to**
+
+Nothing is collected right after signing in. DocuElevate first shows the attachments of the last 30 days that it would
+collect, with sender, date and subject. Click **Start collecting** to switch the mailbox on. **Not now** keeps it
+waiting; the mailbox list then shows **See what would be collected**.
+
+- DocuElevate collects the attachments of the last 30 days and every new one. Older mails are not read.
+- Every file type DocuElevate can process is collected: PDF, Word, Excel, PowerPoint, OpenDocument, CSV, HTML, pictures
+  and e-invoices. To narrow this down, choose an ingestion profile under **Edit**.
+- **Text files are only collected when they read like a document:** enough text, a word such as invoice or contract, and
+  a date or an amount. Signatures, logs and automatic reports are left out. The preview lists the text files that are
+  left out.
+- Small pictures (logos, icons, signature images) are left out, and so are mails you sent to other people.
+- Gmail is read from "All Mail", Microsoft mailboxes from the inbox.
+- **Your mailbox stays as it is.** Nothing is deleted, moved, labelled, starred or marked as read.
+- **AI may read documents from this mailbox** can be switched off for each mailbox, in the preview or under **Edit**. It
+  applies to documents that arrive afterwards.
+- If you pause a mailbox and switch it on again later, the mails that arrived in between are collected too.
+- When Google or Microsoft ends the sign-in, the mailbox rests until you click **Sign in again**.
+- Deleting the mailbox in DocuElevate deletes the stored sign-in. For Google, DocuElevate also ends its access there,
+  unless you use Google Drive with DocuElevate, because Google can only end both together. For Microsoft, remove the
+  access in your Microsoft account under **Privacy → Apps and services**.
 
 **Account options:**
 - **Active** — when checked, the mailbox is polled on each cycle; uncheck to pause without deleting.

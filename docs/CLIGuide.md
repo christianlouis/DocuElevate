@@ -340,6 +340,20 @@ Open `/login?message=Emergency+sign-in`, then sign in with the account id and th
 - The list shows accounts that signed in as admin before. An account with a complimentary plan appears there as well, so
   check the name before you confirm.
 
+### `restore-originals` — Fetch missing originals from their external copies
+
+Needs `ORIGINAL_COPY_DESTINATION` to have been on when the documents arrived. Run it on a host with the application's
+settings and work directory, after the database and the last file backup are back.
+
+```bash
+docuelevate restore-originals            # dry run: how many originals are missing on disk
+docuelevate restore-originals --apply    # download them
+```
+
+Existing files are never touched, and a download with a wrong checksum is thrown away. Exit code 1 means that some could
+not be restored; the log names their document ids. Only originals come back. Reprocess those documents to get the
+processed file again.
+
 ### `restore-check` — Check whether a restored database and its files belong together
 
 A database backup is one moment. A file backup reads for minutes or hours. Run this operator command in the restored,

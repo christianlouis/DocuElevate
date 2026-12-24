@@ -35,7 +35,17 @@ from app.utils.einvoice_pdf import embed_invoice_xml, is_xml, pair_mail_parts, p
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
 from app.utils.imap_bodystructure import bodystructure_proves_no_named_attachment, metadata_uid_and_structure
 from app.utils.junk_attachments import is_excluded_attachment
-from app.utils.mail_oauth import account_secret, imap_login
+from app.utils.mail_collect import (
+    MailRules,
+    accepted_type,
+    category_keys,
+    rules_for,
+    sent_by_owner,
+    since_criteria,
+    skip_reason,
+    start_uid,
+)
+from app.utils.mail_oauth import account_secret, imap_login, sign_in_expired
 from app.utils.network import is_private_ip
 from app.utils.tribe_subscriptions import closed_reason
 
@@ -386,6 +396,8 @@ def _pull_user_imap_accounts(*, deadline=None) -> None:
                     continue
                 if closed_reason(acct.owner_id, db=db):
                     continue  # the plan ended: the mails stay in the mailbox until it runs again (#1504)
+                if sign_in_expired(acct):
+                    continue  # only a new sign-in helps; asking the provider every minute does not
                 # Use a descriptive identifier for logging and processed-email cache keys
                 account_identifier = f"user_{acct.owner_id}_{acct.id}"
                 try:
@@ -398,8 +410,9 @@ def _pull_user_imap_accounts(*, deadline=None) -> None:
                         use_ssl=acct.use_ssl,
                         delete_after_process=acct.delete_after_process,
                         owner_id=acct.owner_id,
-                        allowed_categories=_resolve_categories_for_profile(acct.profile_id),
+                        allowed_categories=category_keys(acct) or _resolve_categories_for_profile(acct.profile_id),
                         deadline=min(deadline, time.monotonic() + 45) if deadline else None,
+                        rules=rules_for(acct),
                     )
                     if poll_ok is not True:
                         raise RuntimeError("IMAP poll did not complete successfully")
@@ -894,6 +907,7 @@ def pull_inbox(
     gmail_apply_labels=True,
     allowed_categories=None,
     deadline=None,
+    rules: MailRules | None = None,
 ):
     """
     Connects to the configured mailbox and fetches all messages incrementally,
@@ -910,7 +924,11 @@ def pull_inbox(
         allowed_categories: List of file-type category keys to ingest (e.g.
                   ``["pdf", "office", "images"]``).  ``None`` falls back to the
                   global ``settings.imap_attachment_filter`` mapping.
+        rules: Set for a mailbox somebody connected by signing in (#1536): only mails since the
+                  given day, a careful choice of attachments, and nothing in the mailbox is changed.
     """
+    if rules is not None:
+        delete_after_process = gmail_apply_labels = False
     account_ref = str(mailbox_key)
     pipeline_enabled = settings.imap_pipeline_enabled is True
     if pipeline_enabled:
@@ -1009,6 +1027,13 @@ def pull_inbox(
                 db.query(ImapScanCursor).filter_by(mailbox_key=account_hash, uidvalidity=str(uidvalidity)).first()
             )
             cursor = scan_cursor.last_uid if scan_cursor else 0
+            if rules is not None and scan_cursor is None:
+                first_uidnext = _extract_uidnext(mail, select_data)
+                if first_uidnext is not None:
+                    # Start at the first mail of the chosen period and remember it, so this search runs once.
+                    cursor = max(0, min(start_uid(mail, rules, first_uidnext), first_uidnext) - 1)
+                    db.add(ImapScanCursor(mailbox_key=account_hash, uidvalidity=str(uidvalidity), last_uid=cursor))
+                    db.commit()
         finally:
             db.close()
         # Search only a bounded UID window.  A full ``UID SEARCH ALL`` is not
@@ -1034,6 +1059,7 @@ def pull_inbox(
                 deadline=deadline,
                 legacy_last_uid=int(cursor or 0),
                 uidnext=uidnext,
+                **({"criteria": since_criteria(rules)} if rules else {}),
             )
             recover_legacy_candidates(account_ref, owner_key, mailbox_key, uidvalidity)
             logger.info("IMAP pipeline metadata scan %s: %s", mailbox_key, pipeline_result)
@@ -1049,7 +1075,9 @@ def pull_inbox(
             historical_ordered = []
             status, search_data = "OK", [b""]
         else:
-            status, search_data = mail.uid("search", None, "UID", f"{window_start}:{window_end}")
+            status, search_data = mail.uid(
+                "search", None, "UID", f"{window_start}:{window_end}", *since_criteria(rules)
+            )
         if status != "OK":
             logger.warning("Bounded UID search failed on mailbox %s. Status=%s", mailbox_key, status)
             mail.close()
@@ -1066,7 +1094,9 @@ def pull_inbox(
         if (tail_start, tail_end) == (window_start, window_end):
             tail_ordered = historical_ordered
         else:
-            status, tail_search_data = mail.uid("search", None, "UID", f"{tail_start}:{tail_end}")
+            status, tail_search_data = mail.uid(
+                "search", None, "UID", f"{tail_start}:{tail_end}", *since_criteria(rules)
+            )
             if status != "OK":
                 logger.warning("Live-tail UID search failed on mailbox %s. Status=%s", mailbox_key, status)
                 mail.close()
@@ -1312,6 +1342,7 @@ def pull_inbox(
                     effective_extensions=effective_extensions,
                     ingestion_prefix=f"{owner_key}:{mailbox_key}:{uidvalidity}:{uid}",
                     background=uid not in tail_ordered,
+                    **({"rules": rules} if rules else {}),
                 )
                 _ledger_finish(ledger_id, state="completed", message_id=msg_id)
             except SoftTimeLimitExceeded:
@@ -1383,6 +1414,7 @@ def fetch_attachments_and_enqueue(
     ingestion_prefix: str | None = None,
     background: bool = False,
     inbound_mail_id: int | None = None,
+    rules: MailRules | None = None,
 ):
     """
     Extracts attachments from the email and processes only allowed file types.
@@ -1406,11 +1438,15 @@ def fetch_attachments_and_enqueue(
         effective_mime_types: Pre-computed frozenset of allowed MIME type strings.
         effective_extensions: Pre-computed frozenset of allowed file extension strings.
         inbound_mail_id: The stored mail the documents belong to (#1557), for mails that came over HTTP.
+        rules: Set for a mailbox somebody connected by signing in; leaves out logos, machine-made text and sent mail.
 
     Returns True if at least one allowed attachment was processed.
     """
     if effective_mime_types is None or effective_extensions is None:
         effective_mime_types, effective_extensions = get_allowed_types_for_categories(DEFAULT_CATEGORIES)
+
+    if rules is not None and sent_by_owner(email_message, rules.own_address):
+        return False
 
     candidates: list[dict] = []
     for part_index, part in enumerate(email_message.walk()):
@@ -1430,12 +1466,7 @@ def fetch_attachments_and_enqueue(
         xml_attachment = is_xml(filename, mime_type)
 
         # Accept file if it has an allowed MIME type, an allowed extension, OR is a PDF by extension
-        if (
-            not xml_attachment
-            and mime_type not in effective_mime_types
-            and file_ext not in effective_extensions
-            and not is_pdf_by_extension
-        ):
+        if not xml_attachment and not accepted_type(filename, mime_type, effective_mime_types, effective_extensions):
             logger.info(
                 "Skipping attachment %s (MIME: %s, ext: %s) — not in effective allowed set",
                 filename,
@@ -1454,6 +1485,13 @@ def fetch_attachments_and_enqueue(
         if xml_attachment and not syntax_of(payload):
             logger.info("Skipping attachment %s — XML that is not an e-invoice", filename)
             continue
+        if rules is not None:
+            reason = skip_reason(
+                filename, mime_type, len(payload), embedded=bool(part.get("Content-ID")), payload=payload
+            )
+            if reason:
+                logger.info("Skipping an attachment of a connected mailbox: %s", reason)
+                continue
         candidates.append(
             {
                 "index": part_index,
@@ -1509,6 +1547,8 @@ def fetch_attachments_and_enqueue(
             )
             if inbound_mail_id is not None:
                 prepare_kwargs["inbound_mail_id"] = inbound_mail_id
+            if rules is not None and not rules.ai_processing:
+                prepare_kwargs["ai_off"] = True
             prepare_imap_attachment(**prepare_kwargs, background=background)
         else:
             # Direct callers also need collision-free paths; scheduled imports

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from email.header import decode_header, make_header
+from email.message import Message
+from email.utils import collapse_rfc2231_value
 
 _MAX_BYTES = 64 * 1024
 _MAX_DEPTH = 32
@@ -189,3 +193,113 @@ def metadata_uid_and_structure(item: object) -> tuple[int | None, bytes | None]:
                     return None, None
                 return uid, item[start : index + 1]
     return None, None
+
+
+@dataclass(frozen=True)
+class AttachmentPart:
+    """One named part of a mail, as the server describes it without sending its content."""
+
+    section: str
+    filename: str
+    mime_type: str
+    size: int
+    embedded: bool
+    encoding: str
+
+
+def joined_metadata(data: Iterable[object]) -> list[bytes]:
+    """Put FETCH responses back together: ``imaplib`` splits them where the server sent a literal.
+
+    Literals become quoted strings, so the parser above can read them.
+    """
+    result: list[bytes] = []
+    pending = b""
+    for item in data:
+        if isinstance(item, tuple) and len(item) > 1 and isinstance(item[0], bytes) and isinstance(item[1], bytes):
+            quoted = item[1].replace(b"\\", b"\\\\").replace(b'"', b'\\"')
+            pending += re.sub(rb"\{\d+\}$", b"", item[0]) + b'"' + quoted + b'"'
+        elif isinstance(item, bytes):
+            result.append(pending + item)
+            pending = b""
+    return result
+
+
+def _parameters(value: object) -> dict[str, str]:
+    if not isinstance(value, list):
+        return {}
+    pairs = zip(value[::2], value[1::2], strict=False)
+    return {(_text_value(k) or "").lower(): _text_value(v) or "" for k, v in pairs if _text_value(k)}
+
+
+def _named(parameters: dict[str, str], key: str) -> str | None:
+    """Return the decoded *key* parameter, including the split and encoded forms of RFC 2231 and RFC 2047."""
+    header = "attachment"
+    for name, value in parameters.items():
+        if name.split("*", 1)[0] == key:
+            escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+            header += f"; {name}={value}" if name.endswith("*") else f'; {name}="{escaped}"'
+    message = Message()
+    message["Content-Disposition"] = header
+    raw = message.get_param(key, header="content-disposition")
+    if raw is None:
+        return None
+    text = collapse_rfc2231_value(raw)  # type: ignore[arg-type]
+    try:
+        return str(make_header(decode_header(text)))
+    except (LookupError, UnicodeDecodeError, ValueError):
+        return text
+
+
+def _leaf(node: list[object], section: str) -> AttachmentPart | None:
+    kind = f"{_text_value(node[0]) or ''}/{_text_value(node[1]) or ''}".lower()
+    # The fields before the disposition differ: text has a line count, a mail has envelope, body and line count.
+    position = 9 if kind.startswith("text/") else 11 if kind == "message/rfc822" else 8
+    disposition = node[position] if len(node) > position else None
+    name = None
+    if isinstance(disposition, list) and len(disposition) > 1:
+        name = _named(_parameters(disposition[1]), "filename")
+    name = name or _named(_parameters(node[2]), "name")
+    if not name:
+        return None
+    encoding = (_text_value(node[5]) or "").lower()
+    size = int(_atom_value(node[6]) or 0) if _integer(node[6]) else 0
+    return AttachmentPart(
+        section=section,
+        filename=name,
+        mime_type=kind,
+        size=size * 3 // 4 if encoding == "base64" else size,
+        embedded=not _nil(node[3]),
+        encoding=encoding,
+    )
+
+
+def _collect_parts(node: object, prefix: str, own: str) -> list[AttachmentPart]:
+    """Walk one body. *prefix* leads its children, *own* is its section when it is not a multipart."""
+    if not isinstance(node, list) or not node:
+        raise _ParseError("empty body")
+    if isinstance(node[0], list):
+        found: list[AttachmentPart] = []
+        children = [child for child in node if isinstance(child, list)]
+        # The children come first; lists after the subtype are parameters.
+        subtype = next(index for index, child in enumerate(node) if not isinstance(child, list))
+        for number, child in enumerate(children[:subtype], start=1):
+            section = f"{prefix}{number}"
+            found += _collect_parts(child, f"{section}.", section)
+        return found
+    if len(node) < 7:
+        raise _ParseError("incomplete part")
+    leaf = _leaf(node, own)
+    found = [leaf] if leaf else []
+    if (_text_value(node[0]) or "").lower() == "message" and len(node) > 8 and isinstance(node[8], list):
+        found += _collect_parts(node[8], f"{own}.", f"{own}.1")
+    return found
+
+
+def attachment_parts(structure: bytes) -> list[AttachmentPart] | None:
+    """Return the named parts of a mail from its ``BODYSTRUCTURE``, or ``None`` when it cannot be read."""
+    if len(structure) > _MAX_BYTES:
+        return None
+    try:
+        return _collect_parts(_parse(_tokens(structure.decode("utf-8", errors="replace"))), "", "1")
+    except (_ParseError, StopIteration):
+        return None
