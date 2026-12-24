@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.40 (2026-12-24)
+
+### Features
+
+- **mail**: Addresses for online shops with a copy to the user's own mailbox
+  ([#1889](https://github.com/christianlouis/DocuElevate/pull/1889),
+  [`eb68f46`](https://github.com/christianlouis/DocuElevate/commit/eb68f46bccd335a52b4561562401883ad524310d))
+
+
 ## v0.276.39 (2026-12-24)
 
 ### Bug Fixes

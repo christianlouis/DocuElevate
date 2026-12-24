@@ -43,6 +43,7 @@ class StartContext:
         review: Own documents waiting for review.
         questions: Open questions of connected assistants (#1563).
         mails: Mails from unknown senders that wait for a decision (#1557).
+        copies_paused: Own mail addresses whose copies stopped after failures (#1634).
         payments: Year to number of payments whose suggested receipt waits for a yes (#1806).
         paused: Own destinations that are paused.
         upcoming: Open dates and payments that are overdue or due soon.
@@ -60,6 +61,7 @@ class StartContext:
     review: int = 0
     questions: int = 0
     mails: int = 0
+    copies_paused: int = 0
     payments: dict[int, int] = field(default_factory=dict)
     paused: int = 0
     upcoming: int = 0
@@ -168,6 +170,12 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.mails > 0,
         lambda _ctx: MAIL_ADDRESS_PATH,
         count=lambda ctx: ctx.mails,
+    ),
+    StartTask(
+        "mail_copies",
+        "fas fa-share-from-square",
+        lambda ctx: ctx.copies_paused > 0,
+        lambda _ctx: MAIL_ADDRESS_PATH,
     ),
     StartTask(
         "payments",
