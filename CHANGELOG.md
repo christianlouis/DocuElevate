@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.60 (2026-12-24)
+
+### Bug Fixes
+
+- **receipts**: Get a mixed stack of receipts through to the tax adviser package
+  ([#1963](https://github.com/christianlouis/DocuElevate/pull/1963),
+  [`93a552b`](https://github.com/christianlouis/DocuElevate/commit/93a552bb97ec9bce247bec569549df77298fbd6b))
+
+
 ## v0.276.59 (2026-12-24)
 
 ### Features
