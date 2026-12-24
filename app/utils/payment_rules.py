@@ -7,7 +7,7 @@ Four rules run one after the other, each only on what the rules before left over
 3. ``similar``: same amount, at most 10 days apart, similar name.  Only a suggestion.
 4. ``sum``: two to five receipts of one sender add up to the payment.  Only a suggestion.
 
-The first two are certain, unless another payment or receipt fits about as well; then they are a suggestion too.
+A second scan of an invoice (same number, amount and date) does not take part.  The first two are certain, unless another payment or receipt fits about as well; then they are a suggestion too.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
 from itertools import combinations
+from typing import Any
 
 REFERENCE_DAYS = (-30, 180)  # an invoice is rarely paid before it is written
 IBAN_DAYS = 30
@@ -216,11 +217,29 @@ def _sums(board: _Board) -> None:
             board.take(payment.id, [receipt_id for receipt_id, _ in found[0]], "sum", False)
 
 
+def copies(receipts: Iterable[Receipt]) -> dict[int, int]:
+    """Map a second scan of an invoice to the first one: same invoice number, amounts and date."""
+    first: dict[tuple[Any, ...], int] = {}
+    found = {}
+    for receipt in sorted(receipts, key=lambda r: r.id):
+        if not receipt.patterns or not receipt.amounts or receipt.day is None:
+            continue
+        # The first number is the document's own; the others can be a customer number.
+        key = (receipt.patterns[0].pattern, receipt.amounts, receipt.day)
+        if first.setdefault(key, receipt.id) != receipt.id:
+            found[receipt.id] = first[key]
+    return found
+
+
 def match(
     payments: Iterable[Payment], receipts: Iterable[Receipt], refused: Iterable[tuple[int, int]] = ()
 ) -> list[Match]:
     """Run the rules and return what fits.  *refused* holds (payment, receipt) pairs the person said no to."""
-    board = _Board({p.id: p for p in payments if p.cents}, {r.id: r for r in receipts if r.amounts}, set(refused))
+    usable = {r.id: r for r in receipts if r.amounts}
+    # A second scan of the same invoice must not make the first one doubtful.
+    for copy in copies(usable.values()):
+        del usable[copy]
+    board = _Board({p.id: p for p in payments if p.cents}, usable, set(refused))
     _pairs(board, "reference", _by_reference, True)
     _pairs(board, "iban", _by_iban, True)
     _pairs(board, "similar", _by_name, False)

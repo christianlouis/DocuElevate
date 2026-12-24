@@ -102,6 +102,22 @@ class TestDetection:
             number_key("DE00370400440532013000")
         assert number_key(GIRO.lower())[1:] == (GIRO[-4:], GIRO)
 
+    def test_scan_with_letters_in_the_iban(self):
+        head = "Kontoauszug\nGeschäftskonto IBAN: DEO2 12O3 0000 0000 2020 51 BIC: X"
+        assert own_iban(head) == SAVINGS
+        assert card_last4(head) is None  # the groups of the IBAN are no card
+        broken = head.replace("2020 51", "2020 57")
+        assert own_iban(broken) is None and card_last4(broken) is None
+
+    def test_business_account_is_suggested_as_one(self, db_session: Session):
+        files = [
+            _file(db_session, "alice", _statement(GIRO, "Geschäftskonto"), "2026-01", "Commerzbank"),
+            _file(db_session, "alice", _statement(SAVINGS, "Tagesgeld"), "2026-01", "Commerzbank"),
+        ]
+        apply_proposals(db_session, "alice", detect(files))
+        found = {a.number_last4: a.purpose for a in db_session.query(FinancialAccount)}
+        assert found == {GIRO[-4:]: "business", SAVINGS[-4:]: "private"}
+
     def test_apply_is_idempotent_and_keeps_status(self, db_session: Session, statements):
         alice = [r for key, rows in statements.items() if key != "bob" for r in rows]
         first = apply_proposals(db_session, "alice", detect(alice))
@@ -161,6 +177,21 @@ class TestApi:
         assert GIRO not in listing.text
         giro = next(a for a in accounts if a["number_masked"] == f"•••• {GIRO[-4:]}")
         assert giro["months"] == ["2026-01", "2026-02"]
+
+    def test_confirming_reads_the_filed_statements(self, client, db_session: Session, monkeypatch, statements):
+        queued: list[int] = []
+        monkeypatch.setattr("app.api.financial_accounts.read_bank_statement.delay", queued.append)
+        _login(monkeypatch, "alice")
+        client.post("/api/financial-accounts/detect", json={"apply": True})
+        assert queued == []  # a suggested account is not read
+        giro = db_session.query(FinancialAccount).filter(FinancialAccount.number_last4 == GIRO[-4:]).one()
+        client.patch(f"/api/financial-accounts/{giro.id}", json={"status": "confirmed"})
+        assert sorted(queued) == [f.id for f in statements["giro"]]
+        client.patch(f"/api/financial-accounts/{giro.id}", json={"status": "confirmed", "label": "Giro"})
+        assert len(queued) == 2
+        late = _file(db_session, "alice", _statement(GIRO), "2026-03", "Commerzbank")
+        client.post("/api/financial-accounts/detect", json={"apply": True})
+        assert queued[2:] == [late.id]
 
     def test_second_user_sees_nothing_and_cannot_edit(
         self, client: TestClient, db_session: Session, monkeypatch, statements

@@ -31,6 +31,8 @@ _AMOUNT = re.compile(
     r"(?<![\d.,/:])(?P<pre>[+\-−]\s?)?(?P<int>\d{1,3}(?:\.\d{3})+|\d+),(?P<dec>\d{2})(?![\d,.%])"
     r"(?P<post>\s?[+\-−](?!\S)|\s(?:EUR\s)?[SH](?![\w.]))?"
 )
+#: Text recognition often puts a space into an amount at the end of a row: "-450, 00".
+_SCANNED_AMOUNT = re.compile(r"(\d) ?, ?(\d{2})(?=(?: ?[+\-−SH])?[ \t]*$)", re.MULTILINE)
 _DAY = r"\d{2}\.\d{2}\.(?:\d{4}|\d{2}(?!\d))?|\d{2}\.\d{2}(?![\d.,])"
 _BOOKED = re.compile(rf"^\s{{0,60}}(?P<first>{_DAY})(?:\s+(?P<second>{_DAY}))?\s+(?=\S)")
 _FULL_DATE = re.compile(r"\b(\d{2})\.(\d{2})\.(\d{4}|\d{2})\b")
@@ -335,6 +337,11 @@ def read_text(text: str) -> Statement:
                 break
     result.unproven = not result.blocks
     return result
+
+
+def read_recognised_text(text: str) -> Statement:
+    """Read the statement from the text that was recognised on a scan; the same balance check applies."""
+    return read_text(_SCANNED_AMOUNT.sub(r"\1,\2", text))
 
 
 def pdf_text(path: str | Path) -> str:

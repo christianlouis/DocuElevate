@@ -18,6 +18,10 @@ import, for every new document, and when you click **Compare again**.
 If two payments or two receipts fit about equally well, even the first two rules only suggest. You can undo every link.
 A pair you refused or undid is not proposed again; you can still link it by hand.
 
+If you scanned an invoice twice, only the first scan takes part (same invoice number, amount and date). The second one
+stays under *Business receipts without a payment* until you reject its tax entry. A receipt in another currency has no
+amount in euros; link it by hand.
+
 ## The lists
 
 - **Do these belong together?** Suggestions that wait for your yes or no.
@@ -41,7 +45,7 @@ The [monthly session](ReceiptsSession.md) shows how many are open for that month
 | `Uebersicht.pdf` | one page: accounts with sums, number of receipts, open points |
 | `Zahlungen.csv` | all payments with the file name of their receipt |
 | `Zahlungen_ohne_Beleg.csv` | payments without a receipt |
-| `Belege_ohne_Zahlung.csv` | receipts without a payment |
+| `Belege_ohne_Zahlung.csv` | receipts without a payment, with a note on probable second scans |
 | `Belege/2026-03/…` | your confirmed business receipts by month, without duplicates |
 | `Kontoauszuege/…` | the statements of your business accounts |
 

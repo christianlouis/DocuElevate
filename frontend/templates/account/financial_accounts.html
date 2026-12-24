@@ -38,7 +38,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p class="font-semibold text-gray-900" x-text="(acc.label || acc.institution || '?') + (acc.number_masked ? ' · ' + acc.number_masked : '')"></p>
-          <p class="text-xs text-gray-600" x-text="labels.status[acc.status] + ' · ' + labels.kind[acc.kind] + ' · ' + acc.documents.length + ' ' + labels.documents"></p>
+          <p class="text-xs text-gray-600" x-text="labels.status[acc.status] + ' · ' + labels.kind[acc.kind] + ' · ' + labels.purpose[acc.purpose] + ' · ' + acc.documents.length + ' ' + labels.documents"></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a class="rounded border border-gray-300 px-3 py-1 text-sm text-gray-900" x-show="acc.status === 'confirmed'" :href="'/account/financial-accounts/' + acc.id">{{ _("financial_accounts.open") }}</a>
@@ -131,7 +131,7 @@ function financialAccounts() {
     },
     async load() { await this.run(async () => { this.accounts = (await this.call('GET', '')).accounts; }); },
     proposalText(p) {
-      return [p.institution || '?', labels.kind[p.kind], p.number_masked || '', '· ' + p.documents + ' ' + labels.documents].join(' ');
+      return [p.institution || '?', labels.kind[p.kind], p.number_masked || '', '· ' + labels.purpose[p.purpose], '· ' + p.documents + ' ' + labels.documents].join(' ');
     },
     async detect(apply) {
       await this.run(async () => {

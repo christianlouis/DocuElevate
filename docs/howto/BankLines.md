@@ -20,13 +20,13 @@ between two ways date (booking or value date) and amount. Two equal payments on 
 
 ### Filed statements
 
-A statement that DocuElevate files for a confirmed account is read by itself. For statements filed earlier click
-**Read statements** (up to 120 at a time).
+A statement that DocuElevate files for a confirmed account is read by itself. When you confirm an account, the
+statements that are already filed for it are read too (up to 120). **Read statements** reads the next ones.
 
 - The reading uses fixed rules on the text of the PDF. **No AI** is involved.
 - Transactions are kept only if the opening balance plus all transactions gives exactly the closing balance. If a
   layout is not understood, you get nothing instead of something wrong; import an export file for that month then.
-- A scanned statement works only if its text was recognised cleanly enough for that sum.
+- A scanned statement is read from its recognised text. It works only if that text is clean enough for the same sum.
 - If one PDF reports on several accounts, each of your confirmed accounts gets its own part.
 - A statement that gives nothing can be [read with AI](#read-one-statement-with-ai), one at a time.
 - Checked with statements of DKB (current account, savings, Visa), American Express, comdirect and BHW.

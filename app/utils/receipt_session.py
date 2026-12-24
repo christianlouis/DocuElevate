@@ -18,7 +18,8 @@ import logging
 import re
 from typing import Any
 
-from sqlalchemy.orm import Query, Session
+from sqlalchemy import exists
+from sqlalchemy.orm import Query, Session, aliased
 
 from app.models import (
     BankLine,
@@ -170,7 +171,11 @@ def month_note(db: Session, account: FinancialAccount, month: str) -> FinancialA
 
 
 def documents(db: Session, owner_query: Query, month: str) -> list[tuple[FileRecord, list[TaxItem]]]:
-    """Documents received in *month* from *owner_query* (a scoped ``FileRecord`` query), with their tax entries."""
+    """Documents received in *month* from *owner_query* (a scoped ``FileRecord`` query), with their tax entries.
+
+    A stack scan that was cut into its documents is left out: the parts are listed instead.
+    """
+    part = aliased(FileRecord)
     start, end = month_bounds(month)
     records = (
         owner_query.filter(
@@ -178,6 +183,7 @@ def documents(db: Session, owner_query: Query, month: str) -> list[tuple[FileRec
             FileRecord.created_at < end,
             FileRecord.is_duplicate.is_(False),
             FileRecord.superseded_by_id.is_(None),
+            ~exists().where(part.split_parent_id == FileRecord.id),
         )
         .order_by(FileRecord.created_at, FileRecord.id)
         .limit(MAX_DOCUMENTS)
@@ -196,7 +202,9 @@ def group_of(record: FileRecord, items: list[TaxItem]) -> str:
     live = [i for i in items if i.status != "rejected"]
     if live:
         return "unclear" if any(i.status == "suggested" and not i.purpose for i in live) else "tax"
-    return "not_relevant" if record.ai_metadata else "unclear"
+    # While a document is still being read, its metadata holds only notes of the pipeline and no name yet.
+    metadata = _metadata(record)
+    return "not_relevant" if metadata.get("filename") or metadata.get("title") else "unclear"
 
 
 def _row(record: FileRecord, items: list[TaxItem]) -> dict[str, Any]:

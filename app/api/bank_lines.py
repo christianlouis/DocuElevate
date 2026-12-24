@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.financial_accounts import account_view, owned_account, signed_in_owner
 from app.auth import require_login
 from app.database import get_db
-from app.models import BankLine, FileRecord, FinancialAccountDocument
+from app.models import FileRecord, FinancialAccountDocument
 from app.services import bank_lines
 from app.tasks.bank_statements import read_bank_statement, read_bank_statement_with_ai
 from app.tasks.payment_matching import match_payments
@@ -29,8 +29,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/financial-accounts", tags=["financial-accounts"])
 DbSession = Annotated[Session, Depends(get_db)]
 
-#: Statements queued by one click; the button can be used again for the rest.
-MAX_STATEMENTS = 120
 SAMPLE_LINES = 5
 
 
@@ -155,18 +153,7 @@ def read_statements(request: Request, account_id: int, db: DbSession) -> dict[st
     account = owned_account(db, signed_in_owner(request), account_id)
     if account.status != "confirmed":
         raise HTTPException(status_code=409, detail="Confirm the account first")
-    done = db.query(BankLine.file_id).filter(BankLine.owner_id == account.owner_id, BankLine.file_id.isnot(None))
-    ids = [
-        file_id
-        for (file_id,) in db.query(FinancialAccountDocument.file_id)
-        .filter(
-            FinancialAccountDocument.account_id == account.id,
-            FinancialAccountDocument.owner_id == account.owner_id,
-            FinancialAccountDocument.file_id.notin_(done),
-        )
-        .order_by(FinancialAccountDocument.statement_month.desc(), FinancialAccountDocument.id.desc())
-        .limit(MAX_STATEMENTS)
-    ]
+    ids = bank_lines.statements_to_read(db, account)
     for file_id in ids:
         read_bank_statement.delay(file_id)
     return {"queued": len(ids)}

@@ -125,6 +125,26 @@ class TestPageOcr:
             texts = split_ai.ocr_page_texts(path)
         assert texts == ["Text p1.png", "Text p2.png"]
 
+    def test_page_that_lay_upside_down_is_read_again(self, tmp_path):
+        good = "Die Rechnung ist von der Firma und wir danken für den Auftrag. Bitte zahlen Sie bis zum Ende. " * 4
+        answers = {"3": "uapuej xqzt vbnk plmw jhgf wxcv " * 8, "1": good}
+        modes = []
+
+        def fake_run(cmd, **kwargs):
+            if cmd[0] == "pdftoppm":
+                open(cmd[-1] + ".png", "wb").close()
+                return subprocess.CompletedProcess(cmd, 0, b"", b"")
+            modes.append(cmd[-1])
+            return subprocess.CompletedProcess(cmd, 0, answers[cmd[-1]], "")
+
+        with patch("app.utils.split_ai.subprocess.run", side_effect=fake_run):
+            assert split_ai.ocr_page_texts(self._pdf(tmp_path, 1)) == [good]
+            assert modes == ["3", "1"]
+            modes.clear()
+            answers["3"] = good  # a page that can be read costs only one run
+            split_ai.ocr_page_texts(self._pdf(tmp_path, 1))
+            assert modes == ["3"]
+
     def test_missing_image_and_errors_give_empty_text(self, tmp_path):
         path = self._pdf(tmp_path, 2)
         calls = iter([subprocess.CompletedProcess([], 1, b"", b""), subprocess.TimeoutExpired("pdftoppm", 1)])

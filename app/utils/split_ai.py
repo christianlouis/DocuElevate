@@ -22,6 +22,7 @@ from typing import Any
 
 from app.config import DEFAULT_AI_MODEL, settings
 from app.utils.document_boundaries import MAX_CHARS_PER_PAGE, MAX_PAGES
+from app.utils.text_quality import assess_text
 
 logger = logging.getLogger(__name__)
 
@@ -154,20 +155,34 @@ def _ocr_one_page(pdf_path: str, page: int, prefix: str, language: str, timeout:
         image = prefix + ".png"
         if not os.path.exists(image):
             return ""
-        result = subprocess.run(  # noqa: S603
-            ["tesseract", image, "-", "-l", language, "--psm", "3"],  # noqa: S607
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            # Scans are read side by side. With several threads each, Tesseract stalls on the shared cores.
-            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-        )
+        text = _tesseract(image, language, "3", timeout)
+        before = assess_text(text)
+        if not before.usable:
+            # Often a page that lay upside down in the feeder. One such page makes the AI answers differ, and then
+            # the whole stack stays unsplit. Mode 1 finds the orientation first.
+            turned = _tesseract(image, language, "1", timeout)
+            after = assess_text(turned)
+            if after.usable and after.common_word_ratio > before.common_word_ratio:
+                text = turned
         os.remove(image)
-        return (result.stdout or "")[:MAX_CHARS_PER_PAGE]
+        return text[:MAX_CHARS_PER_PAGE]
     except (OSError, subprocess.SubprocessError) as exc:
         logger.info("Split page OCR failed on page %s: %s", page, type(exc).__name__)
         return ""
+
+
+def _tesseract(image: str, language: str, mode: str, timeout: float) -> str:
+    """Read one page image with the given page segmentation mode."""
+    result = subprocess.run(  # noqa: S603
+        ["tesseract", image, "-", "-l", language, "--psm", mode],  # noqa: S607
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        # Scans are read side by side. With several threads each, Tesseract stalls on the shared cores.
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+    )
+    return result.stdout or ""
 
 
 def _excerpt(text: str) -> str:

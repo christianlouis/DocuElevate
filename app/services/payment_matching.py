@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any, cast
@@ -30,7 +31,7 @@ from app.utils.encryption import decrypt_value
 from app.utils.financial_accounts import mask
 from app.utils.learned_identifiers import digest
 from app.utils.paperless_fields import document_date
-from app.utils.payment_rules import Payment, Receipt, match, similar, words
+from app.utils.payment_rules import SUM_DAYS, Payment, Receipt, copies, match, similar, words
 
 logger = logging.getLogger(__name__)
 
@@ -101,8 +102,38 @@ def _chunks(ids: Iterable[int]) -> Iterable[list[int]]:
     return (ordered[i : i + _CHUNK] for i in range(0, len(ordered), _CHUNK))
 
 
-def _receipts(db: Session, owner: str, only: set[int] | None = None, amounts: set[int] | None = None) -> list[Receipt]:
-    """Every own document with an amount, optionally limited to documents or to amounts in cents."""
+def _reference_numbers(value: Any) -> list[str]:
+    """Split "GS-91; Bezug: RE-4711" into its numbers; one pattern for the whole text would never be found."""
+    parts = re.split(r"[;,\n]", str(value or ""))
+    return [number for part in parts if (number := part.rsplit(":", 1)[-1].strip())]
+
+
+def _may_be_part_of_payment(db: Session, owner: str, receipt: Receipt) -> bool:
+    """Is there a larger payment to the same party around this receipt, which may pay several receipts at once?"""
+    if receipt.day is None:
+        return False
+    lines = db.query(BankLine).filter(
+        BankLine.owner_id == owner,
+        BankLine.no_receipt_needed.is_(False),
+        BankLine.booking_date.between(
+            receipt.day + dt.timedelta(days=SUM_DAYS[0]), receipt.day + dt.timedelta(days=SUM_DAYS[1])
+        ),
+        BankLine.amount_cents < -min(cents for _, cents in receipt.amounts),
+    )
+    return any(similar(words(line.counterparty, line.reference), receipt.words) for line in lines)
+
+
+def _receipts(
+    db: Session,
+    owner: str,
+    only: set[int] | None = None,
+    amounts: set[int] | None = None,
+    without_amount: bool = False,
+) -> list[Receipt]:
+    """Every own document with an amount, optionally limited to documents or to amounts in cents.
+
+    *without_amount* adds receipts with a tax entry that names no amount, such as one in another currency.
+    """
     facts: dict[int, list[DocumentFact]] = defaultdict(list)
     items: dict[int, list[TaxItem]] = defaultdict(list)
     fact_query = db.query(DocumentFact).filter(
@@ -111,9 +142,9 @@ def _receipts(db: Session, owner: str, only: set[int] | None = None, amounts: se
         DocumentFact.status != "dismissed",
         DocumentFact.amount_cents > 0,
     )
-    item_query = db.query(TaxItem).filter(
-        TaxItem.owner_id == owner, TaxItem.status != "rejected", TaxItem.amount_cents > 0
-    )
+    item_query = db.query(TaxItem).filter(TaxItem.owner_id == owner, TaxItem.status != "rejected")
+    if not without_amount:
+        item_query = item_query.filter(TaxItem.amount_cents > 0)
     if only is not None:
         fact_query = fact_query.filter(DocumentFact.file_id.in_(only))
         item_query = item_query.filter(TaxItem.file_id.in_(only))
@@ -135,14 +166,17 @@ def _receipts(db: Session, owner: str, only: set[int] | None = None, amounts: se
                 if iban:
                     keys.add(digest("account", iban))
             names = [metadata.get("correspondent"), metadata.get("absender"), *(f.payee for f in facts[file_id])]
-            numbers = [metadata.get("reference_number"), *(f.payment_reference for f in facts[file_id])]
+            numbers = [
+                *_reference_numbers(metadata.get("reference_number")),
+                *(f.payment_reference for f in facts[file_id]),
+            ]
             dues = [cast(dt.date, f.due_date) for f in facts[file_id] if f.due_date]
             found.append(
                 Receipt(
                     id=file_id,
                     amounts=frozenset(
                         [(str(f.currency or "EUR"), int(f.amount_cents)) for f in facts[file_id]]
-                        + [("EUR", int(i.amount_cents)) for i in items[file_id]]
+                        + [("EUR", int(i.amount_cents)) for i in items[file_id] if i.amount_cents]
                     ),
                     day=_day(document_date(metadata)),
                     due=min(dues) if dues else None,
@@ -152,6 +186,11 @@ def _receipts(db: Session, owner: str, only: set[int] | None = None, amounts: se
                 )
             )
     return found
+
+
+def scanned_twice(db: Session, owner: str, ids: Iterable[int]) -> dict[int, int]:
+    """Map documents of *ids* that show the same invoice as an earlier one of *ids* to that one."""
+    return copies(_receipts(db, owner, only=set(ids)))
 
 
 def own_number_hashes(db: Session, owner: str) -> set[str]:
@@ -189,9 +228,12 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
     counts = {LINKED: 0, SUGGESTED: 0}
     amounts: set[int] | None = None
     if file_id is not None:
-        amounts = {cents for r in _receipts(db, owner, only={file_id}) for _, cents in r.amounts}
-        if not amounts:
+        new = [r for r in _receipts(db, owner, only={file_id}) if r.amounts]
+        if not new:
             return counts
+        # Several receipts in one payment need the whole picture; else the payments with this amount are enough.
+        if not any(_may_be_part_of_payment(db, owner, r) for r in new):
+            amounts = {cents for r in new for _, cents in r.amounts}
     lines = db.query(BankLine).filter(BankLine.owner_id == owner, BankLine.no_receipt_needed.is_(False))
     if amounts is not None:
         lines = lines.filter(BankLine.amount_cents.in_(amounts | {-cents for cents in amounts}))
@@ -313,7 +355,7 @@ def candidates(db: Session, line: BankLine) -> list[dict[str, Any]]:
     day, cents = cast(dt.date, line.booking_date), abs(int(line.amount_cents))
     who = words(cast("str | None", line.counterparty), cast("str | None", line.reference))
     ranked = []
-    for receipt in _receipts(db, owner):
+    for receipt in _receipts(db, owner, without_amount=True):
         distance = receipt.distance(day)
         if receipt.id in taken or distance is None or distance > CANDIDATE_DAYS:
             continue

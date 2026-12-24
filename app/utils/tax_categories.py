@@ -28,6 +28,19 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
 
 # What an expense is for (#1581).  ``None`` means not said.
 PURPOSES = ("private", "employee", "business", "rental")
+# What a category is for when nothing else is said.  Travel, tax office and "other" can be several things.
+_DEFAULT_PURPOSES = {
+    "business_expense": "business",
+    "wage_statement": "employee",
+    "work_expenses": "employee",
+    "rental": "rental",
+    "donations": "private",
+    "health": "private",
+    "household_services": "private",
+    "childcare": "private",
+    "capital_income": "private",
+    "insurance_pension": "private",
+}
 # Kinds of travel expense for the category ``travel``.
 TRAVEL_KINDS = ("lodging", "transport", "meals_allowance")
 # Older or looser answers of a model are mapped to the stable keys.
@@ -58,6 +71,11 @@ def normalize_category(value: object, country: str = COUNTRY_DE) -> str | None:
         return None
     key = ALIASES.get(value.strip().lower(), value.strip().lower())
     return key if key in categories(country) else None
+
+
+def default_purpose(category: str) -> str | None:
+    """Return what a category is usually for, or ``None`` when it does not say."""
+    return _DEFAULT_PURPOSES.get(category)
 
 
 def certain_category(*texts: object) -> str | None:

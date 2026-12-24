@@ -6,12 +6,13 @@ from typing import Any
 
 from app.celery_app import celery
 from app.database import SessionLocal
-from app.models import FileRecord, FinancialAccountDocument
+from app.models import BankLine, FileRecord, FinancialAccountDocument
 from app.services.bank_lines import QUEUED, READING, has_lines, read_statement, store_statement
 from app.tasks.payment_matching import match_payments
 from app.utils.ai_consent import ai_enabled_for_file
 from app.utils.bank_statement_ai import MAX_TEXT_CHARS, read_with_ai
 from app.utils.bank_statement_pdf import pdf_text
+from app.utils.financial_accounts import link_statement
 from app.utils.protection import LEVEL_E
 from app.utils.tax_folder import source_of
 
@@ -34,6 +35,34 @@ def read_bank_statement(file_id: int) -> dict[str, object]:
     # Counts only: amounts and names never go into the log.
     logger.info("Statement %s: %s, %s new line(s)", file_id, result["status"], result["new"])
     return result
+
+
+def link_statement_or_payment(file_id: int | None) -> None:
+    """Tick a statement (#1630) and read its lines (#1632), or find the payment of a receipt (#1606).
+
+    Called once the document's metadata is in the database, because both look at its type, date and sender.
+    Never stops the pipeline.
+    """
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            link = link_statement(db, record) if record is not None else None
+            db.commit()
+            has_lines = (
+                link is None
+                and record is not None
+                and record.owner_id is not None
+                and db.query(BankLine.id).filter(BankLine.owner_id == record.owner_id).first() is not None
+            )
+            owner = str(record.owner_id) if has_lines and record is not None else None
+        if link is not None:
+            read_bank_statement.delay(file_id)
+        elif owner is not None:
+            match_payments.delay(owner, file_id)
+    except Exception as exc:  # noqa: BLE001 - the document itself must go on
+        logger.warning("Could not link file %s to an account (%s)", file_id, type(exc).__name__)
 
 
 #: A text layer shorter than this is a scan's page number or stamp; the recognised text says more.

@@ -1,6 +1,7 @@
 """Bank lines from CSV, CAMT.053, MT940 and statement PDFs (#1632): formats, no duplicates, proof, scoping."""
 
 import json
+import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -345,6 +346,16 @@ class TestStore:
         rows = db_session.query(BankLine).all()
         assert sorted(row.amount_cents for row in rows) == [-5010, -4990, 100000]
         assert {(row.file_id, row.source, row.owner_id) for row in rows} == {(record.id, "pdf", "alice")}
+
+    def test_scan_is_read_from_its_recognised_text(self, db_session: Session, tmp_path):
+        """A scanned statement has no text layer. The balances still have to prove what was recognised."""
+        record = _record(db_session, _pdf(tmp_path / "a.pdf", ""), _account(db_session))
+        scanned = re.sub(r"(\d),(\d\d)$", r"\1, \2", DKB_PDF, flags=re.MULTILINE)
+        assert scanned != DKB_PDF
+        record.ocr_text = scanned.replace("50, 10", "50, 11")
+        assert read_statement(db_session, record, record.original_file_path) == {"status": "unproven", "new": 0}
+        record.ocr_text = scanned
+        assert read_statement(db_session, record, record.original_file_path) == {"status": "read", "new": 3}
 
     def test_report_fills_only_own_accounts(self, db_session: Session, tmp_path):
         giro = _account(db_session)

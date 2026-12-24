@@ -694,6 +694,10 @@ class TesseractOCRProvider(OCRProvider):
         if tesseract_cmd:
             pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
 
+        # pytesseract hands this environment to Tesseract. Several workers read pages side by side; with several
+        # threads each, they stall on the shared cores (four pages took over 50 seconds instead of 1.5).
+        os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+
         lang = self._language_override or getattr(settings, "tesseract_language", None) or "eng"
 
         # Ensure language data files are present; attempt download if missing.
