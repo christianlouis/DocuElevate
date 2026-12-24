@@ -28,7 +28,7 @@ from app.models import (
     UserImapAccount,
     UserIntegration,
 )
-from app.services import inbound_addresses
+from app.services import inbound_addresses, scan_apps
 from app.services.document_places import PROVIDER_NAMES, describe_destination
 from app.utils.borrowed_credentials import lender_name
 from app.utils.destination_health import REASON_AUTH, REASON_QUOTA, REASON_UNREACHABLE, deferred_deliveries
@@ -42,6 +42,7 @@ MAILBOXES_PATH = "/imap-accounts"
 ADDRESS_PATH = "/account/mail-address"
 DEVICES_PATH = "/account/devices"
 SFTP_PATH = "/account/sftp"
+SCAN_APPS_PATH = "/account/scan-apps"
 
 _REASONS = {REASON_AUTH, REASON_QUOTA, REASON_UNREACHABLE}
 #: Mails in these states brought nothing into the person's post.
@@ -61,10 +62,10 @@ class Source:
     """One way in.
 
     Attributes:
-        kind: ``mailbox``, ``folder``, ``webhook``, ``address``, ``scanner`` or ``phone``.
+        kind: ``mailbox``, ``folder``, ``webhook``, ``address``, ``scanner``, ``scan_app`` or ``phone``.
         name: What the person called it.
         href: Page that changes it.
-        last: When post last arrived; for ``scanner`` and ``phone`` the last contact, because arrivals are not stored.
+        last: When post last arrived; for ``scanner``, ``scan_app`` and ``phone`` the last contact, because arrivals are not stored.
         broken: The last attempt to fetch post failed.
     """
 
@@ -194,6 +195,10 @@ def sources(db: Session, owner_id: str | None) -> list[Source]:
         login = db.query(SftpCredential).filter(SftpCredential.owner_id == owner_id).first()
         if login is not None:
             found.append(Source("scanner", str(login.username), SFTP_PATH, moment(login.last_login_at)))
+
+    if settings.scan_app_intake_enabled:
+        for app in scan_apps.connections(db, owner_id):
+            found.append(Source("scan_app", str(app.name), SCAN_APPS_PATH, moment(app.last_used_at)))
 
     phones = (
         db.query(MobileDevice)

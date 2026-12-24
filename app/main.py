@@ -23,6 +23,8 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from app.api import router as api_router
 from app.api.graphql_api import graphql_router
 from app.api.local_auth import router as local_auth_router
+from app.api.paperless_compat import router as paperless_compat_router
+from app.api.webdav_intake import router as webdav_router
 from app.auth import router as auth_router
 from app.config import settings
 from app.database import init_db
@@ -33,6 +35,7 @@ from app.middleware.csrf import CSRFMiddleware
 from app.middleware.demo_guard import DemoGuardMiddleware
 from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_handler
 from app.middleware.request_size_limit import RequestSizeLimitMiddleware
+from app.middleware.scan_app_auth import ScanAppAuthMiddleware, is_scan_app_path
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.utils.config_validator import check_all_configs
 from app.utils.features import require_feature
@@ -373,6 +376,8 @@ if settings.demo_mode:
     # Refuses every change by a demo visitor; inside the session middleware so it can see who it is (#1534)
     app.add_middleware(DemoGuardMiddleware)
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, max_age=_get_session_max_age())
+# Directly outside the session: scan apps sign in with a password or a "Token", never with a session (#1737)
+app.add_middleware(ScanAppAuthMiddleware)
 
 # 3a) CORS Middleware - handles cross-origin requests and preflight (OPTIONS) responses.
 #     Disabled by default: set CORS_ENABLED=True only when NOT using a reverse proxy
@@ -478,6 +483,11 @@ def _error_page_context(request: Request) -> dict:
     }
 
 
+def _answers_json(path: str) -> bool:
+    """Return whether errors at *path* go to a program and not to a browser."""
+    return path.startswith("/api/") or is_scan_app_path(path)
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     """
@@ -485,7 +495,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     Returns JSON for API routes, HTML templates for frontend routes.
     """
     # For API routes, always return JSON
-    if request.url.path.startswith("/api/"):
+    if _answers_json(request.url.path):
         # Keep headers such as Retry-After (429) and WWW-Authenticate (401).
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
@@ -528,7 +538,7 @@ async def custom_500_handler(request: Request, exc: Exception):
     Returns JSON for API routes, HTML templates for frontend routes.
     """
     # For API routes, return JSON instead of HTML
-    if request.url.path.startswith("/api/"):
+    if _answers_json(request.url.path):
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"detail": "Internal server error"},
@@ -555,5 +565,7 @@ app.include_router(files_router)  # Explicitly include the files router
 app.include_router(auth_router)
 app.include_router(local_auth_router)
 app.include_router(api_router, prefix="/api")
+app.include_router(webdav_router)  # /dav and /paperless/api: inboxes for scan apps and scanners (#1737)
+app.include_router(paperless_compat_router)
 app.router.routes.extend(remote_mcp_routes())  # /mcp and its OAuth endpoints; 404 while switched off (#1560)
 app.include_router(graphql_router, prefix="/graphql", dependencies=[Depends(require_feature("graphql"))])

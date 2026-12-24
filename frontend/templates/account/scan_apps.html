@@ -1,0 +1,157 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.scan_apps") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="max-w-4xl" x-data="scanApps()" x-init="load()">
+  {{ ui.page_header(_("account.nav.scan_apps"), subtitle=_("scan_apps.intro"), icon="fas fa-mobile-screen-button") }}
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+
+  {% call ui.card(_("scan_apps.connect_title"), extra_class="mb-6") %}
+    <p role="status" x-show="loading" class="mt-3 text-sm text-gray-500">{{ _("common.loading") }}</p>
+    <div x-show="!loading" x-cloak>
+      <p class="mt-1 text-sm text-gray-600" x-show="!state.password_needed">{{ _("scan_apps.no_password") }}</p>
+      <form class="mt-3" @submit.prevent="add()" autocomplete="off" x-show="state.password_needed && !password">
+        <label class="block text-sm font-medium text-gray-700">
+          {{ _("scan_apps.name") }}
+          <input x-model="name" type="text" maxlength="100" class="{{ field }}" :disabled="busy"
+                 placeholder="{{ _("scan_apps.name_example") }}">
+        </label>
+        <div class="mt-3">
+          {{ ui.button(_("scan_apps.create"), type="submit", icon="fas fa-key", attrs={":disabled": "busy || !name.trim()"}) }}
+        </div>
+      </form>
+      <template x-if="password">
+        <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <p class="text-sm font-medium text-amber-900">{{ _("scan_apps.password_once") }}</p>
+          <p class="mt-2 font-mono text-base break-all text-gray-900" x-text="password"></p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            {{ ui.button(_("scan_apps.copy_password"), size="sm", variant="secondary", icon="fas fa-copy",
+                         attrs={"@click": "copy(password)"}) }}
+            {{ ui.button(_("scan_apps.done"), size="sm", attrs={"@click": "password = ''"}) }}
+          </div>
+        </div>
+      </template>
+    </div>
+  {% endcall %}
+
+  {% call ui.card(_("scan_apps.addresses_title"), extra_class="mb-6") %}
+    <dl class="mt-3 grid gap-6 text-sm" x-show="!loading" x-cloak>
+      {% for key, value in (("webdav", "state.webdav_url"), ("paperless", "state.paperless_url")) %}
+      <div>
+        <dt class="font-medium text-gray-900">{{ _("scan_apps." ~ key ~ "_title") }}</dt>
+        <dd class="mt-1 text-gray-600">{{ _("scan_apps." ~ key ~ "_text") }}</dd>
+        <dd class="mt-2 flex flex-wrap items-center gap-2">
+          <span class="font-mono break-all text-gray-900" x-text="{{ value }}"></span>
+          {{ ui.button(_("scan_apps.copy"), size="sm", variant="secondary", icon="fas fa-copy",
+                       attrs={"@click": "copy(" ~ value ~ ")"}) }}
+        </dd>
+      </div>
+      {% endfor %}
+    </dl>
+    <p class="mt-4 text-sm text-gray-600">{{ _("scan_apps.how") }}</p>
+  {% endcall %}
+
+  {% call ui.card(_("scan_apps.list_title")) %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("scan_apps.list_hint") }}</p>
+    <p class="mt-3 text-sm text-gray-500" x-show="!loading && !state.connections.length" x-cloak>{{ _("scan_apps.none") }}</p>
+    <ul class="mt-3 divide-y divide-gray-200">
+      <template x-for="one in state.connections" :key="one.id">
+        <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          <div>
+            <p class="font-medium break-words text-gray-900" x-text="one.name"></p>
+            <p class="text-xs text-gray-500" x-text="lastUsed(one.last_used_at)"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            {{ ui.button(_("scan_apps.remove"), variant="secondary", size="sm",
+                         attrs={"x-show": "confirming !== one.id", "@click": "confirming = one.id", ":disabled": "busy"}) }}
+            {{ ui.button(_("common.cancel"), variant="secondary", size="sm",
+                         attrs={"x-show": "confirming === one.id", "@click": "confirming = null"}) }}
+            {{ ui.button(_("scan_apps.remove_confirm"), variant="danger", size="sm",
+                         attrs={"x-show": "confirming === one.id", "@click": "remove(one.id)", ":disabled": "busy"}) }}
+          </div>
+        </li>
+      </template>
+    </ul>
+  {% endcall %}
+</div>
+
+<script>
+function scanApps() {
+  const messages = {
+    failed: {{ _("scan_apps.failed")|tojson }},
+    copied: {{ _("scan_apps.copied")|tojson }},
+    removed: {{ _("scan_apps.removed")|tojson }},
+    never: {{ _("scan_apps.never")|tojson }},
+    lastUsed: {{ _("scan_apps.last_used")|tojson }},
+  };
+  return {
+    state: { webdav_url: '', paperless_url: '', password_needed: true, connections: [] },
+    loading: true, busy: false, name: '', password: '', status: '', error: '', confirming: null,
+
+    lastUsed(value) {
+      return value ? messages.lastUsed.replace('{when}', new Date(value).toLocaleString()) : messages.never;
+    },
+
+    async call(method, url, body) {
+      this.busy = true;
+      this.error = '';
+      this.status = '';
+      try {
+        const init = { method, cache: 'no-store', headers: {} };
+        if (body !== undefined) {
+          init.headers['Content-Type'] = 'application/json';
+          init.body = JSON.stringify(body);
+        }
+        const response = await fetch(url, init);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          this.error = typeof data.detail === 'string' ? data.detail : messages.failed;
+          return null;
+        }
+        return data;
+      } catch {
+        this.error = messages.failed;
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async load() {
+      const data = await this.call('GET', '/api/scan-apps');
+      if (data) this.state = data;
+      this.loading = false;
+    },
+
+    async add() {
+      const data = await this.call('POST', '/api/scan-apps', { name: this.name });
+      if (!data) return;
+      this.password = typeof data.password === 'string' ? data.password : '';
+      this.name = '';
+      await this.load();
+    },
+
+    async copy(text) {
+      this.error = '';
+      try {
+        await navigator.clipboard.writeText(text);
+        this.status = messages.copied;
+      } catch {
+        this.error = messages.failed;
+      }
+    },
+
+    async remove(id) {
+      const data = await this.call('DELETE', '/api/scan-apps/' + encodeURIComponent(id));
+      this.confirming = null;
+      if (!data) return;
+      await this.load();
+      this.status = messages.removed;
+    },
+  };
+}
+</script>
+{% endblock %}

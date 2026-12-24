@@ -9,7 +9,7 @@ to prevent memory exhaustion and Denial-of-Service (DoS) attacks.
 Independent limits are enforced:
 - ``MAX_REQUEST_BODY_SIZE``: applied to all non-multipart requests (JSON, form data, etc.).
   Default: 1 MB.  Configurable via the ``MAX_REQUEST_BODY_SIZE`` environment variable.
-- ``MAX_UPLOAD_SIZE``: applied to multipart/form-data (file upload) requests.
+- ``MAX_UPLOAD_SIZE``: applied to multipart/form-data (file upload) requests and to the WebDAV inbox ``/dav/``.
   Default: 1 GB.  Configurable via the ``MAX_UPLOAD_SIZE`` environment variable.
 
 - ``INBOUND_MAIL_MAX_MB``: applied to mails a provider delivers to ``/api/inbound/mail/…``; the route
@@ -31,6 +31,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 logger = logging.getLogger(__name__)
 
 INBOUND_MAIL_PREFIX = "/api/inbound/mail/"
+#: Files arrive here as the plain request body (#1737).
+WEBDAV_PREFIX = "/dav/"
 
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
@@ -95,7 +97,7 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
                 limit = self.max_inbound_mail_size
                 limit_description = "incoming mail"
                 config_var = "INBOUND_MAIL_MAX_MB"
-            elif is_multipart:
+            elif is_multipart or request.url.path.startswith(WEBDAV_PREFIX):
                 limit = self.max_upload_size
                 limit_description = "file upload"
                 config_var = "MAX_UPLOAD_SIZE"
