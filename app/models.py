@@ -1,6 +1,7 @@
 # app/models.py
 
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -22,6 +23,9 @@ from sqlalchemy import (
 from sqlalchemy import event as _sa_event
 from sqlalchemy import (
     false as sa_false,
+)
+from sqlalchemy import (
+    true as sa_true,
 )
 from sqlalchemy.orm import ORMExecuteState as _ORMExecuteState
 from sqlalchemy.orm import Session as _SaSession
@@ -1828,7 +1832,8 @@ class LoginIdentity(Base):
     """A provider sign-in that opens an existing profile (#1593).
 
     Normally the provider's ``sub`` is the owner ID. A member who first existed only as a profile keeps the profile's
-    ID, with its documents and destinations, and this row maps the sign-in to it.
+    ID, with its documents and destinations, and this row maps the sign-in to it. People can also connect further
+    sign-ins to their account themselves (``/account/logins``).
     """
 
     __tablename__ = "login_identities"
@@ -1838,6 +1843,8 @@ class LoginIdentity(Base):
     provider = Column(String(40), nullable=False)
     subject = Column(String(255), nullable=False)
     owner_id = Column(String, nullable=False, index=True)
+    # ``preferred_username`` of the account: saved searches, comments and pipelines are stored under it.
+    username = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -2197,6 +2204,12 @@ class UserImapAccount(Base):
     # When False the account is not polled by the periodic task (but not deleted)
     is_active = Column(Boolean, nullable=False, default=True)
 
+    # Set when somebody switches on a mailbox they connected by signing in (#1536): only mails from this moment on
+    # are read, attachments are chosen carefully and nothing in the mailbox is changed. NULL: read in full, as before.
+    collect_since = Column(DateTime(timezone=True), nullable=True)
+    # False keeps the documents of this mailbox away from AI. Only used together with ``collect_since``.
+    ai_processing = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+
     # Last time this mailbox was successfully polled
     last_checked_at = Column(DateTime(timezone=True), nullable=True)
 
@@ -2257,6 +2270,15 @@ class BackupRecord(Base):
     remote_path = Column(String(1024), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    @classmethod
+    def newest_first(cls) -> tuple[Any, ...]:
+        """Order for every query that decides which backup is the newest or may go.
+
+        Old rows can lack ``created_at`` (#1747). PostgreSQL sorts those before all others when descending, so they
+        passed for the newest backups, and the clean-up deleted each fresh dump instead of the oldest one.
+        """
+        return cls.created_at.is_(None), cls.created_at.desc(), cls.id.desc()
 
 
 # ---------------------------------------------------------------------------
@@ -3441,6 +3463,28 @@ class ArchiveSortRun(Base):
     total = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class OriginalCopy(Base):
+    """The external copy of a document's original (#1829).
+
+    The row outlives the document: it is what tells the sweep to remove the external object as well. That is why there
+    is no foreign key, and why the column is not called ``file_id``: deleting an account empties every table that has a
+    ``file_id``, and the object would stay in the external storage with nobody knowing about it.
+    """
+
+    __tablename__ = "original_copies"
+
+    id = Column(Integer, primary_key=True)
+    document_id = Column(Integer, nullable=False, unique=True, index=True)
+    #: The local file the copy was made from; differs from the document's path after its original was replaced.
+    source_path = Column(String(1024), nullable=False)
+    destination = Column(String(20), nullable=False)  # s3 | s3_secondary
+    bucket = Column(String(255), nullable=False)
+    object_key = Column(String(1024), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class ArchiveSortItem(Base):

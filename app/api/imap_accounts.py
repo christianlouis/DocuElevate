@@ -13,12 +13,17 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
-from app.models import UserImapAccount
-from app.utils import mail_oauth
+from app.models import IntegrationType, UserImapAccount, UserIntegration
+from app.services.mailbox_preview import MailboxUnavailable, preview_mailbox
+from app.utils import mail_collect, mail_oauth
+from app.utils.allowed_types import ALL_CATEGORIES
 from app.utils.encryption import decrypt_value, encrypt_value
+from app.utils.i18n import detect_language, translate
 from app.utils.imap import test_imap_connection
 from app.utils.network import find_blocked_integration_host
 from app.utils.subscription import get_tier, get_user_tier_id
@@ -134,6 +139,9 @@ class ImapAccountUpdate(BaseModel):
     use_ssl: bool | None = None
     delete_after_process: bool | None = None
     is_active: bool | None = None
+    ai_processing: bool | None = Field(
+        default=None, description="Whether AI may read documents of this mailbox (mailboxes with sign-in only)"
+    )
     profile_id: int | None = Field(
         default=None,
         description=(
@@ -158,6 +166,19 @@ class ImapTestRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _needs_choice(acct: UserImapAccount) -> bool:
+    """Return True for a signed-in mailbox that waits for its owner to see the preview and switch it on."""
+    return acct.auth_type in mail_oauth.OAUTH_AUTH_TYPES and acct.collect_since is None and not acct.is_active
+
+
+def _switch_on(acct: UserImapAccount) -> None:
+    """Start collecting: the last days and everything new, without changing the mailbox."""
+    if acct.collect_since is None:
+        acct.collect_since = mail_collect.collect_start()
+    acct.delete_after_process = False
+    acct.is_active = True
+
+
 def _to_response(acct: UserImapAccount) -> dict[str, Any]:
     """Serialize a ``UserImapAccount`` row to a response dict.
 
@@ -175,6 +196,9 @@ def _to_response(acct: UserImapAccount) -> dict[str, Any]:
         "delete_after_process": acct.delete_after_process,
         "is_active": acct.is_active,
         "profile_id": acct.profile_id,
+        "collect_since": acct.collect_since.isoformat() if acct.collect_since else None,
+        "ai_processing": bool(acct.ai_processing),
+        "needs_choice": _needs_choice(acct),
         "last_checked_at": acct.last_checked_at.isoformat() if acct.last_checked_at else None,
         "last_error": acct.last_error,
         "created_at": acct.created_at.isoformat() if acct.created_at else None,
@@ -280,6 +304,19 @@ def update_imap_account(
             detail="This mailbox signs in with its provider. Its server and login cannot be changed.",
         )
 
+    if body.delete_after_process and (acct.collect_since is not None or _needs_choice(acct)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="DocuElevate never changes a mailbox that was connected by signing in.",
+        )
+    if body.ai_processing is not None:
+        if acct.auth_type not in mail_oauth.OAUTH_AUTH_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="This setting is only available for mailboxes that were connected by signing in.",
+            )
+        acct.ai_processing = body.ai_processing
+
     if body.name is not None:
         acct.name = body.name
     if body.host is not None:
@@ -295,7 +332,9 @@ def update_imap_account(
         acct.use_ssl = body.use_ssl
     if body.delete_after_process is not None:
         acct.delete_after_process = body.delete_after_process
-    if body.is_active is not None:
+    if body.is_active and _needs_choice(acct):
+        _switch_on(acct)  # never the whole mailbox, also when the preview was skipped
+    elif body.is_active is not None:
         acct.is_active = body.is_active
     # profile_id: update whenever the field is explicitly present in the request payload
     # (including sending null to clear the override).
@@ -317,6 +356,40 @@ def update_imap_account(
     return _to_response(acct)
 
 
+def _may_revoke_google(db: Session, acct: UserImapAccount) -> bool:
+    """Return True when ending the access at Google hurts nothing else.
+
+    Google ends the whole access of the app for that Google account, and Google Drive uses the same app. Which Google
+    account a Drive connection belongs to is not stored, so any Drive connection of this owner, or of the instance,
+    keeps the access alive. The stored token is deleted in every case. Microsoft offers no way to end one access.
+    """
+    if acct.auth_type != mail_oauth.AUTH_GOOGLE or not acct.oauth_refresh_token:
+        return False
+    if settings.google_drive_refresh_token:
+        return False
+    same_mailbox = (
+        db.query(UserImapAccount.id)
+        .filter(
+            UserImapAccount.id != acct.id,
+            UserImapAccount.auth_type == mail_oauth.AUTH_GOOGLE,
+            func.lower(UserImapAccount.username) == (acct.username or "").lower(),
+        )
+        .first()
+    )
+    drive = (
+        db.query(UserIntegration.id)
+        .filter(
+            UserIntegration.owner_id == acct.owner_id,
+            or_(
+                UserIntegration.integration_type == IntegrationType.GOOGLE_DRIVE,
+                UserIntegration.config.like("%google_drive%"),
+            ),
+        )
+        .first()
+    )
+    return same_mailbox is None and drive is None
+
+
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an IMAP account")
 def delete_imap_account(account_id: int, request: Request, db: DbSession, owner_id: CurrentOwner) -> None:
     """Delete an IMAP account permanently."""
@@ -326,12 +399,15 @@ def delete_imap_account(account_id: int, request: Request, db: DbSession, owner_
     if not acct:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="IMAP account not found")
 
+    google_token = acct.oauth_refresh_token if _may_revoke_google(db, acct) else None
     try:
         db.delete(acct)
         db.commit()
     except Exception:
         db.rollback()
         raise
+    if google_token:
+        mail_oauth.revoke_google(google_token)
 
     logger.info("User %s deleted IMAP account %d", owner_id, account_id)
 
@@ -353,6 +429,64 @@ def test_saved_imap_account(account_id: int, request: Request, db: DbSession, ow
     else:
         secret = decrypt_value(acct.password) if acct.password else ""
     return test_imap_connection(acct.host, acct.port, acct.username, secret, acct.use_ssl)
+
+
+def _signed_in_account(db: Session, account_id: int, owner_id: str) -> UserImapAccount:
+    """Return the owner's mailbox if it was connected by signing in; 404 otherwise."""
+    acct = (
+        db.query(UserImapAccount).filter(UserImapAccount.id == account_id, UserImapAccount.owner_id == owner_id).first()
+    )
+    if not acct or acct.auth_type not in mail_oauth.OAUTH_AUTH_TYPES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="IMAP account not found")
+    return acct
+
+
+@router.post("/{account_id}/preview", summary="Show which attachments a connected mailbox would bring in")
+def preview_imap_account(account_id: int, request: Request, db: DbSession, owner_id: CurrentOwner) -> dict[str, Any]:
+    """List the attachments of the last days that would be collected. Nothing is stored or changed."""
+    acct = _signed_in_account(db, account_id, owner_id)
+    rules = mail_collect.MailRules(
+        since=mail_collect.collect_start(), own_address=acct.username, ai_processing=bool(acct.ai_processing)
+    )
+    categories = list(ALL_CATEGORIES)
+    if acct.profile_id is not None:
+        from app.tasks.imap_tasks import _resolve_categories_for_profile
+
+        categories = _resolve_categories_for_profile(acct.profile_id)
+    host, port, username = acct.host, acct.port, acct.username
+    try:
+        secret = mail_oauth.access_credential(acct, db)
+        db.close()  # the mailbox can take a while to answer: do not hold a database connection meanwhile
+        found = preview_mailbox(
+            host=host, port=port, username=username, secret=secret, rules=rules, categories=categories
+        )
+    except (mail_oauth.MailOAuthError, MailboxUnavailable) as exc:
+        logger.info("Preview of mailbox %s not possible: %s", account_id, type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=translate("mailbox_collect.preview_failed", detect_language(request)),
+        ) from exc
+    return {**found, "days": mail_collect.COLLECT_DAYS}
+
+
+class CollectStart(BaseModel):
+    """Switch a connected mailbox on after the preview."""
+
+    ai_processing: bool = Field(default=True, description="Whether AI may read documents of this mailbox")
+
+
+@router.post("/{account_id}/collect", summary="Start collecting attachments from a connected mailbox")
+def start_collecting(
+    account_id: int, body: CollectStart, request: Request, db: DbSession, owner_id: CurrentOwner
+) -> dict[str, Any]:
+    """Collect the attachments of the last days and everything new. The mailbox itself is never changed."""
+    acct = _signed_in_account(db, account_id, owner_id)
+    acct.ai_processing = body.ai_processing
+    _switch_on(acct)
+    db.commit()
+    db.refresh(acct)
+    logger.info("User %s started collecting from mailbox %s", owner_id, account_id)
+    return _to_response(acct)
 
 
 @router.post("/test", summary="Test an IMAP connection without saving")
@@ -453,9 +587,10 @@ def start_mail_oauth(
     return {"authorize_url": url}
 
 
-def _back(result: str) -> RedirectResponse:
-    """Redirect to the mailbox page with a fixed result key (never provider text)."""
-    return RedirectResponse(url=f"{_PAGE}?oauth={result}", status_code=status.HTTP_303_SEE_OTHER)
+def _back(result: str, account_id: int | None = None) -> RedirectResponse:
+    """Redirect to the mailbox page with a fixed result key (never provider text) and the mailbox to choose for."""
+    choose = f"&choose={int(account_id)}" if account_id is not None else ""
+    return RedirectResponse(url=f"{_PAGE}?oauth={result}{choose}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/oauth/{provider}/callback", include_in_schema=False)
@@ -538,7 +673,7 @@ def mail_oauth_callback(
                 use_ssl=True,
                 auth_type=info.auth_type,
                 delete_after_process=False,
-                is_active=True,
+                is_active=False,  # nothing is read before the owner has seen the preview and switched it on
             )
             db.add(acct)
 
@@ -556,4 +691,4 @@ def mail_oauth_callback(
         db.rollback()
         raise
     logger.info("User %s connected %s mailbox account %s", owner_id, info.label, acct.id)
-    return _back("connected")
+    return _back("choose", acct.id) if _needs_choice(acct) else _back("connected")

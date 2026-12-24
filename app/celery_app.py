@@ -128,6 +128,7 @@ celery.conf.task_routes = {
     "app.tasks.bootstrap_admin.move_late_arrivals": {"queue": "upload_maintenance"},
     "app.tasks.app_welcome.send_due_app_codes": {"queue": "upload_maintenance"},
     "queue_vector_reindex": {"queue": "upload_maintenance"},
+    "app.tasks.original_copy.copy_new_originals": {"queue": "upload_maintenance"},
     "app.tasks.trash_purge.purge_trash": {"queue": "upload_maintenance"},
     "app.tasks.inbound_mail.*": {"queue": "upload_maintenance"},
     "app.tasks.sftp_intake.ingest_sftp_uploads": {"queue": "upload_maintenance"},
