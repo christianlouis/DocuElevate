@@ -31,8 +31,6 @@ def page(client, db_session, browser, monkeypatch):
     monkeypatch.setattr("app.utils.network.find_blocked_integration_host", lambda *args: None)
     with signed_in(client, "alice", interface="classic"), live_app(client) as address:
         context = browser.new_context(base_url=address, locale="en-US", device_scale_factor=2)
-        language = os.environ.get("TEST_LANGUAGE", "en")
-        context.add_cookies([{"name": "docuelevate_lang", "value": language, "url": address}])
         opened = context.new_page()
         opened.set_default_timeout(15_000)
         problems: list[str] = []
