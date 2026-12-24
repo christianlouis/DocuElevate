@@ -381,7 +381,24 @@ DocuElevate supports running multiple authentication methods simultaneously:
 └──────────────────────────────────────────────────┘
 ```
 
-All methods create or update the same `UserProfile` record, so a user is consistently identified regardless of how they sign in.
+By default, every sign-in opens its own account: a Google sign-in and an Authentik sign-in of the same person are two accounts, even with the same email address. DocuElevate does not join them by address, because an address alone does not prove that both belong to the same person.
+
+### Connect a sign-in to an existing account
+
+People connect their sign-ins themselves under **Account → Sign-ins** (`/account/logins`). The page appears as soon as one social login provider is set up.
+
+1. Sign in the way you did until now, so that you see your documents.
+2. Open **Account → Sign-ins** and click **Connect Google** (or another provider).
+3. Choose the account at the provider. You come back to the page, and from then on that sign-in opens your account.
+
+Good to know:
+
+- Several sign-ins can be connected to one account, also two Google accounts. Only Apple is limited to one.
+- A sign-in that was tried before and opened an empty account can be connected. If that account already holds documents, connections or a Tribe, connecting is refused, because its content could no longer be reached.
+- A sign-in that belongs to someone else's account is always refused.
+- **Disconnect** removes a sign-in and signs out all other browsers. The last way into an account cannot be removed.
+- A connected sign-in never has administrator rights. For the admin area, use the sign-in that has them.
+- Every change is in the audit log (`login_connected`, `login_disconnected`) and, when email is set up, is reported to the address of the account.
 
 ## Admin Management
 
