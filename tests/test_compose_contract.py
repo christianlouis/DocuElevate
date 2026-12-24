@@ -115,3 +115,14 @@ def test_imap_worker_has_dedicated_queue_and_single_prefork_consumer():
     assert service["command"][service["command"].index("-Q") + 1] == "imap_polling"
     assert "inspect ping" in str(service["healthcheck"])
     assert service["depends_on"]["postgres"]["condition"] == "service_healthy"
+
+
+def test_a_household_can_switch_the_short_setup_on():
+    """The defaults stay as they were; ``.env`` decides, and the guide and the sample file name both switches (#1151)."""
+    environment = _compose()["x-docuelevate-service"]["environment"]
+
+    assert environment["HOME_MODE"] == "${HOME_MODE:-false}"
+    assert environment["ALLOW_LOCAL_SIGNUP"] == "${ALLOW_LOCAL_SIGNUP:-true}"
+    for name in ("docs/DeploymentGuide.md", ".env.demo"):
+        text = (COMPOSE_FILE.parent / name).read_text(encoding="utf-8")
+        assert "HOME_MODE=" in text and "ALLOW_LOCAL_SIGNUP=" in text, name

@@ -87,6 +87,7 @@
   async function submit(form) {
     const fields = Object.fromEntries(new FormData(form));
     const next = steps[steps.indexOf(form) + 1];
+    if (!next && fields.destination === 'now') return location.assign('/integrations?onboarding=destination');
     if (!next) return finish(fields);
     let topic = {};
     if (before[form.id]) topic = await before[form.id](form, fields);
@@ -139,10 +140,15 @@
   steps.forEach(fit);
 
   const intake = document.getElementById('step-intake');
-  if (intake) {
-    api('/api/onboarding/status').then((status) => {
-      intake.dataset.present = status.integrations?.sources || 0;
+  const letter = document.getElementById('step-document');
+  if (intake && letter) {
+    api('/api/onboarding/status').then(({ integrations }) => {
+      intake.dataset.present = integrations?.sources || 0;
       intake.querySelector('[data-connected]').hidden = !Number(intake.dataset.present);
-    }).catch(() => { /* the step also works without the number */ });
+      const filed = Number(integrations?.destinations) > 0;
+      letter.querySelector('[data-connected]').hidden = !filed;
+      const choice = letter.querySelector('[data-unconnected]');
+      choice.hidden = choice.disabled = filed;
+    }).catch(() => { /* the steps also work without the numbers */ });
   }
 })();

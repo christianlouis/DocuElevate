@@ -143,10 +143,18 @@
     {% else %}
     <p class="mb-3 text-sm text-gray-600">{{ _("onboarding.home_document_text") }}</p>
     <p class="mb-5 text-sm text-gray-600">{{ _("onboarding.home_document_formats_office") if office_conversion else _("onboarding.home_document_formats") }}</p>
+    <h3 class="mb-1 font-semibold text-gray-900">{{ _("onboarding.home_destination_heading") }}</h3>
+    <p class="mb-3 text-sm text-gray-600">{{ _("onboarding.home_destination_text") }}</p>
+    <p x-show="destinations > 0" x-cloak class="mb-5 rounded-lg bg-green-50 p-4 text-sm text-green-800"><i class="fas fa-check mr-2" aria-hidden="true"></i>{{ _("onboarding.home_destination_ready") }}</p>
+    <div x-show="destinations === 0" class="mb-5 space-y-3" role="radiogroup" aria-label="{{ _('onboarding.home_destination_heading') }}">
+      {{ choice("destination", "later", _("onboarding.home_destination_later_title"), _("onboarding.home_destination_later_text")) }}
+      {{ choice("destination", "now", _("onboarding.home_destination_now_title"), _("onboarding.home_destination_now_text")) }}
+    </div>
     <div class="flex flex-wrap gap-3">
       <button type="button" @click="back()" class="{{ secondary_class }}">{{ _("onboarding.back") }}</button>
-      <button type="button" @click="finish()" :disabled="loading" class="{{ primary_class }}">
+      <button type="button" x-show="destination === 'later'" @click="finish()" :disabled="loading" class="{{ primary_class }}">
         <i class="fas fa-upload mr-2" aria-hidden="true"></i>{{ _("onboarding.start_uploading") }}</button>
+      <a href="/integrations?onboarding=destination" x-show="destination === 'now'" x-cloak class="{{ primary_class }}">{{ _("onboarding.home_destination_connect") }}</a>
     </div>
     {% endif %}
 
@@ -176,6 +184,8 @@ function homeOnboarding() {
     loading: false,
     error: '',
     sources: 0,
+    destinations: 0,
+    destination: 'later',
     skipped: {{ skipped_steps | tojson }},
     account: { display_name: '', email: '', password: '', password_confirm: '' },
     aiKind: providers.length ? 'key' : 'local',
@@ -187,8 +197,11 @@ function homeOnboarding() {
     async init() {
       try {
         const response = await fetch('/api/onboarding/status');
-        if (response.ok) this.sources = (await response.json()).integrations?.sources || 0;
-      } catch (_) { /* The step also works without the number. */ }
+        if (!response.ok) return;
+        const { integrations } = await response.json();
+        this.sources = integrations?.sources || 0;
+        this.destinations = integrations?.destinations || 0;
+      } catch (_) { /* The steps also work without the numbers. */ }
     },
 
     async post(path, body) {
