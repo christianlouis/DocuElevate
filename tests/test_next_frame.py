@@ -135,22 +135,23 @@ def test_fits_and_has_large_targets(client, tribe, browser, width):
             && (box.height < 44 || box.width < 44);
     }).map(e => e.outerHTML.slice(0, 90))"""
     problems: list[str] = []
-    with live_app(client) as address:
+    # Signed in for the whole visit: a slow request of the page before must not find nobody signed in, because its
+    # answer would end the session of the next page.
+    with signed_in(client, "anna", name="Anna"), live_app(client) as address:
         page = browser.new_context(viewport={"width": width, "height": 800}).new_page()
         page.on("pageerror", lambda error: problems.append(f"{page.url}: {error}"))
         for path in PAGES:
-            with signed_in(client, "anna", name="Anna"):
-                page.goto(address + path, wait_until="load")
-                assert page.evaluate("document.documentElement.scrollWidth") <= width, path
-                assert page.evaluate(small) == [], path
-                if width <= 760 and path == "/account/profile":
-                    page.locator("main aside button").click()
-                    assert page.locator("#accountSidebarNav a").first.is_visible()
-                    assert page.evaluate(small) == []
-                if path == "/help":
-                    page.get_by_role("button", name="Account menu for Anna").click()
-                    assert page.get_by_role("dialog", name="Anna").get_by_role("link", name="Settings").is_visible()
-                page.goto("about:blank")
+            page.goto(address + path, wait_until="load")
+            assert page.evaluate("document.documentElement.scrollWidth") <= width, path
+            assert page.evaluate(small) == [], path
+            if width <= 760 and path == "/account/profile":
+                page.locator("main aside button").click()
+                assert page.locator("#accountSidebarNav a").first.is_visible()
+                assert page.evaluate(small) == []
+            if path == "/help":
+                page.get_by_role("button", name="Account menu for Anna").click()
+                assert page.get_by_role("dialog", name="Anna").get_by_role("link", name="Settings").is_visible()
+            page.goto("about:blank")
     assert problems == []
 
 

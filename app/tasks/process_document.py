@@ -645,6 +645,15 @@ def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     return {**scope, **inherited}
 
 
+def _starts_like_pdf(path: str) -> bool:
+    """Tell from the content whether a file is a PDF, for names that hide it such as ``=?utf-8?Q?Offer.pdf?=``."""
+    try:
+        with open(path, "rb") as source:
+            return source.read(5) == b"%PDF-"
+    except OSError:
+        return False
+
+
 def _archive_missing_original(record: FileRecord, source: str) -> str | None:
     """Store *source* as the original of a reprocessed record that has none (#1914).
 
@@ -1041,6 +1050,7 @@ def process_document(
                 new_record.mime_type == "application/pdf"
                 or original_filename.lower().endswith(".pdf")
                 or (new_record.original_filename or "").lower().endswith(".pdf")
+                or _starts_like_pdf(original_local_file)
             )
         if is_pdf and file_ext.lower() != ".pdf":
             new_filename = f"{file_uuid}.pdf"

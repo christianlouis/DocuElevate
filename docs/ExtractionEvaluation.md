@@ -283,7 +283,8 @@ Good cases cover a failure that happened in production: the gold values describe
 `python -m app.utils.metadata_date_backfill` applies the same date rule to documents that were processed before
 the fix. It is a dry run by default and prints counts and example file ids. `--apply` removes the date from
 `ai_metadata.filename` and keeps the old value in `filename_before_date_check`; `--revert` restores it. Only
-the database changes: files already delivered to storage destinations keep their names.
+the database changes: files already delivered to storage destinations keep their names. A date that only the name of
+the uploaded file contains stays, for example on photos, faxes and account statements.
 
 The command is stricter with `2023-10-01`, the default that `gpt-4o-mini` wrote into undated documents: this date stays
 only when the text or the name of the uploaded file contains that very day. Documents without text are checked too.

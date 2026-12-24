@@ -130,7 +130,7 @@
     busy(true);
     turn.scrollIntoView({ block: 'nearest' });
     try {
-      let result = await call('/api/knowledge/chat', { message: question, history: history.slice(-12), limit: 12 });
+      let result = await call('/api/knowledge/chat', { message: question, history: history.slice(-12), limit: 20 });
       if (result.job_id) result = result.result || await research(result, turn);
       finish(turn, result);
       // The API takes at most 4000 characters per message.

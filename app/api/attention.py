@@ -231,6 +231,52 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
     }
 
 
+class GroupBody(BaseModel):
+    """The questions that get the same answer, or lose it again."""
+
+    item_ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class GroupAnswerBody(GroupBody):
+    """One of the fixed answers, for all of the questions."""
+
+    answer_key: str = Field(min_length=1, max_length=100)
+
+
+def _group_result(result: Any, sentence: str) -> dict[str, Any]:
+    """Serialise what became of a group; a title is only given for questions the person may answer."""
+    return {"done": result.done, "settled": result.settled, "failed": result.failed, "confirmation": sentence}
+
+
+@router.post("/item-groups/answer")
+@require_login
+def answer_attention_group(request: Request, body: GroupAnswerBody, db: DbSession) -> dict[str, Any]:
+    """Give up to 200 similar questions the same answer; each is checked and answered on its own (#1931)."""
+    from app.utils.attention_items import LATER_DAYS, InvalidOption
+    from app.utils.question_groups import answer_group
+
+    owner_id = get_current_owner_id(request)
+    try:
+        result = answer_group(db, body.item_ids, body.answer_key, owner_id, _answer_channel(request))
+    except InvalidOption:
+        raise HTTPException(status_code=422, detail="Not one of the answers") from None
+    key = "later" if body.answer_key in LATER_DAYS else "answered"
+    return _group_result(
+        result, translate(f"decision_cards.group.{key}", detect_language(request), count=len(result.done))
+    )
+
+
+@router.post("/item-groups/undo")
+@require_login
+def undo_attention_group(request: Request, body: GroupBody, db: DbSession) -> dict[str, Any]:
+    """Take the answers to up to 200 questions back, where nothing happened to them since (#1931)."""
+    from app.utils.question_groups import undo_group
+
+    result = undo_group(db, body.item_ids, get_current_owner_id(request))
+    sentence = translate("decision_cards.group.reopened", detect_language(request), count=len(result.done))
+    return _group_result(result, sentence)
+
+
 @router.post("/missing-page/{file_id}/keep", status_code=204)
 @require_login
 def keep_letter_without_page(request: Request, file_id: int, db: DbSession) -> None:

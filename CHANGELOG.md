@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.66 (2026-12-24)
+
+### Features
+
+- **attention**: Answer many similar questions in one step
+  ([#1969](https://github.com/christianlouis/DocuElevate/pull/1969),
+  [`00c376c`](https://github.com/christianlouis/DocuElevate/commit/00c376cdfef8e439fb00195002c9a55ec7804546))
+
+
+## v0.276.65 (2026-12-24)
+
+### Bug Fixes
+
+- Use known deadlines and newer documents for archive questions
+  ([#1968](https://github.com/christianlouis/DocuElevate/pull/1968),
+  [`9076281`](https://github.com/christianlouis/DocuElevate/commit/9076281a4545df1312d45855e2b1fd76d5fc658a))
+
+
+## v0.276.64 (2026-12-24)
+
+### Bug Fixes
+
+- **processing**: Keep confirmed dates and recognise PDFs with encoded mail names
+  ([#1966](https://github.com/christianlouis/DocuElevate/pull/1966),
+  [`b31ba20`](https://github.com/christianlouis/DocuElevate/commit/b31ba20732b2fb9a0fcd08225ec9cd1bd8802fb9))
+
+
 ## v0.276.63 (2026-12-24)
 
 ### Bug Fixes
