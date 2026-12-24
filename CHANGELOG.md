@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.52 (2026-12-24)
+
+### Features
+
+- **intake**: Take in scans over WebDAV and from apps for Paperless-ngx
+  ([#1920](https://github.com/christianlouis/DocuElevate/pull/1920),
+  [`19b8ede`](https://github.com/christianlouis/DocuElevate/commit/19b8ede8f1f6b545e3b4058e08bf16906eae0bc0))
+
+
 ## v0.276.51 (2026-12-24)
 
 ### Bug Fixes
