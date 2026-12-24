@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- **attention**: Use the instance time zone for due dates in tests
+  ([#1981](https://github.com/christianlouis/DocuElevate/pull/1981),
+  [`287cdaf`](https://github.com/christianlouis/DocuElevate/commit/287cdaf0755a07458217f32898fb9605a2be6791))
+
+
 ## v0.276.73 (2026-12-24)
 
 ### Features
