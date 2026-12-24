@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -72,6 +73,17 @@ class TestTranslationFiles:
             if isinstance(value, str) and DAMAGED_TEXT.search(value)
         ]
         assert not damaged, f"{len(damaged)} damaged texts, for example {damaged[:10]}"
+
+    @pytest.mark.unit
+    def test_german_has_every_text(self) -> None:
+        """German is written by hand together with the English text (Christian, 2026-12-24)."""
+        translations_dir = Path(__file__).resolve().parent.parent / "frontend" / "translations"
+        en, de = (json.loads((translations_dir / f"{code}.json").read_text(encoding="utf-8")) for code in ("en", "de"))
+        missing = [key for key in en if key not in de]
+        assert not missing, f"{len(missing)} texts are missing in de.json: {missing[:20]}"
+        placeholders = re.compile(r"\{\w+\}|__[A-Z]+__")
+        different = [key for key in en if set(placeholders.findall(en[key])) != set(placeholders.findall(de[key]))]
+        assert not different, f"German and English use different placeholders: {different}"
 
     @pytest.mark.unit
     def test_damaged_text_falls_back_to_english(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
