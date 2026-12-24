@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.55 (2026-12-24)
+
+### Features
+
+- **signup**: Sign up with a trial, one Tribe, a plan and one storage
+  ([#1926](https://github.com/christianlouis/DocuElevate/pull/1926),
+  [`6f08be3`](https://github.com/christianlouis/DocuElevate/commit/6f08be3ed1455c787d5e64accc894c1c6f089ec9))
+
+
 ## v0.276.54 (2026-12-24)
 
 ### Features
