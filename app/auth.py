@@ -28,7 +28,7 @@ from app.middleware.rate_limit import check_auth_rate_limit
 # Guards at call-sites ensure they are never *called* in single-user mode.
 from app.models import LocalUser as _LocalUser
 from app.models import UserProfile as _UserProfile
-from app.services import login_links
+from app.services import login_links, login_tickets, second_factor
 from app.services.tribe_invitations import connect_login, finish_pending_invitation, signed_in_as_profile
 from app.utils.apple_signin import apple_client_secret, apple_sign_in_configured
 from app.utils.features import home_mode, legal_pages_enabled
@@ -43,6 +43,12 @@ logger = logging.getLogger(__name__)
 oauth = OAuth()
 
 AUTH_ENABLED = settings.auth_enabled
+
+#: Session key of the ticket for a password that waits for the second factor, and the page that asks for it (#1710).
+SECOND_FACTOR_KEY = "second_factor_ticket"
+SECOND_FACTOR_PATH = "/login/second-factor"
+#: Messages other pages may show on the sign-in page, by translation key.
+LOGIN_ERROR_KEYS = frozenset({"auth.passkey_failed", "auth.second_factor_expired", "auth.too_many_attempts"})
 
 # Set up templates for authentication
 templates_dir = pathlib.Path(__file__).parents[1] / "frontend" / "templates"
@@ -687,6 +693,8 @@ async def login(request: Request):
 
     current_locale = detect_language(request)
     error = request.query_params.get("error")
+    if request.query_params.get("error_key") in LOGIN_ERROR_KEYS:
+        error = _translate(str(request.query_params["error_key"]), current_locale)
     message = request.query_params.get("message")
     message_key = request.query_params.get("message_key")
     if message_key in {"auth.account_created_success"}:
@@ -700,10 +708,12 @@ async def login(request: Request):
     if not app_code_login and show_oauth and settings.sso_auto_login is True and not error and not message:
         return RedirectResponse(url="/oauth-login", status_code=status.HTTP_302_FOUND)
 
+    from app.services import passkeys
     from app.views.base import render_next_page  # imports this module
 
     context = {
         "error": error,
+        "passkey_login": passkeys.available(request),
         "message": message,
         "show_oauth": show_oauth,
         "oauth_provider_name": OAUTH_PROVIDER_NAME,
@@ -1473,6 +1483,65 @@ def _emergency_login(request: Request, db: Session, username: str, password: str
     )
 
 
+async def finish_local_login(
+    request: Request, db: Session, local_user: _LocalUser, method: str = "local"
+) -> RedirectResponse:
+    """Sign *local_user* in after every check has passed, and go on to where the person wanted to go.
+
+    Args:
+        request: The current request.
+        db: Active database session.
+        local_user: The active local account.
+        method: How the person proved who they are, for the audit log.
+    """
+    user_data = _build_session_user(local_user)
+    from app.services.account_lifecycle_lock import async_account_lifecycle_lock
+    from app.utils.user_scope import _owner_id_from_user
+
+    async with async_account_lifecycle_lock(db, _owner_id_from_user(user_data)):
+        try:
+            _ensure_user_profile(db, user_data, is_admin=bool(local_user.is_admin))
+        except Exception:
+            logger.warning("Unable to verify account eligibility for local login", exc_info=True)
+            return RedirectResponse(url="/login?error=Account+unavailable", status_code=302)
+        request.session["user"] = user_data
+        # Create server-side session for tracking and revocation
+        try:
+            from app.utils.session_manager import create_session
+
+            user_session = create_session(
+                db,
+                user_id=local_user.email,
+                ip_address=get_client_ip(request),
+                user_agent=request.headers.get("user-agent"),
+            )
+            request.session["_session_token"] = user_session.session_token
+        except Exception:
+            db.rollback()
+            logger.debug("[AUTH] Failed to create server-side session", exc_info=True)
+        logger.info("[SECURITY] LOCAL_LOGIN_SUCCESS user=%s method=%s", local_user.email, method)
+        _record_login_event(db, request, local_user.email, success=True, method=method)
+
+        # Mobile app flow: issue an inline API token and redirect back to the app.
+        logger.debug(
+            "[MOBILE] local auth: checking for mobile redirect (session has mobile_redirect_uri=%s)",
+            "mobile_redirect_uri" in request.session,
+        )
+        finish_pending_invitation(request, db)
+        mobile_resp = _create_mobile_redirect(request, db)
+        if mobile_resp:
+            logger.info("[MOBILE] local auth: returning mobile redirect response")
+            return mobile_resp
+
+        profile = db.query(_UserProfile).filter(_UserProfile.user_id == local_user.email).first()
+        if profile and not profile.onboarding_completed:
+            post_onboarding = request.session.pop("redirect_after_login", "/upload")
+            request.session["post_onboarding_redirect"] = post_onboarding
+            return RedirectResponse(url="/onboarding", status_code=302)
+        redirect_url = request.session.pop("redirect_after_login", "/upload")
+        return RedirectResponse(url=redirect_url, status_code=302)
+
+
 async def auth(request: Request, db: Session = Depends(get_db)):
     """Handle local username/password authentication.
 
@@ -1549,52 +1618,13 @@ async def auth(request: Request, db: Session = Depends(get_db)):
                 logger.warning("[SECURITY] LOCAL_LOGIN_FAILURE reason=wrong_password user=%s", username)
                 _record_login_event(db, request, username, success=False, detail="wrong_password")
                 return RedirectResponse(url="/login?error=Invalid+username+or+password", status_code=302)
-            user_data = _build_session_user(local_user)
-            from app.services.account_lifecycle_lock import async_account_lifecycle_lock
-            from app.utils.user_scope import _owner_id_from_user
-
-            async with async_account_lifecycle_lock(db, _owner_id_from_user(user_data)):
-                try:
-                    _ensure_user_profile(db, user_data, is_admin=bool(local_user.is_admin))
-                except Exception:
-                    logger.warning("Unable to verify account eligibility for local login", exc_info=True)
-                    return RedirectResponse(url="/login?error=Account+unavailable", status_code=302)
-                request.session["user"] = user_data
-                # Create server-side session for tracking and revocation
-                try:
-                    from app.utils.session_manager import create_session
-
-                    user_session = create_session(
-                        db,
-                        user_id=local_user.email,
-                        ip_address=get_client_ip(request),
-                        user_agent=request.headers.get("user-agent"),
-                    )
-                    request.session["_session_token"] = user_session.session_token
-                except Exception:
-                    db.rollback()
-                    logger.debug("[AUTH] Failed to create server-side session", exc_info=True)
-                logger.info("[SECURITY] LOCAL_LOGIN_SUCCESS user=%s", local_user.email)
-                _record_login_event(db, request, local_user.email, success=True)
-
-                # Mobile app flow: issue an inline API token and redirect back to the app.
-                logger.debug(
-                    "[MOBILE] local auth: checking for mobile redirect (session has mobile_redirect_uri=%s)",
-                    "mobile_redirect_uri" in request.session,
+            if second_factor.is_on(db, int(local_user.id)):
+                # The password was right, but nobody is signed in before the second step (#1710).
+                request.session[SECOND_FACTOR_KEY] = login_tickets.issue(
+                    db, login_tickets.SECOND_FACTOR, int(local_user.id)
                 )
-                finish_pending_invitation(request, db)
-                mobile_resp = _create_mobile_redirect(request, db)
-                if mobile_resp:
-                    logger.info("[MOBILE] local auth: returning mobile redirect response")
-                    return mobile_resp
-
-                profile = db.query(_UserProfile).filter(_UserProfile.user_id == local_user.email).first()
-                if profile and not profile.onboarding_completed:
-                    post_onboarding = request.session.pop("redirect_after_login", "/upload")
-                    request.session["post_onboarding_redirect"] = post_onboarding
-                    return RedirectResponse(url="/onboarding", status_code=302)
-                redirect_url = request.session.pop("redirect_after_login", "/upload")
-                return RedirectResponse(url=redirect_url, status_code=302)
+                return RedirectResponse(url=SECOND_FACTOR_PATH, status_code=302)
+            return await finish_local_login(request, db, local_user)
 
         # Local user not found; fall through to admin credential check below.
         logger.debug(

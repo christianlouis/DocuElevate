@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.account import router as account_router
 from app.api.account_context import router as account_context_router  # Context profile for agents (#1579)
+from app.api.account_security import router as account_security_router  # Second factor, passkeys (#1710)
 from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
@@ -158,6 +159,7 @@ router.include_router(user_ai_router)
 router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
+router.include_router(account_security_router)
 router.include_router(pdf_passwords_router)
 router.include_router(sftp_intake_router)
 router.include_router(inbound_mail_router)

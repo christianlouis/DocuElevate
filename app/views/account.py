@@ -57,6 +57,17 @@ async def pdf_passwords_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("account/pdf_passwords.html", {"request": request})
 
 
+@router.get("/account/security", include_in_schema=False, response_model=None)
+@require_login
+async def security_page(request: Request) -> HTMLResponse | RedirectResponse:
+    """Render the page for the second factor and passkeys (#1710). The data comes from the authenticated API."""
+    from app.views.account_nav import local_accounts_available
+
+    if not local_accounts_available():
+        return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+    return templates.TemplateResponse("account/security.html", {"request": request})
+
+
 @router.get("/account/sftp", include_in_schema=False, response_model=None)
 @require_login
 async def sftp_intake_page(request: Request) -> HTMLResponse | RedirectResponse:

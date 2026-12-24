@@ -1680,6 +1680,77 @@ class LocalUser(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class LocalUserTotp(Base):
+    """The authenticator app of a local account (#1710).
+
+    ``confirmed_at`` stays empty until the person entered a first code; only then the sign-in asks for one.
+    Rows of the four tables below belong to a ``LocalUser``. Whoever deletes accounts calls
+    ``app.services.second_factor.remove_all`` first: SQLite does not follow the foreign keys and may give the id away
+    again.
+    """
+
+    __tablename__ = "local_user_totp"
+
+    id = Column(Integer, primary_key=True)
+    local_user_id = Column(Integer, ForeignKey("local_users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    secret_encrypted = Column(Text, nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    #: Time step of the last accepted code, so that no code works twice.
+    last_used_step = Column(Integer, nullable=True)
+    failed_attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class LocalUserRecoveryCode(Base):
+    """A one-time code for a sign-in without the authenticator app. Only its hash is stored."""
+
+    __tablename__ = "local_user_recovery_codes"
+
+    id = Column(Integer, primary_key=True)
+    local_user_id = Column(Integer, ForeignKey("local_users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code_hash = Column(String(64), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class LocalUserPasskey(Base):
+    """A WebAuthn passkey of a local account: only the public half, the private one never leaves the device."""
+
+    __tablename__ = "local_user_passkeys"
+
+    id = Column(Integer, primary_key=True)
+    local_user_id = Column(Integer, ForeignKey("local_users.id", ondelete="CASCADE"), nullable=False, index=True)
+    #: SHA-256 of the credential id: the id itself may be longer than an index allows.
+    credential_hash = Column(String(64), nullable=False, unique=True)
+    credential_id = Column(Text, nullable=False)
+    public_key = Column(Text, nullable=False)
+    #: Random id of the account for the authenticator, the same for all its passkeys. Says nothing about the person.
+    user_handle = Column(String(128), nullable=False)
+    sign_count = Column(BigInteger, nullable=False, default=0, server_default="0")
+    name = Column(String(80), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class LoginTicket(Base):
+    """A started sign-in step that works once: a passkey challenge, or a password that waits for the second factor.
+
+    The browser holds the token in its signed cookie. The server side makes sure that an old cookie cannot be used
+    again.
+    """
+
+    __tablename__ = "login_tickets"
+
+    id = Column(Integer, primary_key=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    purpose = Column(String(24), nullable=False)
+    local_user_id = Column(Integer, ForeignKey("local_users.id", ondelete="CASCADE"), nullable=True, index=True)
+    #: WebAuthn challenge and user handle as JSON.
+    payload = Column(Text, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class UserProfile(Base):
     """Per-user profile for admin-managed settings in multi-user mode.
 

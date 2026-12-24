@@ -39,6 +39,11 @@ If your administrator has created a local (email/password) account for you:
 2. Enter your **username or email address** — both are accepted
 3. Enter your password and click **Sign in**
 
+##### Sign in with a passkey or a second step
+Open **Account → Sign-in and security**. Select **Add a passkey** to sign in with fingerprint, face or device PIN, or
+**Set up the second step** to be asked for a code from an authenticator app after your password. Keep the ten recovery
+codes in a safe place: each lets you in once if you lose your phone.
+
 ##### Forgot your password?
 If you can't remember your password:
 1. Click **Forgot password?** below the sign-in form
