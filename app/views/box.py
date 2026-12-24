@@ -6,6 +6,7 @@ import secrets
 from urllib.parse import urlencode
 
 from fastapi import Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
@@ -101,7 +102,8 @@ async def box_callback(
     if is_borrowed_for(db, integration, owner_id):
         return failed("borrowed", 403)
     try:
-        answer = exchange_oauth_token(
+        answer = await run_in_threadpool(
+            exchange_oauth_token,
             provider_name="Box",
             token_url=TOKEN_URL,
             payload={
