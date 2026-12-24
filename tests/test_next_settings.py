@@ -192,7 +192,7 @@ def test_a_stopped_storage_is_told_to_its_owner_and_the_admins_only(client, db_s
     # Ben is not an admin: what stops at Anna's is hers.
     _storage(db_session, "anna", "Annas Dropbox", **paused)
     assert "Annas" not in _open(client, "/account/post-out", user="ben")
-    assert "2 storages take nothing at the moment." in _open(client, "/account")
+    assert "2 storage destinations are not accepting documents at the moment." in _open(client, "/account")
 
 
 def test_borrowed_storage_names_the_person_who_can_fix_it(client, db_session, tribe):
