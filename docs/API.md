@@ -661,6 +661,9 @@ GET /api/search?q=invoice&document_type=Invoice&tags=amazon&text_quality=high&so
 }
 ```
 
+If the search server does not answer, the response is `503 Service Unavailable` with a `Retry-After` header (in seconds).
+An empty `results` list therefore means that nothing was found, or that search is switched off on this server.
+
 ### Saved Searches
 
 Saved searches allow users to save and reuse filter combinations. Each user can store up to 50 saved searches.

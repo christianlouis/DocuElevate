@@ -1109,3 +1109,28 @@ class TestEnginePoolConfiguration:
         assert settings.db_max_overflow >= 20
         assert settings.db_pool_timeout >= 30
         assert settings.db_pool_recycle >= 1800
+
+
+@pytest.mark.unit
+class TestPostgresqlFailoverArgs:
+    """A database server that vanishes with its host must be noticed quickly (#902)."""
+
+    def test_libpq_accepts_the_settings(self):
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+        from app.database import make_url, postgresql_failover_args
+
+        args = postgresql_failover_args(make_url("postgresql+psycopg://u:p@db/app"))
+
+        assert conninfo_to_dict(make_conninfo(**args)) == {name: str(value) for name, value in args.items()}
+        detected_after = args["keepalives_idle"] + args["keepalives_interval"] * args["keepalives_count"]
+        assert detected_after <= 30
+        assert args["tcp_user_timeout"] <= 30_000
+
+    def test_the_database_url_wins(self):
+        from app.database import make_url, postgresql_failover_args
+
+        args = postgresql_failover_args(make_url("postgresql://db/app?connect_timeout=3"))
+
+        assert "connect_timeout" not in args
+        assert args["keepalives"] == 1

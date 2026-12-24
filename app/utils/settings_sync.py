@@ -54,7 +54,7 @@ def notify_settings_updated() -> None:
     try:
         from app.config import settings
 
-        r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+        r = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
         version = str(time.time())
         r.set(SETTINGS_VERSION_KEY, version)
         # This process reloads right below, so it need not reload again
@@ -115,7 +115,7 @@ def load_startup_settings() -> bool:
     from app.utils.config_loader import reload_settings_from_db
 
     try:
-        r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+        r = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
         version = (r.get(SETTINGS_VERSION_KEY) or b"").decode()
     except Exception as exc:
         logger.warning("Could not read the settings version at start-up: %s", type(exc).__name__)
@@ -145,7 +145,7 @@ def register_settings_reload_signal() -> None:
             from app.config import settings
             from app.utils.config_loader import reload_settings_from_db
 
-            r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+            r = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
             current_version = (r.get(SETTINGS_VERSION_KEY) or b"").decode()
             if current_version and current_version != _last_seen_version:
                 reload_settings_from_db(settings)
@@ -200,7 +200,7 @@ def reload_api_settings_if_stale() -> bool:
     from app.config import settings
 
     try:
-        r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+        r = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
         current_version = (r.get(SETTINGS_VERSION_KEY) or b"").decode()
     except Exception as exc:
         logger.debug("API settings version check skipped: %s", type(exc).__name__)

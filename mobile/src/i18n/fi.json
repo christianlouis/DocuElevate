@@ -197,7 +197,9 @@
     "local_only": "Käytä vain paikallista tallennustilaa",
     "configure_cloud": "Määritä integraatiot selaimessa",
     "status_failed": "Tilin käyttöönottoa ei voitu tarkistaa.",
-    "invited_intro": "Olet Triben ”{tribe}” jäsen. Kaikki on jo valmiina sinua varten."
+    "invited_intro": "Olet Triben ”{tribe}” jäsen. Kaikki on jo valmiina sinua varten.",
+    "signed_in_as": "Kirjautuneena tilillä {account}",
+    "change_account": "Kirjaudu toisella tilillä"
   },
   "tabs": {
     "upload": "Lähetä tiedosto",
