@@ -345,6 +345,11 @@
             <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open original
           </a>
           {% endif %}
+          {% if processed_file_exists and current_user_role == "owner" %}
+          <a href="/files/{{ file.id }}/letter" class="action-btn btn-secondary">
+            <i class="fas fa-envelopes-bulk" aria-hidden="true"></i> {{ _("letters.send_link") }}
+          </a>
+          {% endif %}
           {% if multi_user_enabled and current_user_role == "owner" and feature_enabled("sharing") %}
           <a href="/account/shared-links?file_id={{ file.id }}" class="action-btn btn-secondary">
             <i class="fas fa-share-alt" aria-hidden="true"></i> Share

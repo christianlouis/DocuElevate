@@ -1,0 +1,82 @@
+{# Open questions as cards: one question, what is known, two to four answers with what each does, one of them maybe
+   recommended with a reason. Used by both interfaces, so it brings its own styles (decision-cards.css) and script
+   (decision-cards.js). Context: app/views/decisions.py. #}
+<div class="decisions" id="decisions" data-total="{{ total }}" data-left="{{ _('decision_cards.left') }}" data-left-one="{{ _('decision_cards.left_one') }}"
+     data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
+     data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}">
+  <header class="decisions-head">
+    <h1 tabindex="-1">{{ _("decision_cards.title") }}</h1>
+    <p id="decisions-left" role="status">{% if total == 1 %}{{ _("decision_cards.left_one") }}{% elif total %}{{ _("decision_cards.left", count=total) }}{% endif %}</p>
+    {% if list_path and cards %}<a class="decision-link" href="{{ list_path }}">{{ _("decision_cards.as_list") }}</a>{% endif %}
+  </header>
+
+  {% for card in cards %}
+  {% set id = "decision-" ~ card.id %}
+  <article class="decision" data-item="{{ card.id }}" aria-labelledby="{{ id }}">
+    <div class="decision-open">
+      <div class="decision-top">
+        <div class="decision-words">
+          {% if card.kind == "agent_question" %}
+          <p class="decision-note">{{ _("agent_questions.from", name=card.agent_name) if card.agent_name else _("agent_questions.from_unnamed") }}</p>
+          {% endif %}
+          <h2 id="{{ id }}" tabindex="-1">{{ card.question }}</h2>
+          {% if card.background %}<p class="decision-known">{{ card.background }}</p>{% endif %}
+          {% if card.still_open_since %}<p class="decision-note">{{ _("decision_cards.back_again") }}</p>{% endif %}
+          {% if card.look %}<a class="decision-link" href="{{ card.look }}">{{ _("decision_cards.look") }}</a>{% endif %}
+        </div>
+        {% if card.thumbnail and card.look %}
+        <a class="decision-page" href="{{ card.look }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
+        {% endif %}
+      </div>
+
+      <ul class="decision-options">
+        {% for option in card.options %}
+        {% set best = option.key == card.recommended %}
+        <li>
+          {% set inner %}<span class="decision-label">{{ option.label }}{% if best %} <span class="decision-best">{{ _("decision_cards.recommended") }}</span>{% endif %}</span>
+            {% if option.consequence %}<span class="decision-effect">{{ option.consequence }}</span>{% endif %}{% endset %}
+          {% if option.href %}<a class="decision-option{% if best %} is-best{% endif %}" href="{{ option.href }}">{{ inner }}</a>
+          {% else %}<button type="button" class="decision-option{% if best %} is-best{% endif %}" data-answer="{{ option.key }}" data-label="{{ option.label }}">{{ inner }}</button>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if card.reason %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
+
+      {% if card.kind == "agent_question" %}
+      <details class="decision-own">
+        <summary>{{ _("decision_cards.own_words") }}</summary>
+        <form>
+          <label for="{{ id }}-text">{{ _("decision_cards.own_words_label") }}</label>
+          <textarea id="{{ id }}-text" name="text" rows="2" maxlength="1000" required></textarea>
+          <button type="submit" class="decision-send">{{ _("agent_questions.send") }}</button>
+          <p class="decision-note">{{ _("agent_questions.no_secrets") }}</p>
+        </form>
+      </details>
+      {% endif %}
+
+      <p class="decision-error" role="alert" hidden></p>
+      <div class="decision-skip">
+        <span>{{ _("decision_cards.skip") }}</span>
+        {% for option in card.later %}<button type="button" data-answer="{{ option.key }}" data-label="{{ option.label }}" data-skip>{{ option.label }}</button>{% endfor %}
+        {% if card.kind == "agent_question" %}<button type="button" data-answer="dismiss" data-label="{{ _('agent_questions.dismiss') }}">{{ _("agent_questions.dismiss") }}</button>{% endif %}
+      </div>
+    </div>
+
+    <div class="decision-done" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+      <div><p class="decision-was">{{ card.question }}</p><p class="decision-choice"></p><p class="decision-result" role="status"></p></div>
+      <button type="button" data-undo>{{ _("decision_cards.undo") }}</button>
+    </div>
+  </article>
+  {% endfor %}
+
+  <div class="decisions-end" id="decisions-more" hidden>
+    <a class="decision-send" href="{{ request.url.path }}{% if kind %}?kind={{ kind }}{% endif %}">{{ _("decision_cards.go_on") }}</a>
+  </div>
+  <div class="decisions-end" id="decisions-none"{% if cards %} hidden{% endif %}>
+    <h2 tabindex="-1">{{ _("decision_cards.none") }}</h2>
+    <p>{{ _("decision_cards.none_text") }}</p>
+    {% if others %}<a class="decision-send" href="{{ cards_path }}">{{ _("decision_cards.others", count=others) }}</a>
+    {% else %}<a class="decision-send" href="/">{{ _("decision_cards.home") }}</a>{% endif %}
+  </div>
+</div>

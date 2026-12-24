@@ -251,6 +251,8 @@
     "more_on_web": "Meer opties op het web",
     "lists": "Alle lijsten",
     "feed_empty": "Er is nu niets dat je aandacht nodig heeft.",
+    "recommended": "Aanbevolen",
+    "why": "Waarom: {reason}",
     "one_more": "Daarna volgt nog één vraag.",
     "many_more": "Daarna volgen nog {count} vragen.",
     "later": "Later:",

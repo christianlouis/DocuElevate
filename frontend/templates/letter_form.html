@@ -1,0 +1,89 @@
+{# Send one document as a printed letter: address and options, then exactly what is printed with its price, then send. #}
+{% extends "base.html" %}
+{% block title %}{{ _("letters.send_title") }} - DocuElevate{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style><script src="/static/js/letters.js"></script>{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+{% set label = "block text-sm font-medium text-gray-700" %}
+<div class="mx-auto w-full max-w-3xl px-4 py-6">
+  <p class="mb-4 text-sm"><a class="text-blue-700 underline" href="/files/{{ file.id }}">{{ _("letters.back") }}</a></p>
+  {{ ui.page_header(_("letters.send_title"), subtitle=title, icon="fas fa-envelope") }}
+  {% if not connected %}
+  {% call ui.card() %}
+    <p class="text-sm text-gray-700">{{ _("letters.connect_first") }}</p>
+    <div class="mt-4">{{ ui.button(_("letters.connect"), href="/account/letters") }}</div>
+  {% endcall %}
+  {% else %}
+  <div x-data="letterForm({{ file.id }})" x-cloak>
+    <div x-ref="messages" data-error="{{ _('letters.failed') }}" data-lost="{{ _('letters.lost') }}" data-sheets="{{ _('letters.sheets') }}"
+         data-send="{{ _('letters.send_for') if live else _('letters.send_test') }}">
+      <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700" x-cloak></p>
+    </div>
+    {% if not live %}<div class="mb-4">{{ ui.alert(_("letters.test_mode"), tone="info") }}</div>{% endif %}
+
+    <div x-show="step === 'address'">
+      {% call ui.card(_("letters.recipient")) %}
+        <form class="mt-4 grid gap-4 sm:grid-cols-2" @submit.prevent="prepare()">
+          <label class="{{ label }}">{{ _("letters.name") }}
+            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.name" :disabled="busy" /></label>
+          <label class="{{ label }}">{{ _("letters.extra") }}
+            <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.extra" :disabled="busy" /></label>
+          <label class="{{ label }}">{{ _("letters.street_or_box") }}
+            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.street" :disabled="busy" /></label>
+          <label class="{{ label }}">{{ _("letters.zip") }}
+            <input type="text" maxlength="12" class="{{ field }}" x-model="form.recipient.zip" :disabled="busy" /></label>
+          <label class="{{ label }}">{{ _("letters.city") }}
+            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.city" :disabled="busy" /></label>
+          <label class="{{ label }}">{{ _("letters.country") }}
+            <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.country" :disabled="busy" /></label>
+          <div class="sm:col-span-2">
+            <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
+              <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="form.cover" :disabled="busy"
+                     aria-describedby="letters-cover-hint" />{{ _("letters.cover") }}</label>
+            <p id="letters-cover-hint" class="mt-1 text-sm text-gray-600">{{ _("letters.cover_hint") }}</p>
+          </div>
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
+            <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="form.duplex" :disabled="busy" />{{ _("letters.duplex") }}</label>
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
+            <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="form.color" :disabled="busy" />{{ _("letters.color") }}</label>
+          <label class="{{ label }}">{{ _("letters.registered") }}
+            <select class="{{ field }}" x-model="form.registered" :disabled="busy">
+              <option value="">{{ _("letters.registered_none") }}</option>
+              <option value="drop">{{ _("letters.registered_drop") }}</option>
+              <option value="hand">{{ _("letters.registered_hand") }}</option>
+            </select></label>
+          <div class="sm:col-span-2">{{ ui.button(_("letters.show"), type="submit", attrs={":disabled": "busy"}) }}
+            <span role="status" class="ml-3 text-sm text-gray-600" x-show="busy" x-cloak>{{ _("letters.preparing") }}</span></div>
+        </form>
+      {% endcall %}
+    </div>
+
+    <div x-show="step === 'check'" x-cloak>
+      {% call ui.card(_("letters.check")) %}
+        <p class="mt-1 text-sm text-gray-600">{{ _("letters.check_text") }}</p>
+        <img class="mt-4 w-full max-w-md border border-gray-300" :src="letter ? letter.image : ''" alt="{{ _('letters.first_page') }}" />
+        <p class="mt-4 break-words text-sm text-gray-900" x-text="letter ? letter.recipient : ''"></p>
+        <p class="mt-1 text-sm text-gray-700" x-text="letter ? sheets() : ''"></p>
+        <p class="mt-1 text-sm text-gray-600">{{ _("letters.price_note") }}</p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  x-ref="send" @click="send()" :disabled="busy" x-text="letter ? sendLabel() : ''"></button>
+          {{ ui.button(_("letters.change"), variant="secondary", attrs={"@click": "back()", ":disabled": "busy"}) }}
+        </div>
+      {% endcall %}
+    </div>
+
+    <div x-show="step === 'done'" x-cloak x-ref="done" tabindex="-1" role="status"
+         data-states="{{ {
+          'unclear': _('letters.state_unclear'), 'accepted': _('letters.done_accepted'), 'held': _('letters.state_held'),
+          'sent': _('letters.state_sent'), 'cancelled': _('letters.error_address'), 'checked': _('letters.state_checked')} | tojson | forceescape }}">
+      {% call ui.card() %}
+        <p class="text-sm text-gray-900" x-text="result"></p>
+        <div class="mt-4">{{ ui.button(_("letters.to_list"), href="/account/letters") }}</div>
+      {% endcall %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

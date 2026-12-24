@@ -1,0 +1,386 @@
+"""Send a document as a printed letter through a letter service.
+
+Money and paper cannot be taken back, so a letter goes out in two steps. ``prepare`` builds the print file, asks for the
+price and stores both. ``send`` takes exactly that letter, once: it is marked as being sent before the upload starts, and
+an upload whose answer got lost is never repeated. ``refresh`` finds out later whether it arrived.
+"""
+
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import Session
+
+from app.models import FileRecord, LetterAccount, SentLetter
+from app.services.letter_pdf import Address, LetterError, build_letter, first_page_image, sheets
+from app.services.letterxpress import CANCEL_MINUTES, PROVIDER, AnswerLost, Job, LetterXpress, Options
+from app.utils.encryption import decrypt_value, encrypt_value, is_encrypted, is_encryption_available
+from app.utils.protection import LEVEL_E
+
+logger = logging.getLogger(__name__)
+
+#: A prepared letter must be confirmed within this time; after that price and preview are too old.
+PREPARED_FOR = timedelta(hours=1)
+#: An upload takes at most about two minutes. Later the worker must have died, and nobody knows whether it arrived.
+SENDING_FOR = timedelta(minutes=10)
+#: How long after a lost answer the letter may still turn up at the service.
+UNCLEAR_FOR = timedelta(hours=1)
+#: The state of a letter is asked for during this time.
+FOLLOWED_FOR = timedelta(days=30)
+OPEN = ("unclear", "accepted", "held")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _utc(value: Any) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def account_of(db: Session, owner_id: str) -> LetterAccount | None:
+    """Return the access of *owner_id*, if it was set up."""
+    return db.query(LetterAccount).filter_by(owner_id=owner_id).one_or_none()
+
+
+def _client(account: LetterAccount, *, live: bool) -> LetterXpress:
+    raw = decrypt_value(str(account.credentials_encrypted))
+    try:
+        credentials = json.loads(raw or "")
+    except ValueError as exc:
+        raise LetterError("sign_in") from exc
+    return LetterXpress(credentials, live=live)
+
+
+def save_account(
+    db: Session, owner_id: str, sender: Address, username: str, apikey: str | None, live: bool
+) -> int | None:
+    """Store the access after a successful sign-in at the service, and return the credit in cents.
+
+    An empty *apikey* keeps the stored one, as long as the user name stays the same.
+    """
+    if not is_encryption_available():
+        raise LetterError("encryption")
+    account = account_of(db, owner_id)
+    if not apikey:
+        stored = json.loads(decrypt_value(str(account.credentials_encrypted)) or "{}") if account else {}
+        if stored.get("username") != username or not stored.get("apikey"):
+            raise LetterError("key_missing")
+        apikey = str(stored["apikey"])
+    credentials = {"username": username, "apikey": apikey}
+    balance = LetterXpress(credentials, live=live).balance_cents()
+    encrypted = encrypt_value(json.dumps(credentials))
+    if not encrypted or not is_encrypted(encrypted):
+        raise LetterError("encryption")
+    if account is None:
+        account = LetterAccount(owner_id=owner_id, provider=PROVIDER)
+        db.add(account)
+    values = {
+        "credentials_encrypted": encrypted,
+        "sender_name": sender.name,
+        "sender_street": sender.street,
+        "sender_zip": sender.zip,
+        "sender_city": sender.city,
+        "live": live,
+    }
+    for name, value in values.items():
+        setattr(account, name, value)
+    db.commit()
+    return balance
+
+
+def account_view(account: LetterAccount | None) -> dict[str, Any]:
+    """Return what the page may show. The key itself is never returned."""
+    if account is None:
+        return {"connected": False}
+    stored = json.loads(decrypt_value(str(account.credentials_encrypted)) or "{}")
+    return {
+        "connected": True,
+        "provider": account.provider,
+        "username": stored.get("username", ""),
+        "live": bool(account.live),
+        "sender": {
+            "name": account.sender_name,
+            "street": account.sender_street,
+            "zip": account.sender_zip,
+            "city": account.sender_city,
+        },
+    }
+
+
+def balance_of(account: LetterAccount) -> int | None:
+    """Return the credit at the service in cents."""
+    return _client(account, live=bool(account.live)).balance_cents()
+
+
+def _source(record: FileRecord) -> str:
+    """Return the PDF to print, or raise when there is none."""
+    if record.protection_level == LEVEL_E:
+        raise LetterError("level_e")
+    original_is_pdf = str(record.mime_type or "") == "application/pdf"
+    paths = [record.processed_file_path, record.original_file_path if original_is_pdf else None]
+    for path in paths:
+        if path and str(path).lower().endswith(".pdf") and os.path.isfile(str(path)):
+            return str(path)
+    raise LetterError("no_pdf")
+
+
+def _build(record: FileRecord, account: LetterAccount, choice: dict[str, Any]) -> tuple[bytes, int]:
+    sender = Address(
+        name=str(account.sender_name),
+        street=str(account.sender_street),
+        zip=str(account.sender_zip),
+        city=str(account.sender_city),
+    )
+    recipient = Address(**choice["recipient"])
+    return build_letter(_source(record), sender, recipient, cover=choice["cover"], duplex=choice["duplex"])
+
+
+def _options(choice: dict[str, Any]) -> Options:
+    return Options(
+        color=choice["color"],
+        duplex=choice["duplex"],
+        abroad=bool(choice["recipient"]["country"]),
+        registered=choice["registered"],
+    )
+
+
+def prepare(
+    db: Session,
+    owner_id: str,
+    record: FileRecord,
+    recipient: Address,
+    *,
+    cover: bool,
+    color: bool,
+    duplex: bool,
+    registered: str,
+) -> dict[str, Any]:
+    """Build the letter, ask for its price and store both. Nothing leaves DocuElevate except the number of pages."""
+    account = account_of(db, owner_id)
+    if account is None:
+        raise LetterError("not_connected")
+    if registered and recipient.country:
+        raise LetterError("registered_abroad")
+    choice = {
+        "recipient": asdict(recipient),
+        "cover": cover,
+        "color": color,
+        "duplex": duplex,
+        "registered": registered,
+    }
+    pdf, pages = _build(record, account, choice)
+    image = first_page_image(pdf)
+    quoted = _client(account, live=bool(account.live)).price_cents(pages, _options(choice))
+    letter = SentLetter(
+        owner_id=owner_id,
+        file_id=record.id,
+        title=str(record.document_title or record.original_filename or "")[:300],
+        provider=PROVIDER,
+        reference=f"DE-{secrets.token_hex(12)}",
+        status="prepared",
+        is_test=not account.live,
+        options=json.dumps(choice, ensure_ascii=False),
+        pages=pages,
+        sha256=hashlib.sha256(pdf).hexdigest(),
+        quoted_cents=quoted,
+        created_at=_now(),
+    )
+    db.add(letter)
+    db.commit()
+    return {**letter_view(letter), "sheets": sheets(pages, duplex), "image": image}
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", "", text).casefold()
+
+
+def _address_matches(job: Job, recipient: dict[str, str]) -> bool:
+    """Return whether the service read the recipient's town and postcode in the address window."""
+    read = _norm(job.address)
+    return not read or (_norm(recipient["zip"]) in read and _norm(recipient["city"]) in read)
+
+
+def _apply(letter: SentLetter, job: Job) -> None:
+    letter.provider_id = job.id
+    letter.status = job.status
+    letter.error = None
+    letter.checked_at = _now()
+    if job.charged_cents is not None:
+        letter.charged_cents = job.charged_cents
+    letter.tracking_code = job.tracking_code or letter.tracking_code
+    letter.tracking_status = job.tracking_status or letter.tracking_status
+
+
+def send(db: Session, owner_id: str, letter: SentLetter, record: FileRecord | None) -> None:
+    """Hand a prepared letter over, exactly once.
+
+    Raises:
+        LetterError: It was not sent. ``already`` when it had been sent before.
+    """
+    account = account_of(db, owner_id)
+    if account is None:
+        raise LetterError("not_connected")
+    if record is None:
+        raise LetterError("no_pdf")
+    if letter.status != "prepared":
+        raise LetterError("already")
+    if _utc(letter.created_at) < _now() - PREPARED_FOR:
+        raise LetterError("expired")
+    if bool(letter.is_test) == bool(account.live) or letter.provider != account.provider:
+        raise LetterError("changed")
+    choice = json.loads(str(letter.options))
+    pdf, _pages = _build(record, account, choice)
+    if hashlib.sha256(pdf).hexdigest() != letter.sha256:
+        raise LetterError("changed")
+    client = _client(account, live=not letter.is_test)
+    options = _options(choice)
+    if client.price_cents(int(letter.pages), options) != letter.quoted_cents:
+        raise LetterError("price_changed")
+    # Whoever changes the state first sends. A second click, tab or worker finds it taken.
+    taken = (
+        db.query(SentLetter)
+        .filter(SentLetter.id == letter.id, SentLetter.status == "prepared")
+        .update({"status": "sending", "confirmed_at": _now()}, synchronize_session=False)
+    )
+    db.commit()
+    if not taken:
+        raise LetterError("already")
+    db.refresh(letter)
+    try:
+        job = client.submit(pdf, options, str(letter.reference))
+    except LetterError as exc:
+        letter.status, letter.error = "failed", exc.key
+        db.commit()
+        raise
+    except Exception as exc:  # noqa: BLE001 - whatever happened, the letter may be on its way
+        letter.status, letter.error = "unclear", "unclear"
+        db.commit()
+        if not isinstance(exc, AnswerLost):
+            logger.exception("Letter %s: sending ended unexpectedly", letter.id)
+        return
+    _apply(letter, job)
+    db.commit()
+    if not _address_matches(job, choice["recipient"]):
+        _stop_wrong_address(db, client, letter)
+    logger.info("Letter %s handed over (%s, %s pages)", letter.id, letter.status, letter.pages)
+
+
+def _stop_wrong_address(db: Session, client: LetterXpress, letter: SentLetter) -> None:
+    """Take a letter back whose address the service read differently."""
+    try:
+        client.cancel(str(letter.provider_id))
+        letter.status, letter.error = "cancelled", "address"
+    except LetterError:
+        letter.error = "address_not_stopped"
+    db.commit()
+
+
+def can_cancel(letter: SentLetter) -> bool:
+    """Return whether the service may still take the letter back."""
+    if letter.status not in ("accepted", "held", "checked") or not letter.provider_id or not letter.confirmed_at:
+        return False
+    return _utc(letter.confirmed_at) > _now() - timedelta(minutes=CANCEL_MINUTES)
+
+
+def cancel(db: Session, owner_id: str, letter: SentLetter) -> None:
+    """Take a letter back while the service allows it."""
+    account = account_of(db, owner_id)
+    if account is None:
+        raise LetterError("not_connected")
+    if not can_cancel(letter):
+        raise LetterError("too_late")
+    _client(account, live=not letter.is_test).cancel(str(letter.provider_id))
+    letter.status, letter.checked_at = "cancelled", _now()
+    db.commit()
+
+
+def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
+    """Ask the service for the state of one letter."""
+    client = _client(account, live=not letter.is_test)
+    if letter.provider_id:
+        job = client.get(str(letter.provider_id))
+        _apply(letter, job)
+        if not _address_matches(job, json.loads(str(letter.options))["recipient"]):
+            letter.error = "address_not_stopped"
+    else:
+        job = client.find(str(letter.reference))
+        if job is not None:
+            _apply(letter, job)
+        elif _utc(letter.confirmed_at) < _now() - UNCLEAR_FOR:
+            letter.status, letter.error = "failed", "not_arrived"
+        letter.checked_at = _now()
+    db.commit()
+
+
+def refresh_open(db: Session, limit: int = 200) -> dict[str, int]:
+    """Update every letter on its way, and drop prepared ones nobody confirmed."""
+    now = _now()
+    db.query(SentLetter).filter(SentLetter.status == "prepared", SentLetter.created_at < now - PREPARED_FOR).delete(
+        synchronize_session=False
+    )
+    db.query(SentLetter).filter(SentLetter.status == "sending", SentLetter.confirmed_at < now - SENDING_FOR).update(
+        {"status": "unclear", "error": "unclear"}, synchronize_session=False
+    )
+    db.commit()
+    registered_on_its_way = and_(
+        SentLetter.status == "sent",
+        SentLetter.tracking_code.isnot(None),
+        ~func.coalesce(SentLetter.tracking_status, "").like("Zugestellt%"),
+    )
+    rows = (
+        db.query(SentLetter, LetterAccount)
+        .join(LetterAccount, LetterAccount.owner_id == SentLetter.owner_id)
+        .filter(or_(SentLetter.status.in_(OPEN), registered_on_its_way), SentLetter.confirmed_at > now - FOLLOWED_FOR)
+        .order_by(SentLetter.checked_at.is_(None).desc(), SentLetter.checked_at)
+        .limit(limit)
+        .all()
+    )
+    done = failed = 0
+    for letter, account in rows:
+        try:
+            refresh(db, letter, account)
+            done += 1
+        except LetterError:
+            db.rollback()
+            failed += 1
+    return {"asked": done, "failed": failed}
+
+
+def letter_view(letter: SentLetter) -> dict[str, Any]:
+    """Return one letter for the page."""
+    choice = json.loads(str(letter.options))
+    return {
+        "id": letter.id,
+        "file_id": letter.file_id,
+        "title": letter.title,
+        "recipient": ", ".join(Address(**choice["recipient"]).lines()),
+        "status": letter.status,
+        "test": bool(letter.is_test),
+        "pages": letter.pages,
+        "price_cents": letter.quoted_cents,
+        "charged_cents": letter.charged_cents,
+        "error": letter.error,
+        "tracking_code": letter.tracking_code,
+        "tracking_status": letter.tracking_status,
+        "can_cancel": can_cancel(letter),
+        "sent_at": _utc(letter.confirmed_at) if letter.confirmed_at else None,
+    }
+
+
+def letters_of(db: Session, owner_id: str, limit: int = 100) -> list[dict[str, Any]]:
+    """Return the letters of *owner_id*, newest first, without those that were only prepared."""
+    rows = (
+        db.query(SentLetter)
+        .filter(SentLetter.owner_id == owner_id, SentLetter.status != "prepared")
+        .order_by(SentLetter.id.desc())
+        .limit(limit)
+    )
+    return [letter_view(row) for row in rows]

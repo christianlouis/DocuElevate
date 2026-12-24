@@ -66,6 +66,10 @@ class QuestionOption(BaseModel):
 
     label: str = Field(min_length=1, max_length=80, description="The answer in the user's words")
     tax: TaxDecision | None = Field(default=None, description="Stored on the linked tax entry when picked")
+    consequence: str | None = Field(
+        default=None, max_length=200, description="One sentence: what happens when the user picks this"
+    )
+    recommended: bool = Field(default=False, description="Your recommendation; at most one answer, with a reason")
 
 
 class QuestionBody(BaseModel):
@@ -82,6 +86,7 @@ class QuestionBody(BaseModel):
     currency: str = Field(default="EUR", pattern=r"^[A-Z]{3}$")
     date: dt.date | None = None
     person: str | None = Field(default=None, max_length=100)
+    reason: str | None = Field(default=None, max_length=200, description="Why you recommend the marked answer")
 
 
 def _line(value: str | None) -> str | None:
@@ -128,6 +133,10 @@ def ask(
         return existing, False
     if len({str(label).casefold() for label in labels}) != len(labels):
         raise AgentQuestionError("The answers must differ")
+    recommended = [f"a{number}" for number, option in enumerate(body.options, start=1) if option.recommended]
+    reason = _line(body.reason)
+    if len(recommended) > 1 or bool(recommended) != bool(reason):
+        raise AgentQuestionError("Recommend at most one answer and say why in reason")
 
     files = list(dict.fromkeys(body.document_ids))
     if body.tax_item_id is not None:
@@ -160,6 +169,11 @@ def ask(
         "currency": body.currency,
         "date": body.date.isoformat() if body.date else None,
         "person": _line(body.person),
+        "consequences": {
+            f"a{n}": text for n, option in enumerate(body.options, start=1) if (text := _line(option.consequence))
+        },
+        "recommended": recommended[0] if recommended else None,
+        "reason": reason,
     }
     item = AttentionItem(
         kind=KIND_AGENT_QUESTION,
