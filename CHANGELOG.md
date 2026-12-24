@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.29 (2026-12-24)
+
+### Features
+
+- **ui**: Tell visitors in ten seconds what DocuElevate does
+  ([#1884](https://github.com/christianlouis/DocuElevate/pull/1884),
+  [`da6a5a8`](https://github.com/christianlouis/DocuElevate/commit/da6a5a8daae8cfe7af70417869601bdb3ac2f989))
+
+
 ## v0.276.28 (2026-12-24)
 
 ### Features
