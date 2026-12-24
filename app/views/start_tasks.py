@@ -24,6 +24,7 @@ from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
 
 SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
 MAIL_ADDRESS_PATH = "/account/mail-address"
+PAYMENTS_PATH = "/payments"
 PLACES_PATH = "/account/places"
 SCANNER_GUIDE_PATH = "/setup/scanner"
 SEARCH_PATH = "/search"
@@ -42,6 +43,7 @@ class StartContext:
         review: Own documents waiting for review.
         questions: Open questions of connected assistants (#1563).
         mails: Mails from unknown senders that wait for a decision (#1557).
+        payments: Year to number of payments whose suggested receipt waits for a yes (#1806).
         paused: Own destinations that are paused.
         upcoming: Open dates and payments that are overdue or due soon.
         tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
@@ -58,6 +60,7 @@ class StartContext:
     review: int = 0
     questions: int = 0
     mails: int = 0
+    payments: dict[int, int] = field(default_factory=dict)
     paused: int = 0
     upcoming: int = 0
     tax_year: int | None = None
@@ -84,6 +87,7 @@ class StartTask:
         path: Returns where the whole card leads.
         count: Optional; returns the number shown as a badge (``0`` shows none).
         secondary: Optional ``(translation key, path)`` of a second, smaller link.
+        per_year: Optional; returns year to number. The card is shown once per year, and the year ends its path.
         search: ``True`` for the card that holds the search field instead of being a link.
     """
 
@@ -94,6 +98,7 @@ class StartTask:
     count: Callable[[StartContext], int] | None = None
     secondary: tuple[str, str] | None = None
     search: bool = False
+    per_year: Callable[[StartContext], dict[int, int]] | None = None
 
 
 def _always(_ctx: StartContext) -> bool:
@@ -165,6 +170,13 @@ START_TASKS: tuple[StartTask, ...] = (
         count=lambda ctx: ctx.mails,
     ),
     StartTask(
+        "payments",
+        "fas fa-receipt",
+        lambda ctx: bool(ctx.payments),
+        lambda _ctx: PAYMENTS_PATH,
+        per_year=lambda ctx: ctx.payments,
+    ),
+    StartTask(
         "fixed_year",
         "fas fa-calendar-day",
         lambda ctx: ctx.fixed_years > 0,
@@ -204,23 +216,28 @@ def build_start_tasks(ctx: StartContext) -> list[dict[str, Any]]:
     Returns:
         A list of ``{"key", "icon", "path", "count", "secondary", "search", "name", "year"}``.
         ``name`` is the Tribe's name on the ``tribe`` card when the user manages
-        exactly one Tribe, ``year`` the tax year on the ``tax`` card; both are
-        ``None`` elsewhere.
+        exactly one Tribe, ``year`` the tax year on the ``tax`` card and the year
+        of a card that is shown once per year; both are ``None`` elsewhere.
     """
     cards: list[dict[str, Any]] = []
     for task in START_TASKS:
         if not task.visible(ctx):
             continue
-        cards.append(
-            {
-                "key": task.key,
-                "icon": task.icon,
-                "path": task.path(ctx),
-                "count": task.count(ctx) if task.count else 0,
-                "secondary": task.secondary,
-                "search": task.search,
-                "name": ctx.tribes[0]["name"] if task.key == "tribe" and len(ctx.tribes) == 1 else None,
-                "year": ctx.tax_year if task.key == "tax" else None,
-            }
-        )
+        card = {
+            "key": task.key,
+            "icon": task.icon,
+            "path": task.path(ctx),
+            "count": task.count(ctx) if task.count else 0,
+            "secondary": task.secondary,
+            "search": task.search,
+            "name": ctx.tribes[0]["name"] if task.key == "tribe" and len(ctx.tribes) == 1 else None,
+            "year": ctx.tax_year if task.key == "tax" else None,
+        }
+        if task.per_year:
+            cards += [
+                {**card, "path": f"{card['path']}/{year}", "count": count, "year": year}
+                for year, count in task.per_year(ctx).items()
+            ]
+        else:
+            cards.append(card)
     return cards

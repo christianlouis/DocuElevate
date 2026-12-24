@@ -3,8 +3,9 @@
 import csv
 import io
 import json
+import re
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
 from itertools import count
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from app.utils.learned_identifiers import digest
 from app.utils.payment_rules import Payment, Receipt, match, similar, words
 from app.utils.tax_folder import create_export, run_export
 from app.utils.tribe_scope import ensure_document_scope
+from tests.next_pages import signed_in
 
 PAYEE = "DE02500105170137075030"
 SAVINGS = "DE02120300000000202051"
@@ -265,6 +267,26 @@ class TestMatching:
         assert pm.overview(db_session, "alice", 2026, "2026-05")["summary"]["missing"] == 0
         assert pm.overview(db_session, "alice", 2025)["summary"]["matched"] == 0
 
+    def test_open_suggestions_per_year(self, db_session: Session, tine, tmp_path):
+        """What the start page counts is what the page lists (#1806)."""
+        old = _line(db_session, tine["shop"], "2025-05-04", -1700, "Taxi Blitz", "Karte")
+        receipt = _document(db_session, "alice", tmp_path, "Taxi alt", "2025-05-03", "Taxi Blitz", 1700)
+        assert pm.open_suggestions(db_session, "alice") == {}
+        pm.run(db_session, "alice")
+        assert list(pm.open_suggestions(db_session, "alice").items()) == [(2026, 1), (2025, 1)]
+        assert pm.open_suggestions(db_session, "bob") == {}
+        receipt.deleted_at = datetime.now(timezone.utc)  # in the trash
+        db_session.flush()
+        assert pm.open_suggestions(db_session, "alice") == {2026: 1}
+        assert pm.overview(db_session, "alice", 2025)["suggested"] == []
+        receipt.deleted_at = None
+        tine["shop"].status = "ignored"
+        db_session.flush()
+        assert pm.open_suggestions(db_session, "alice") == {}
+        tine["shop"].status = "confirmed"
+        assert pm.accept(db_session, old) == 1 and pm.undo(db_session, tine["similar"]) == 1
+        assert pm.open_suggestions(db_session, "alice") == {}
+
     def test_a_new_document_finds_its_payment(self, db_session: Session, tine, tmp_path):
         new = _document(db_session, "alice", tmp_path, "Nachzügler", "2026-05-30", "Laden ohne Beleg", 7700)
         assert pm.run(db_session, "alice", int(new.id)) == {"linked": 0, "suggested": 1}
@@ -435,3 +457,50 @@ class TestApi:
         assert page.status_code == 200 and "payments.js" in page.text
         assert client.get("/payments/1800").status_code == 404
         assert client.get("/payments", follow_redirects=False).status_code == 302
+
+
+@pytest.mark.integration
+class TestStartPage:
+    """Open suggestions stand under "Needs you" (#1806)."""
+
+    def _cards(self, client: TestClient, monkeypatch, user: str) -> list[str]:
+        monkeypatch.setattr(settings, "multi_user_enabled", True)
+        monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": user, "preferred_username": user})
+        page = client.get("/", headers={"Accept-Language": "en"})
+        assert page.status_code == 200 and "could not load your tasks" not in page.text
+        return re.findall(r'id="start-task-payments-(\d+)"', page.text)
+
+    def test_two_suggestions_are_one_entry_until_both_are_decided(
+        self, client: TestClient, db_session: Session, tine, tmp_path, monkeypatch
+    ):
+        _document(db_session, "alice", tmp_path, "Laden", "2026-05-30", "Laden ohne Beleg", 7700)
+        pm.run(db_session, "alice")
+        db_session.commit()
+        assert pm.open_suggestions(db_session, "alice") == {2026: 2}
+        assert self._cards(client, monkeypatch, "alice") == ["2026"]
+        page = client.get("/", headers={"Accept-Language": "en"}).text
+        assert 'href="/payments/2026"' in page and "Payments and receipts 2026" in page
+        assert self._cards(client, monkeypatch, "bob") == []
+        pm.accept(db_session, tine["similar"])
+        db_session.commit()
+        assert self._cards(client, monkeypatch, "alice") == ["2026"]
+        pm.undo(db_session, tine["missing"])
+        db_session.commit()
+        assert self._cards(client, monkeypatch, "alice") == []
+
+    def test_new_interface(self, client: TestClient, db_session: Session, tine, monkeypatch):
+        monkeypatch.delenv("UI_INTERFACE_MODE", raising=False)
+        for name, value in (("ui_interface_mode", "optional"), ("multi_user_enabled", True), ("auth_enabled", True)):
+            monkeypatch.setattr(settings, name, value)
+        pm.run(db_session, "alice")
+        db_session.commit()
+        with signed_in(client, "alice"):
+            page = client.get("/").text
+            data = client.get("/api/mobile/start").json()
+        assert 'class="askcard" href="/payments/2026"' in page and "Suggestions for 2026: 1" in page
+        assert data["open_total"] == 1
+        assert [(c["key"], c["path"], c["title"], c["count"]) for c in data["cards"]] == [
+            ("payments", "/payments/2026", "2026", 1)
+        ]
+        with signed_in(client, "bob"):
+            assert "/payments/2026" not in client.get("/").text

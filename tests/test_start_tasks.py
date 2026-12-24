@@ -29,6 +29,7 @@ def test_registry_order_and_unique_keys() -> None:
         "review",
         "questions",
         "mails",
+        "payments",
         "fixed_year",
         "upload",
         "find",
@@ -60,6 +61,7 @@ def test_every_card_visible_when_every_rule_holds() -> None:
         checklist=CHECKLIST_OPEN,
         fixed_years=1,
         mails=1,
+        payments={2026: 3},
     )
     assert _keys(ctx) == [task.key for task in START_TASKS]
     assert _card(ctx, "tax")["path"] == "/tax/2026" and _card(ctx, "tax")["year"] == 2026
@@ -85,6 +87,15 @@ def test_review_card_leads_to_the_longest_list(counts: dict, path: str) -> None:
     card = _card(ctx, "review")
     assert card["path"] == path
     assert card["count"] == sum(counts.values())
+
+
+@pytest.mark.unit
+def test_open_suggestions_are_one_card_per_year() -> None:
+    cards = [c for c in build_start_tasks(StartContext(payments={2026: 3, 2025: 1})) if c["key"] == "payments"]
+    assert [(c["path"], c["count"], c["year"]) for c in cards] == [
+        ("/payments/2026", 3, 2026),
+        ("/payments/2025", 1, 2025),
+    ]
 
 
 @pytest.mark.unit
