@@ -2710,9 +2710,19 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "corpus_backfill_deferred_conversion_enabled": {
+        "category": "Processing",
+        "description": (
+            "Convert Office, text, HTML and Markdown files of an index-first corpus in a second pass (needs Gotenberg)"
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "corpus_backfill_ocr_batch_size": {
         "category": "Processing",
-        "description": "Maximum deferred corpus OCR tasks queued per coordinator pass (default: 2)",
+        "description": "Maximum deferred corpus OCR tasks, and conversions, queued per coordinator pass (default: 2)",
         "type": "integer",
         "sensitive": False,
         "required": False,

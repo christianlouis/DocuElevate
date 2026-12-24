@@ -270,123 +270,13 @@ def _build_filename(file_path: str, original_filename: Optional[str], file_ext: 
     return base_name
 
 
-@shared_task(base=BaseTaskWithRetry, bind=True, autoretry_for=())
-def convert_to_pdf(
-    self,
-    file_path: str,
-    original_filename: Optional[str] = None,
-    owner_id: Optional[str] = None,
-    file_id: Optional[int] = None,
-    source_integration_id: Optional[int] = None,
-    raise_on_error: bool = False,
-    quality_level: str | None = None,
-    force_cloud_ocr: bool = False,
-    filing_tribe_id: str | None = None,
-) -> Optional[str]:
-    """
-    Converts a file to PDF using Gotenberg, or Pillow for images when Gotenberg is off.
-    On success, saves the PDF locally and enqueues it for processing.
-
-    Args:
-        file_path: Path to the file to convert
-        original_filename: Optional original filename (if different from path basename)
-        owner_id: Optional user identifier forwarded to process_document for multi-user mode.
-        file_id: Existing file record to continue after conversion.  Reusing it
-            keeps one user-visible document and preserves its immutable source.
-        force_cloud_ocr: Apply requested OCR to the rendered PDF, never to the invoice XML.
-        filing_tribe_id: Tribe the person uploaded the file to, forwarded to process_document.
-    """
-    original_filename = _decode_original_filename(original_filename)
-    task_id = self.request.id
-    mark_bulk_processing(file_id)
-    logger.info(f"[{task_id}] Starting PDF conversion: {file_path}")
-
-    def progress(step: str, status: str, message: str, **kwargs: Any) -> None:
-        """Attach conversion history to the original user-visible record."""
-        log_task_progress(task_id, step, status, message, file_id=file_id, **kwargs)
-        # Opt-in callers (the intake worker) classify the typed exception and
-        # decide whether the original should remain retryable.  Legacy callers
-        # retain the existing terminal-failure bookkeeping.
-        if status == "failure" and not raise_on_error:
-            mark_bulk_terminal_failure(file_id, f"{step}: {message}")
-
-    progress("convert_to_pdf", "in_progress", f"Converting file: {os.path.basename(file_path)}")
-
-    def enqueue_pdf(path: str) -> str:
-        """Continue the same document, preserving source and quality across both converters."""
-        progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(path)}")
-        kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
-        if original_filename:
-            kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
-        if filing_tribe_id:
-            kwargs["filing_tribe_id"] = filing_tribe_id
-        if source_integration_id is not None:
-            kwargs["source_integration_id"] = source_integration_id
-        if force_cloud_ocr:
-            kwargs["force_cloud_ocr"] = True
-        if file_id is None:
-            # The converter writes a different PDF each time, so only the original can be recognised again.
-            kwargs["source_filehash"] = hash_file(file_path)
-        process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
-        return path
-
-    if is_xml(original_filename or file_path):
-        return _convert_invoice_xml(file_path, original_filename, owner_id, progress, enqueue_pdf, raise_on_error)
-
-    gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
-    mime_type, _ = _detect_mime_type(file_path, original_filename)
-    file_ext = _detect_extension(file_path, original_filename, mime_type)
-    if not gotenberg_url and file_ext not in LOCAL_IMAGE_EXTENSIONS and mime_type not in LOCAL_IMAGE_MIME_TYPES:
-        logger.error(f"[{task_id}] Gotenberg URL is not configured in settings.")
-        progress("convert_to_pdf", "failure", "Gotenberg URL not configured")
-        if raise_on_error:
-            raise PermanentConversionError("Gotenberg URL not configured")
-        return
-
-    logger.info(f"[{task_id}] Guessed MIME type for '{file_path}' is: {mime_type}, extension: {file_ext}")
-    if not mime_type and not file_ext:
-        progress(
-            "detect_file_type",
-            "failure",
-            "Unable to determine file type for conversion",
-            detail=(
-                f"File: {file_path}\n"
-                f"Original filename: {original_filename or 'N/A'}\n"
-                "No extension and no detectable magic header."
-            ),
-        )
-        logger.error(f"[{task_id}] Unable to determine file type for conversion: {file_path}")
-        if raise_on_error:
-            raise PermanentConversionError("Unable to determine file type for conversion")
-        return None
-    progress("detect_file_type", "success", f"File type: {mime_type or file_ext}")
-
-    converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
-
-    if not gotenberg_url:
-        try:
-            converted_file_path = os.path.join(
-                os.path.dirname(file_path), sanitize_filename(os.path.basename(converted_file_path))
-            )
-            local_pdf = _convert_image_locally(file_path, converted_file_path)
-            if original_filename or local_pdf != converted_file_path:
-                original_filename = sanitize_filename(original_filename or os.path.basename(file_path))
-            return enqueue_pdf(local_pdf)
-        except Exception as exc:
-            message = translate("features.image_conversion_failed")
-            logger.error("[%s] Local image conversion failed (%s)", task_id, type(exc).__name__)
-            progress("convert_to_pdf", "failure", message)
-            if raise_on_error:
-                if isinstance(exc, ConversionError):
-                    raise
-                raise TransientConversionError(message) from exc
-            return None
-
-    # Determine which Gotenberg endpoint to use
-    endpoint = None
-    form_data = {}
-    files = {}
-    upload_handles = []
+def _gotenberg_request(
+    gotenberg_url: str, file_path: str, original_filename: Optional[str], mime_type: Optional[str], file_ext: str
+) -> tuple[str, Any, dict[str, str], list[Any]]:
+    """Return endpoint, files, form fields and the open file handles for one conversion; the caller closes them."""
+    form_data: dict[str, str] = {}
+    files: Any = {}
+    upload_handles: list[Any] = []
 
     def upload_file(field_name: str, filename: str, path: str):
         handle = open(path, "rb")
@@ -528,12 +418,159 @@ def convert_to_pdf(
         files = dict([upload_file("files", _build_filename(file_path, original_filename, file_ext), file_path)])
         logger.warning(f"Using fallback conversion for unknown type: {mime_type} / {file_ext}")
 
-    if not endpoint:
-        logger.error(f"[{task_id}] Could not determine Gotenberg endpoint for file type: {mime_type}")
-        progress("convert_to_pdf", "failure", f"Unknown file type: {mime_type}")
+    return endpoint, files, form_data, upload_handles
+
+
+def _raise_for_conversion_status(status_code: int) -> None:
+    """Raise a typed error for a failed Gotenberg answer: only a refused document is permanent."""
+    if status_code == 200:
+        return
+    permanent = 400 <= status_code < 500 and status_code not in {408, 429}
+    raise (PermanentConversionError if permanent else TransientConversionError)(f"Status code: {status_code}")
+
+
+def render_pdf(file_path: str, original_filename: str, target_path: str) -> None:
+    """Convert *file_path* with Gotenberg and write the PDF to *target_path*, without starting the pipeline.
+
+    Raises:
+        PermanentConversionError: Gotenberg is not configured or refuses the document.
+        TransientConversionError: Gotenberg cannot be reached or is overloaded.
+    """
+    gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
+    if not gotenberg_url:
+        raise PermanentConversionError("Gotenberg URL not configured")
+    mime_type, _ = _detect_mime_type(file_path, original_filename)
+    file_ext = _detect_extension(file_path, original_filename, mime_type)
+    endpoint, files, form_data, handles = _gotenberg_request(
+        gotenberg_url, file_path, original_filename, mime_type, file_ext
+    )
+    try:
+        response = requests.post(endpoint, files=files, data=form_data, timeout=settings.http_request_timeout)
+    except requests.exceptions.RequestException as exc:
+        raise TransientConversionError(type(exc).__name__) from exc
+    finally:
+        for handle in handles:
+            handle.close()
+    _raise_for_conversion_status(response.status_code)
+    with open(target_path, "wb") as output:
+        output.write(response.content)
+
+
+@shared_task(base=BaseTaskWithRetry, bind=True, autoretry_for=())
+def convert_to_pdf(
+    self,
+    file_path: str,
+    original_filename: Optional[str] = None,
+    owner_id: Optional[str] = None,
+    file_id: Optional[int] = None,
+    source_integration_id: Optional[int] = None,
+    raise_on_error: bool = False,
+    quality_level: str | None = None,
+    force_cloud_ocr: bool = False,
+    filing_tribe_id: str | None = None,
+) -> Optional[str]:
+    """
+    Converts a file to PDF using Gotenberg, or Pillow for images when Gotenberg is off.
+    On success, saves the PDF locally and enqueues it for processing.
+
+    Args:
+        file_path: Path to the file to convert
+        original_filename: Optional original filename (if different from path basename)
+        owner_id: Optional user identifier forwarded to process_document for multi-user mode.
+        file_id: Existing file record to continue after conversion.  Reusing it
+            keeps one user-visible document and preserves its immutable source.
+        force_cloud_ocr: Apply requested OCR to the rendered PDF, never to the invoice XML.
+        filing_tribe_id: Tribe the person uploaded the file to, forwarded to process_document.
+    """
+    original_filename = _decode_original_filename(original_filename)
+    task_id = self.request.id
+    mark_bulk_processing(file_id)
+    logger.info(f"[{task_id}] Starting PDF conversion: {file_path}")
+
+    def progress(step: str, status: str, message: str, **kwargs: Any) -> None:
+        """Attach conversion history to the original user-visible record."""
+        log_task_progress(task_id, step, status, message, file_id=file_id, **kwargs)
+        # Opt-in callers (the intake worker) classify the typed exception and
+        # decide whether the original should remain retryable.  Legacy callers
+        # retain the existing terminal-failure bookkeeping.
+        if status == "failure" and not raise_on_error:
+            mark_bulk_terminal_failure(file_id, f"{step}: {message}")
+
+    progress("convert_to_pdf", "in_progress", f"Converting file: {os.path.basename(file_path)}")
+
+    def enqueue_pdf(path: str) -> str:
+        """Continue the same document, preserving source and quality across both converters."""
+        progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(path)}")
+        kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
+        if original_filename:
+            kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
+        if filing_tribe_id:
+            kwargs["filing_tribe_id"] = filing_tribe_id
+        if source_integration_id is not None:
+            kwargs["source_integration_id"] = source_integration_id
+        if force_cloud_ocr:
+            kwargs["force_cloud_ocr"] = True
+        if file_id is None:
+            # The converter writes a different PDF each time, so only the original can be recognised again.
+            kwargs["source_filehash"] = hash_file(file_path)
+        process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
+        return path
+
+    if is_xml(original_filename or file_path):
+        return _convert_invoice_xml(file_path, original_filename, owner_id, progress, enqueue_pdf, raise_on_error)
+
+    gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
+    mime_type, _ = _detect_mime_type(file_path, original_filename)
+    file_ext = _detect_extension(file_path, original_filename, mime_type)
+    if not gotenberg_url and file_ext not in LOCAL_IMAGE_EXTENSIONS and mime_type not in LOCAL_IMAGE_MIME_TYPES:
+        logger.error(f"[{task_id}] Gotenberg URL is not configured in settings.")
+        progress("convert_to_pdf", "failure", "Gotenberg URL not configured")
         if raise_on_error:
-            raise PermanentConversionError(f"Unknown file type: {mime_type}")
+            raise PermanentConversionError("Gotenberg URL not configured")
+        return
+
+    logger.info(f"[{task_id}] Guessed MIME type for '{file_path}' is: {mime_type}, extension: {file_ext}")
+    if not mime_type and not file_ext:
+        progress(
+            "detect_file_type",
+            "failure",
+            "Unable to determine file type for conversion",
+            detail=(
+                f"File: {file_path}\n"
+                f"Original filename: {original_filename or 'N/A'}\n"
+                "No extension and no detectable magic header."
+            ),
+        )
+        logger.error(f"[{task_id}] Unable to determine file type for conversion: {file_path}")
+        if raise_on_error:
+            raise PermanentConversionError("Unable to determine file type for conversion")
         return None
+    progress("detect_file_type", "success", f"File type: {mime_type or file_ext}")
+
+    converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
+
+    if not gotenberg_url:
+        try:
+            converted_file_path = os.path.join(
+                os.path.dirname(file_path), sanitize_filename(os.path.basename(converted_file_path))
+            )
+            local_pdf = _convert_image_locally(file_path, converted_file_path)
+            if original_filename or local_pdf != converted_file_path:
+                original_filename = sanitize_filename(original_filename or os.path.basename(file_path))
+            return enqueue_pdf(local_pdf)
+        except Exception as exc:
+            message = translate("features.image_conversion_failed")
+            logger.error("[%s] Local image conversion failed (%s)", task_id, type(exc).__name__)
+            progress("convert_to_pdf", "failure", message)
+            if raise_on_error:
+                if isinstance(exc, ConversionError):
+                    raise
+                raise TransientConversionError(message) from exc
+            return None
+
+    endpoint, files, form_data, upload_handles = _gotenberg_request(
+        gotenberg_url, file_path, original_filename, mime_type, file_ext
+    )
 
     try:
         logger.info(f"[{task_id}] Converting {file_path} using endpoint: {endpoint}")
@@ -557,14 +594,8 @@ def convert_to_pdf(
             )
             progress("call_gotenberg", "failure", error_msg)
             progress("convert_to_pdf", "failure", f"Conversion failed: {error_msg}")
-            error_type = (
-                PermanentConversionError
-                if 400 <= response.status_code < 500 and response.status_code not in {408, 429}
-                else TransientConversionError
-            )
-            error = error_type(error_msg)
             if raise_on_error:
-                raise error
+                _raise_for_conversion_status(response.status_code)
             return None
     except Exception as e:
         if raise_on_error and isinstance(e, ConversionError):

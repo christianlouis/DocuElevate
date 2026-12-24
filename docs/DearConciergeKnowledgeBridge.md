@@ -77,6 +77,9 @@ subsequent polls continue from Dropbox's change cursor.
 - An optional bounded second pass OCRs index-first scans with no embedded text and
   sends the resulting text directly to Qdrant without metadata LLM work or legacy
   destination distribution.
+- A second optional pass converts Office, text, HTML and Markdown files to PDF and
+  indexes their text in the same way. The import status counts documents by state and
+  file extension, so files that are left over are visible.
 
 ### KB-4: Chunk vector index
 

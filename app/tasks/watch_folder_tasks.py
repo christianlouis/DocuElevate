@@ -1588,8 +1588,9 @@ def _scan_user_dropbox_folder(
 
     try:
         app_key, app_secret, refresh_token = resolve_dropbox_oauth_credentials(creds)
-    except ValueError:
-        logger.warning("User Dropbox watch folder: credentials incomplete.")
+    except ValueError as exc:
+        # The message names the missing field, never its value.
+        logger.warning("User Dropbox watch folder: credentials incomplete: %s", exc)
         return 0
 
     try:
@@ -1609,7 +1610,8 @@ def _scan_user_dropbox_folder(
 
     count = 0
     try:
-        result = dbx.files_list_folder(folder_path, recursive=bool(cfg.get("recursive", False)))
+        # Dropbox calls the top folder "", while the settings store it as "/".
+        result = dbx.files_list_folder(folder_path.rstrip("/"), recursive=bool(cfg.get("recursive", False)))
         entries = list(result.entries)
         while result.has_more:
             result = dbx.files_list_folder_continue(result.cursor)
@@ -2246,6 +2248,7 @@ def _pull_user_integration_watch_folders() -> dict:
                     delete_after = _watch_source_delete_enabled(cfg)
                     source_type = cfg.get("source_type", "local")
 
+                    source_error: str | None = None
                     cache_file = f"{_USER_WF_CACHE_PREFIX}{integ.id}.json"
                     cache = _load_cache(cache_file)
 
@@ -2279,7 +2282,7 @@ def _pull_user_integration_watch_folders() -> dict:
                         # for cheap incremental watch cycles.
                         from app.tasks.dropbox_corpus_import import queue_dropbox_watch_sync
 
-                        queue_dropbox_watch_sync(integ.id, db)
+                        source_error = queue_dropbox_watch_sync(integ.id, db).get("error")
                         n = 0
                     elif source_type in _USER_WF_CLOUD_HANDLERS:
                         # SSRF protection at connect time: user-supplied endpoints must not be internal.
@@ -2313,7 +2316,7 @@ def _pull_user_integration_watch_folders() -> dict:
 
                     total_files += n
                     integ.last_used_at = datetime.now(timezone.utc)
-                    integ.last_error = None
+                    integ.last_error = source_error
                     db.commit()
                     logger.info(
                         "Watch folder integration %d (owner %s): %d file(s) enqueued (source=%s)",
