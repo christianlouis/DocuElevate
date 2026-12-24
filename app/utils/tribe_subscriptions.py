@@ -267,6 +267,11 @@ def offered_plan_ids(db: Session) -> list[str]:
     return [str(tier["id"]) for tier in get_all_tiers(db)]
 
 
+def first_plan_id(offered: list[str]) -> str:
+    """Return the plan a new account starts its trial with, out of the plans on offer."""
+    return "solo" if "solo" in offered else offered[0]
+
+
 def _trial_end(db: Session, plan_id: str) -> datetime:
     from app.utils.subscription import get_tier
 
@@ -296,8 +301,7 @@ def start_solo(db: Session, owner_id: str) -> TribeSubscription | None:
     existing = get_subscription(db, tribe_id)
     if existing is not None:
         return existing
-    offered = offered_plan_ids(db)
-    return start_trial(db, tribe_id, "solo" if "solo" in offered else offered[0], owner_id)
+    return start_trial(db, tribe_id, first_plan_id(offered_plan_ids(db)), owner_id)
 
 
 def move_solo_package(db: Session, owner_id: str, tribe_id: str) -> None:

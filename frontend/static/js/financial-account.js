@@ -6,7 +6,7 @@ function financialAccount(id, labels) {
     date: '', amount: '', debit: '', credit: '', value_date: '', counterparty: '', reference: '', currency: '', invert: false,
   });
   return {
-    labels, account: null, book: { months: [], month: '', lines: [] }, busy: false, error: '', notes: [],
+    labels, account: null, book: { months: [], month: '', lines: [] }, unread: [], timer: null, busy: false, error: '', notes: [],
     columns: [], sample: [], mapping: emptyMapping(), preview: null,
 
     async init() { await this.load(''); },
@@ -33,6 +33,36 @@ function financialAccount(id, labels) {
         const data = await this.call('GET', '/lines' + (month ? '?month=' + month : ''));
         this.account = data.account;
         this.book = { months: data.months, month: data.month || '', lines: data.lines };
+        this.unread = data.unread;
+        this.watch();
+      });
+    },
+
+    // While the AI reads a statement, look again now and then, without touching what the person is doing.
+    watch() {
+      clearTimeout(this.timer);
+      if (!this.unread.some((s) => s.state === 'waiting')) return;
+      this.timer = setTimeout(async () => {
+        try {
+          const waiting = this.unread.filter((s) => s.state === 'waiting').map((s) => s.file_id);
+          const data = await this.call('GET', '/lines' + (this.book.month ? '?month=' + this.book.month : ''));
+          const left = new Set(data.unread.map((s) => s.file_id));
+          this.unread = data.unread;
+          if (waiting.some((file) => !left.has(file))) {
+            await this.load(this.book.month);
+            this.notes = [labels.ai_done];
+            return;
+          }
+        } catch { /* the next look may work */ }
+        this.watch();
+      }, 5000);
+    },
+
+    async readWithAi(statement) {
+      await this.run(async () => {
+        await this.call('POST', '/statements/' + statement.file_id + '/read-with-ai');
+        statement.state = 'waiting';
+        this.watch();
       });
     },
 

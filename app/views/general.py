@@ -18,6 +18,7 @@ from app.utils.ui_interface import CLASSIC, RESCUE_COOKIE, RESCUE_COOKIE_SECONDS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.next_start import next_start_page
+from app.views.public_start import build_public_start
 
 router = APIRouter()
 
@@ -74,6 +75,12 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     if not settings.auth_enabled or get_current_user(request):
         if (page := next_start_page(request, db, _greeting_name(get_current_user(request)))) is not None:
             return page
+
+    # Visitors of a hosted instance read what DocuElevate does before they sign in (#1537).
+    if settings.multi_user_enabled and settings.auth_enabled and not get_current_user(request):
+        return templates.TemplateResponse(
+            "index.html", {"request": request, "is_logged_in": False, "public_start": build_public_start(db)}
+        )
 
     integration_counts = _integration_counts()
 
@@ -160,7 +167,6 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "start_page_error": start_page_error,
             "multi_user_enabled": settings.multi_user_enabled,
             "is_admin": is_admin,
-            "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
         },
     )
 
