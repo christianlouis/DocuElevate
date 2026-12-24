@@ -72,7 +72,7 @@ Run the tests for the area you changed, plus `ruff` and `mypy`. Run the full sui
 - Use `async def` for I/O-bound routes. Do not run CPU-heavy work (hashing, PDF parsing) on the event loop.
 - Celery tasks must be idempotent and set a `soft_time_limit`/`time_limit` when they call external tools. Route a new task in `app/celery_app.py`.
 - Every model change needs a new Alembic migration. Never edit existing migrations.
-- Every new user-visible string goes in `frontend/translations/en.json` only (`_("section.key")` in templates, `translate()` in Python). Do not edit the other locale files, because a sync job generates them.
+- Every new or changed user-visible string goes in `frontend/translations/en.json` and, in the same PR, in `frontend/translations/de.json` (`_("section.key")` in templates, `translate()` in Python). Write the German by hand and address the user with "du", never "Sie". `tests/test_i18n.py` fails when a German text is missing (Christian decided this on 2026-12-24). Do not edit the other locale files, because a sync job generates them.
 - **Naming:** the group of people who share documents is always called **Tribe** in everything users see (templates, translations, menus, page titles, mails, onboarding, docs, mobile app), in every language. Never call it Family, Team, Group, Household or (shared) space, and do not propose renaming it (Christian decided this). A concrete Tribe's own name, such as "Familie Krakau", is fine. `tests/test_tribe_wording.py` enforces this.
 - Every new setting needs a `config.py` field, metadata in `settings_service.py` (a test enforces this), and an entry in `docs/ConfigurationGuide.md`.
 - Mock external services (AI providers, storage APIs, SMTP, IMAP) in tests. New code needs tests.
@@ -99,7 +99,7 @@ A change is done when all of this holds. The issue's own acceptance list comes o
 3. **Security:** the rules above hold. New routes have an authorisation test with a second user and, where Tribes are involved, a second Tribe. A security fix is recorded in `.jules/sentinel.md`.
 4. **Data:** a model change has a new Alembic migration that runs on PostgreSQL and on SQLite (the lite image uses SQLite). Nothing is deleted or overwritten without a way back.
 5. **Safe by default:** a change that alters existing documents in bulk, sends something outside, or costs AI calls is behind a switch that is off, and has a dry run. Bulk AI runs start with a slice and a sample check. AI quality levels are never raised automatically.
-6. **Text and settings:** user-visible strings are in `frontend/translations/en.json`. A new setting has its config field, its metadata and its line in `docs/ConfigurationGuide.md`.
+6. **Text and settings:** user-visible strings are in `frontend/translations/en.json` and `de.json`. A new setting has its config field, its metadata and its line in `docs/ConfigurationGuide.md`.
 7. **Docs:** the page in `docs/` that describes the feature is updated in the same PR. A new user-facing feature has at least a short how-to.
 8. **PR:** Conventional Commit title, CI green. Write `Closes #n` only when every acceptance item is met; otherwise write `Refs #n` and leave a comment on the issue that says what is left.
 9. **Afterwards:** the issue is closed or its brief is updated, follow-up issues exist, and `python scripts/roadmap_tables.py` was run if labels, milestones or issues changed.

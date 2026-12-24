@@ -611,6 +611,12 @@ policy or price notice with a contract number appears as a suggestion; confirm i
 rows that are the same contract, or mark it ended. The top shows what your active contracts cost per month and the
 next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
 
+Tickets, vouchers and gift cards do not start a contract. Older entries that look like one say so: click **Not a
+contract**, or take them all off the list at once. **Not contracts** shows what you took off, with **Put back**. When
+one provider wrote the same number with and without letters in front (`L 1234567` and `1234567`), the row offers
+**Merge**. Nothing is merged or taken off without your click. After a merge, later letters with either number go to the
+merged contract.
+
 ### E-invoices
 
 An e-invoice carries its values as data, so DocuElevate reads them exactly, without OCR or AI: invoice number, date,
