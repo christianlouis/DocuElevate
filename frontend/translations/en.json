@@ -5024,6 +5024,8 @@
   "assistants.extra_tasks_text": "It may confirm checks and split proposals, give documents to people in your Tribe, start failed deliveries again and mark deadlines as done.",
   "assistants.extra_profile": "Read and fill in my context profile",
   "assistants.extra_profile_text": "For example your employer, your business and your properties. Your calendar address stays hidden.",
+  "assistants.extra_payments": "See which payments lack a receipt",
+  "assistants.extra_payments_text": "Date, amount and payee of payments from your business accounts that have no receipt yet. It does not see your other payments, your balances or your account numbers, and it cannot change anything.",
   "assistants.includes_tax": "It also sees your tax entries with their amounts.",
   "assistants.sees_what_you_see": "It finds the documents you can see yourself, including your private ones.",
   "assistants.revoke_any_time": "You can end this at any time in your account under “Claude and ChatGPT”.",

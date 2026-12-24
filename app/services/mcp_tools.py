@@ -36,7 +36,7 @@ from starlette.requests import Request
 from app import database
 from app.config import settings
 from app.models import DocumentFact, FileRecord, TaxItem
-from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_SENSITIVE, SCOPE_TAX, SCOPE_UNCLASSIFIED
+from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_PAYMENTS, SCOPE_SENSITIVE, SCOPE_TAX, SCOPE_UNCLASSIFIED
 from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.cache import cache_get, cache_set
 from app.utils.document_facts import fact_to_dict
@@ -856,6 +856,29 @@ def list_tax_items(
         return {"total": total, "next_offset": end if end < total else None, "items": entries}
 
 
+def list_payments_without_receipt(
+    year: Annotated[int, Field(ge=1990, le=2100, description="Year the payment was booked")],
+    month: Annotated[int | None, Field(ge=1, le=12)] = None,
+    limit: Annotated[int, Field(ge=1, le=MAX_PAGE)] = 50,
+    offset: Annotated[int, Field(ge=0)] = 0,
+) -> dict[str, Any]:
+    """List payments from the user's business accounts that still lack a receipt: date, amount in cents, payee.
+
+    Amounts are negative because the money left the account. waiting_for_user counts further payments where
+    DocuElevate suggests a receipt and the user has not said yes. Without bank lines or a business account the list is
+    empty, which does not mean that nothing is missing. You cannot link a receipt; the user does that at open_page.
+    """
+    from app.mcp_remote import public_base_url
+    from app.services.payment_matching import missing_receipts
+
+    with open_caller("list_payments_without_receipt") as caller:
+        if SCOPE_PAYMENTS not in caller.scopes:
+            raise ToolError("The user did not allow reading payments. They can connect DocuElevate again and allow it.")
+        with _scan_slot():
+            view = missing_receipts(caller.db, caller.owner_id, year, month, limit, offset)
+        return {**view, "open_page": f"{public_base_url() or ''}/payments/{year}"}
+
+
 TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     find_documents,
     find_in_documents,
@@ -864,4 +887,5 @@ TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     similar_documents,
     list_values,
     list_tax_items,
+    list_payments_without_receipt,
 )

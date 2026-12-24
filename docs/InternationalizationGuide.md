@@ -252,11 +252,13 @@ format_number(1234.56, "en")                # → "1,234.56"
 ### Adding a New Translation Key
 
 1. Add the key and English text to `frontend/translations/en.json`
-2. Use `{{ _("your.new.key") }}` in templates or `translate("your.new.key", locale)` in Python
+2. Add the German text to `frontend/translations/de.json` in the same pull request, written by hand and with
+   "du" instead of "Sie". A test fails when it is missing.
+3. Use `{{ _("your.new.key") }}` in templates or `translate("your.new.key", locale)` in Python
 
 That's it. An external automation script picks up new keys in `en.json` and propagates
-translations to all other language files. You never need to touch the non-English JSON
-files manually — the translate-and-sync pipeline takes care of it.
+translations to all other language files. Apart from German, you never need to touch the
+non-English JSON files manually — the translate-and-sync pipeline takes care of it.
 
 A synced file must not contain control characters (the remains of a broken `\u` escape, for
 example "Bild wählen" followed by an invisible character and `06`). `tests/test_i18n.py` fails

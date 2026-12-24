@@ -10,6 +10,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.38 (2026-12-24)
+
+### Bug Fixes
+
+- **ui**: Add the 386 missing German texts and require German with English
+  ([#1901](https://github.com/christianlouis/DocuElevate/pull/1901),
+  [`ba8131f`](https://github.com/christianlouis/DocuElevate/commit/ba8131f886787cb060b09914a80cff5d8e3194a4))
+
+
+## v0.276.37 (2026-12-24)
+
+### Continuous Integration
+
+- **mobile**: Warn before the iOS distribution certificate expires
+  ([#1898](https://github.com/christianlouis/DocuElevate/pull/1898),
+  [`332e357`](https://github.com/christianlouis/DocuElevate/commit/332e35765111a0df401f28390b30cd00882e294b))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`1e2ee24`](https://github.com/christianlouis/DocuElevate/commit/1e2ee24448379b9da84e2364d2d4956cd2a29855))
+
+### Features
+
+- **assistants**: Let an assistant see which payments lack a receipt
+  ([#1900](https://github.com/christianlouis/DocuElevate/pull/1900),
+  [`600f75f`](https://github.com/christianlouis/DocuElevate/commit/600f75f680354b3c71d205db3e32ef7b28496e6c))
+
+
+## Unreleased
+
+### Continuous Integration
+
+- **mobile**: Warn before the iOS distribution certificate expires
+  ([#1898](https://github.com/christianlouis/DocuElevate/pull/1898),
+  [`332e357`](https://github.com/christianlouis/DocuElevate/commit/332e35765111a0df401f28390b30cd00882e294b))
+
+
 ## v0.276.36 (2026-12-24)
 
 ### Features
