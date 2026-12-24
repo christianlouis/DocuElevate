@@ -66,6 +66,20 @@ def get_year(
     return pm.overview(db, signed_in_owner(request), year, f"{year:04d}-{month:02d}" if month else None)
 
 
+@router.get("/{year}/missing")
+@require_login
+def get_missing(
+    request: Request,
+    year: Annotated[int, Path(ge=1990, le=2100)],
+    db: DbSession,
+    month: Annotated[int | None, Query(ge=1, le=12)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    """Date, amount and payee of business payments without a receipt; the only list a limited token can read."""
+    return pm.missing_receipts(db, signed_in_owner(request), year, month, limit, offset)
+
+
 @router.post("/{year}/package", status_code=202)
 @require_login
 def start_package(request: Request, year: Annotated[int, Path(ge=1990, le=2100)], db: DbSession) -> dict[str, Any]:

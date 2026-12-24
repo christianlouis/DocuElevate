@@ -37,7 +37,10 @@ from tests.test_mcp_remote import (
 )
 
 ALL = tuple(EXTRAS)
-SCOPES = "read read_fulltext read_sensitive tax:read tax:write questions:write tasks:write profile:read profile:write"
+SCOPES = (
+    "read read_fulltext read_sensitive tax:read tax:write questions:write tasks:write profile:read profile:write "
+    "payments:read"
+)
 OPTIONS = [
     {"label": "Yes, for work", "tax": {"purpose": "business", "share_percent": 50}},
     {"label": "No, private", "tax": {"counts": False}},

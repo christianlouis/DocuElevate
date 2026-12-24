@@ -52,6 +52,8 @@ SCOPE_QUESTIONS = "questions:write"
 SCOPE_TASKS = "tasks:write"
 SCOPE_PROFILE_READ = "profile:read"
 SCOPE_PROFILE_WRITE = "profile:write"
+#: Date, amount and payee of business payments that lack a receipt (#1805).
+SCOPE_PAYMENTS = "payments:read"
 #: Internal, never granted or advertised: see ``McpOAuthGrant.reads_unclassified``.
 SCOPE_UNCLASSIFIED = "internal:read_unclassified"
 #: Everything an assistant can ask for. There is no scope that changes anything.
@@ -60,6 +62,7 @@ EXTRAS = {
     "ask": (SCOPE_QUESTIONS, SCOPE_TAX_WRITE),
     "tasks": (SCOPE_TASKS,),
     "profile": (SCOPE_PROFILE_READ, SCOPE_PROFILE_WRITE),
+    "payments": (SCOPE_PAYMENTS,),
 }
 SUPPORTED_SCOPES = (
     SCOPE_READ,
