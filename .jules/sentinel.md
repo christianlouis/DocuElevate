@@ -512,3 +512,13 @@ need a click and the page's CSRF token, check owner, blocked accounts and deleti
 are sent after the commit only, without document text, and do not name sensitive documents. The scope
 `questions:answer` opens one route, and a token that may ask questions cannot answer those of assistants. Tests in
 `test_attention_events.py`.
+
+## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
+**Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have
+got through, because Cloudflare reports its SPF, DKIM and DMARC results only in `Authentication-Results`, and a sender can
+add fields of that name too.
+**Learning:** A field name or server name inside a mail proves nothing. Only the position does: the receiving server puts
+its result above everything the sender wrote.
+**Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
+unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
+host only. Tests in `test_inbound_mail.py`.

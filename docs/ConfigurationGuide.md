@@ -478,7 +478,8 @@ under `/account/sftp`; every finished upload becomes that user's document. How-t
 ### Own mail addresses
 
 Users choose an address under `/account/mail-address`; a mail provider receives the mail and delivers it to
-`POST /api/inbound/mail/{provider}`. How-to: [Own mail address with Postmark](howto/InboundMail.md).
+`POST /api/inbound/mail/{provider}`. Providers: `postmark`, `cloudflare`, and `raw` for any other
+source. How-to: [Own mail address](howto/InboundMail.md).
 
 | Variable | Description | Default |
 |----------|-------------|---------|

@@ -71,6 +71,57 @@ Answers of the endpoint:
 
 Postmark tries again after every answer other than 200, up to ten times over about ten hours.
 
+## For operators: Cloudflare
+
+You need a domain whose DNS is at Cloudflare, and Node.js for the command line tool `wrangler`. Cloudflare Email Routing
+receives the mail, and a short Worker script from
+[`examples/cloudflare-email-worker`](https://github.com/christianlouis/DocuElevate/tree/main/examples/cloudflare-email-worker)
+hands it to DocuElevate. Mails can be up to **25 MiB** including attachments, which is about 18 MB of files; Cloudflare
+turns larger ones away.
+
+1. **Create a secret** as described for Postmark in step 1.
+2. **Choose the form of the addresses.** Cloudflare offers a rule for all addresses (catch-all) only for a whole domain,
+   not for a subdomain.
+   - *A domain used for nothing but this:* catch-all. The pattern is `{name}@example.com`.
+   - *A subdomain, next to normal mail on the main domain at Cloudflare:* one address with the name behind a plus sign.
+     The pattern is `docs+{name}@inbox.example.com`.
+
+   Email Routing needs the MX records of the main domain for itself. A domain whose normal mail is at another provider,
+   such as Google Workspace or Microsoft 365, does not work, not even with a subdomain. Do not delete those records; use
+   a separate domain or another provider.
+3. **Turn on Email Routing** in the Cloudflare dashboard: **Compute → Email Service → Email Routing → Onboard Domain**.
+   Cloudflare adds the DNS records. For the second form also open **Settings**, add the subdomain under **Subdomains** and
+   switch on **subaddressing**.
+4. **Configure DocuElevate** (API and workers):
+
+   ```bash
+   INBOUND_MAIL_ADDRESS_PATTERN={name}@example.com
+   INBOUND_MAIL_SECRET=<the secret>
+   ```
+
+5. **Deploy the Worker.** Enter the HTTPS address of your DocuElevate in `wrangler.toml` first. The second command asks for
+   the secret.
+
+   ```bash
+   cd examples/cloudflare-email-worker
+   npx wrangler deploy
+   npx wrangler secret put INBOUND_MAIL_SECRET
+   ```
+
+6. **Send the mail to the Worker** under **Email Routing → Routing Rules**, action *Send to a Worker*: switch on the
+   **Catch-all rule** for the first form, or create a rule for `docs@inbox.example.com` for the second.
+7. If a proxy or firewall in front of DocuElevate asks visitors for a sign-in or a challenge, exempt
+   `/api/inbound/mail/`. The body limit there must allow 25 MB.
+8. Set up an address in DocuElevate and send a test mail with a PDF. If nothing arrives, look at the activity log of Email
+   Routing and at the logs of the Worker.
+
+What happens to a mail DocuElevate does not take: after 400, 401, 404 and 413 the Worker rejects it, and the sender gets a
+message with the reason. After 408, 429, 5xx or when DocuElevate cannot be reached, Cloudflare gives a temporary error and
+the sending server tries again, for how long depends on that server.
+
+DocuElevate reads Cloudflare's check of the sender (`Authentication-Results`). Mail whose sender Cloudflare could not
+confirm waits for a decision, even from an allowed sender.
+
 ## For operators: any other source
 
 `POST /api/inbound/mail/raw` takes a plain RFC 822 mail, for example from a mail server's pipe:
@@ -86,6 +137,6 @@ SPF or spam, let it add `Received-SPF` and `X-Spam-Status` headers; DocuElevate 
 ## Notes
 
 - Originals are kept in `WORKDIR/inbound-mail`, which the API and the workers must share. Include it in your backup.
-- The provider sees the content of every mail. Postmark is a US company; mention it in your privacy notice
-  and list it with `DATA_PROCESSORS_EXTRA`, so it appears on the data processors page.
+- The provider sees the content of every mail. Postmark and Cloudflare are US companies; mention
+  the one you use in your privacy notice and list it with `DATA_PROCESSORS_EXTRA`, so it appears on the data processors page.
 - Settings: [Configuration Guide → Own mail addresses](../ConfigurationGuide.md#own-mail-addresses).
