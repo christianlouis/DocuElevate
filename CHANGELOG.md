@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.70 (2026-12-24)
+
+### Bug Fixes
+
+- **trash**: Remove the files when a document is deleted for good
+  ([#1973](https://github.com/christianlouis/DocuElevate/pull/1973),
+  [`b5cd7ea`](https://github.com/christianlouis/DocuElevate/commit/b5cd7eadfc220d6202a00b522de3bba7fc168b3d))
+
+### Features
+
+- **payments**: Close the reminder of an invoice when its payment is found
+  ([#1971](https://github.com/christianlouis/DocuElevate/pull/1971),
+  [`38a8b29`](https://github.com/christianlouis/DocuElevate/commit/38a8b2932802823ed9029bc73dcb2c6f215a0292))
+
+
 ## v0.276.69 (2026-12-24)
 
 ### Features
