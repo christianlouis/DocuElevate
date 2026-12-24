@@ -69,7 +69,7 @@ from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorksp
 from app.utils import destination_health
 from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
 from app.utils.destination_links import build_destination_link, record_destination_link
-from app.utils.destination_rules import blocking_rule, skip_message
+from app.utils.destination_rules import NO_TRIBE_CONSENT, blocking_rule, skip_message, tribe_blocked
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import resolve_destination_config
@@ -1637,6 +1637,9 @@ def upload_to_user_integration(
             skip_reason = skip_message(rule_hit)
         elif project_blocked(db, cfg, file_record, owner_id):
             skip_reason = skip_message(NOT_IN_PROJECT)
+        # Asked last and right before the upload, so that taking the consent back stops waiting copies too (#1146).
+        if skip_reason is None and tribe_blocked(cfg, file_record, owner_id):
+            skip_reason = skip_message(NO_TRIBE_CONSENT)
         if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
             from app.models import FileProcessingStep
 

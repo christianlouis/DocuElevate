@@ -21,6 +21,7 @@ from app.models import (
     DocumentReviewItem,
     DocumentSplitProposal,
     FileRecord,
+    FileShare,
     InAppNotification,
     IntegrationDirection,
     PdfPassword,
@@ -71,14 +72,18 @@ def _routes() -> Iterator[tuple[str, str]]:
 ROUTES = sorted(_routes())
 
 
-@pytest.fixture
-def two_tribes(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Tribe A (admin a1, member a2) with data of every kind, and Tribe B (admin b1) with nothing of A's."""
+@pytest.fixture(params=["default", "tenant-b"], ids=["same-tenant", "other-tenant"])
+def two_tribes(request: pytest.FixtureRequest, db_session: Session, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Tribe A (admin a1, member a2) with data of every kind, and Tribe B (admin b1) with nothing of A's.
+
+    Runs twice: Tribe B in the tenant of Tribe A, and in a tenant of its own (#1146).
+    """
     db = db_session
+    tenant_of = {"tribe-a": "default", "tribe-b": request.param}
     for tribe, users in (("tribe-a", ("a1", "a2")), ("tribe-b", ("b1",))):
         for index, user in enumerate(users):
             ensure_tribe_membership(
-                db, tenant_id="default", tribe_id=tribe, user_id=user, role="admin" if index == 0 else "member"
+                db, tenant_id=tenant_of[tribe], tribe_id=tribe, user_id=user, role="admin" if index == 0 else "member"
             )
     db.commit()
 
@@ -89,7 +94,7 @@ def two_tribes(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> dict[str
             document_title=name,
             local_filename="test.pdf",
             owner_id=owner,
-            tenant_id="default",
+            tenant_id=tenant_of[tribe],
             tribe_id=tribe,
             file_size=10,
             is_private=private,
@@ -278,6 +283,19 @@ def test_private_documents_stay_hidden_inside_a_tribe(
         assert response.status_code in (403, 404) and MARK not in response.text, path
     _login(monkeypatch, "a2")
     assert f"{MARK}-private.pdf" in client.get("/api/files?per_page=100").text, "control: the owner sees it"
+
+
+def test_share_reaches_another_tribe_but_never_another_tenant(
+    client: TestClient, two_tribes: dict[str, Any], db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An explicit share works between Tribes of one tenant; a share row across tenants opens nothing."""
+    shared = two_tribes["shared"]
+    db_session.add(FileShare(file_id=shared.id, owner_id="a2", shared_with_user_id="b1", role="viewer"))
+    db_session.commit()
+    same_tenant = two_tribes["own_b"].tenant_id == shared.tenant_id
+    _login(monkeypatch, "b1")
+    assert (f"{MARK}-shared.pdf" in client.get("/api/files?per_page=100").text) is same_tenant
+    assert (client.get(f"/api/files/{shared.id}").status_code == 200) is same_tenant
 
 
 def test_mcp_tools_only_use_scoped_rest_routes() -> None:

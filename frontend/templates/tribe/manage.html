@@ -47,6 +47,7 @@
     <a href="#ai-key" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.ai_key") }}</a>
     <a href="{{ base_path }}/{{ tribe.id }}/inbox" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_inbox.title") }}</a>
     <a href="{{ base_path }}/{{ tribe.id }}/carveout" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("carveout.title") }}</a>
+    <a href="{{ base_path }}/{{ tribe.id }}/history" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_history.title") }}</a>
   </nav>
 
   {# ── Members ───────────────────────────────────────────────────────── #}
@@ -58,6 +59,7 @@
         <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
           <span class="person-chip min-w-0 self-start" :data-person-color="member.color"><span class="truncate" x-text="member.display_name || member.user_id" :title="member.user_id"></span></span>
           <span x-show="member.without_login" class="text-xs text-gray-500">{{ _("tribe_manage.no_login") }}</span>
+          <span x-show="member.takes_tribe_mail === false" class="text-xs text-gray-500">{{ _("tribe_manage.no_tribe_mail") }}</span>
           <div class="flex flex-wrap items-center gap-2">
             <label class="sr-only" :for="'color-' + member.membership_id">{{ _("tribe_manage.color") }}</label>
             <select :id="'color-' + member.membership_id" :value="member.color" @change="changeColor(member, $event.target.value)" :disabled="busy"

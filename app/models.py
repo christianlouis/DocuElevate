@@ -667,6 +667,31 @@ class LearnedIdentifier(Base):
     )
 
 
+class TribeRoutingChange(Base):
+    """History of what decides who gets a Tribe's shared post (#1146). Rows are only added.
+
+    ``action`` is one of :mod:`app.utils.tribe_history`. ``before`` and ``after`` are JSON; ``undoes`` names the
+    change that this one took back. ``user_id`` is the person it is about, so that deleting their account
+    removes the entry; ``actor_id`` is empty when DocuElevate decided on its own.
+    """
+
+    __tablename__ = "tribe_routing_changes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(32), nullable=False)
+    target_id = Column(String(64), nullable=True)
+    user_id = Column(String, nullable=True, index=True)
+    actor_id = Column(String, nullable=True, index=True)
+    before = Column(Text, nullable=True)
+    after = Column(Text, nullable=True)
+    undoes = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    # A change can be taken back once, also when two people press the button at the same time.
+    __table_args__ = (UniqueConstraint("undoes", name="uq_tribe_routing_changes_undoes"),)
+
+
 class RecipientClassification(Base):
     """Dry-run result of the recipient check for one document (#1143, #1145).
 

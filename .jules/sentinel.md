@@ -540,3 +540,11 @@ its result above everything the sender wrote.
 **Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
 unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
 host only. Tests in `test_inbound_mail.py`.
+
+## 2026-12-24 - Tribe post needs the consent of the person whose storage it goes to (#1146)
+**Vulnerability:** Any member could make documents arrive in another member's private storage: a sheet, a handover or the
+Tribe inbox was enough, and the owner of that storage could only delete the destination.
+**Learning:** Permission to distribute a document says nothing about permission to write into somebody's storage. The
+consent has to sit on the destination and be read right before the upload, otherwise waiting copies ignore a withdrawal.
+**Prevention:** `tribe_deliveries` in the destination's config, `tribe_blocked` in `app/utils/destination_rules.py`, checked
+in `upload_to_user_integration` and for companion files. New destinations start with no. Tests in `tests/test_tribe_routing.py`.

@@ -184,7 +184,7 @@ class TestFollowUp:
         reconcile.assert_called_once_with([record.id])
         reindex.assert_called_once_with([record.id])
         assert learn.call_args.kwargs == {"assigned": True}
-        send.delay.assert_called_once_with(str(processed), "julia", record.id)
+        send.delay.assert_called_once_with(str(processed), "julia", record.id, from_tribe=True)
 
     def test_learning_accepts_handed_over_private_documents(self, family):
         from app.utils.learned_identifiers import _single_person
