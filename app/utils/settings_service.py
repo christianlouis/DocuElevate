@@ -3142,6 +3142,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "scan_app_intake_enabled": {
+        "category": "Feature Flags",
+        "description": (
+            "Take in documents from scan apps and scanners over WebDAV (/dav) and from apps for Paperless-ngx "
+            "(/paperless); upload-only passwords under /account/scan-apps"
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "sftp_intake_enabled": {
         "category": "Feature Flags",
         "description": "Offer the built-in SFTP intake service (upload-only logins under /account/sftp)",

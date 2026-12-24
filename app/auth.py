@@ -783,7 +783,10 @@ async def social_login(request: Request, provider: str):
         )
         return RedirectResponse(url="/login?error=Unknown+social+provider", status_code=status.HTTP_302_FOUND)
 
-    response = await start_social_login(request, provider)
+    # The app shares the cookies of the browser. Without the account list, Google would silently pick the account that
+    # was used last, and nobody could change to another one after signing out of the app.
+    from_app = bool(request.session.get("mobile_redirect_uri"))
+    response = await start_social_login(request, provider, choose_account=from_app)
     if response is None:
         logger.debug("[AUTH] social_login: provider=%r registered but OAuth client not configured", provider)
         return RedirectResponse(url="/login?error=Provider+not+configured", status_code=status.HTTP_302_FOUND)

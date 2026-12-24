@@ -19,6 +19,7 @@ from app.models import (
     UserIntegration,
     UserProfile,
 )
+from app.services.scan_apps import create_connection
 from app.utils.post_routes import moment
 from tests.browser import launch_browser
 from tests.live_app import live_app
@@ -220,6 +221,8 @@ def test_post_in_shows_the_last_arrival(client, db_session, tribe):
         )
     for token in ("a", "b"):
         _add(db_session, MobileDevice(owner_id="anna", device_name="Annas iPhone", push_token=token))
+    for owner in ("anna", "ben"):
+        create_connection(db_session, owner, f"Scan app of {owner}")
 
     html = _open(client, "/account/post-in")
     lines = {
@@ -229,6 +232,7 @@ def test_post_in_shows_the_last_arrival(client, db_session, tribe):
         "Mailbox": "Nothing has arrived here yet",
         "anna@post.example": "Last post yesterday at 23:00",
         "Annas iPhone": "Last connected today at",
+        "Scan app of anna": "Not used yet",
     }
     for name, now in lines.items():
         line = html.split(f"<strong>{name}</strong>")[1].split("</a>")[0]
@@ -236,6 +240,8 @@ def test_post_in_shows_the_last_arrival(client, db_session, tribe):
     assert html.count("<strong>Annas iPhone</strong>") == 1
     assert "secret-user" not in html
     assert "Bens folder" not in html
+    assert "Scan app of ben" not in html
+    assert html.count('href="/account/scan-apps"') == 2  # the connection and the way to add one
     assert "Your own email address" not in html  # she has one
 
 

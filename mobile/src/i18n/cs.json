@@ -197,7 +197,9 @@
     "local_only": "Používat pouze místní úložiště",
     "configure_cloud": "Nastavit integrace v prohlížeči",
     "status_failed": "Nastavení účtu se nepodařilo ověřit.",
-    "invited_intro": "Jste členem Tribe „{tribe}“. Vše je pro vás připraveno."
+    "invited_intro": "Jste členem Tribe „{tribe}“. Vše je pro vás připraveno.",
+    "signed_in_as": "Přihlášeni jako {account}",
+    "change_account": "Přihlásit se k jinému účtu"
   },
   "tabs": {
     "upload": "Nahrát",

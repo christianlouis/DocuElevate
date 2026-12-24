@@ -183,7 +183,7 @@ other two open `/integrations`.
 
 - **Data:** `app/utils/post_routes.py` collects sources, destinations and stopped storages; `app/views/next_settings.py`
   turns them into the pages. A time that was never stored is shown as "nothing has arrived here yet", never guessed. For
-  SFTP access and phones only the last contact is known, and the page says exactly that.
+  SFTP access, scan apps and phones only the last contact is known, and the page says exactly that.
 - **Stopped storage:** the yellow strip names the storage, the reason and the person who can fix it. You see your own
   storages; Tribe admins also see those of their members. Raw error messages and credentials never reach the page.
 - **Letters that were not filed:** the line opens the existing list, where a delivery can be tried again.

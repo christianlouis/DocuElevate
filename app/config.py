@@ -1175,6 +1175,14 @@ class Settings(BaseSettings):
         default=None,
         description="Private key (PEM) of the operator's Enable Banking access. Treat it as a secret.",
     )
+    scan_app_intake_enabled: bool = Field(
+        default=True,
+        description=(
+            "Take in documents from scan apps and scanners (#1737): a WebDAV inbox at /dav and an interface at "
+            "/paperless that apps for Paperless-ngx can upload to. Each user creates upload-only passwords under "
+            "/account/scan-apps."
+        ),
+    )
     sftp_intake_enabled: bool = Field(
         default=False,
         description=(

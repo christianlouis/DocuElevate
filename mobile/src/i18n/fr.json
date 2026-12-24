@@ -197,7 +197,9 @@
     "local_only": "Utiliser uniquement le stockage local",
     "configure_cloud": "Configurer les intégrations dans le navigateur",
     "status_failed": "Impossible de vérifier la configuration du compte.",
-    "invited_intro": "Vous faites partie du Tribe « {tribe} ». Tout est déjà configuré pour vous."
+    "invited_intro": "Vous faites partie du Tribe « {tribe} ». Tout est déjà configuré pour vous.",
+    "signed_in_as": "Connecté en tant que {account}",
+    "change_account": "Se connecter avec un autre compte"
   },
   "tabs": {
     "upload": "Envoyer",

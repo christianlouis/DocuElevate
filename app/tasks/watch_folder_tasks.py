@@ -31,7 +31,9 @@ from app.utils.workdir_capacity import intake_allowed
 
 logger = logging.getLogger(__name__)
 
-redis_client = redis.StrictRedis.from_url(settings.redis_url, decode_responses=True)
+redis_client = redis.StrictRedis.from_url(
+    settings.redis_url, decode_responses=True, socket_connect_timeout=5, socket_timeout=5
+)
 
 WATCH_FOLDER_LOCK_KEY = "watch_folder_lock"
 WATCH_FOLDER_LOCK_EXPIRE = 300  # 5 minutes
