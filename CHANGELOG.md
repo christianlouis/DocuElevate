@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.51 (2026-12-24)
+
+### Bug Fixes
+
+- **mobile**: Let people leave the account setup and sign in with another account
+  ([#1917](https://github.com/christianlouis/DocuElevate/pull/1917),
+  [`9876511`](https://github.com/christianlouis/DocuElevate/commit/98765111967c20d6fb4cf63bb11b766dac456eb3))
+
+
 ## v0.276.50 (2026-12-24)
 
 ### Bug Fixes
