@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.models import Tribe, TribeSubscription
+from app.services.referrals import first_year_price, yearly_discount
 from app.utils.features import require_hosted_service
 from app.utils.i18n import detect_language
 from app.utils.subscription import (
@@ -63,6 +64,7 @@ def _tribe_plan_page(request: Request, db: Session, owner_id: str, package: Trib
             "tiers": get_all_tiers(db),
             "can_manage": owner_id in tribe_admins(db, str(package.tribe_id)),
             "can_pay": bool(settings.stripe_secret_key),
+            "first_year_price": first_year_price if yearly_discount(db, package) else None,
             "recommend_path": "/account/recommend" if referrals_available() else None,
         },
     )

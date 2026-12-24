@@ -1,16 +1,17 @@
-"""Recommend DocuElevate: whoever brings somebody who becomes a paying customer gets one month free.
+"""Recommend DocuElevate: both sides get something when somebody new becomes a paying customer.
 
 How it goes:
 
 1. A person shares their link ``/r/<code>``. DocuElevate itself sends nothing to anybody, because a recommendation
    that the service mails to strangers counts as advertising without consent.
-2. Somebody creates an account through that link and gets the normal trial. The recommendation is noted (``joined``).
+2. Somebody creates an account through that link and gets a trial of ``TRIAL_DAYS`` instead of the normal one. The
+   recommendation is noted (``joined``). If they pay by the year from the start, the first year costs 11 months.
 3. Their first real payment arrives (``invoice.paid`` with an amount). The recommendation is ``paid``.
 4. After ``HOLD_DAYS``, if the subscription still runs, the Tribe of the person who recommended gets a month
    (``rewarded``): a trial ends a month later, a paid plan is charged a month later. Otherwise it is ``void``.
 
-``REFERRAL_PROGRAM_ENABLED`` opens the page and the links. Switching it off takes no month away that somebody has
-earned already. The person who recommended never learns who came.
+``REFERRAL_PROGRAM_ENABLED`` opens the page and the links. Switching it off takes nothing away that somebody has
+earned or was promised already. The person who recommended never learns who came.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import calendar
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import stripe
@@ -28,7 +30,17 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Referral, ReferralCode, TribeMembership, TribeSubscription, UserProfile
-from app.utils.tribe_subscriptions import ACTIVE, ENDED, TRIAL, subscriptions_of, tribe_billing_enabled
+from app.utils.subscription import get_tier
+from app.utils.tribe_scope import personal_tribe_id
+from app.utils.tribe_subscriptions import (
+    ACTIVE,
+    ENDED,
+    TRIAL,
+    first_plan_id,
+    offered_plan_ids,
+    subscriptions_of,
+    tribe_billing_enabled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +50,11 @@ JOINED, PAID, REWARDED, VOID = "joined", "paid", "rewarded", "void"
 HOLD_DAYS = 14
 #: Free months one person can get within 365 days. Further ones wait.
 MAX_PER_YEAR = 12
+#: Length of the trial of somebody who comes through a link. Plans with a longer trial keep theirs.
+TRIAL_DAYS = 45
+#: Off the first yearly payment: 12 months for the price of 11, rounded up so that nobody pays more than that.
+YEARLY_PERCENT_OFF = 8.34
+_COUPON_ID = "docuelevate-referral-12-for-11"
 
 #: Session entry with the code of the link a visitor came through.
 SESSION_KEY = "referral_code"
@@ -127,7 +144,30 @@ def note_new_account(request: Request, db: Session, owner_id: str, email: str | 
         return None
     row = Referral(owner_id=referrer, referred_id=owner_id, state=JOINED)
     db.add(row)
+    # A provider sign-in has started the trial already. With an address it starts after the confirmation.
+    package = db.get(TribeSubscription, personal_tribe_id(owner_id))
+    if package is not None:
+        lengthen_trial(package)
     return row
+
+
+def trial_days(db: Session) -> int:
+    """Return how many days somebody who comes through a link can try DocuElevate."""
+    normal = int(get_tier(first_plan_id(offered_plan_ids(db)), db).get("trial_days") or 0)
+    return max(normal, TRIAL_DAYS)
+
+
+def lengthen_trial(package: TribeSubscription) -> None:
+    """Let a trial that just began last ``TRIAL_DAYS``. The caller commits."""
+    if package.status != TRIAL or package.trial_ends_at is None:
+        return
+    ends = _utc(package.period_start) + timedelta(days=TRIAL_DAYS)
+    package.trial_ends_at = max(_utc(package.trial_ends_at), ends)
+
+
+def was_recommended(db: Session, owner_id: str) -> bool:
+    """Return whether an account came through somebody's link."""
+    return db.query(Referral.id).filter(Referral.referred_id == owner_id).first() is not None
 
 
 def note_new_sign_in(request: Request, db: Session, user_data: dict[str, Any]) -> None:
@@ -141,6 +181,61 @@ def note_new_sign_in(request: Request, db: Session, user_data: dict[str, Any]) -
     except Exception:  # noqa: BLE001 - a missing referral must not break the sign-in
         db.rollback()
         logger.exception("Could not note the referral of a new account")
+
+
+# ---------------------------------------------------------------------------
+# 12 months for the price of 11
+# ---------------------------------------------------------------------------
+
+
+def _brings_new_customer(db: Session, row: Referral, package: TribeSubscription) -> bool:
+    """Return whether a payment for *package* makes somebody new a customer.
+
+    A Tribe that existed before, or that the person who recommended is in, does not count.
+    """
+    in_that_tribe = db.query(TribeMembership.id).filter(
+        TribeMembership.tribe_id == package.tribe_id, TribeMembership.user_id == row.owner_id
+    )
+    is_older = _utc(package.created_at) < _utc(row.created_at) - timedelta(days=1)
+    return not is_older and in_that_tribe.first() is None
+
+
+def yearly_discount(db: Session, package: TribeSubscription | None) -> bool:
+    """Return whether the first yearly payment for *package* costs 11 months instead of 12."""
+    if package is None or not package.contact_id:
+        return False
+    row = db.query(Referral).filter(Referral.referred_id == package.contact_id, Referral.state == JOINED).first()
+    return row is not None and _brings_new_customer(db, row, package)
+
+
+def first_year_price(price: float) -> float:
+    """Return what the first year costs with the discount, rounded the way Stripe does it."""
+    cents = Decimal(str(price)) * 100
+    off = (cents * Decimal(str(YEARLY_PERCENT_OFF)) / 100).quantize(Decimal(1), ROUND_HALF_UP)
+    return float((cents - off) / 100)
+
+
+def yearly_coupon(client: stripe.StripeClient) -> str:
+    """Return the id of the Stripe coupon for the first yearly payment, made on first use.
+
+    It runs for 11 months and not ``once``: "once" means the first invoice, which is one over 0 during a trial.
+    A yearly plan is charged once within 11 months, and its renewal is always later.
+    """
+    try:
+        client.coupons.retrieve(_COUPON_ID)
+    except stripe.InvalidRequestError as exc:
+        if exc.code != "resource_missing":
+            raise
+        client.coupons.create(
+            params={
+                "id": _COUPON_ID,
+                "name": "12 months for the price of 11",
+                "percent_off": YEARLY_PERCENT_OFF,
+                "duration": "repeating",
+                "duration_in_months": 11,
+            }
+        )
+    return _COUPON_ID
 
 
 # ---------------------------------------------------------------------------
@@ -175,11 +270,7 @@ def note_payment(db: Session, invoice: Any, now: datetime | None = None) -> bool
     )
     if row is None:
         return False
-    in_that_tribe = db.query(TribeMembership.id).filter(
-        TribeMembership.tribe_id == package.tribe_id, TribeMembership.user_id == row.owner_id
-    )
-    is_older = _utc(package.created_at) < _utc(row.created_at) - timedelta(days=1)
-    row.state = VOID if is_older or in_that_tribe.first() is not None else PAID
+    row.state = PAID if _brings_new_customer(db, row, package) else VOID
     row.paid_at = now or datetime.now(timezone.utc)
     db.commit()
     logger.info("Referral %s is now %s", row.id, row.state)

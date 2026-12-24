@@ -48,6 +48,9 @@
   {{ ui.button(_("tribe_plan.manage_payment"), attrs={"data-plan-action": "portal"}) }}
   {% elif not package.free_of_charge %}
   <h2 class="mb-4 text-lg font-semibold text-gray-900">{{ _("tribe_plan.choose_heading") }}</h2>
+  {% if first_year_price and can_pay %}
+  <p class="mb-4 text-sm text-gray-700">{{ _("referral.yearly_note") }}</p>
+  {% endif %}
   <ul class="grid gap-4 sm:grid-cols-3">
     {% for tier in tiers %}
     <li class="flex flex-col gap-3 rounded-lg bg-white p-4 shadow">
@@ -60,7 +63,7 @@
       {% endif %}
       {% if can_pay %}
       {{ ui.button(_("tribe_plan.pay_monthly", price=currency_symbol(tier.currency) ~ "%.2f" | format(tier.price_monthly)), size="sm", attrs={"data-plan-action": "pay", "data-plan": tier.id, "data-cycle": "monthly"}) }}
-      {{ ui.button(_("tribe_plan.pay_yearly", price=currency_symbol(tier.currency) ~ "%.2f" | format(tier.price_yearly)), variant="secondary", size="sm", attrs={"data-plan-action": "pay", "data-plan": tier.id, "data-cycle": "yearly"}) }}
+      {{ ui.button(_("tribe_plan.pay_yearly", price=currency_symbol(tier.currency) ~ "%.2f" | format(first_year_price(tier.price_yearly) if first_year_price else tier.price_yearly)), variant="secondary", size="sm", attrs={"data-plan-action": "pay", "data-plan": tier.id, "data-cycle": "yearly"}) }}
       {% endif %}
     </li>
     {% endfor %}

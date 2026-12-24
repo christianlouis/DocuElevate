@@ -29,7 +29,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import SubscriptionPlan, Tribe, TribeSubscription, UserProfile
-from app.services.referrals import note_payment
+from app.services.referrals import note_payment, yearly_coupon, yearly_discount
 from app.utils import tribe_subscriptions
 from app.utils.branding import register_brand
 from app.utils.i18n import translate as _translate
@@ -254,6 +254,11 @@ async def create_checkout_session(
             session_params["subscription_data"]["trial_end"] = trial_end
     elif trial_days:
         session_params["subscription_data"]["trial_period_days"] = trial_days
+
+    if body.billing_cycle == "yearly" and yearly_discount(db, package):
+        # Stripe takes either a fixed discount or the field for promotion codes, not both.
+        del session_params["allow_promotion_codes"]
+        session_params["discounts"] = [{"coupon": yearly_coupon(client)}]
 
     checkout_session = client.checkout.sessions.create(params=session_params)
 
