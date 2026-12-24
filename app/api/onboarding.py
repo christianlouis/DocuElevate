@@ -500,8 +500,10 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     instead of the upload page (#1597).
     """
     user_id = _get_current_user_id(request)
-    # At home there are no terms of a service provider, so nothing is asked or recorded.
-    consent_required = legal_pages_enabled()
+    invited = tribe_joined_as_guest(db, user_id) is not None
+    # The setup at home shows no terms, also not with open registration, so nothing is asked or recorded there.
+    # The welcome of an invited person shows them whenever this installation has them.
+    consent_required = legal_pages_enabled() and (invited or not home_mode())
     if consent_required:
         if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
             raise HTTPException(status_code=422, detail="Current terms must be accepted")
@@ -518,7 +520,6 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     profile.onboarding_completed_at = now
     profile.onboarding_current_step = 8
     ensure_personal_scope(db, user_id)
-    invited = tribe_joined_as_guest(db, user_id) is not None
     if invited:
         # The welcome says there is nothing to set up, so the start page must not ask for it either.
         _update_start_checklist(profile, "dismissed")

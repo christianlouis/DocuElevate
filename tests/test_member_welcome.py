@@ -195,3 +195,21 @@ class TestWelcome:
         assert done.json()["redirect_url"] == "/setup/guided"
         profile = db_session.query(UserProfile).filter(UserProfile.user_id == JULIA).one()
         assert load_checklist_state(profile)["dismissed"] is False
+
+
+@pytest.mark.integration
+def test_at_home_only_invited_people_accept_terms(client, db_session, session, monkeypatch):
+    """The setup at home shows no terms, so it must end without them, also with open registration (#1151)."""
+    monkeypatch.setattr(settings, "home_mode", True)
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr(settings, "allow_local_signup", True)
+    nothing = {"accept_terms": False, "accept_privacy": False, "terms_version": "", "privacy_version": ""}
+
+    assert client.post("/api/onboarding/complete", json=nothing).status_code == 200
+    assert db_session.query(UserProfile).filter_by(user_id=JULIA).one().terms_accepted_at is None
+
+    tribe = _shared_tribe(db_session)
+    db_session.add(TribeMembership(tenant_id=tribe.tenant_id, tribe_id=tribe.id, user_id=JULIA, role="member"))
+    db_session.commit()
+    assert client.post("/api/onboarding/complete", json=nothing).status_code == 422
+    assert client.post("/api/onboarding/complete", json=CONSENT).status_code == 200
