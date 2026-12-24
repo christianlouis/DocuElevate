@@ -15,6 +15,7 @@ from app.config import settings
 from app.models import FileRecord, KnowledgeResearchJob, UserProfile
 from app.services.archive_questions import ANALYSIS, LIST, LOOKUP, QuestionPlan, read_plan
 from app.services.mcp_tools import Hit
+from app.utils.ai_consent import ai_owner_scope
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
 
@@ -219,6 +220,7 @@ class TestWhatMayBeUsed:
             raise RuntimeError("far enough")
 
         with (
+            ai_owner_scope(None),  # the task names its account; the worker's guard resets that, here this does
             patch.object(research, "SessionLocal", return_value=nullcontext(db_session)),
             patch.object(research, "_plan_research"),
             patch.object(research, "_candidate_ids", stop),
