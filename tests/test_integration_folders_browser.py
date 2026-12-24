@@ -106,7 +106,11 @@ def add(page, direction: str, kind: str, name: str, source: str = "") -> None:
 
 
 def start_sign_in(page) -> None:
-    page.locator("#start-auth-flow-global, #start-auth-flow, #start-oauth-flow-user").first.click()
+    button = page.locator("#start-auth-flow-global, #start-auth-flow, #start-oauth-flow-user").first
+    button.wait_for()
+    # The button is drawn before the script behind it is ready. A click in between does nothing.
+    page.wait_for_load_state("load")
+    button.click()
     page.wait_for_url("**/integrations/*/folder")
     page.get_by_role("button", name="Top level").wait_for()
 
