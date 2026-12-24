@@ -192,16 +192,21 @@ def _clean(request: Request, body: BrandingUpdate, base: Look, *, has_font: bool
     return values
 
 
+def _is_address(text: str) -> bool:
+    name, _at, domain = text.partition("@")
+    return bool(name) and "@" not in domain and "." in domain.strip(".")
+
+
 def _support_url(request: Request, value: str | None) -> str | None:
     text = (value or "").strip()
     if not text:
         return None
-    if re.fullmatch(r"[^\s@:/?#<>\"']+@[^\s@:/?#<>\"']+\.[a-zA-Z]{2,}", text):
+    if "@" in text and not re.search(r"[:/?#]", text):  # just a mail address
         text = f"mailto:{text}"
     try:
         parts = urlsplit(text)
         valid = (parts.scheme in ("https", "http") and bool(parts.hostname)) or (
-            parts.scheme == "mailto" and "@" in parts.path
+            parts.scheme == "mailto" and _is_address(parts.path)
         )
     except ValueError:
         valid = False

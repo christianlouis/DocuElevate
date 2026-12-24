@@ -234,6 +234,9 @@ class TestInstanceApi:
             ("font", "own"),
             ("corners", "9rem"),
             ("support_url", "javascript:alert(1)"),
+            ("support_url", "help@"),
+            ("support_url", "@acme.test"),
+            ("support_url", "a@b@acme.test"),
             ("support_url", 'https://a.test/"><script>'),
         ],
     )
