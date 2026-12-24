@@ -114,9 +114,10 @@ Control how the `/processall` endpoint handles large batches of files to prevent
 | `CORPUS_BACKFILL_BATCH_SIZE` | Maximum provider entries requested per Dropbox corpus page. | `10` |
 | `CORPUS_BACKFILL_DOWNLOAD_CONCURRENCY` | Parallel Dropbox downloads for opt-in index-first initial backfills; bounded to 8. | `1` |
 | `CORPUS_BACKFILL_DEFERRED_OCR_ENABLED` | Run a low-priority OCR-only second pass for index-first documents without embedded text. | `false` |
-| `CORPUS_BACKFILL_OCR_BATCH_SIZE` | Maximum deferred OCR tasks queued per coordinator pass. | `2` |
+| `CORPUS_BACKFILL_DEFERRED_CONVERSION_ENABLED` | Convert Office, text, HTML and Markdown files of an index-first corpus to PDF in a low-priority second pass and index their text. Needs `GOTENBERG_URL`. | `false` |
+| `CORPUS_BACKFILL_OCR_BATCH_SIZE` | Maximum deferred OCR tasks queued per coordinator pass; the same limit applies to conversions. | `2` |
 | `CORPUS_BACKFILL_OCR_RECHECK_SECONDS` | Seconds between deferred OCR backlog capacity checks. | `30` |
-| `CORPUS_BACKFILL_QUEUE_HIGH_WATERMARK` | Pause corpus backfills at this queued plus worker-reserved Celery depth. | `50` |
+| `CORPUS_BACKFILL_QUEUE_HIGH_WATERMARK` | Pause corpus backfills at this number of queued, worker-reserved and running Celery tasks. | `50` |
 | `CORPUS_BACKFILL_RESUME_DELAY_SECONDS` | Seconds before a queue-limited backfill checks capacity again. | `30` |
 | `CORPUS_BACKFILL_TASK_PRIORITY` | Celery Redis priority for corpus coordinator tasks; `9` runs behind normal priority `0` work. | `9` |
 | `CORPUS_BACKFILL_DAILY_LLM_TOKEN_BUDGET` | Conservative database-backed UTC-day token budget for corpus imports only; survives broker restarts; `0` disables it. | `0` |
@@ -125,6 +126,7 @@ Control how the `/processall` endpoint handles large batches of files to prevent
 
 Dropbox Watch Folder integrations may override these defaults with
 `backfill_batch_size`, `backfill_download_concurrency`, `backfill_deferred_ocr_enabled`,
+`backfill_deferred_conversion_enabled`,
 `backfill_ocr_batch_size`, `backfill_ocr_recheck_seconds`, `backfill_queue_high_watermark`,
 and `backfill_resume_delay_seconds` in their database-backed integration config.
 The importer commits progress after every queued document and reuses the

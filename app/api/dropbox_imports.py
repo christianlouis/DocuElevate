@@ -51,6 +51,18 @@ def _request_owner(request: Request) -> str | None:
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
+def _owned_job(request: Request, job_id: str, db: Session) -> DropboxImportJob:
+    """Return the caller's import job or raise 404."""
+    owner_id = _request_owner(request)
+    query = db.query(DropboxImportJob).filter(DropboxImportJob.id == job_id)
+    if owner_id is not None:
+        query = query.filter(DropboxImportJob.owner_id == owner_id)
+    job = query.first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dropbox import not found")
+    return job
+
+
 @router.post("/", status_code=status.HTTP_202_ACCEPTED)
 @require_login
 def start_dropbox_import(request: Request, body: DropboxImportCreate, db: DbSession) -> dict[str, Any]:
@@ -81,12 +93,15 @@ def start_dropbox_import(request: Request, body: DropboxImportCreate, db: DbSess
     if not is_dropbox:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Integration is not a Dropbox source")
 
-    root_path = body.root_path if body.root_path is not None else config.get("folder_path", "")
+    root_path = str((body.root_path if body.root_path is not None else config.get("folder_path")) or "").strip()
+    if not root_path:
+        # "/" is the explicit choice of the whole account; a missing folder never is.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Select a Dropbox folder first")
     job = DropboxImportJob(
         id=str(uuid.uuid4()),
         integration_id=integration.id,
         owner_id=integration.owner_id,
-        root_path=root_path or "",
+        root_path=root_path,
         is_backfill=True,
     )
     db.add(job)
@@ -105,11 +120,21 @@ def start_dropbox_import(request: Request, body: DropboxImportCreate, db: DbSess
 @require_login
 def get_dropbox_import(request: Request, job_id: str, db: DbSession) -> dict[str, Any]:
     """Return durable progress for a caller-owned corpus import."""
-    owner_id = _request_owner(request)
-    query = db.query(DropboxImportJob).filter(DropboxImportJob.id == job_id)
-    if owner_id is not None:
-        query = query.filter(DropboxImportJob.owner_id == owner_id)
-    job = query.first()
-    if not job:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dropbox import not found")
-    return _job_response(job)
+    job = _owned_job(request, job_id, db)
+    from app.tasks.dropbox_corpus_import import corpus_reconciliation
+
+    return {**_job_response(job), "documents": corpus_reconciliation(db, job.integration_id)}
+
+
+@router.post("/{job_id}/retry-conversions", status_code=status.HTTP_202_ACCEPTED)
+@require_login
+def retry_failed_conversions(request: Request, job_id: str, db: DbSession) -> dict[str, Any]:
+    """Queue documents again whose conversion to PDF failed, for example after Gotenberg was repaired."""
+    job = _owned_job(request, job_id, db)
+    from app.tasks import dropbox_corpus_import
+
+    try:
+        count = dropbox_corpus_import.retry_failed_conversions(db, job)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return {"job_id": job.id, "queued_for_retry": count}

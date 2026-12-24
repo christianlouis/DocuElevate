@@ -787,11 +787,17 @@ def update_integration(
         and current_config.get("source_type") == "dropbox"
         and bool(current_config.get("true_up_existing"))
     )
-    folder_selected_now = current_folder_path and current_folder_path != previous_folder_path
-    if is_dropbox_true_up and (folder_selected_now or credentials_changed):
+    folder_changed = current_folder_path != previous_folder_path
+    if is_dropbox_true_up and (folder_changed or credentials_changed):
         from app.tasks.dropbox_corpus_import import queue_dropbox_watch_sync
 
-        queue_result = queue_dropbox_watch_sync(integration.id, db)
+        # The sign-in can start a sync of the folder typed before; the folder chosen afterwards replaces it.
+        queue_result = queue_dropbox_watch_sync(
+            integration.id,
+            db,
+            retry_failed=True,
+            replaced_root=previous_folder_path if folder_changed else None,
+        )
         logger.info("Dropbox true-up scheduling result for integration %d: %s", integration.id, queue_result)
 
     return response

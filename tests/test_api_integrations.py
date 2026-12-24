@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.models import SubscriptionPlan, UserIntegration, UserProfile
+from app.models import DropboxImportJob, SubscriptionPlan, UserIntegration, UserProfile
 from app.utils.encryption import decrypt_value
 
 # Made-up test hostnames must not hit the DNS-based SSRF check.
@@ -403,6 +403,44 @@ class TestUpdateIntegration:
         assert response.status_code == 200
         queue.assert_called_once()
         assert queue.call_args.args[0] == created["id"]
+
+    def test_final_folder_replaces_the_sync_the_sign_in_started(self, int_client, int_session):
+        """The OAuth callback saves the grant first; the folder chosen afterwards must win (#1050)."""
+        config = {"source_type": "dropbox", "folder_path": "/Typed", "true_up_existing": True}
+        created = int_client.post(
+            "/api/integrations/",
+            json={"direction": "SOURCE", "integration_type": "WATCH_FOLDER", "name": "Dropbox", "config": config},
+        ).json()
+        url = f"/api/integrations/{created['id']}"
+        grant = {"refresh_token": "grant", "app_key": "key", "app_secret": "secret"}
+
+        def jobs() -> list[tuple[str, str]]:
+            int_session.expire_all()
+            return sorted((job.root_path, job.state) for job in int_session.query(DropboxImportJob))
+
+        with unittest.mock.patch("app.tasks.dropbox_corpus_import.schedule_dropbox_corpus_import") as schedule:
+            assert int_client.put(url, json={"credentials": grant}).status_code == 200
+            assert jobs() == [("/Typed", "queued")]
+
+            assert int_client.put(url, json={"config": {**config, "folder_path": "/Final"}}).status_code == 200
+            assert jobs() == [("/Final", "queued"), ("/Typed", "superseded")]
+            assert schedule.call_count == 2
+
+            # Clearing the folder stops the sync and starts nothing for the whole account.
+            assert int_client.put(url, json={"config": {**config, "folder_path": ""}}).status_code == 200
+            assert jobs() == [("/Final", "superseded"), ("/Typed", "superseded")]
+            assert schedule.call_count == 2
+
+    def test_new_sign_in_without_a_folder_starts_no_import(self, int_client, int_session):
+        config = {"source_type": "dropbox", "folder_path": "", "true_up_existing": True}
+        created = int_client.post(
+            "/api/integrations/",
+            json={"direction": "SOURCE", "integration_type": "WATCH_FOLDER", "name": "Dropbox", "config": config},
+        ).json()
+        grant = {"refresh_token": "grant", "app_key": "key", "app_secret": "secret"}
+        response = int_client.put(f"/api/integrations/{created['id']}", json={"credentials": grant})
+        assert response.status_code == 200
+        assert int_session.query(DropboxImportJob).count() == 0
 
     def test_update_credentials_re_encrypts(self, int_client, int_session):
         """Updating credentials stores the new value encrypted."""
