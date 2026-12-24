@@ -100,7 +100,9 @@ RAG_CHAT_MODEL=gpt-5-nano
 
 The vector collection is derived state. PostgreSQL and the document work directory
 remain authoritative, so the collection can be recreated and repopulated with
-`POST /api/knowledge/reindex`. The Qdrant API key, intake secret, and bridge token
+`POST /api/knowledge/reindex?limit=100000`. Without `limit` the request covers only the
+first 1,000 accessible documents. While a document is indexed again, search keeps
+showing its previous chunks until the new ones are complete. The Qdrant API key, intake secret, and bridge token
 must each be distinct from database, session, OpenAI, and OAuth client secrets.
 
 ### Batch Processing Settings

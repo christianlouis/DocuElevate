@@ -69,6 +69,20 @@ The main menu has three entries:
   The cards for sources, storage destinations and email import say how many you have set up and how many
   need attention (switched on but failing or paused); the card leads straight to that list
 
+### Before you sign in
+
+On a hosted service with user accounts, the start page tells visitors what DocuElevate does. Some parts depend on how the
+instance is set up:
+
+| Part | Shown |
+|---|---|
+| **Try the demo** | on a demo instance (`DEMO_MODE`) |
+| **Create an account** | while registration is open (`ALLOW_LOCAL_SIGNUP`). It says "Start free for 30 days" when new accounts start with a trial (`TRIBE_BILLING_ENABLED`); the number comes from the plan |
+| **What it costs** | when a payment provider is set up (`STRIPE_SECRET_KEY`); the prices come from the plan catalogue |
+| **Your own AI key** | while accounts may use one (`AI_BYOK_ENABLED`) |
+
+An installation at home (`HOME_MODE`) skips this page and opens the sign-in page.
+
 ### Start page
 
 The start page greets you with "Hello <name>, what do you want to do today?" and shows only task cards.
@@ -649,6 +663,12 @@ With **All Tribes** you see everything you may see, and uploads go to your perso
 3. A last mail says that a phone was connected, with a button to disconnect it.
 
 Whoever does not use the code gets one new code after three days, then no more mails. Codes stop working when the invitation is withdrawn or expired, or once the member has a sign-in of their own.
+
+**Let someone else distribute the post.** The role **Routing manager** is for a member who hands out the shared post without running the Tribe. Under **Tribe** they find the inbox, the people and households, and the history. They can give waiting documents to members and maintain names and numbers. They cannot invite or remove anyone, change AI settings, keys or shared sources, or start the carve-out. The role opens no documents: in the inbox they see the title, and for confidential letters only the number. If they give a document to themselves, it belongs to them like any other, and the history shows it.
+
+**Try a change before you save it.** Under **Tribe → Sort by person**, **Try it first** compares the newest 100 waiting documents with and without your change and lists those that would be recognised differently. Nothing is saved or assigned.
+
+**History and undo.** **Tribe → History** lists every change of people and households, of the AI rule for shared sources, of roles and of forgotten numbers, with who did it and when. It also lists every document that left the inbox: who got it, why, and which state of the rules applied. **Undo** takes a rule change back. If the same thing was changed again since, undo the newer change first. Handing over a document cannot be undone there, because it belongs to its new owner; they can give it to someone else on its page. The history starts with this version and names no document titles. Entries about a person go when their account is deleted.
 
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 

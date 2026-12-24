@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
 from app.services import app_welcome, member_app_login, tribe_invitations
+from app.utils import tribe_history
+from app.utils.destination_rules import members_taking_tribe_mail
 from app.utils.i18n import detect_language, translate
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
@@ -23,6 +25,8 @@ from app.utils.user_scope import get_current_owner_id
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tribes", tags=["tribes"])
 DbSession = Annotated[Session, Depends(get_db)]
+#: Roles that may distribute the post of a Tribe.
+ROUTING_ROLES = ("admin", "routing_manager")
 
 
 class InvitationCreate(BaseModel):
@@ -124,6 +128,18 @@ def _require_admin(db: Session, tribe_id: str, user_id: str) -> TribeMembership:
     return membership
 
 
+def _require_routing(db: Session, tribe_id: str, user_id: str) -> TribeMembership:
+    """Return the membership of someone who may distribute the Tribe's post: an admin or a routing manager (#1146).
+
+    That covers the inbox, the identity profiles and their history. Members, AI settings, keys and sources stay
+    with the admins, and the role opens no document.
+    """
+    membership = _require_membership(db, tribe_id, user_id)
+    if membership.role not in ROUTING_ROLES:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot distribute post in this Tribe")
+    return membership
+
+
 def _as_utc(value: datetime) -> datetime:
     """Normalize database timestamps before comparing them with aware UTC values."""
     if value.tzinfo is None:
@@ -198,12 +214,15 @@ def list_members(request: Request, tribe_id: str, db: DbSession) -> list[dict[st
         for uid, name in db.query(UserProfile.user_id, UserProfile.display_name).filter(UserProfile.user_id.in_(ids))
     }
     without_login = tribe_invitations.profiles_without_login(db, ids) if is_admin else set()
+    takes_mail = members_taking_tribe_mail(db, ids) if is_admin else set()
     return [
         {
             "membership_id": row.id,
             "display_name": names.get(row.user_id) or None,
             # Only admins learn it, because only they can invite such a member.
             **({"without_login": row.user_id in without_login} if is_admin else {}),
+            # Whether anything sent to them arrives (#1146). Which destination it is stays their business.
+            **({"takes_tribe_mail": row.user_id in takes_mail} if is_admin else {}),
             "user_id": row.user_id,
             "role": row.role,
             "color": row.color,
@@ -502,6 +521,17 @@ def update_member_role(
         )
         if admin_count <= 1:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
+    if membership.role != body.role:
+        tribe_history.record_change(
+            db,
+            tribe_id,
+            tribe_history.ROLE,
+            actor=actor_id,
+            target=membership.id,
+            person=str(membership.user_id),
+            before={"user_id": membership.user_id, "role": membership.role},
+            after={"user_id": membership.user_id, "role": body.role},
+        )
     membership.role = body.role
     db.commit()
     return {"user_id": membership.user_id, "role": membership.role}
@@ -590,6 +620,16 @@ def update_tribe_ai_settings(
         db.add(row)
     if "ai_default_enabled" in body.model_fields_set:
         row.ai_default_enabled = body.ai_default_enabled
+    old_policy = row.tribe_source_ai_policy or tribe_history.DEFAULT_POLICY
+    if body.tribe_source_ai_policy is not None and body.tribe_source_ai_policy != old_policy:
+        tribe_history.record_change(
+            db,
+            tribe_id,
+            tribe_history.AI_POLICY,
+            actor=actor_id,
+            before={"policy": old_policy},
+            after={"policy": body.tribe_source_ai_policy},
+        )
     if body.tribe_source_ai_policy is not None:
         row.tribe_source_ai_policy = body.tribe_source_ai_policy
     row.updated_by = actor_id

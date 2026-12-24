@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.tasks import dropbox_corpus_import as corpus
 from app.tasks.corpus_conversion import convert_corpus_document
+from tests.fake_qdrant import FakeQdrant
 
 _OWNER = "owner@example.com"
 _CONFIG = {
@@ -188,15 +189,7 @@ def test_document_is_converted_indexed_and_found_with_its_source(
 ):
     document = add_document(name)
     text = f"The boiler was serviced in May, says {name}"
-    points = []
-
-    def qdrant(_self, method, path, body=None, *, expected=(200,)):
-        if method == "PUT" and "/points" in path:
-            points.extend(body["points"])
-        result = {}
-        if path.endswith("/points/query"):
-            result = {"points": [{"score": 0.9, "payload": point["payload"]} for point in points]}
-        return SimpleNamespace(status_code=200, json=lambda: {"result": result})
+    qdrant = FakeQdrant().request
 
     with (
         patch.object(convert_corpus_document, "apply_async") as queue,
@@ -231,7 +224,7 @@ def test_document_is_converted_indexed_and_found_with_its_source(
     from app.tasks.vector_index import index_document_vectors
 
     with (
-        patch("app.utils.vector_index.QdrantVectorIndex._request", qdrant),
+        patch("app.utils.vector_index.QdrantVectorIndex._request", side_effect=qdrant),
         patch("app.utils.vector_index.generate_embeddings", side_effect=lambda texts, **_: [[1.0, 0.0]] * len(texts)),
     ):
         index_document_vectors.run(document.record.id, source_task_id=document.imported.task_id)

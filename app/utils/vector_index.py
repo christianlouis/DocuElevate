@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Iterable
 
 import requests
@@ -21,6 +23,16 @@ from app.utils.ai_training import ai_file_scope
 from app.utils.similarity import embedding_signature, generate_embeddings, local_embeddings_active
 
 logger = logging.getLogger(__name__)
+
+
+# Chunks of a replacement stay in this state, and out of every search, until the whole replacement is stored.
+# Points written before the marker existed do not have it and stay searchable.
+_STATE_PENDING = "pending"
+_STATE_READY = "ready"
+_PENDING_CONDITION: dict[str, Any] = {"key": "index_state", "match": {"value": _STATE_PENDING}}
+
+# Largest accepted ``vector_upsert_batch_size``, same as in ``app.config``.
+_MAX_UPSERT_BATCH_SIZE = 1000
 
 
 class VectorIndexError(RuntimeError):
@@ -35,6 +47,50 @@ class TextChunk:
     text: str
     token_start: int
     token_end: int
+
+
+@dataclass(frozen=True)
+class IndexSource:
+    """What indexing needs of a document, independent of a database session."""
+
+    id: int
+    owner_id: str | None
+    tenant_id: str | None
+    tribe_id: str | None
+    is_private: bool
+    filehash: str | None
+    original_filename: str | None
+    document_title: str | None
+    mime_type: str | None
+    created_at: datetime | None
+    ocr_text: str | None
+
+    @classmethod
+    def from_record(cls, record: Any) -> IndexSource:
+        """Copy the needed values, so that the session can be closed before any network call."""
+        return cls(
+            id=int(record.id),
+            owner_id=record.owner_id,
+            tenant_id=record.tenant_id,
+            tribe_id=record.tribe_id,
+            is_private=bool(record.is_private),
+            filehash=record.filehash,
+            original_filename=record.original_filename,
+            document_title=record.document_title,
+            mime_type=record.mime_type,
+            created_at=record.created_at,
+            ocr_text=record.ocr_text,
+        )
+
+
+def upsert_batch_size() -> int:
+    """Return a usable batch size, whatever was stored as a live setting.
+
+    Settings from the database are applied without the bounds of
+    ``app.config``. Zero would stop every index job, and a negative value
+    would write nothing at all.
+    """
+    return max(1, min(int(settings.vector_upsert_batch_size), _MAX_UPSERT_BATCH_SIZE))
 
 
 def content_hash(text: str) -> str:
@@ -218,6 +274,7 @@ class QdrantVectorIndex:
             ("owner_id", "keyword"),
             ("document_id", "integer"),
             ("is_private", "bool"),
+            ("index_state", "keyword"),
         ):
             self._request(
                 "PUT",
@@ -342,11 +399,27 @@ class QdrantVectorIndex:
                 )
         return {"should": conditions} if conditions else None
 
-    def index_document(self, file_record: Any) -> int:
-        """Replace all indexed chunks for one FileRecord and return their count."""
+    def index_document(self, file_record: Any, *, started_at: float | None = None) -> int:
+        """Replace all indexed chunks for one document and return their count.
+
+        The new chunks are stored as pending, checked for completeness and only
+        then made searchable in one request, so a failure in between leaves the
+        previous index untouched. A document without text loses its chunks.
+
+        Two jobs for the same document may overlap. The one that started last
+        wins: a job removes only what an earlier job wrote, and it steps back
+        when a later one is already searchable.
+
+        Args:
+            file_record: A ``FileRecord`` or an :class:`IndexSource`.
+            started_at: Unix time taken before the document was read from the
+                database. Defaults to now.
+        """
+        started_at = time.time() if started_at is None else started_at
         text = (file_record.ocr_text or "").strip()
         chunks = chunk_text(text)
         if not chunks:
+            self.delete_documents([file_record.id], owner_id=file_record.owner_id)
             return 0
 
         vectors: list[list[float]] = []
@@ -374,12 +447,13 @@ class QdrantVectorIndex:
                 f"{settings.vector_chunk_tokens}:{settings.vector_chunk_overlap_tokens}"
             ).encode("utf-8")
         ).hexdigest()
+        run_id = uuid.uuid4().hex
         points = []
         for chunk, vector in zip(chunks, vectors, strict=True):
             point_id = str(
                 uuid.uuid5(
                     uuid.NAMESPACE_URL,
-                    f"docuelevate:{file_record.id}:{index_version}:{chunk.index}",
+                    f"docuelevate:{file_record.id}:{run_id}:{chunk.index}",
                 )
             )
             created_at = getattr(file_record, "created_at", None)
@@ -396,6 +470,9 @@ class QdrantVectorIndex:
                         "file_hash": file_record.filehash,
                         "content_hash": digest,
                         "index_version": index_version,
+                        "index_run": run_id,
+                        "index_started_at": started_at,
+                        "index_state": _STATE_PENDING,
                         "filename": file_record.original_filename,
                         "title": file_record.document_title,
                         "mime_type": file_record.mime_type,
@@ -409,32 +486,76 @@ class QdrantVectorIndex:
                 }
             )
 
-        # Keep the last complete index live until every new batch is stored.
-        # Stable point IDs make retries idempotent; cleanup happens only after
-        # the complete replacement version has been written successfully.
-        batch_size = settings.vector_upsert_batch_size
-        for start in range(0, len(points), batch_size):
-            batch = points[start : start + batch_size]
+        document_filter = [
+            {"key": "document_id", "match": {"value": file_record.id}},
+            self._owner_condition(file_record.owner_id),
+        ]
+        run_filter = {"must": [*document_filter, {"key": "index_run", "match": {"value": run_id}}]}
+        try:
+            batch_size = upsert_batch_size()
+            for start in range(0, len(points), batch_size):
+                self._request(
+                    "PUT",
+                    f"/collections/{self.collection}/points?wait=true",
+                    {"points": points[start : start + batch_size]},
+                    expected=(200, 201),
+                )
+            newer = {
+                "must": [*document_filter, {"key": "index_started_at", "range": {"gt": started_at}}],
+                "must_not": [_PENDING_CONDITION],
+            }
+            if self._count(newer):
+                logger.info("A later index job already covers document %s", file_record.id)
+                self._delete_points(run_filter)
+                return len(points)
+            stored = self._count(run_filter)
+            if stored != len(points):
+                # Something else deleted chunks of this document in the meantime, for example the trash.
+                raise VectorIndexError(f"Only {stored} of {len(points)} chunks of document {file_record.id} are stored")
             self._request(
-                "PUT",
-                f"/collections/{self.collection}/points?wait=true",
-                {"points": batch},
-                expected=(200, 201),
+                "POST",
+                f"/collections/{self.collection}/points/payload?wait=true",
+                {"payload": {"index_state": _STATE_READY}, "filter": run_filter},
             )
+        except Exception:
+            self._discard_run(file_record.id, run_filter)
+            raise
+
+        # From here on the replacement is complete and searchable. Remove everything that started
+        # earlier, including leftovers of jobs that were killed.
+        self._delete_points(
+            {
+                "must": document_filter,
+                "must_not": [{"key": "index_started_at", "range": {"gte": started_at}}],
+            }
+        )
+        if self._count(newer):
+            # A later job became searchable between the check above and the publication.
+            self._delete_points(run_filter)
+        return len(points)
+
+    def _count(self, query_filter: dict[str, Any]) -> int:
+        """Return the exact number of points that match the filter."""
+        response = self._request(
+            "POST",
+            f"/collections/{self.collection}/points/count",
+            {"filter": query_filter, "exact": True},
+        )
+        return int(response.json()["result"]["count"])
+
+    def _delete_points(self, query_filter: dict[str, Any]) -> None:
         self._request(
             "POST",
             f"/collections/{self.collection}/points/delete?wait=true",
-            {
-                "filter": {
-                    "must": [
-                        {"key": "document_id", "match": {"value": file_record.id}},
-                        self._owner_condition(file_record.owner_id),
-                    ],
-                    "must_not": [{"key": "index_version", "match": {"value": index_version}}],
-                }
-            },
+            {"filter": query_filter},
         )
-        return len(points)
+
+    def _discard_run(self, document_id: int, run_filter: dict[str, Any]) -> None:
+        """Remove the hidden chunks of a failed job; the next successful job catches what stays behind."""
+        try:
+            self._delete_points(run_filter)
+        except Exception as exc:  # noqa: BLE001 - the original error matters more
+            logger.warning("Could not remove pending chunks of document %s: %s", document_id, type(exc).__name__)
 
     def delete_documents(self, document_ids: list[int], *, owner_id: str | None) -> None:
         """Delete derived chunks for owner-scoped documents."""
@@ -514,6 +635,8 @@ class QdrantVectorIndex:
             )
         elif authorization_filter is not None:
             body["filter"] = authorization_filter
+        # Never show a replacement that is still being written.
+        body["filter"] = {**body.get("filter", {}), "must_not": [_PENDING_CONDITION]}
 
         response = self._request(
             "POST",

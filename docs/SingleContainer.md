@@ -143,7 +143,7 @@ computes them itself on the CPU, and no document text leaves the machine for thi
   every 5 minutes. Intake is not blocked, and the work resumes after a restart. Similarity only compares documents
   that were embedded by the same model, so results are incomplete until the backfill is through.
 - The Qdrant vector index uses its own collection for local vectors (`<collection>__local_multilingual_e5_small`).
-  After switching, start a reindex with `POST /api/knowledge/reindex` (each user for their documents) or the
+  After switching, start a reindex with `POST /api/knowledge/reindex?limit=100000` (each user for their documents) or the
   `reindex_document_vectors` task (operator). The old collection is kept.
 - Near-duplicates use `LOCAL_NEAR_DUPLICATE_THRESHOLD` (default 0.95) instead of `NEAR_DUPLICATE_THRESHOLD`,
   because this model rates unrelated texts higher (about 0.82 to 0.86) than the API models do. Two scans of the

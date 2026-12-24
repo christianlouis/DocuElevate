@@ -234,7 +234,8 @@ def route_waiting(db: Session, record: FileRecord) -> str | None:
     if not any(i.kind not in WEAK_KINDS for i in idents):
         # An IBAN only says who pays, not whom the letter is about: suggest, never route on it alone.
         return None
-    if not assign(db, record, audience="person", people=[person], reason=REASON_LEARNED):
+    evidence = [f"{ident.kind} {ident.hint}" for ident in idents]
+    if not assign(db, record, audience="person", people=[person], reason=REASON_LEARNED, evidence=evidence):
         return None
     logger.info("Tribe inbox document %s routed by a learned identifier", record.id)
     return person

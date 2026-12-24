@@ -9,6 +9,7 @@ it does not assign, share or deliver anything.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -16,14 +17,24 @@ from app.models import FileRecord, IntakePerson, RecipientProfile, UserProfile
 from app.utils.ai_consent import PEOPLE_CLEAR, PEOPLE_UNCLEAR, ai_enabled_for_file
 from app.utils.learned_identifiers import WEAK_KINDS, match
 from app.utils.recipient_classifier import Profile, classify, profile_from_row
-from app.utils.tribe_inbox import members
+from app.utils.tribe_inbox import members, pending_inbox_filter
+from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 
+#: How many waiting documents a preview checks, newest first.
+PREVIEW_LIMIT = 100
 
-def member_profiles(db: Session, tribe_id: str, member_ids: list[str]) -> list[Profile]:
-    """Return the Tribe's identity profiles, plus the account name of every member without one."""
-    rows = db.query(RecipientProfile).filter(RecipientProfile.tribe_id == tribe_id).all()
+
+def member_profiles(
+    db: Session, tribe_id: str, member_ids: list[str], rows: list[RecipientProfile] | None = None
+) -> list[Profile]:
+    """Return the Tribe's identity profiles, plus the account name of every member without one.
+
+    *rows* replaces the stored profiles, to try a change before it is saved.
+    """
+    if rows is None:
+        rows = db.query(RecipientProfile).filter(RecipientProfile.tribe_id == tribe_id).all()
     profiles = [profile_from_row(row) for row in rows]
     described = {profile.user_id for profile in profiles if profile.kind == "person"}
     names = db.query(UserProfile.user_id, UserProfile.display_name).filter(UserProfile.user_id.in_(member_ids))
@@ -34,10 +45,15 @@ def member_profiles(db: Session, tribe_id: str, member_ids: list[str]) -> list[P
     return profiles
 
 
-def recognise(db: Session, tribe_id: str, text: str) -> tuple[str, list[str]]:
-    """Return the state (``clear`` or ``unclear``) and the members *text* is, or may be, for."""
+def recognise(
+    db: Session, tribe_id: str, text: str, rows: list[RecipientProfile] | None = None
+) -> tuple[str, list[str]]:
+    """Return the state (``clear`` or ``unclear``) and the members *text* is, or may be, for.
+
+    *rows*: see :func:`member_profiles`.
+    """
     current = members(db, tribe_id)
-    result = classify(text, member_profiles(db, tribe_id, current))
+    result = classify(text, member_profiles(db, tribe_id, current, rows))
     certain: set[str] = set()
     possible: set[str] = set()
     for person, numbers in match(db, tribe_id, text).items():
@@ -97,3 +113,41 @@ def people_decide_ai(file_id: int | None, texts: list[str]) -> bool | None:
         logger.warning("Could not check whom file_id=%s is for: %s", file_id, type(exc).__name__)
         return None
     return ai_enabled_for_file(file_id)
+
+
+def preview_change(
+    db: Session, tribe_id: str, actor: str, *, replaced_id: int | None, changed: RecipientProfile | None
+) -> dict[str, Any]:
+    """Compare whom the newest waiting documents are for, with today's profiles and with the change.
+
+    Args:
+        db: Active session. Nothing is written.
+        tribe_id: The Tribe whose inbox is checked.
+        actor: Who asks; documents they may not open are listed without a title.
+        replaced_id: The profile that *changed* replaces, or that is removed.
+        changed: The new state, not part of the session; ``None`` to try a removal.
+    """
+    stored = db.query(RecipientProfile).filter(RecipientProfile.tribe_id == tribe_id).all()
+    planned = [row for row in stored if row.id != replaced_id] + ([changed] if changed is not None else [])
+    records = (
+        db.query(FileRecord)
+        .filter(FileRecord.tribe_id == tribe_id, FileRecord.ocr_text.is_not(None), *pending_inbox_filter())
+        .order_by(FileRecord.id.desc())
+        .limit(PREVIEW_LIMIT)
+        .all()
+    )
+    differences = []
+    for record in records:
+        before = recognise(db, tribe_id, str(record.ocr_text), stored)
+        after = recognise(db, tribe_id, str(record.ocr_text), planned)
+        if before != after:
+            title = record.document_title or record.original_filename
+            differences.append(
+                {
+                    "file_id": record.id,
+                    "title": title if has_file_role(record, actor, db) else None,
+                    "before": {"clear": before[0] == PEOPLE_CLEAR, "people": before[1]},
+                    "after": {"clear": after[0] == PEOPLE_CLEAR, "people": after[1]},
+                }
+            )
+    return {"checked": len(records), "changed": differences}

@@ -18,6 +18,7 @@ from app.utils.ui_interface import CLASSIC, RESCUE_COOKIE, RESCUE_COOKIE_SECONDS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.next_start import next_start_page
+from app.views.public_start import build_public_start
 
 router = APIRouter()
 
@@ -75,6 +76,12 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         if (page := next_start_page(request, db, _greeting_name(get_current_user(request)))) is not None:
             return page
 
+    # Visitors of a hosted instance read what DocuElevate does before they sign in (#1537).
+    if settings.multi_user_enabled and settings.auth_enabled and not get_current_user(request):
+        return templates.TemplateResponse(
+            "index.html", {"request": request, "is_logged_in": False, "public_start": build_public_start(db)}
+        )
+
     integration_counts = _integration_counts()
 
     from app.models import FileRecord, UserProfile
@@ -85,7 +92,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     from app.utils.start_page import build_start_page, empty_start_page, own_files
     from app.utils.tribe_inbox import pending_inbox_counts
     from app.views.start_tasks import StartContext, build_start_tasks
-    from app.views.tribe_manage import managed_tribes
+    from app.views.tribe_manage import routed_tribes
 
     # Admin status goes through get_current_user() so a revoked session cannot
     # keep the admin card.
@@ -116,9 +123,11 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             system_destinations=integration_counts["storage_targets"],
         )
         if owner_id:
-            tribes = managed_tribes(db, owner_id)
+            tribes = routed_tribes(db, owner_id)
             inbox = pending_inbox_counts(db, [tribe["id"] for tribe in tribes])
             tribes = [{**tribe, "inbox": inbox.get(tribe["id"], 0)} for tribe in tribes]
+            # Whoever only distributes post has nothing to do there while the inbox is empty.
+            tribes = [tribe for tribe in tribes if tribe["is_admin"] or tribe["inbox"]]
             years = len(fixed_years(db, owner_id, today))
             payments = open_suggestions(db, owner_id)
     except Exception as e:
@@ -161,7 +170,6 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "start_page_error": start_page_error,
             "multi_user_enabled": settings.multi_user_enabled,
             "is_admin": is_admin,
-            "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
         },
     )
 

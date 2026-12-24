@@ -33,7 +33,7 @@
       <p class="font-semibold text-amber-800">{{ _("subscription.pending_title") }}</p>
       <p class="text-amber-700 text-sm mt-1">
         {{ _("subscription.pending_will_change") }} <strong>{{ pending_tier.name }}</strong>
-        {{ _("subscription.pending_on") }} <strong>{% if pending_date %}{{ pending_date.strftime('%B') }} {{ pending_date.day }}, {{ pending_date.year }}{% endif %}</strong>.
+        {{ _("subscription.pending_on") }} <strong>{% if pending_date %}{{ format_date_l10n(pending_date) }}{% endif %}</strong>.
         {{ _("subscription.pending_benefits") }}
       </p>
     </div>
@@ -72,7 +72,7 @@
       {% if period_start %}
       <p class="text-xs text-gray-400 mt-2">
         <i class="fas fa-calendar-alt mr-1" aria-hidden="true"></i>
-        {{ _("subscription.since") }} {{ period_start.strftime('%b') }} {{ period_start.day }}, {{ period_start.year }}
+        {{ _("subscription.since") }} {{ format_date_l10n(period_start) }}
       </p>
       {% endif %}
     </div>

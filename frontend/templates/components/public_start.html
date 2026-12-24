@@ -1,0 +1,98 @@
+{# Start page for visitors who are not signed in (#1537). Values: app/views/public_start.py.
+   Every promise that depends on the configuration sits behind its own condition. #}
+{% import "components/ui.html" as ui %}
+{% set action = "inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" %}
+{% set primary = action ~ " bg-blue-600 text-white hover:bg-blue-700" %}
+{% set secondary = action ~ " border border-gray-300 bg-white text-gray-700 hover:bg-gray-50" %}
+
+<div class="mx-auto max-w-6xl px-4 py-10">
+
+  <section class="grid items-center gap-10 lg:grid-cols-2" aria-labelledby="front-heading">
+    <div>
+      <h1 id="front-heading" class="mb-4 text-3xl font-extrabold leading-tight text-gray-900 sm:text-4xl">{{ _("front.heading") }}</h1>
+      <p class="mb-8 text-lg text-gray-600">{{ _("front.audience") }}</p>
+      <div class="flex flex-wrap gap-4">
+        {% if public_start.demo %}
+        <a id="front-demo" href="/demo" class="{{ secondary if allow_signup else primary }}">{{ _("front.demo") }}</a>
+        {% endif %}
+        {% if allow_signup %}
+        <a id="front-signup" href="/signup" class="{{ primary }}">
+          {%- if public_start.trial_days %}{{ _("front.trial", days=public_start.trial_days) }}{% else %}{{ _("front.create_account") }}{% endif -%}
+        </a>
+        {% endif %}
+        <a id="front-login" href="/login" class="{{ secondary if allow_signup or public_start.demo else primary }}">{{ _("auth.sign_in") }}</a>
+      </div>
+      {% if not allow_signup %}
+      <p id="front-closed" class="mt-4 text-sm text-gray-600">{{ _("front.closed") }}</p>
+      {% endif %}
+    </div>
+    <img src="/static/images/art/hero.webp" alt="" width="1080" height="720" class="brand-art h-auto w-full rounded-lg shadow-lg">
+  </section>
+
+  <section class="mt-16" aria-labelledby="front-steps">
+    <h2 id="front-steps" class="mb-6 text-2xl font-bold text-gray-900">{{ _("front.steps_heading") }}</h2>
+    <ol class="grid gap-6 lg:grid-cols-3">
+      {% for step in ("scan", "split", "find") %}
+      <li class="flex items-start gap-4 rounded-lg bg-white p-6 shadow">
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 font-bold text-white" aria-hidden="true">{{ loop.index }}</span>
+        <div>
+          <h3 class="font-semibold text-gray-900">{{ _("front.step_" ~ step) }}</h3>
+          <p class="mt-1 text-gray-600">{{ _("front.step_" ~ step ~ "_text") }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="mt-16" aria-labelledby="front-different">
+    <h2 id="front-different" class="mb-6 text-2xl font-bold text-gray-900">{{ _("front.different_heading") }}</h2>
+    <dl class="grid gap-6 lg:grid-cols-3">
+      {% for title, text in (("own_storage", "own_storage_text"), ("stacks", "stacks_text"),
+                             ("shared_price" if public_start.price_per_tribe else "shared", "shared_text")) %}
+      <div>
+        <dt class="font-semibold text-gray-900">{{ _("front." ~ title) }}</dt>
+        <dd class="mt-1 text-gray-600">{{ _("front." ~ text) }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+  </section>
+
+  {% if public_start.plans %}
+  <section id="front-prices" class="mt-16" aria-labelledby="front-prices-heading">
+    <h2 id="front-prices-heading" class="mb-6 text-2xl font-bold text-gray-900">{{ _("front.prices_heading") }}</h2>
+    <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {% for plan in public_start.plans %}
+      <li class="rounded-lg bg-white p-6 shadow">
+        <h3 class="font-semibold text-gray-900">{{ plan.name }}</h3>
+        {% if plan.price_monthly %}
+        {% set symbol = currency_symbol(plan.currency) | trim %}
+        {% set amount = format_number_l10n(plan.price_monthly) %}
+        <p class="mt-2 text-gray-600"><span class="text-2xl font-bold text-gray-900">{% if current_locale == "en" %}{{ symbol }}{{ amount }}{% else %}{{ amount }}&nbsp;{{ symbol }}{% endif %}</span> {{ _("front.price_month") }}</p>
+        <p class="mt-1 text-sm text-gray-600">{{ _("pricing.incl_vat") }}{% if plan.max_seats %} · {{ _("pricing.seats_one") if plan.max_seats == 1 else _("pricing.seats_many", count=plan.max_seats) }}{% endif %}</p>
+        {% else %}
+        <p class="mt-2 text-2xl font-bold text-gray-900">{{ _("subscription.free") }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="mt-4"><a href="/pricing" class="text-blue-600 underline dark:text-blue-400">{{ _("front.prices_link") }}</a></p>
+  </section>
+  {% endif %}
+
+  <div class="mt-16 grid gap-6 lg:grid-cols-2">
+    {% call ui.card(_("front.privacy_heading"), attrs={"id": "front-privacy"}) %}
+    <ul class="list-disc space-y-2 pl-5 text-gray-600">
+      <li>{{ _("front.privacy_ai_off") }}</li>
+      {% if public_start.own_ai_key %}<li id="front-own-key">{{ _("front.privacy_own_key") }}</li>{% endif %}
+    </ul>
+    <p class="mt-4"><a href="/data-processors" class="text-blue-600 underline dark:text-blue-400">{{ _("front.privacy_link") }}</a></p>
+    {% endcall %}
+    {% call ui.card(_("front.open_heading"), attrs={"id": "front-open-source"}) %}
+    <p class="text-gray-600">{{ _("front.open_text") }}</p>
+    <ul class="mt-4 space-y-2">
+      <li><a href="{{ public_start.repository_url }}" rel="noopener" class="text-blue-600 underline dark:text-blue-400">{{ _("front.open_repository") }}</a></li>
+      <li><a href="{{ public_start.self_hosting_url }}" rel="noopener" class="text-blue-600 underline dark:text-blue-400">{{ _("front.open_self_hosting") }}</a></li>
+    </ul>
+    {% endcall %}
+  </div>
+</div>

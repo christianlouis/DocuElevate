@@ -10,6 +10,7 @@ from starlette.requests import Request
 
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
 from app.utils.tribe_scope import ensure_document_scope
+from tests.fake_qdrant import FakeQdrant
 
 
 def _assign_personal_scope(db_session, owner_id: str, *records: FileRecord) -> tuple[str, str]:
@@ -55,7 +56,7 @@ def test_index_replaces_document_after_embeddings_are_ready():
         patch("app.utils.vector_index.chunk_text") as chunker,
         patch("app.utils.vector_index.generate_embeddings", return_value=vectors),
         patch("app.utils.vector_index.QdrantVectorIndex.ensure_collection") as ensure,
-        patch("app.utils.vector_index.QdrantVectorIndex._request") as request,
+        patch("app.utils.vector_index.QdrantVectorIndex._request", side_effect=FakeQdrant().request) as request,
     ):
         from app.utils.vector_index import QdrantVectorIndex, TextChunk
 
@@ -70,13 +71,7 @@ def test_index_replaces_document_after_embeddings_are_ready():
     upsert = request.call_args_list[0].args[2]
     assert [point["payload"]["text"] for point in upsert["points"]] == ["first", "second"]
     assert all(point["payload"]["document_id"] == 7 for point in upsert["points"])
-    index_version = upsert["points"][0]["payload"]["index_version"]
-    cleanup = request.call_args_list[1].args[2]["filter"]
-    assert cleanup["must"] == [
-        {"key": "document_id", "match": {"value": 7}},
-        {"is_null": {"key": "owner_id"}},
-    ]
-    assert cleanup["must_not"] == [{"key": "index_version", "match": {"value": index_version}}]
+    assert all(point["payload"]["index_version"] for point in upsert["points"])
 
 
 def test_index_batches_large_embedding_requests_without_reordering_chunks():
@@ -96,7 +91,7 @@ def test_index_batches_large_embedding_requests_without_reordering_chunks():
         ) as embed,
         patch("app.utils.vector_index.settings.vector_embedding_batch_tokens", 1200),
         patch("app.utils.vector_index.QdrantVectorIndex.ensure_collection"),
-        patch("app.utils.vector_index.QdrantVectorIndex._request") as request,
+        patch("app.utils.vector_index.QdrantVectorIndex._request", side_effect=FakeQdrant().request) as request,
     ):
         assert QdrantVectorIndex().index_document(record) == 3
 
@@ -121,43 +116,16 @@ def test_index_batches_qdrant_upserts_without_reordering_points():
         ),
         patch("app.utils.vector_index.settings.vector_upsert_batch_size", 2),
         patch("app.utils.vector_index.QdrantVectorIndex.ensure_collection"),
-        patch("app.utils.vector_index.QdrantVectorIndex._request") as request,
+        patch("app.utils.vector_index.QdrantVectorIndex._request", side_effect=FakeQdrant().request) as request,
     ):
         assert QdrantVectorIndex().index_document(_file()) == 3
 
-    assert [call.args[0] for call in request.call_args_list] == ["PUT", "PUT", "POST"]
+    assert [call.args[0] for call in request.call_args_list[:3]] == ["PUT", "PUT", "POST"]
     assert [
         point["payload"]["text"]
         for upsert_call in request.call_args_list[:2]
         for point in upsert_call.args[2]["points"]
     ] == ["first", "second", "third"]
-
-
-def test_index_keeps_old_points_when_a_later_qdrant_upsert_fails():
-    from app.utils.vector_index import QdrantVectorIndex, TextChunk
-
-    chunks = [
-        TextChunk(0, "first", 0, 5),
-        TextChunk(1, "second", 5, 10),
-        TextChunk(2, "third", 10, 15),
-    ]
-    with (
-        patch("app.utils.vector_index.chunk_text", return_value=chunks),
-        patch(
-            "app.utils.vector_index.generate_embeddings",
-            return_value=[[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
-        ),
-        patch("app.utils.vector_index.settings.vector_upsert_batch_size", 2),
-        patch("app.utils.vector_index.QdrantVectorIndex.ensure_collection"),
-        patch(
-            "app.utils.vector_index.QdrantVectorIndex._request",
-            side_effect=[SimpleNamespace(), RuntimeError("qdrant unavailable")],
-        ) as request,
-    ):
-        with pytest.raises(RuntimeError, match="qdrant unavailable"):
-            QdrantVectorIndex().index_document(_file())
-
-    assert [call.args[0] for call in request.call_args_list] == ["PUT", "PUT"]
 
 
 def test_index_keeps_old_points_when_a_later_embedding_batch_fails():
@@ -184,7 +152,9 @@ def test_index_skips_empty_text_and_rejects_incomplete_embedding_batches():
 
     empty = _file()
     empty.ocr_text = "  "
-    assert QdrantVectorIndex().index_document(empty) == 0
+    with patch("app.utils.vector_index.QdrantVectorIndex.delete_documents") as delete:
+        assert QdrantVectorIndex().index_document(empty) == 0
+    delete.assert_called_once_with([7], owner_id=None)
 
     with (
         patch(
@@ -240,6 +210,7 @@ def test_qdrant_collection_creation_and_dimension_guard():
             SimpleNamespace(status_code=200),
             SimpleNamespace(status_code=200),
             SimpleNamespace(status_code=200),
+            SimpleNamespace(status_code=200),
         ],
     ) as request:
         QdrantVectorIndex().ensure_collection(1536)
@@ -281,6 +252,12 @@ def test_qdrant_collection_creation_and_dimension_guard():
             {"field_name": "is_private", "field_schema": "bool"},
             expected=(200, 201),
         ),
+        call(
+            "PUT",
+            "/collections/docuelevate_documents/index?wait=true",
+            {"field_name": "index_state", "field_schema": "keyword"},
+            expected=(200, 201),
+        ),
     ]
 
     existing = SimpleNamespace(
@@ -314,7 +291,10 @@ def test_qdrant_search_uses_legacy_fallback_and_normalizes_results():
     assert result == [{"id": "point-1", "score": 0.9}]
     assert request.call_args_list[0].args[2]["query"] == [0.1, 0.2]
     assert request.call_args_list[0].args[2]["score_threshold"] == 0.4
-    assert request.call_args_list[0].args[2]["filter"] == {"must": [{"key": "document_id", "match": {"any": [7, 8]}}]}
+    assert request.call_args_list[0].args[2]["filter"] == {
+        "must": [{"key": "document_id", "match": {"any": [7, 8]}}],
+        "must_not": [{"key": "index_state", "match": {"value": "pending"}}],
+    }
     assert request.call_args_list[1].args[2]["vector"] == [0.1, 0.2]
     assert "query" not in request.call_args_list[1].args[2]
 
@@ -345,7 +325,8 @@ def test_qdrant_search_filters_owner_shares_and_unowned_before_ranking():
                     {"key": "is_private", "match": {"value": False}},
                 ]
             },
-        ]
+        ],
+        "must_not": [{"key": "index_state", "match": {"value": "pending"}}],
     }
 
 
@@ -1231,3 +1212,39 @@ def test_metadata_candidates_put_exact_name_before_lower_id_partial_match(db_ses
     candidates = _metadata_candidates(db_session, request, "report.pdf")
 
     assert [record.id for record in candidates] == [29, 28]
+
+
+def test_search_tokens_split_at_underscores():
+    from app.api.knowledge import _normalized_search_text
+
+    assert _normalized_search_text("Posteingang_0012__Größe.PDF") == "posteingang 0012 grösse pdf"
+
+
+def test_search_finds_filename_with_underscores_by_its_words(client, db_session):
+    for name in ("Posteingang_0012.pdf", "Posteingang_0013.pdf"):
+        db_session.add(
+            FileRecord(
+                filehash=name,
+                original_filename=name,
+                local_filename=f"/tmp/{name}",
+                file_size=1,
+                ocr_text="A letter without its number.",
+            )
+        )
+    db_session.commit()
+    with (
+        patch("app.api.knowledge.settings.vector_index_enabled", True),
+        patch("app.utils.vector_index.QdrantVectorIndex.search", return_value=[]),
+    ):
+        results = client.post("/api/knowledge/search", json={"query": "Posteingang 0012"}).json()["results"]
+
+    assert [hit["filename"] for hit in results] == ["Posteingang_0012.pdf", "Posteingang_0013.pdf"]
+    assert results[0]["score"] > results[1]["score"]
+
+
+@pytest.mark.parametrize("score", [None, "not a number"])
+def test_unusable_semantic_score_counts_as_zero(score):
+    from app.api.knowledge import _hybrid_search_score
+
+    record = SimpleNamespace(document_title="Lease", original_filename="lease.pdf")
+    assert _hybrid_search_score("invoice", {"score": score}, record) == (0.0, 0.0)

@@ -72,7 +72,7 @@ def test_vector_connection_probes_keyless_openai_compatible_endpoint(monkeypatch
 def test_vector_upload_indexes_file_record(monkeypatch, tmp_path):
     monkeypatch.setattr("app.tasks.upload_to_user_integration.settings.vector_index_enabled", True)
     monkeypatch.setattr("app.tasks.upload_to_user_integration.settings.vector_index_collection", "DocuElevate Preprod")
-    record = SimpleNamespace(id=42, owner_id="owner-1", ocr_text="project plan")
+    record = FileRecord(id=42, owner_id="owner-1", ocr_text="project plan", is_private=False)
     db = MagicMock()
     db.query.return_value.filter.return_value.first.return_value = record
     db_context = MagicMock()
@@ -82,6 +82,8 @@ def test_vector_upload_indexes_file_record(monkeypatch, tmp_path):
 
     with (
         patch("app.tasks.upload_to_user_integration.SessionLocal", return_value=db_context),
+        patch("app.tasks.vector_index.SessionLocal", return_value=db_context),
+        patch("app.services.account_deletion.deletion_blocked", return_value=False),
         patch("app.utils.vector_index.QdrantVectorIndex.index_document", return_value=3) as index_document,
     ):
         from app.tasks.upload_to_user_integration import _upload_vector_database
@@ -95,7 +97,9 @@ def test_vector_upload_indexes_file_record(monkeypatch, tmp_path):
             integration_owner_id="owner-1",
         )
 
-    index_document.assert_called_once_with(record)
+    index_document.assert_called_once()
+    assert index_document.call_args.args[0].id == 42
+    db_context.__exit__.assert_called()
     assert result["status"] == "Completed"
     assert result["chunks_indexed"] == 3
     assert result["collection"] == "DocuElevate Preprod"

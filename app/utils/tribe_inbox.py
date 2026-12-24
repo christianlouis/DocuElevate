@@ -170,13 +170,19 @@ def assign(
     people: list[str],
     reason: str,
     sheet_id: str | None = None,
+    actor: str | None = None,
+    evidence: list[str] | None = None,
 ) -> list[str]:
     """Give *record* to *people* (or the whole Tribe) and return everyone who now gets it.
 
     Only for documents of the Tribe intake; *people* must be members of the
     record's Tribe (the caller checks). For ``audience == "tribe"`` *people* is
-    ignored. The caller commits.
+    ignored. *actor* is the person who decided (``None``: DocuElevate did) and
+    *evidence* says what it rests on; both go to the Tribe's history (#1146).
+    The caller commits.
     """
+    from app.utils.tribe_history import record_assignment
+
     tribe_members = members(db, record.tribe_id)
     if audience == AUDIENCE_TRIBE:
         record.is_private = record.protection_level == "E"  # never shared (#1577)
@@ -191,7 +197,8 @@ def assign(
     record.assignment_pending = False
     if record.protection_level == "E":
         # Never shared (#1577): only the owner gets it, whoever else was picked.
-        return [str(record.owner_id)] if record.owner_id else []
+        targets = [str(record.owner_id)] if record.owner_id else []
+    record_assignment(db, record, targets, reason=reason, actor=actor, evidence=evidence)
     for person in targets:
         if person != record.owner_id:
             add_recipient(db, record.id, person, record.tribe_id, reason, sheet_id)

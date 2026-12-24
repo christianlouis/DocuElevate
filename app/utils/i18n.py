@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from starlette.requests import Request
+
+from app.utils.month_names import MONTH_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +140,17 @@ _POPULAR_LANGUAGE_CODES: list[str] = ["en", "zh", "es", "ar", "fr", "de", "ja", 
 _TRANSLATIONS_DIR = Path(__file__).resolve().parent.parent.parent / "frontend" / "translations"
 _translation_cache: dict[str, dict[str, str]] = {}
 
+# Control characters other than tab and line breaks.  They are the remains of a broken "\u" escape.
+DAMAGED_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+
+
+def _without_damaged_texts(data: dict[str, str], locale: str) -> dict[str, str]:
+    """Leave out texts with control characters, so that the page shows the English text instead."""
+    damaged = [key for key, value in data.items() if isinstance(value, str) and DAMAGED_TEXT.search(value)]
+    if damaged:
+        logger.warning("Ignoring %d damaged texts for locale '%s', for example %s", len(damaged), locale, damaged[0])
+    return {key: value for key, value in data.items() if key not in set(damaged)}
+
 
 def _load_translations(locale: str) -> dict[str, str]:
     """Load the translation JSON file for *locale*, with caching."""
@@ -152,7 +166,7 @@ def _load_translations(locale: str) -> dict[str, str]:
         return {}
 
     try:
-        data: dict[str, str] = json.loads(filepath.read_text(encoding="utf-8"))
+        data = _without_damaged_texts(json.loads(filepath.read_text(encoding="utf-8")), locale)
         _translation_cache[locale] = data
         return data
     except (json.JSONDecodeError, OSError):
@@ -431,9 +445,9 @@ _LOCALE_FORMATS: dict[str, dict[str, Any]] = {
         "decimal_sep": ",",
     },
     "ca": {
-        "date": "%d de %B de %Y",
+        "date": "%d %B de %Y",  # the month name brings its own "de" or "d’"
         "date_short": "%d/%m/%Y",
-        "datetime": "%d de %B de %Y %H:%M",
+        "datetime": "%d %B de %Y %H:%M",
         "thousands_sep": ".",
         "decimal_sep": ",",
     },
@@ -607,9 +621,9 @@ _LOCALE_FORMATS: dict[str, dict[str, Any]] = {
         "decimal_sep": ",",
     },
     "he": {
-        "date": "%d %B %Y",
+        "date": "%d ב%B %Y",
         "date_short": "%d/%m/%Y",
-        "datetime": "%d %B %Y %H:%M",
+        "datetime": "%d ב%B %Y %H:%M",
         "thousands_sep": ",",
         "decimal_sep": ".",
     },
@@ -679,13 +693,34 @@ _LOCALE_FORMATS: dict[str, dict[str, Any]] = {
 }
 
 
+_LOCALE_FORMATS["zh-TW"] = _LOCALE_FORMATS["zh"]
+_LOCALE_FORMATS["mn"] = {
+    **_LOCALE_FORMATS[DEFAULT_LANGUAGE],
+    "date": "%Y оны %m сарын %d",
+    "datetime": "%Y оны %m сарын %d %H:%M",
+}
+# Every other language writes day, month name, year; short dates and numbers follow the English rules.
+for _code in SUPPORTED_LANGUAGE_CODES - _LOCALE_FORMATS.keys():
+    _LOCALE_FORMATS[_code] = {
+        **_LOCALE_FORMATS[DEFAULT_LANGUAGE],
+        "date": "%d %B %Y",
+        "datetime": "%d %B %Y %H:%M",
+    }
+
+
+def _format_with_month(value: date | datetime, fmt: str, locale: str) -> str:
+    """Like ``value.strftime(fmt)``, with the month name in the language *locale* instead of the process locale."""
+    names = MONTH_NAMES.get(locale, MONTH_NAMES[DEFAULT_LANGUAGE])
+    return value.strftime(fmt.replace("%B", names[value.month - 1]))
+
+
 def format_date(value: date | datetime | None, locale: str = DEFAULT_LANGUAGE, short: bool = False) -> str:
     """Format a date/datetime value according to the locale conventions."""
     if value is None:
         return ""
     fmt_key = "date_short" if short else "date"
     fmt = _LOCALE_FORMATS.get(locale, _LOCALE_FORMATS[DEFAULT_LANGUAGE])[fmt_key]
-    return value.strftime(fmt)
+    return _format_with_month(value, fmt, locale)
 
 
 def format_datetime(value: datetime | None, locale: str = DEFAULT_LANGUAGE) -> str:
@@ -693,7 +728,7 @@ def format_datetime(value: datetime | None, locale: str = DEFAULT_LANGUAGE) -> s
     if value is None:
         return ""
     fmt = _LOCALE_FORMATS.get(locale, _LOCALE_FORMATS[DEFAULT_LANGUAGE])["datetime"]
-    return value.strftime(fmt)
+    return _format_with_month(value, fmt, locale)
 
 
 def format_number(value: int | float, locale: str = DEFAULT_LANGUAGE) -> str:

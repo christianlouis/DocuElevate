@@ -34,6 +34,21 @@ documents of level D1, D2 and E stay out. See [Protection levels](ProtectionLeve
 A document **without a level** counts as D2, so "Up to D1" keeps it out. It is not sent later on its own when it gets
 a level: process it again. If many of your older documents have no level yet, classify them before you rely on this.
 
+## Documents from your Tribe
+
+**Documents from my Tribe may arrive here** decides whether a destination takes documents that reach you through your
+Tribe: copies another member gives you, documents they hand over to you, and post from a shared scanner. The box appears
+when you share a Tribe with others.
+
+- A **new** destination starts without the tick. Until you set it, only your own documents arrive.
+- Destinations you had before this question existed keep receiving, until you take the tick away.
+- Only you can change it, a Tribe admin cannot. The admin sees whether you receive anything from the Tribe, but not
+  where.
+- Taking the tick away works at once, also for copies that are already waiting. Copies that arrived earlier stay.
+- **Account → Where your documents are** says so for every destination that takes nothing from the Tribe.
+
+A document that was held back is not sent later on its own. Process it again, or ask for it to be delivered again.
+
 ## What happens to a document that stays out
 
 - The document page shows **Skipped by rule** for that destination, with the kind that matched. The delivery counts as

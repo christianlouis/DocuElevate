@@ -1,6 +1,6 @@
 """Tribe inbox: documents from a Tribe source that no separator sheet assigned (#1487).
 
-Only admins of the Tribe see the inbox. They hand each document to one or more
+Only admins and routing managers of the Tribe see the inbox (#1146). They hand each document to one or more
 members (the first one owns it) or to the whole Tribe. Until then the document
 is private and goes to the Tribe admins' own destinations.
 """
@@ -16,12 +16,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.tribes import _current_user_id, _require_admin
+from app.api.tribes import _current_user_id, _require_routing
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, LearnedIdentifier
 from app.utils.document_transfer import drop_vector_chunks, queue_vector_reindex
 from app.utils.learned_identifiers import learn, suggest
+from app.utils.protection import rank
+from app.utils.tribe_history import NUMBER_FORGOTTEN, number_state, record_change
 from app.utils.tribe_inbox import (
     AUDIENCE_TRIBE,
     REASON_TRIBE_ASSIGNMENT,
@@ -30,6 +32,7 @@ from app.utils.tribe_inbox import (
     pending_admins,
     pending_inbox_filter,
 )
+from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tribes/{tribe_id}/inbox", tags=["Tribe inbox"])
@@ -55,32 +58,35 @@ def list_inbox(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
-    """Documents of the Tribe's shared sources that wait for an assignment (Tribe admins only)."""
-    _require_admin(db, tribe_id, _current_user_id(request))
+    """Documents of the Tribe's shared sources that wait for an assignment (Tribe admins and routing managers)."""
+    actor = _current_user_id(request)
+    _require_routing(db, tribe_id, actor)
     query = _pending_query(db, tribe_id)
     total = query.count()
     rows = query.order_by(FileRecord.created_at.desc(), FileRecord.id.desc()).offset(offset).limit(limit).all()
-    return {
-        "total": total,
-        "members": members(db, tribe_id),
-        "items": [
+    items = []
+    for row in rows:
+        can_open = has_file_role(row, actor, db)
+        # Whoever only distributes the post does not learn what a confidential letter is about (#1577).
+        named = can_open or row.protection_level is None or rank(row.protection_level) < rank("D1")
+        items.append(
             {
                 "file_id": row.id,
-                "title": row.document_title or row.original_filename,
-                "original_filename": row.original_filename,
+                "title": (row.document_title or row.original_filename) if named else None,
+                "original_filename": row.original_filename if named else None,
+                "can_open": can_open,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
                 "suggestion": suggest(db, row),
             }
-            for row in rows
-        ],
-    }
+        )
+    return {"total": total, "members": members(db, tribe_id), "items": items}
 
 
 @router.post("/{file_id}/assign")
 def assign_document(request: Request, tribe_id: str, file_id: int, body: AssignBody, db: DbSession) -> dict[str, Any]:
     """Hand a waiting document to members or the whole Tribe, then deliver it to them."""
     actor = _current_user_id(request)
-    _require_admin(db, tribe_id, actor)
+    _require_routing(db, tribe_id, actor)
     record = _pending_query(db, tribe_id).filter(FileRecord.id == file_id).first()
     if record is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found in this Tribe inbox")
@@ -101,7 +107,7 @@ def hand_over(
 ) -> dict[str, Any]:
     """Give a waiting document to *user_ids* (first owns it) or the whole Tribe, then deliver it.
 
-    Shared by the inbox page and the question model (#1585); the caller checked that *actor* is an admin of
+    Shared by the inbox page and the question model (#1585); the caller checked that *actor* may distribute in
     the record's Tribe and that *user_ids* are its members. Commits.
     """
     from app.utils.attention_items import KIND_ASSIGN, close_for_file
@@ -118,6 +124,7 @@ def hand_over(
         audience=AUDIENCE_TRIBE if everyone else "person",
         people=list(user_ids),
         reason=REASON_TRIBE_ASSIGNMENT,
+        actor=actor,
     )
     close_for_file(db, KIND_ASSIGN, file_id, actor=actor, channel=channel)
     db.commit()
@@ -158,8 +165,8 @@ def _deliver_now(record: FileRecord, people: list[str]) -> int:
 
 @router.get("/learned")
 def list_learned(request: Request, tribe_id: str, db: DbSession) -> list[dict[str, Any]]:
-    """Numbers the Tribe learned per member: kind and last four characters only (Tribe admins only)."""
-    _require_admin(db, tribe_id, _current_user_id(request))
+    """Numbers the Tribe learned per member: kind and last four characters only (Tribe admins and routing managers)."""
+    _require_routing(db, tribe_id, _current_user_id(request))
     rows = (
         db.query(LearnedIdentifier)
         .filter(LearnedIdentifier.tribe_id == tribe_id)
@@ -185,9 +192,19 @@ def list_learned(request: Request, tribe_id: str, db: DbSession) -> list[dict[st
 @router.delete("/learned/{learned_id}", status_code=status.HTTP_204_NO_CONTENT)
 def forget_learned(request: Request, tribe_id: str, learned_id: int, db: DbSession) -> None:
     """Forget one learned number, for example a company IBAN that says nothing about the person."""
-    _require_admin(db, tribe_id, _current_user_id(request))
+    actor = _current_user_id(request)
+    _require_routing(db, tribe_id, actor)
     row = db.get(LearnedIdentifier, learned_id)
     if row is None or row.tribe_id != tribe_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    record_change(
+        db,
+        tribe_id,
+        NUMBER_FORGOTTEN,
+        actor=actor,
+        target=row.id,
+        person=str(row.user_id),
+        before=number_state(row),
+    )
     db.delete(row)
     db.commit()
