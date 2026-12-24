@@ -11,6 +11,7 @@ from app.auth import require_admin_when_auth_enabled
 from app.models import UserIntegration
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, settings, templates
+from app.views.storage_sign_in import failed_page, finishing_page, refused_reason
 
 router = APIRouter()
 
@@ -110,27 +111,16 @@ async def dropbox_setup_page(
 
 @router.get("/dropbox-callback")
 @require_login
-async def dropbox_callback(request: Request, code: str = None, error: str = None):
+async def dropbox_callback(request: Request, code: str = None, error: str = None, db: Session = Depends(get_db)):
     """
     Callback endpoint for Dropbox OAuth flow.
     Automatically exchanges the code for a token and saves it to the configuration.
     """
-    if error:
-        return templates.TemplateResponse("dropbox_callback_error.html", {"request": request, "error": error})
-
-    if not code:
-        return templates.TemplateResponse(
-            "dropbox_callback_error.html", {"request": request, "error": "No authorization code received from Dropbox"}
-        )
+    started = request.session.get("dropbox_oauth") or {}
+    integration_id = started.get("integration_id")
+    if error or not code:
+        return failed_page(request, db, "Dropbox", refused_reason(error or ""), integration_id=integration_id)
 
     # The page posts code and state back once; the server exchanges them and saves the result.
-    started = request.session.get("dropbox_oauth") or {}
-    return templates.TemplateResponse(
-        "dropbox_callback.html",
-        {
-            "request": request,
-            "code": code,
-            "state": request.query_params.get("state", ""),
-            "integration_id": started.get("integration_id"),
-        },
-    )
+    fields = {"code": code, "state": request.query_params.get("state", "")}
+    return finishing_page(request, db, "Dropbox", "/api/dropbox/exchange-token", fields, integration_id)

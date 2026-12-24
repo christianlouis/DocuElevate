@@ -21,6 +21,7 @@ from app.models import EmergencyContact
 from app.services import emergency_folder as folder
 from app.utils import answer_links
 from app.utils.audit_service import record_event
+from app.utils.branding import show_look_of
 from app.utils.features import require_feature
 from app.utils.file_labels import document_list_labels
 from app.utils.i18n import detect_language, translate
@@ -90,6 +91,7 @@ def _status_page(request: Request, db: Session, token: str, contact: EmergencyCo
     """What the lasting link shows: how it stands, and the one button that fits. Never a document."""
     owner_id = str(contact.owner_id)
     locale = language_of(db, owner_id)
+    show_look_of(request, owner_id)
     can_ask = folder.may_ask(contact)
     again = contact.refused_at and folder._utc(contact.refused_at) + dt.timedelta(hours=folder.ASK_AGAIN_HOURS)
     return _page(
@@ -125,6 +127,7 @@ def show(token: str, request: Request, db: Session = Depends(get_db)) -> Any:
         _audit(db, request, "emergency_folder_viewed", contact)
     owner_id = str(contact.owner_id)
     locale = language_of(db, owner_id)
+    show_look_of(request, owner_id)
     papers = []
     for file_id, record in folder.documents(db, owner_id):
         labels = document_list_labels(record)

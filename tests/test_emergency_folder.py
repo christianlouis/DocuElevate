@@ -14,6 +14,7 @@ from app.middleware.csrf import EMERGENCY_PATH
 from app.models import (
     AttentionItem,
     AuditLog,
+    Branding,
     EmergencyContact,
     EmergencyDocument,
     EmergencyFolder,
@@ -31,6 +32,7 @@ from app.utils.attention_items import AlreadyAnswered, NotAllowed, answer_questi
 from app.utils.document_transfer import transfer
 from app.utils.log_masking import mask_feed_path
 from tests.test_attention_items import _file, db  # noqa: F401 - db is a fixture
+from tests.test_branding import _fresh_look  # noqa: F401 - forgets the look after each test
 
 OWNER, FRIEND = "christian", "vera@example.org"
 API = "/api/emergency-folder"
@@ -175,6 +177,15 @@ def test_whole_way(client: TestClient, db: Session, person, mails, tmp_path) -> 
     assert folder.advance(db)["closed"] == 1
     db.refresh(contact)
     assert contact.status == "idle" and contact.access_hash is None
+
+
+def test_page_has_the_look_of_the_instance(client: TestClient, db: Session, person, mails) -> None:  # noqa: F811
+    _, token = _name(client, db, mails)
+    db.add(Branding(scope="instance", product_name="Acme Archive", accent="#0f766e"))
+    db.commit()
+    page = client.get(f"/emergency/{token}").text
+    assert "data-brand" in page and "<title>Acme Archive - " in page
+    assert "<title>Acme Archive - " in client.get("/emergency/wrong").text
 
 
 def test_owner_refuses_from_the_mail(client: TestClient, db: Session, person, mails) -> None:  # noqa: F811

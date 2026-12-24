@@ -4754,6 +4754,28 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "allow_social_signup": {
+        "category": "Authentication",
+        "description": (
+            "Create an account for people who sign in with Google, Microsoft, Apple or another provider for the first "
+            "time. Off: only existing accounts, connected sign-ins and invited people get in."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "signup_invite_codes": {
+        "category": "Authentication",
+        "description": (
+            "Comma-separated invitation codes. When set, a new account needs one of them. People with an open Tribe "
+            "invitation need none. Empty: no code is asked for."
+        ),
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
     # Stripe Billing
     "stripe_secret_key": {
         "category": "Billing",

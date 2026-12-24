@@ -2,23 +2,26 @@
 
 import json
 import logging
+import re
+import unicodedata
 from typing import Any
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
-from app.api.onboarding import get_onboarding_status
+from app.api.onboarding import consent_recorded, get_onboarding_status
 from app.config import Settings
 from app.config import settings as _settings
 from app.models import IntegrationType, Tribe, UserImapAccount, UserIntegration, UserProfile
+from app.services import inbound_addresses, trial_journey
 from app.services.bootstrap_admin import needs_own_admin_account
 from app.services.document_places import places_for
 from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.ai_provider import is_ai_provider_configured
 from app.utils.branding import brand_for_request
 from app.utils.config_validator.providers import get_provider_status
-from app.utils.features import feature_availability, home_mode
+from app.utils.features import feature_availability, home_mode, legal_pages_enabled
 from app.utils.i18n import translate
 from app.utils.subscription import TIER_DEFAULTS, get_all_tiers
 from app.utils.user_ai import BYOK_PROVIDERS, model_choices
@@ -170,12 +173,39 @@ def _member_context(request: Request, db: Session, owner_id: str, profile: UserP
     }
 
 
+def _trial_offers(db: Session, owner_id: str | None, name: str, connected: set[str]) -> dict[str, Any]:
+    """Return the storages with a one-click sign-in and what the page needs for an own mail address."""
+    addresses = []
+    if owner_id and inbound_addresses.available():
+        addresses = [
+            inbound_addresses.full_address(str(one.local_part))
+            for one in inbound_addresses.manageable(db, owner_id)
+            if one.tribe_id is None
+        ]
+    return {
+        "offered_storages": [one for one in trial_journey.offered_storages() if one["type"] not in connected],
+        "mail_available": inbound_addresses.available(),
+        "mail_address": addresses[0] if addresses else "",
+        "mail_name": _mail_name(name),
+    }
+
+
+def _mail_name(name: str) -> str:
+    """Return *name* in the form that ``inbound_addresses.clean_name`` accepts."""
+    plain = unicodedata.normalize("NFKD", name.split("@", maxsplit=1)[0]).encode("ascii", "ignore").decode().lower()
+    words = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[: inbound_addresses.MAX_NAME].strip("-")
+    return words if len(words) >= inbound_addresses.MIN_NAME else "post"
+
+
 def _first_steps(request: Request, db: Session, user: dict, profile: UserProfile | None) -> dict[str, Any]:
     """Build the short first setup of the new interface (#1863).
 
     The steps keep the numbers of the classic wizard, so a person can change the interface half way. Left out are its
     welcome (1), how documents are processed (4) and automation (7): nothing is decided there.
+
+    An account that starts with a trial (#1507) gets four steps: its Tribe, the plan, one storage, the first document.
     """
+    owner_id = get_current_owner_id(request)
     status = get_onboarding_status(request, db)
     saved = status["profile"] or {}
     journey = saved.get("onboarding_journey") or {}
@@ -188,24 +218,34 @@ def _first_steps(request: Request, db: Session, user: dict, profile: UserProfile
         "",
     )
     complimentary = bool(profile and profile.is_complimentary)
-    steps = [2, 5, 6, 8] if complimentary else [2, 3, 5, 6, 8]
+    trial = None if complimentary else trial_journey.trial_of(db, owner_id)
+    steps = [2, 3, 6, 8] if trial else [2, 5, 6, 8] if complimentary else [2, 3, 5, 6, 8]
+    tiers = [] if complimentary else _prepare_onboarding_tiers(get_all_tiers(db))
+    if trial and tribe:
+        # A Tribe that is about to invite people needs more than one place.
+        tiers = [one for one in tiers if one.get("max_seats") != 1 or one["id"] == trial.plan_id]
     active = (
         db.query(UserIntegration)
-        .filter(UserIntegration.owner_id == get_current_owner_id(request), UserIntegration.is_active.is_(True))
+        .filter(UserIntegration.owner_id == owner_id, UserIntegration.is_active.is_(True))
         .order_by(UserIntegration.name)
         .all()
     )
+    connected = {str(row.integration_type) for row in active if row.direction == "DESTINATION"}
     return {
         "steps": steps,
         "start_step": next((step for step in steps if step >= status["step"]), steps[-1]),
         "name": saved.get("display_name") or user.get("name") or "",
         "contact_email": saved.get("contact_email") or user.get("email") or "",
         "tribe": tribe,
-        "tiers": [] if complimentary else _prepare_onboarding_tiers(get_all_tiers(db)),
-        "tier": saved.get("subscription_tier") or "free",
+        "tiers": tiers,
+        "tier": trial.plan_id if trial else saved.get("subscription_tier") or "free",
+        "trial_ends_at": trial.trial_ends_at if trial else None,
+        "in_trial": trial is not None,
+        "ask_consent": legal_pages_enabled() and not consent_recorded(profile),
         "yearly": saved.get("subscription_billing_cycle") == "yearly",
         "sources": [row.name for row in active if row.direction == "SOURCE"],
         "storages": [row.name for row in active if row.direction == "DESTINATION"],
+        **(_trial_offers(db, owner_id, str(saved.get("display_name") or ""), connected) if trial else {}),
         "terms_version": CURRENT_TERMS_VERSION,
         "privacy_version": CURRENT_PRIVACY_VERSION,
     }

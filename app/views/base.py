@@ -408,6 +408,10 @@ def render_next_page(
         The page, or ``None`` when this request gets the classic interface or the new page failed. The caller then
         goes on with the classic page.
     """
+    # The first page after signing in: what the account chose is not in the session yet, and would count as classic.
+    session = getattr(request, "scope", {}).get("session")
+    if isinstance(session, dict) and session.get("user") is not None and SESSION_KEY not in session:
+        _hydrate_ui_prefs_from_db(request, session["user"])
     if resolve_interface(request) != NEXT:
         return None
     brand_context(request)  # *build* translates texts, and they carry the name of the look

@@ -663,6 +663,9 @@ Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP
 |-------------------------|---------------------------------------------------------------|
 | `AUTH_ENABLED`          | Enable or disable authentication (`true`/`false`).           |
 | `SESSION_SECRET`        | Secret key used to encrypt sessions and cookies (at least 32 chars). Must be unique to your installation: DocuElevate refuses to start with the example value that earlier versions of `.env.demo` shipped. With Docker Compose, leave it empty and the bootstrap service generates one. To move away from a known value, see the [Credential Rotation Guide](CredentialRotationGuide.md). |
+| `ALLOW_LOCAL_SIGNUP` | Let people create an account with e-mail address and password on `/signup`. Needs `MULTI_USER_ENABLED` and working mail. While it is off, the page says that sign-up is closed. Default: `false`. |
+| `ALLOW_SOCIAL_SIGNUP` | Let the first sign-in with Google, Microsoft, Apple or Dropbox create an account. When `false`, only people who have an account or an invitation to a Tribe get in that way. It does not follow `ALLOW_LOCAL_SIGNUP`, so switch both off to close sign-up. Default: `true`. |
+| `SIGNUP_INVITE_CODES` | Comma-separated invitation codes. When set, new accounts need one of them, with a password as well as with a provider. Removing a code takes effect at once. People with an invitation to a Tribe need no code. Default: empty (no code needed). |
 | `SESSION_LIFETIME_DAYS` | Number of days before a server-side session expires. Default: `30`. |
 | `SESSION_LIFETIME_CUSTOM_DAYS` | Override for `SESSION_LIFETIME_DAYS` when set.        |
 | `QR_LOGIN_CHALLENGE_TTL_SECONDS` | How long a QR login challenge is valid (seconds). Default: `120`. |

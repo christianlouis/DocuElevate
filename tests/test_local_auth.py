@@ -262,7 +262,7 @@ def test_signup_smtp_not_configured(la_client):
             json=_signup_payload(),
         )
     assert resp.status_code == 503
-    assert "email verification" in resp.json()["detail"]
+    assert "Email delivery must be configured" in resp.json()["detail"]
 
 
 @pytest.mark.integration
@@ -309,7 +309,7 @@ def test_signup_success(la_client):
             },
         )
     assert resp.status_code == 201
-    assert "Verification email sent" in resp.json()["message"]
+    assert "sent you a verification email" in resp.json()["message"]
     assert resp.json()["email_verification_required"] is True
     mock_send.assert_called_once()
 
@@ -466,7 +466,8 @@ def test_verify_email_expired_token(la_client, la_session):
 
     resp = la_client.get("/verify-email?token=expiredtoken", follow_redirects=False)
     assert resp.status_code == 302
-    assert "/login" in resp.headers["location"]
+    assert resp.headers["location"] == "/verify-email-sent?expired=1"  # where a new link can be requested
+    assert "Confirmation links work for 24 hours" in la_client.get(resp.headers["location"]).text
 
 
 # ---------------------------------------------------------------------------
@@ -608,6 +609,7 @@ def test_reset_password_activates_inactive_user(la_client, la_session):
         username="inactivereset",
         hashed_password=hash_password("oldpassword"),
         is_active=False,  # account not yet verified
+        email_verification_token="still-waiting",
         password_reset_token=token,
         password_reset_sent_at=datetime.now(tz=timezone.utc),
     )
@@ -635,13 +637,15 @@ def test_reset_password_activates_inactive_user(la_client, la_session):
 
 
 @pytest.mark.integration
-def test_signup_page_disabled_redirects(la_client):
-    """GET /signup redirects when allow_local_signup is False."""
+def test_signup_page_says_when_it_is_closed(la_client):
+    """GET /signup says that sign-up is closed and offers nothing but signing in."""
     with patch("app.api.local_auth.settings") as mock_settings:
         mock_settings.allow_local_signup = False
+        mock_settings.version = "test"
         resp = la_client.get("/signup", follow_redirects=False)
-    assert resp.status_code == 302
-    assert "/login" in resp.headers["location"]
+    assert resp.status_code == 200
+    assert "Sign-up is closed" in resp.text
+    assert "<form" not in resp.text and "/social-login/" not in resp.text
 
 
 @pytest.mark.integration

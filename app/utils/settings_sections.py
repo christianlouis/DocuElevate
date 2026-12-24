@@ -50,6 +50,8 @@ SECTIONS: tuple[SettingsSection, ...] = (
         (
             "multi_user_enabled",
             "allow_local_signup",
+            "allow_social_signup",
+            "signup_invite_codes",
             "default_daily_upload_limit",
             "session_lifetime_days",
             "qr_login_enabled",

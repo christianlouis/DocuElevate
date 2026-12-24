@@ -2,7 +2,8 @@
 
 Provides the REST endpoints and page routes for the self-registration flow:
 
-- GET  /signup                           — signup page (HTML)
+- GET  /signup                           — signup page (HTML), or a page that says sign-up is closed
+- POST /signup/code                      — check the invitation code, where one is needed
 - POST /api/auth/signup                  — create account + send verification email
 - GET  /verify-email                     — activate account from email link (redirect)
 - GET  /verify-email-sent                — confirmation landing page (HTML)
@@ -17,7 +18,7 @@ import pathlib
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -25,13 +26,14 @@ from starlette.responses import RedirectResponse
 
 from app.config import settings
 from app.database import get_db
-from app.middleware.rate_limit import require_auth_rate_limit
+from app.middleware.rate_limit import check_auth_rate_limit, require_auth_rate_limit
 from app.models import LocalUser, UserProfile
+from app.services import tribe_invitations
+from app.utils import signup as signup_rules
 from app.utils.branding import register_brand
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
 from app.utils.local_auth import (
-    build_session_user,
     generate_token,
     hash_password,
     is_token_expired,
@@ -98,6 +100,7 @@ class SignupBody(BaseModel):
     accept_privacy: bool = False
     terms_version: str = Field(default="", max_length=64)
     privacy_version: str = Field(default="", max_length=64)
+    invite_code: str | None = Field(default=None, max_length=255)
 
 
 class ResendVerificationBody(BaseModel):
@@ -132,20 +135,49 @@ class ForgotUsernameBody(BaseModel):
 
 
 @router.get("/signup", include_in_schema=False)
-async def signup_page(request: Request) -> Any:
-    """Render the signup page, or redirect to login when multi-user / signup is disabled."""
-    if not settings.multi_user_enabled:
-        return RedirectResponse(url="/login?error=Multi-user+mode+is+not+enabled", status_code=302)
-    if not settings.allow_local_signup:
-        return RedirectResponse(url="/login?error=Registration+is+not+enabled", status_code=302)
-    return _visitor_page(
+async def signup_page(request: Request, db: DbSession) -> Any:
+    """Render the signup page: closed, waiting for an invitation code, or open."""
+    return _signup_page(request, db)
+
+
+@router.post("/signup/code", include_in_schema=False)
+async def enter_signup_code(request: Request, db: DbSession, code: Annotated[str, Form(max_length=255)] = "") -> Any:
+    """Remember a valid invitation code for this browser and go on to the form. Works without JavaScript."""
+    if check_auth_rate_limit(request) is not None:
+        return _signup_page(request, db, problem="auth.signup_too_many", status_code=429)
+    if not signup_rules.remember_code(request, code):
+        return _signup_page(request, db, problem="auth.signup_code_wrong", status_code=403)
+    return RedirectResponse(url="/signup", status_code=303)
+
+
+def _signup_open() -> bool:
+    return bool(settings.multi_user_enabled and settings.allow_local_signup)
+
+
+def _signup_page(request: Request, db: Session, problem: str | None = None, status_code: int = 200) -> Any:
+    """Render ``/signup``. *problem* is a translation key."""
+    from app.auth import SOCIAL_PROVIDERS  # app.auth imports modules that import this one
+
+    is_open = _signup_open()
+    needs_code = (
+        is_open
+        and not signup_rules.has_code(request)
+        # Somebody who was invited into a Tribe needs no second invitation.
+        and signup_rules.opened_invitation(request, db) is None
+    )
+    page = _visitor_page(
         request,
         "sign_up.html",
         "signup.html",
         terms_version=CURRENT_TERMS_VERSION,
         privacy_version=CURRENT_PRIVACY_VERSION,
         can_sign_up=bool(settings.email_host),
+        state="closed" if not is_open else "code" if needs_code else "form",
+        code_problem=problem,
+        social_providers=SOCIAL_PROVIDERS if settings.allow_social_signup else {},
     )
+    page.status_code = status_code
+    return page
 
 
 @router.get("/verify-email-sent", include_in_schema=False)
@@ -155,6 +187,7 @@ async def verify_email_sent_page(request: Request) -> Any:
         request,
         "mail_sent.html",
         "verify_email_sent.html",
+        expired="expired" in request.query_params,
     )
 
 
@@ -192,6 +225,17 @@ async def reset_password_page(request: Request) -> Any:
     )
 
 
+def _switched_off(user: LocalUser) -> bool:
+    """Return whether the operator switched this account off. One that waits for its confirmation has a token."""
+    return not user.is_active and user.email_verification_token is None
+
+
+def _link_base(request: Request) -> str:
+    """Return the address for links in mails. The ``Host`` header only counts while no address is configured."""
+    configured = settings.public_base_url
+    return (configured if isinstance(configured, str) and configured else str(request.base_url)).rstrip("/")
+
+
 # ---------------------------------------------------------------------------
 # API endpoints (return JSON or redirect)
 # ---------------------------------------------------------------------------
@@ -201,11 +245,12 @@ async def reset_password_page(request: Request) -> Any:
 async def auth_capabilities(request: Request, response: Response) -> dict[str, Any]:
     """Describe the public signup contract without exposing provider secrets."""
     smtp_configured = bool(settings.email_host)
-    enabled = bool(settings.multi_user_enabled and settings.allow_local_signup and smtp_configured)
+    enabled = _signup_open() and smtp_configured
     response.headers["Cache-Control"] = "no-store"
     return {
         "csrf_token": getattr(request.state, "csrf_token", None),
         "local_signup": enabled,
+        "invite_code_required": enabled and not signup_rules.has_code(request),
         "smtp_configured": smtp_configured,
         "email_verification_required": True,
         "terms_version": CURRENT_TERMS_VERSION,
@@ -231,24 +276,27 @@ async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str,
         422: Passwords do not match.
         409: Email or username already registered.
     """
+    locale = detect_language(request)
+
+    def refuse(code: int, reason: str) -> HTTPException:
+        return HTTPException(status_code=code, detail=_translate(f"auth.signup_{reason}", locale))
+
     if not settings.multi_user_enabled:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Multi-user mode is not enabled.")
+        raise refuse(status.HTTP_403_FORBIDDEN, "error_single_user")
     if not settings.allow_local_signup:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Registration is not enabled.")
+        raise refuse(status.HTTP_403_FORBIDDEN, "error_closed")
     if body.password != body.password_confirm:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Passwords do not match.")
+        raise refuse(status.HTTP_422_UNPROCESSABLE_ENTITY, "passwords_mismatch")
     if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Current terms must be accepted.")
+        raise refuse(status.HTTP_422_UNPROCESSABLE_ENTITY, "error_terms")
     if not body.accept_privacy or body.privacy_version != CURRENT_PRIVACY_VERSION:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Current privacy notice must be acknowledged.",
-        )
+        raise refuse(status.HTTP_422_UNPROCESSABLE_ENTITY, "error_privacy")
     if not settings.email_host:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Registration is temporarily unavailable because email verification is not configured.",
-        )
+        raise refuse(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+    if not signup_rules.has_code(request, body.invite_code) and not signup_rules.is_invited(
+        request, db, {str(body.email).strip().casefold()}
+    ):
+        raise refuse(status.HTTP_403_FORBIDDEN, "code_wrong" if body.invite_code else "code_first")
 
     from app.services.account_deletion import deletion_blocked
     from app.services.account_lifecycle_lock import async_account_lifecycle_lock
@@ -257,11 +305,15 @@ async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str,
     # credentials or a profile after cleanup has committed.
     async with async_account_lifecycle_lock(db, str(body.email)):
         if deletion_blocked(db, str(body.email)):
-            raise HTTPException(status_code=409, detail="This account cannot be registered. Contact support.")
-        if db.query(LocalUser).filter(LocalUser.email == body.email).first():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered.")
+            raise refuse(status.HTTP_409_CONFLICT, "error_blocked")
+        # A profile without a login gets its first one through its Tribe invitation (#1593), not here.
+        if (
+            db.query(LocalUser).filter(LocalUser.email == body.email).first()
+            or db.query(UserProfile.id).filter(UserProfile.user_id == body.email).first()
+        ):
+            raise refuse(status.HTTP_409_CONFLICT, "error_email_taken")
         if db.query(LocalUser).filter(LocalUser.username == body.username).first():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken.")
+            raise refuse(status.HTTP_409_CONFLICT, "error_username_taken")
 
         now = datetime.now(tz=timezone.utc)
         token = generate_token()
@@ -284,6 +336,11 @@ async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str,
         profile = UserProfile(
             user_id=body.email,
             display_name=body.display_name or body.username,
+            # Recorded here too, so that the setup does not ask a second time.
+            terms_accepted_version=body.terms_version,
+            terms_accepted_at=now,
+            privacy_accepted_version=body.privacy_version,
+            privacy_accepted_at=now,
         )
         db.add(profile)
 
@@ -298,46 +355,40 @@ async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str,
             raise
 
         if token:
-            base_url = str(request.base_url).rstrip("/")
+            invitation = signup_rules.invitation_token_for(request, db, str(body.email))
             try:
-                send_verification_email(body.email, body.username, token, base_url)
+                send_verification_email(
+                    body.email, body.username, token, _link_base(request), locale=locale, invitation=invitation
+                )
             except Exception as exc:
                 # Email failed — roll back so no unverifiable user row persists.
                 # The user can simply try registering again once SMTP is fixed.
                 db.rollback()
                 logger.warning("Signup email failed for %s: %s", body.email, exc)
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail=(
-                        "Failed to send verification email. Please check that SMTP is correctly configured and try again."
-                    ),
-                ) from exc
+                raise refuse(status.HTTP_503_SERVICE_UNAVAILABLE, "error_mail") from exc
 
         db.commit()
         logger.info("New local user registered: %s", body.email)
 
-        return {"message": "Verification email sent. Please check your inbox.", "email_verification_required": True}
+        return {"message": _translate("auth.verify_email_message", locale), "email_verification_required": True}
 
 
 @router.get("/verify-email", include_in_schema=False)
 async def verify_email(request: Request, db: DbSession) -> Any:
     """Activate a local user account from the email verification link.
 
-    Redirects to the login page on failure, or to onboarding/upload on success.
+    Redirects to the login page on failure, or signs the person in on success. The link only works while the account
+    waits for its confirmation, so an old mail is no way around the password.
     """
-    token = request.query_params.get("token", "")
-    user = db.query(LocalUser).filter(LocalUser.email_verification_token == token).first()
+    from app.auth import finish_local_login, welcome_new_account  # app.auth imports modules that import this one
 
-    if not user:
-        return RedirectResponse(
-            url="/login?error=Invalid+or+expired+verification+link",
-            status_code=302,
-        )
+    token = request.query_params.get("token", "")
+    user = db.query(LocalUser).filter(LocalUser.email_verification_token == token).first() if token else None
+
+    if not user or user.is_active:
+        return RedirectResponse(url="/login?error_key=auth.verify_link_invalid", status_code=302)
     if is_token_expired(user.email_verification_sent_at):
-        return RedirectResponse(
-            url="/login?error=Verification+link+has+expired.+Please+request+a+new+one",
-            status_code=302,
-        )
+        return RedirectResponse(url="/verify-email-sent?expired=1", status_code=302)
 
     user.is_active = True
     user.email_verification_token = None
@@ -348,16 +399,22 @@ async def verify_email(request: Request, db: DbSession) -> Any:
         db.add(UserProfile(user_id=user.email, display_name=user.display_name or user.username))
 
     db.commit()
-
-    request.session["user"] = build_session_user(user)
     logger.info("[SECURITY] EMAIL_VERIFIED user=%s", user.email)
 
-    profile = db.query(UserProfile).filter(UserProfile.user_id == user.email).first()
-    if profile and not profile.onboarding_completed:
-        post_onboarding = request.session.pop("redirect_after_login", "/upload")
-        request.session["post_onboarding_redirect"] = post_onboarding
-        return RedirectResponse(url="/onboarding", status_code=302)
-    return RedirectResponse(url="/upload", status_code=302)
+    _reopen_invitation(request, db, str(user.email))
+    invited = signup_rules.invitation_token_for(request, db, str(user.email)) is not None
+    welcome_new_account(db, str(user.email), user.display_name or user.username, str(user.email), trial=not invited)
+    return await finish_local_login(request, db, user, method="email_verification")
+
+
+def _reopen_invitation(request: Request, db: Session, email: str) -> None:
+    """Take the Tribe invitation from the link in the mail, which may be opened in another browser."""
+    token = request.query_params.get("invite", "")[:512]
+    if not token or signup_rules.opened_invitation(request, db) is not None:
+        return
+    invitation = tribe_invitations.find_open_invitation(db, token)
+    if invitation is not None and tribe_invitations.is_addressed_to(invitation, {email.strip().casefold()}):
+        request.session[tribe_invitations.SESSION_KEY] = {"token": token, "by_mail": False}
 
 
 @router.post("/api/auth/resend-verification", dependencies=[Depends(require_auth_rate_limit)])
@@ -367,7 +424,7 @@ async def resend_verification(request: Request, body: ResendVerificationBody, db
     Always returns 200 to avoid leaking whether an email is registered.
     """
     user = db.query(LocalUser).filter(LocalUser.email == body.email).first()
-    if not user or user.is_active:
+    if not user or user.is_active or _switched_off(user):
         return {"message": "Verification email resent if account exists."}
 
     token = generate_token()
@@ -375,9 +432,15 @@ async def resend_verification(request: Request, body: ResendVerificationBody, db
     user.email_verification_sent_at = datetime.now(tz=timezone.utc)
     db.commit()
 
-    base_url = str(request.base_url).rstrip("/")
     try:
-        send_verification_email(user.email, user.username, token, base_url)
+        send_verification_email(
+            user.email,
+            user.username,
+            token,
+            _link_base(request),
+            locale=detect_language(request),
+            invitation=signup_rules.invitation_token_for(request, db, str(user.email)),
+        )
     except Exception as exc:
         logger.warning("Failed to resend verification email to %s: %s", user.email, exc)
 
@@ -391,7 +454,7 @@ async def request_password_reset(request: Request, body: PasswordResetRequestBod
     Always returns 200 to avoid leaking whether an email is registered.
     """
     user = db.query(LocalUser).filter(LocalUser.email == body.email).first()
-    if not user:
+    if not user or _switched_off(user):
         return {"message": "Password reset email sent if account exists."}
 
     token = generate_token()
@@ -399,9 +462,8 @@ async def request_password_reset(request: Request, body: PasswordResetRequestBod
     user.password_reset_sent_at = datetime.now(tz=timezone.utc)
     db.commit()
 
-    base_url = str(request.base_url).rstrip("/")
     try:
-        send_password_reset_email(user.email, user.username, token, base_url)
+        send_password_reset_email(user.email, user.username, token, _link_base(request))
     except Exception as exc:
         logger.warning("Failed to send password reset email to %s: %s", user.email, exc)
 
@@ -417,7 +479,7 @@ async def reset_password(body: PasswordResetBody, db: DbSession) -> dict[str, st
         422: Passwords do not match.
     """
     user = db.query(LocalUser).filter(LocalUser.password_reset_token == body.token).first()
-    if not user or is_token_expired(user.password_reset_sent_at):
+    if not user or _switched_off(user) or is_token_expired(user.password_reset_sent_at):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired reset token.",
@@ -433,10 +495,17 @@ async def reset_password(body: PasswordResetBody, db: DbSession) -> dict[str, st
     user.password_reset_sent_at = None
     # Activate the account in case it was still pending email verification.
     # A valid password-reset token proves control of the registered email address.
+    first_time = not user.is_active and user.email_verification_token is not None
     user.is_active = True
+    user.email_verification_token = None
+    user.email_verification_sent_at = None
     db.commit()
 
     logger.info("[SECURITY] PASSWORD_RESET_SUCCESS user=%s", user.email)
+    if first_time:
+        from app.auth import welcome_new_account
+
+        welcome_new_account(db, str(user.email), user.display_name or user.username, str(user.email))
     return {"message": "Password updated successfully."}
 
 
