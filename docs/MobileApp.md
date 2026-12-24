@@ -432,6 +432,12 @@ An answer on the question screen is sent after ten seconds, with the next answer
 app, so it can be undone until then (`src/utils/pendingAnswer.ts`). Search, upload, profile and the details of a letter
 are the previous screens. Inviting people and changing storages opens the web page.
 
+## Signed In With the Wrong Account
+
+A new account is asked to set itself up first. If that is not the account you wanted, tap **Sign in with another
+account** at the top of that screen. It shows which account is signed in, signs you out and brings you back to the
+sign-in. You do not have to finish the setup, and nothing is saved. Google and Microsoft then ask which account to use.
+
 ## User Settings
 
 The **Profile** tab includes a **Settings** section where users can:

@@ -197,7 +197,9 @@
     "local_only": "Use local storage only",
     "configure_cloud": "Configure integrations in the browser",
     "status_failed": "Could not check account setup.",
-    "invited_intro": "You are a member of the Tribe “{tribe}”. Everything is set up for you."
+    "invited_intro": "You are a member of the Tribe “{tribe}”. Everything is set up for you.",
+    "signed_in_as": "Signed in as {account}",
+    "change_account": "Sign in with another account"
   },
   "tabs": {
     "upload": "Upload",
