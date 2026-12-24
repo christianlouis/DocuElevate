@@ -6721,7 +6721,7 @@
   "branding.remove": "Entfernen",
   "branding.colors_title": "Farben",
   "branding.accent": "Hauptfarbe",
-  "branding.accent_hint": "Für Knöpfe und Links. Sie muss so dunkel sein, dass weiße Schrift darauf lesbar bleibt.",
+  "branding.accent_hint": "Für Knöpfe und Links. Nimm eine dunkle Farbe, damit weiße Schrift darauf lesbar bleibt.",
   "branding.neutral": "Farbton der Grautöne",
   "branding.neutral_hint": "Leer: Die Grautöne richten sich nach der Hauptfarbe. Rot, Grün und Gelb für Meldungen ändern sich nie.",
   "branding.automatic": "automatisch",
