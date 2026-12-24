@@ -13,8 +13,8 @@ import pytest
 class TestNotificationAddressesStayOutOfLogs:
     """The start-up log names the service and never a part of its address (#1915)."""
 
-    TOKEN = "azGDORePK8gMaC0QOYAMyEEuzJnyUi"
-    USER = "uQiRzpo4DXghDmr9QzzfQu27cmVRsG"
+    TOKEN = "a" * 30
+    USER = "u" * 30
 
     @pytest.mark.parametrize(
         ("url", "expected"),
