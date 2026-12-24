@@ -5,7 +5,7 @@
 .hidden { display: none !important; }
 .table { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); gap: clamp(34px, 5.4vw, 84px); align-items: stretch; min-height: calc(100dvh - var(--nav)); padding: 32px max(30px, calc((100vw - 1344px) / 2 + var(--side))); background: var(--sky); }
 .surface { display: grid; min-width: 0; }
-.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; width: 100%; border: 3px dashed var(--dash); border-radius: 28px; background: var(--sheet); color: var(--ink); font-size: 18px; }
+.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; width: 100%; border: 3px dashed var(--dash); border-radius: calc(28px * var(--round, 1)); background: var(--sheet); color: var(--ink); font-size: 18px; }
 .over .dropzone { border-color: var(--link); background: var(--surface); }
 .droptext { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-weight: 650; text-align: center; }
 .droptext svg, .way svg { color: var(--link); }
@@ -22,18 +22,18 @@
 .calm h1 { font-size: clamp(42px, 4.5vw, 62px); line-height: 1.06; }
 .tableside p { color: var(--sky-text); }
 .calm > p { margin: 16px 0 28px; font-size: 19px; }
-.calm > .primary { min-height: 60px; padding: 0 30px; border-radius: 18px; font-size: 18px; }
+.calm > .primary { min-height: 60px; padding: 0 30px; border-radius: calc(18px * var(--round, 1)); font-size: 18px; }
 .ways { margin-top: 32px; border-top: 1.5px solid var(--rule); }
 .way { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; border-bottom: 1.5px solid var(--rule); text-decoration: none; }
 .way.narrow { display: none; }
 .way b { flex: none; max-width: 100%; font-size: 17px; font-weight: 650; }
 .way small { min-width: 0; margin-left: auto; color: var(--sky-text); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
-.address { padding: 12px 14px; border-radius: 12px; background: var(--pale); color: var(--ink); font-weight: 650; user-select: all; }
+.address { padding: 12px 14px; border-radius: calc(12px * var(--round, 1)); background: var(--pale); color: var(--ink); font-weight: 650; user-select: all; }
 
 /* While post is arriving. The queue writes its own rows; only their look is set here. */
 .busy h1 { font-size: clamp(34px, 3.4vw, 48px); }
 .busy > p { margin: 10px 0 20px; }
-.bar { overflow: hidden; height: 10px; border-radius: 10px; background: var(--track); }
+.bar { overflow: hidden; height: 10px; border-radius: calc(10px * var(--round, 1)); background: var(--track); }
 .bar div { height: 100%; border-radius: inherit; background: var(--link); transition: width .3s; }
 .barline { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 14px; color: var(--sky-text); font-size: 15px; }
 .hint { color: var(--sky-text); font-size: 15px; overflow-wrap: anywhere; }
@@ -44,7 +44,7 @@
 .files button + button { margin-left: 16px; }
 .skipped { margin-top: 18px; }
 #plain-rows > div > div { display: flex; justify-content: space-between; gap: 12px; width: 100%; }
-#plain-rows .bg-gray-200 { overflow: hidden; height: 6px; border-radius: 6px; background: var(--track); }
+#plain-rows .bg-gray-200 { overflow: hidden; height: 6px; border-radius: calc(6px * var(--round, 1)); background: var(--track); }
 #plain-rows .file-progress-bar { width: 0; background: var(--link); }
 #plain-rows .bg-red-500 { background: var(--danger); }
 .onward { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
@@ -65,7 +65,7 @@
   .calm h1 { order: -2; font-size: 32px; }
   .calm > p { display: none; }
   .surface { flex: 1; min-height: 210px; }
-  .dropzone { gap: 12px; border-radius: 22px; }
+  .dropzone { gap: 12px; border-radius: calc(22px * var(--round, 1)); }
   .dropzone.wide { display: none; }
   .dropzone.narrow, .way.narrow { display: flex; }
   .lens { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }

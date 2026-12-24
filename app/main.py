@@ -437,8 +437,12 @@ else:
 # Custom exception handlers that return JSON for API routes and HTML for frontend routes
 # These use their own separate templates instance so that patches in tests on individual
 # view modules do not affect the error handler rendering.
+from app.utils.branding import register_brand as _register_brand  # noqa: E402
+from app.utils.branding import use_last_known as _use_last_known_brand  # noqa: E402
+
 _error_templates_dir = pathlib.Path(__file__).parents[1] / "frontend" / "templates"
 _error_templates = Jinja2Templates(directory=str(_error_templates_dir))
+_register_brand(_error_templates)
 # Register the i18n translate helper as a global so error templates can use {{ _("key") }}.
 # English is the fallback; _error_page_context() replaces it with the language of the request.
 from app.utils.i18n import SUPPORTED_LANGUAGES as _SUPPORTED_LANGUAGES  # noqa: E402
@@ -545,6 +549,7 @@ async def custom_500_handler(request: Request, exc: Exception):
         )
 
     # Serve the 500 template for non-API routes
+    _use_last_known_brand(request)
     return _error_templates.TemplateResponse(
         request,
         "500.html",

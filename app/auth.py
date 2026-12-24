@@ -31,6 +31,7 @@ from app.models import UserProfile as _UserProfile
 from app.services import login_links, login_tickets, second_factor
 from app.services.tribe_invitations import connect_login, finish_pending_invitation, signed_in_as_profile
 from app.utils.apple_signin import apple_client_secret, apple_sign_in_configured
+from app.utils.branding import register_brand
 from app.utils.features import home_mode, legal_pages_enabled
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
@@ -68,6 +69,7 @@ _LOGIN_ERROR_TEXTS = {
 # Set up templates for authentication
 templates_dir = pathlib.Path(__file__).parents[1] / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
+register_brand(templates)
 templates.env.globals["_"] = lambda key, **kwargs: _translate(key, "en", **kwargs)
 
 # Configure OAuth provider if credentials are provided

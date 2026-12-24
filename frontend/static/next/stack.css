@@ -13,7 +13,7 @@
 .letter { display: flex; align-items: flex-start; max-width: 100%; }
 .letter + .letter.locked { margin-left: 26px; }
 .letter article { min-width: 0; }
-.folder { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; width: fit-content; padding: 13px; border-radius: 18px; background: var(--c); box-shadow: 0 1px 2px rgb(var(--shade) / .12), 0 12px 22px -12px rgb(var(--shade) / .35); }
+.folder { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; width: fit-content; padding: 13px; border-radius: calc(18px * var(--round, 1)); background: var(--c); box-shadow: 0 1px 2px rgb(var(--shade) / .12), 0 12px 22px -12px rgb(var(--shade) / .35); }
 .locked .folder { column-gap: 14px; }
 .nobody { outline: 2.5px dashed #ad7d00; outline-offset: -2.5px; background: #fff; }
 .gone .folder { gap: 14px; background: none; box-shadow: none; outline: 2px dashed var(--edge); outline-offset: -2px; }
@@ -47,7 +47,7 @@
   .stackdo .textbtn { font-size: 15px; }
   .board { padding: 22px 14px 110px; }
   .letters { --pw: 74px; }
-  .folder { padding: 9px; border-radius: 14px; }
+  .folder { padding: 9px; border-radius: calc(14px * var(--round, 1)); }
   .glue { width: 44px; height: calc(var(--pw) * 1.414 + 18px); }
   #notice { bottom: calc(var(--bottom) + 82px); }
 }

@@ -2283,6 +2283,8 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 3. When the value is `system` (the default), the OS-level `prefers-color-scheme` media query is respected.
 4. Clicking the 🌙 / ☀️ toggle in the navbar saves the new preference to `localStorage` immediately.
 
+**Own logo, colours and font:** set them under Administration → Logo and colours, see [Your own look](howto/Branding.md).
+
 **Themes:** `UI_THEME` sets colours, fonts and corner radius for the whole interface. Each theme has a light and a
 dark variant, so it combines with `UI_DEFAULT_COLOR_SCHEME`. Signed-in users pick design and colour mode under
 Account > Profile > Appearance; both are saved to their profile (`preferred_design`, `preferred_theme`) and win

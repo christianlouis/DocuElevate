@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.shared_links import _is_link_valid, get_shared_link_info
 from app.models import SharedLink
+from app.utils.branding import register_brand
 from app.utils.features import require_feature
 from app.views.base import follow_account, get_db, render_next_page
 
@@ -26,6 +27,7 @@ router = APIRouter(dependencies=[Depends(require_feature("sharing"))])
 
 _templates_dir = pathlib.Path(__file__).parents[2] / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(_templates_dir))
+register_brand(templates)
 
 
 def _sharer(token: str, db: Session) -> str | None:

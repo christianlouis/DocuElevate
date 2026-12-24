@@ -133,6 +133,9 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
     </h2>
     <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ _("profile.appearance_hint") }}</p>
 
+    {% if brand.themed %}
+    <p class="mb-6 text-sm text-gray-700 dark:text-gray-300" data-brand-note>{{ _("profile.design_branded") }}</p>
+    {% else %}
     <fieldset class="mb-6">
       <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ _("profile.design_label") }}</legend>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -158,6 +161,7 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
         {% endfor %}
       </div>
     </fieldset>
+    {% endif %}
 
     <fieldset>
       <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ _("profile.color_scheme_label") }}</legend>

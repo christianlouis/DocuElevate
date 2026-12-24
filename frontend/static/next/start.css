@@ -11,7 +11,7 @@
 /* Somebody alone has one wide compartment, so the letters lie side by side in their usual size. */
 .single .slip { left: calc(50% + (var(--at) - (var(--of) - 1) / 2) * 13%); width: min(150px, 24%); transform: translateX(-50%) rotate(var(--turn)); }
 .asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; max-width: 984px; margin: auto; padding: 26px 32px 40px; }
-.askcard { display: flex; align-items: center; gap: 20px; min-width: 0; min-height: 108px; padding: 16px 18px 16px 24px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--surface); text-decoration: none; }
+.askcard { display: flex; align-items: center; gap: 20px; min-width: 0; min-height: 108px; padding: 16px 18px 16px 24px; border: 1.5px solid var(--line); border-radius: calc(20px * var(--round, 1)); background: var(--surface); text-decoration: none; }
 .askcard > svg:last-child { color: var(--muted); }
 .ask-paper { position: relative; flex: none; width: 54px; transform: rotate(-4deg); }
 .seal { position: absolute; right: -12px; bottom: -9px; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid var(--surface); border-radius: 50%; background: var(--yellow); color: var(--on-yellow); transform: rotate(4deg); }

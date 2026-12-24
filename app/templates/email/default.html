@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ filename }} – DocuElevate</title>
+  <title>{{ filename }} – {{ app_name }}</title>
   <style>
-    body { margin: 0; padding: 0; background-color: #d8ecfe; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 0; background-color: {{ ground or '#d8ecfe' }}; font-family: Arial, Helvetica, sans-serif; }
     .wrapper { max-width: 600px; margin: 32px auto; background: #ffffff; border-radius: 6px; box-shadow: 0 3px 8px rgba(16,33,63,.18); overflow: hidden; }
-    .header { background: #1e40af; padding: 32px 40px; text-align: center; }
+    .header { background: {{ accent or '#1e40af' }}; padding: 32px 40px; text-align: center; }
     .header img { max-height: 48px; }
     .header h1 { color: #ffffff; font-size: 22px; margin: 16px 0 0; }
     .body { padding: 32px 40px; }
@@ -19,20 +19,20 @@
     .metadata-table td { padding: 6px 0; color: #374151; vertical-align: top; }
     .metadata-table td:first-child { font-weight: bold; color: #6b7280; width: 40%; padding-right: 12px; }
     .footer { background: #f9fafb; border-top: 1px solid #e5e7eb; padding: 20px 40px; text-align: center; color: #9ca3af; font-size: 12px; }
-    .footer a { color: #1e40af; text-decoration: none; }
+    .footer a { color: {{ accent or '#1e40af' }}; text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="wrapper">
     <div class="header">
       {% if has_logo %}
-      <img src="cid:logo" alt="{{ app_name }} logo">
+      <img src="cid:logo" alt="{{ app_name }} logo"{% if own_logo %} style="background:#ffffff;padding:8px 14px;border-radius:6px;"{% endif %}>
       {% endif %}
       <h1>Document Delivery</h1>
     </div>
     <div class="body">
       <p>{{ message }}</p>
-      {% if source_url %}<p><a href="{{ source_url }}" style="color:#1e40af;">View the source document in DocuElevate</a></p>{% endif %}
+      {% if source_url %}<p><a href="{{ source_url }}" style="color:{{ accent or '#1e40af' }};">View the source document in {{ app_name }}</a></p>{% endif %}
 
       <div class="attachment-box">
         <div class="label">Attached file</div>
@@ -52,7 +52,7 @@
       {% endif %}
 
       <p style="margin-top:24px; color:#6b7280; font-size:13px;">
-        This document was sent automatically by {{ app_name }}.{% if app_url %} Visit <a href="{{ app_url }}" style="color:#1e40af;">{{ app_url }}</a> to manage your documents.{% endif %}
+        This document was sent automatically by {{ app_name }}.{% if app_url %} Visit <a href="{{ app_url }}" style="color:{{ accent or '#1e40af' }};">{{ app_url }}</a> to manage your documents.{% endif %}
       </p>
     </div>
     <div class="footer">

@@ -1,0 +1,3 @@
+{# The uploaded logo of an own look. On dark pages its dark version, else the normal one on a white plate.
+   Set ``mark_style`` before the include. The name stands in the alt text. #}
+{% if brand.logo_dark_url %}<img src="{{ brand.logo_url }}" alt="{{ brand.name }}" class="brand-logo-light" style="{{ mark_style }}"><img src="{{ brand.logo_dark_url }}" alt="{{ brand.name }}" class="brand-logo-dark" style="{{ mark_style }}">{% else %}<img src="{{ brand.logo_url }}" alt="{{ brand.name }}" class="brand-logo-plate" style="{{ mark_style }}">{% endif %}

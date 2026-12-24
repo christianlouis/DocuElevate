@@ -1,0 +1,9 @@
+{# Look of the instance, or of one Tribe that the operator sets up (#1442). #}
+{% extends "admin/_layout.html" %}
+{% block title %}{{ _("branding.title") }}{% endblock %}
+{% block admin_content %}
+{% import "components/ui.html" as ui %}
+{% if tribe %}<p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="/admin/tribes">← {{ _("admin.nav.tribes") }}</a></p>{% endif %}
+{{ ui.page_header(_("branding.title") ~ (" · " ~ tribe.name if tribe else ""), subtitle=_("branding.intro_tribe") if tribe else _("branding.intro_instance"), icon="fas fa-palette") }}
+{% include "components/branding_form.html" %}
+{% endblock %}

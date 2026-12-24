@@ -1,23 +1,24 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}">
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}" {{ brand.attribute }}>
 <head>
     <script>
       (function () {
         var t = localStorage.getItem('uiTheme');
-        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+        if (t && !document.documentElement.hasAttribute('data-brand') && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
       })();
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ _("auth.verify_email_page_title") }}</title>
+    <title>{% filter brand_title %}{{ _("auth.verify_email_page_title") }}{% endfilter %}</title>
     <link rel="stylesheet" href="/static/styles.css">
+    {% include "components/brand_head.html" %}
     <link rel="stylesheet" href="/static/vendor/fontawesome/6.5.1/css/all.min.css" />
     <script defer src="/static/vendor/alpinejs/3.17.6/alpine.min.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center py-8">
     <main class="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center" role="main">
         <div class="flex justify-center mb-6">
-            <img src="/static/images/logo_writing.svg" alt="{{ _('auth.logo_alt') }}" class="h-12 sm:h-16">
+            {% with logo_class = "h-12 sm:h-16" %}{% include "components/brand_logo.html" %}{% endwith %}
         </div>
 
         <div class="flex justify-center mb-4">

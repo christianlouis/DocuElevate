@@ -28,6 +28,7 @@ from typing import Any
 from starlette.requests import Request
 
 from app.utils.month_names import MONTH_NAMES
+from app.utils.product_name import rename_translation
 
 logger = logging.getLogger(__name__)
 
@@ -209,6 +210,9 @@ def translate(key: str, locale: str | None = None, **kwargs: Any) -> str:
     # Fallback to key itself
     if value is None:
         value = key
+
+    # Before the values go in, so that a title or address in them stays as it is.
+    value = rename_translation(key, value)
 
     if kwargs:
         try:

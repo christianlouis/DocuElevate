@@ -24,7 +24,7 @@
 .desk { display: grid; place-items: center; min-width: 0; padding: 40px clamp(24px, 3.4vw, 52px); overflow: hidden; background: var(--yellow); }
 .dark .desk { background: #57470f; }
 .bigpaper { position: relative; display: block; width: min(100%, calc((100dvh - var(--nav) - 90px) * .707)); transform: rotate(-1.6deg); cursor: zoom-in; }
-.spot { position: absolute; border-radius: 4px; background: #ffcc3999; box-shadow: 0 0 0 5px #ffcc3999; mix-blend-mode: multiply; }
+.spot { position: absolute; border-radius: calc(4px * var(--round, 1)); background: #ffcc3999; box-shadow: 0 0 0 5px #ffcc3999; mix-blend-mode: multiply; }
 .fan { display: flex; align-items: center; justify-content: center; gap: 3.5%; width: 100%; }
 .fan > * { flex: none; width: 31%; min-width: 0; }
 .fan button:first-child { transform: rotate(-3deg); }

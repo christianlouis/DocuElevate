@@ -72,6 +72,7 @@ from app.tasks.retry_config import UploadTaskWithRetry
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
 from app.utils import destination_health
 from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
+from app.utils.branding import instance_brand
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.destination_rules import NO_TRIBE_CONSENT, blocking_rule, skip_message, tribe_blocked
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
@@ -762,7 +763,8 @@ def _upload_email(
     username = creds.get("username") or cfg.get("username") or ""
     recipient = cfg.get("recipient") or ""
     use_tls = cfg.get("use_tls", True)
-    sender_name = cfg.get("sender_name") or "DocuElevate"
+    product = instance_brand().name
+    sender_name = cfg.get("sender_name") or product
     sender = cfg.get("sender") or ""
     password = creds.get("password") or ""
     # A receipt inbox (#1649) gets a telling attachment name, a plain subject and a two-line body.
@@ -798,7 +800,7 @@ def _upload_email(
         )
         body = f"Please find the attached document: {filename}" if attach else f"Document: {filename}"
         if receipt_mail:
-            body = f"Beleg: {filename}\nGesendet von DocuElevate"
+            body = f"Beleg: {filename}\nGesendet von {product}"
         if link:
             base = str(
                 cfg.get("public_url_base") or cfg.get("document_url_base") or getattr(settings, "public_base_url", "")
@@ -815,9 +817,9 @@ def _upload_email(
                 raise ValueError("Email link fallback requires a configured HTTPS public URL")
             if file_id is None:
                 raise ValueError("Email link fallback requires a file ID")
-            body += f"\n\nView it in DocuElevate: {base}/files/{file_id}"
+            body += f"\n\nView it in {product}: {base}/files/{file_id}"
         elif file_id is not None and not receipt_mail and (address := _own_address()):
-            body += f"\n\nView it in DocuElevate: {address}/files/{file_id}"
+            body += f"\n\nView it in {product}: {address}/files/{file_id}"
         msg.attach(MIMEText(body, "plain"))
         if attach:
             if attachment_bytes is None:

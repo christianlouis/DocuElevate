@@ -1,14 +1,14 @@
 {# Consent page for assistants (#1560). Stands alone on purpose: no menu, no scripts, nothing to click but the
    decision. Paper-cut look: white cards on light blue, Familjen Grotesk and Source Sans 3. #}
 <!DOCTYPE html>
-<html lang="{{ current_locale | default('en', true) }}">
+<html lang="{{ current_locale | default('en', true) }}" {{ brand.attribute }}>
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <meta name="description" content="{{ _('assistants.consent_title_plain') }}">
-    <title>{{ _("assistants.consent_title_plain") }} - DocuElevate</title>
-    <link rel="icon" href="/static/favicon.ico">
+    <title>{{ _("assistants.consent_title_plain") }} - {{ brand.name }}</title>
+    {% if not brand.icon_url %}<link rel="icon" href="/static/favicon.ico">{% endif %}
     <style>
       @font-face { font-family: "Familjen Grotesk"; src: url("/static/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
       @font-face { font-family: "Source Sans 3"; src: url("/static/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
@@ -55,6 +55,7 @@
         .actions button { flex: 1 1 100%; }
       }
     </style>
+    {% include "components/brand_head.html" %}
   </head>
   <body>
     {% if not consent %}
@@ -66,8 +67,8 @@
       </div>
     </main>
     {% else %}
-    <main class="with-art">
-      <div class="art"><img src="/static/images/art/connect.webp" width="1080" height="720" alt=""></div>
+    <main{% if not brand.themed %} class="with-art"{% endif %}>
+      {% if not brand.themed %}<div class="art"><img src="/static/images/art/connect.webp" width="1080" height="720" alt=""></div>{% endif %}
       <div class="body">
         <h1>{{ _("assistants.consent_title", app=app_name) }}</h1>
         {% if local_app %}

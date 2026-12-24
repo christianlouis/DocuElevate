@@ -1,0 +1,6 @@
+{# Style and icon of an own look (#1442); nothing for the built-in one. After the stylesheets, in every <head>.
+   The values are made in app/utils/branding.py, never typed in by anyone. #}
+{% if brand.icon_url %}<link rel="icon" type="image/png" href="{{ brand.icon_url }}">
+<link rel="apple-touch-icon" href="{{ brand.icon_url }}">{% endif %}
+{% if brand.themed %}<style>{{ brand.css }}</style>{% endif %}
+{% if brand.logo_url %}<style>html:not(.dark) .brand-logo-dark, html.dark .brand-logo-light { display: none !important; } html.dark .brand-logo-plate { padding: 4px 8px; border-radius: 6px; background: #fff; }</style>{% endif %}

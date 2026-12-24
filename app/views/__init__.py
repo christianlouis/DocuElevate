@@ -16,6 +16,7 @@ from app.views.ask_archive import router as ask_archive_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
+from app.views.branding import router as branding_router
 from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.views.context_profile import router as context_profile_router  # Context profile (#1579)
 from app.views.db_wizard import router as db_wizard_router
@@ -81,6 +82,7 @@ router.include_router(db_wizard_router)  # Database wizard
 router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management
 router.include_router(admin_tribes_router)  # Admin shared Tribes
+router.include_router(branding_router)  # Own look of the instance and of Tribes (#1442)
 router.include_router(tribe_manage_router)  # Management page for Tribe admins
 router.include_router(mcp_connect_router)  # /oauth/consent and /account/assistants (#1560)
 router.include_router(api_tokens_router)  # API token management

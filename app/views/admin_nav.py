@@ -93,6 +93,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
         "configuration",
         (
             AdminNavItem("settings", "/admin/settings", "fas fa-cog"),
+            AdminNavItem("branding", "/admin/branding", "fas fa-palette"),
             AdminNavItem("credentials", "/admin/credentials", "fas fa-key"),
             AdminNavItem("connections", "/admin/connections", "fas fa-plug"),
             AdminNavItem("pipelines", "/pipelines", "fas fa-project-diagram"),

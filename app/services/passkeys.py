@@ -31,10 +31,10 @@ from webauthn.helpers.structs import (
 from app.config import settings
 from app.models import LocalUser, LocalUserPasskey
 from app.services import login_tickets
+from app.utils.branding import instance_brand
 
 logger = logging.getLogger(__name__)
 
-RP_NAME = "DocuElevate"
 MAX_PASSKEYS = 20
 #: Longest answer of a browser that is looked at.
 MAX_ANSWER = 20_000
@@ -91,7 +91,7 @@ def start_registration(db: Session, here: Site, user: LocalUser) -> tuple[str, d
     handle = str(existing[0].user_handle) if existing else bytes_to_base64url(secrets.token_bytes(32))
     options = webauthn.generate_registration_options(
         rp_id=here.rp_id,
-        rp_name=RP_NAME,
+        rp_name=instance_brand(db).name,
         user_name=str(user.email),
         user_display_name=str(user.display_name or user.username),
         user_id=base64url_to_bytes(handle),

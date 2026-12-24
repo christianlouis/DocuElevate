@@ -15,7 +15,7 @@
 .more { display: flex; flex-direction: column; align-items: flex-start; margin-top: 18px; }
 .rare { margin-top: 18px; }
 .which { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.which a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface); font-weight: 620; text-decoration: none; }
+.which a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: calc(22px * var(--round, 1)); background: var(--surface); font-weight: 620; text-decoration: none; }
 .which a[aria-current] { background: var(--blue); color: var(--on-blue); }
 .tagged .cell { height: clamp(230px, 32vh, 300px); }
 .tagged .cell.free { height: 88px; }
@@ -25,7 +25,7 @@
 .free::before { display: none; }
 .free[aria-current] { border-style: solid; border-color: var(--link); box-shadow: none; }
 /* The tag hangs into the compartment on a string. It is white in both schemes, like paper. */
-.hang { position: absolute; top: 54px; right: 9%; left: 9%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 26px 8px 12px; border-radius: 12px; background: #fff; color: #102543; box-shadow: 0 8px 16px -6px #0a2a4a59; line-height: 1.25; text-align: center; }
+.hang { position: absolute; top: 54px; right: 9%; left: 9%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 26px 8px 12px; border-radius: calc(12px * var(--round, 1)); background: #fff; color: #102543; box-shadow: 0 8px 16px -6px #0a2a4a59; line-height: 1.25; text-align: center; }
 .hang::before { content: ""; position: absolute; bottom: calc(100% - 17px); left: calc(50% - 1.5px); width: 3px; height: 72px; background: #fff; }
 .hang::after { content: ""; position: absolute; top: 9px; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--in); box-shadow: inset 0 0 0 3px #0a2a4a40; }
 .hang small { color: #4a5e78; font-size: 14px; font-weight: 500; }

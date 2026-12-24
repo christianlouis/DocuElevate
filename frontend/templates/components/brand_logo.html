@@ -1,0 +1,4 @@
+{# Logo above a sign-in form: the uploaded one, the name of an own look, or DocuElevate's. ``logo_class`` sets the size. #}
+{% if brand.logo_url %}{% set mark_style = "max-height:4rem;max-width:100%;margin:0 auto;object-fit:contain" %}{% include "components/brand_mark.html" %}
+{% elif brand.named %}<span class="mx-auto block text-center text-3xl font-bold text-blue-600">{{ brand.name }}</span>
+{% else %}<img src="/static/images/logo_writing.svg" alt="{{ _('auth.logo_alt') }}" class="{{ logo_class }}">{% endif %}
