@@ -521,3 +521,13 @@ would be a permanent password; a row in the database would end up in every backu
 15 minutes and one named admin. Redis holds a keyed hash signed with `SESSION_SECRET`, so write access to Redis is not enough.
 The claim is one DELETE, the account is checked again, the session ends after 8 hours and no app token is issued. Without an
 audit record there is neither a password nor a sign-in. Tests in `test_emergency_login.py`.
+
+## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
+**Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have
+got through, because Cloudflare reports its SPF, DKIM and DMARC results only in `Authentication-Results`, and a sender can
+add fields of that name too.
+**Learning:** A field name or server name inside a mail proves nothing. Only the position does: the receiving server puts
+its result above everything the sender wrote.
+**Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
+unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
+host only. Tests in `test_inbound_mail.py`.
