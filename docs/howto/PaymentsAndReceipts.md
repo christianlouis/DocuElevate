@@ -58,7 +58,20 @@ DocuElevate sorts; it does not do bookkeeping, calculate taxes or give tax advic
 ## Privacy
 
 Only you see payments and links, not the members of your Tribe. Only documents you own are compared. Payments are never
-sent to a destination or written into a companion file; they leave DocuElevate only in a package you create yourself.
+sent to a destination or written into a companion file. They leave DocuElevate only in two ways: in a package you create
+yourself, and to an assistant you allowed to see them.
+
+## Ask an assistant what is missing
+
+A connected assistant such as Claude or ChatGPT can answer "Which payments still lack a receipt?" and look for the
+receipts in your documents. This is off until you allow it:
+
+1. Open **Account → Claude and ChatGPT** and disconnect the assistant if it is connected already.
+2. Connect it again and tick **See which payments lack a receipt**.
+
+It then sees date, amount and payee of the payments listed under **Payments without a receipt**. It does not see your other
+payments, reference texts, balances or account numbers, and it cannot link or refuse a receipt. What it reads goes to
+its provider. More: [DocuElevate over MCP](../MCP.md).
 
 ## For developers
 

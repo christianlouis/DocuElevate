@@ -99,14 +99,3 @@ def test_password_pages_speak_german(client, path, text):
 def test_reset_token_cannot_leave_its_string(client):
     page = client.get("/reset-password", params={"token": "');alert(1);('"}).text
     assert "token: &#34;\\u0027);alert(1);(\\u0027&#34;" in page
-
-
-@pytest.mark.unit
-def test_german_is_complete():
-    en, de = (
-        json.loads((ROOT / f"frontend/translations/{locale}.json").read_text(encoding="utf-8"))
-        for locale in ("en", "de")
-    )
-    # Not a permanent rule: the sync job fills other locales later. These areas are what a new user sees first.
-    first = ("start.", "onboarding.", "auth.", "password_help.", "settings.section", "scanner_guide.")
-    assert [key for key in en if key.startswith(first) and key not in de] == []

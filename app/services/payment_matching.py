@@ -393,6 +393,38 @@ def open_suggestions(db: Session, owner: str) -> dict[int, int]:
     return dict(sorted(((int(found), int(count)) for found, count in rows), reverse=True))
 
 
+def missing_receipts(
+    db: Session, owner: str, year: int, month: int | None = None, limit: int = 100, offset: int = 0
+) -> dict[str, Any]:
+    """What an assistant or a script may know about payments without a receipt (#1805).
+
+    Only date, amount and payee.  The reference text, the accounts, private payments and money that came in stay out.
+    ``waiting_for_user`` counts business payments whose suggested receipt the person has not accepted yet.
+    """
+    view = overview(db, owner, year, f"{year:04d}-{month:02d}" if month else None)
+    waiting = [row for row in view["suggested"] if row["business"] and row["amount_cents"] < 0]
+    page = view["missing"][offset : offset + limit]
+    end, total = offset + len(page), len(view["missing"])
+    return {
+        "year": year,
+        "month": month,
+        "has_bank_lines": view["has_lines"],
+        "has_business_account": bool(view["business_accounts"]),
+        "total": total,
+        "next_offset": end if page and end < total else None,
+        "payments": [
+            {
+                "date": row["date"],
+                "amount_cents": row["amount_cents"],
+                "currency": row["currency"],
+                "payee": row["counterparty"],
+            }
+            for row in page
+        ],
+        "waiting_for_user": len(waiting),
+    }
+
+
 def overview(db: Session, owner: str, year: int, month: str | None = None) -> dict[str, Any]:
     """The lists of a year (or one ``YYYY-MM`` of it).
 
