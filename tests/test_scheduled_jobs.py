@@ -1365,6 +1365,36 @@ class TestReprocessFailedDocumentsQueuing:
 
         dispatch.assert_not_called()
 
+    def test_skips_page_too_large_for_text_recognition(self, sj_engine, tmp_path):
+        """A PDF whose page cannot be read at any size is not queued again; other OCR failures are."""
+        from app.models import FileProcessingStep
+        from app.tasks.batch_tasks import reprocess_failed_documents
+        from app.utils.pdf_security import PAGE_TOO_LARGE_MESSAGE
+
+        session_factory = sessionmaker(bind=sj_engine)
+        original = tmp_path / "long.pdf"
+        original.write_bytes(b"%PDF")
+        with session_factory() as session:
+            ids = []
+            for message in (PAGE_TOO_LARGE_MESSAGE, "OCR failed for long.pdf"):
+                record = _make_file_record(session, filehash=f"hash_{message}", original_file_path=str(original))
+                session.add(
+                    FileProcessingStep(
+                        file_id=record.id, step_name="process_with_ocr", status="failure", error_message=message
+                    )
+                )
+                ids.append(record.id)
+            session.commit()
+
+        with (
+            patch("app.tasks.batch_tasks.SessionLocal", session_factory),
+            patch("app.tasks.batch_tasks._update_job_status"),
+            patch("app.tasks.process_document.process_document.delay") as dispatch,
+        ):
+            assert reprocess_failed_documents() == {"queued": 1, "skipped": 0}
+
+        assert dispatch.call_args.kwargs["file_id"] == ids[1]
+
     def test_stops_after_max_automatic_attempts(self, sj_engine, tmp_path):
         """A file that keeps failing is re-queued at most MAX_AUTO_REPROCESS_ATTEMPTS times."""
         from app.models import FileProcessingStep, ProcessingLog

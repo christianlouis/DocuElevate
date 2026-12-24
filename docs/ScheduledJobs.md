@@ -51,7 +51,8 @@ exists on disk are queued; others are skipped and counted.
 | **Default schedule** | Every 6 hours (cron `30 */6 * * *`) |
 | **Purpose** | Re-queues failed documents up to three times. Skips documents already being processed. |
 
-The job skips password-protected, malformed and overly complex PDFs. It also skips ZIP archives and
+The job skips password-protected, malformed and overly complex PDFs, and PDFs with a page that is too
+large for text recognition. It also skips ZIP archives and
 unsupported XML labelled as PDFs. These documents keep their failure status. Use **Reprocess** to try again by hand.
 
 ---

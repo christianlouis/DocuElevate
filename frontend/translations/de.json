@@ -994,6 +994,7 @@
   "pdf_unlock.write_failed": "Die entsperrte Kopie konnte nicht gespeichert werden.",
   "attention.cause_damaged_title": "Beschädigte oder ungültige PDFs",
   "attention.cause_damaged_hint": "Diese Dateien sind unvollständig oder keine echten PDFs. Öffne das Original beim Absender und lade es erneut hoch oder lösche den Eintrag.",
+  "pdf.page_too_large": "Eine Seite dieses PDFs ist zu groß für die Texterkennung. Die Originaldatei wurde behalten. Teile die Seite auf oder speichere sie in einem kleineren Format und lade sie dann erneut hoch.",
   "attention.cause_too_complex_title": "Zu komplexe PDFs",
   "attention.cause_too_complex_hint": "Diese PDFs sind zu komplex, um sie sicher zu lesen. Ein neuer Versuch hilft selten. Drucke sie als neue PDFs und lade diese hoch.",
   "attention.cause_missing_file_title": "Fehlende Dateien",

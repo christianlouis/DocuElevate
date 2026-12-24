@@ -26,6 +26,8 @@ PDF_PARSER_LIMIT_MESSAGE = (
     "This PDF exceeded the parser safety limit and could not be processed. "
     "The original file was retained. Simplify the PDF, then start processing again."
 )
+#: A page that is too large for text recognition. Set by the OCR step, not by the check of the upload.
+PAGE_TOO_LARGE_MESSAGE = translate("pdf.page_too_large")
 
 PERMANENT_PDF_ERRORS = {
     INVALID_PDF_ERROR_CODE: INVALID_PDF_MESSAGE,

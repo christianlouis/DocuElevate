@@ -145,6 +145,11 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
 7. **Check which token limit was reached**
    A PDF parser limit measures the complexity of an internal PDF stream. DocuElevate can try local text extraction with Poppler if the first parser reaches this limit. A `metadata_input_sampling` event instead records that the application sampled long document text before requesting AI metadata. That event is informational.
 
+8. **Very long or very wide pages**
+   A web page saved as one long PDF page is read in several parts with Tesseract, and the text is joined in order. If a page is
+   too large even for that, the document fails once with a message that says so, and automatic retries stop. Split the
+   page or export it in a smaller format, then upload it again.
+
 ### Email Integration Problems
 
 #### Symptoms
