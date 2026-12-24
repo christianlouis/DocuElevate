@@ -10,11 +10,11 @@
  * refused any more, or its sender would send it again and the user would get it twice. It waits in BUFFER instead.
  */
 
+/** The answers that are about the mail itself. Every other one is a problem of the set-up, and the mail waits for it. */
 const REASONS = {
   400: "This message could not be read",
   413: "This message is too large",
 };
-const TRY_AGAIN = new Set([408, 429]);
 const TIMEOUT_MS = 60_000;
 const COPIES_PER_DAY = 200;
 const FORWARDED = "X-DocuElevate-Forwarded";
@@ -122,7 +122,7 @@ async function deliver(env, recipient, body, headers) {
 }
 
 const accepted = (status) => status >= 200 && status < 300;
-const refused = (status) => status >= 400 && status < 500 && !TRY_AGAIN.has(status);
+const refused = (status) => status in REASONS;
 
 function checkSettings(env) {
   if (!env.DOCUELEVATE_URL || !env.INBOUND_MAIL_SECRET) {
@@ -160,7 +160,7 @@ export default {
     const status = await deliver(env, message.to, raw, report);
     if (accepted(status)) return;
     if (!refused(status)) throw new Error(`DocuElevate answered ${status}`);
-    message.setReject(REASONS[status] ?? "This mailbox does not accept messages at the moment");
+    message.setReject(REASONS[status]);
   },
 
   /** Hand over what waits in BUFFER, and forget refused mails after a while. Runs by the cron trigger. */

@@ -490,14 +490,18 @@ under `/account/sftp`; every finished upload becomes that user's document. How-t
 ### Own mail addresses
 
 Users choose an address under `/account/mail-address`; a mail provider receives the mail and delivers it to
-`POST /api/inbound/mail/{provider}`. Providers: `postmark`, `cloudflare`, and `raw` for any other
-source. How-to: [Own mail address](howto/InboundMail.md).
+`POST /api/inbound/mail/{provider}`. Providers: `postmark`, `cloudflare`, `ses`, `sendgrid`,
+`mailgun`, and `raw` for any other source. How-to: [Own mail address](howto/InboundMail.md).
 
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `INBOUND_MAIL_ADDRESS_PATTERN` | Form of all addresses, with `{name}` for the user's part, e.g. `{name}@inbox.example.com` or `0123abcd+{name}@inbound.postmarkapp.com`. | *(empty: feature off)* |
 | `INBOUND_MAIL_SECRET` | Shared secret the provider sends with every mail, at least 16 characters. If it is missing or shorter, the endpoint answers 503. | *(empty)* |
 | `INBOUND_MAIL_MAX_MB` | Largest request a provider may send, in MB. Also raise the body limit of your reverse proxy for `/api/inbound/mail/`. | `110` |
+| `INBOUND_MAIL_SES_TOPIC_ARN` | Amazon SES: the only SNS topic whose notifications are accepted. Without it `ses` answers 503. | *(empty)* |
+| `INBOUND_MAIL_SES_BUCKET` | Amazon SES: the only S3 bucket mail is read from, with `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. | *(empty)* |
+| `INBOUND_MAIL_SENDGRID_PUBLIC_KEY` | SendGrid: public key of the security policy. If empty, the shared secret is checked instead. | *(empty)* |
+| `INBOUND_MAIL_MAILGUN_SIGNING_KEY` | Mailgun: webhook signing key of the account. Without it `mailgun` answers 503. | *(empty)* |
 | `MAIL_COPY_CLOUDFLARE_ACCOUNT_ID` | Cloudflare account that receives the mail. With the next two settings, users can set up an address for online shops with a copy to their own mailbox. | *(empty: feature off)* |
 | `MAIL_COPY_CLOUDFLARE_NAMESPACE_ID` | Id of the Workers KV namespace the Email Worker reads. | *(empty)* |
 | `MAIL_COPY_CLOUDFLARE_API_TOKEN` | API token with *Email Routing Addresses: Edit* and *Workers KV Storage: Edit*. Stored encrypted. | *(empty)* |

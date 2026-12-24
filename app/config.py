@@ -1214,6 +1214,28 @@ class Settings(BaseSettings):
         le=500,
         description="Largest request a mail provider may send, in MB. Attachments grow by a third in transit.",
     )
+    inbound_mail_ses_topic_arn: str | None = Field(
+        default=None,
+        description=(
+            "Amazon SES (#1837): the only SNS topic whose notifications are accepted. Without it the endpoint answers 503."
+        ),
+    )
+    inbound_mail_ses_bucket: str | None = Field(
+        default=None,
+        description=(
+            "Amazon SES (#1837): the only S3 bucket from which incoming mail is read, with the AWS credentials of this instance."
+        ),
+    )
+    inbound_mail_sendgrid_public_key: str | None = Field(
+        default=None,
+        description=(
+            "SendGrid (#1839): public key of the security policy. If it is empty, the shared secret is checked instead."
+        ),
+    )
+    inbound_mail_mailgun_signing_key: str | None = Field(
+        default=None,
+        description=("Mailgun (#1840): webhook signing key of the account. Without it the endpoint answers 503."),
+    )
     mail_copy_cloudflare_account_id: str | None = Field(
         default=None,
         description="Cloudflare account whose Email Worker sends copies of mail to users' own mailboxes (#1634).",

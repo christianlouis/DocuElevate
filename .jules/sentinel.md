@@ -531,6 +531,21 @@ only known after the text was read. A decision taken once at task start is too e
 AI call. `ai_enabled_for_file` and `ai_enabled_file_condition` then ask those people. While the recipient is open and the
 answer could depend on them, AI and cloud OCR stay off. Tests in `test_tribe_ai_settings.py`.
 
+## 2026-12-24 - Email Worker sent mail and secret without encryption (#1838)
+**Vulnerability:** With DocuElevate in the same Cloudflare zone as the Worker, `fetch("https://…")` followed the SSL mode of the zone. In the mode "Flexible" Cloudflare connected to port 80, so the mail and `X-Inbound-Secret` travelled in plain text. The check for `https:` in the Worker did not notice.
+**Learning:** In a Worker, the scheme of a URL in the own zone says nothing about the connection to the origin. It showed only in the first test with a real mail (status 418 from the proxy).
+**Prevention:** `global_fetch_strictly_public` in `wrangler.toml`, with a test. Replace a secret that was used before.
+
+## 2026-12-24 - Signed requests of Amazon SES, SendGrid and Mailgun (#1837, #1839, #1840)
+**Vulnerability:** A genuine signature alone proves little: anybody can have Amazon sign a message of a topic of their own,
+and Mailgun signs only a timestamp and a token, not the mail. Addresses inside a request (certificate, subscription, bucket)
+could make the server fetch from a host of the sender's choice.
+**Learning:** Check who the signature speaks for, and what exactly it covers.
+**Prevention:** Topic, bucket and keys come from the settings only. Certificate and subscription addresses must be
+`sns.<region of the topic>.amazonaws.com`, without redirects. Mailgun tokens work once and for twelve hours; without Redis
+nothing is taken. An unusable SendGrid key closes the endpoint instead of falling back to the secret. SES and Mailgun
+requests are read before they can be checked, within the size and rate limits. Tests in `test_inbound_providers.py`.
+
 ## 2026-12-24 - Copies of mail to a mailbox the user names (#1634)
 **Vulnerability:** A copy address typed by a user could turn DocuElevate into a relay to strangers. The API token can also
 change every destination address of the Cloudflare account, including those other people set up.

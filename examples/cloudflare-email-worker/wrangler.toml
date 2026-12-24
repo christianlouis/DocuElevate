@@ -3,6 +3,10 @@ main = "worker.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
+# Keep this. Without it, Cloudflare applies the SSL mode of your zone when DocuElevate is in the same zone as the Worker.
+# In the mode "Flexible" the mail and the secret then travel unencrypted, although DOCUELEVATE_URL says https.
+compatibility_flags = ["global_fetch_strictly_public"]
+
 # Which mail goes to this Worker. A catch-all works for a whole domain only; for a subdomain use one address
 # with subaddressing, see docs/howto/InboundMail.md. Or leave this out and set the rule in the dashboard.
 # addresses = ["*@example.com"]
