@@ -53,7 +53,7 @@ Run it once before the first drill.
 | Gap | Issue |
 | --- | --- |
 | Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
-| Search by meaning (Qdrant) was not rebuilt | #1828 |
+| Search by meaning (Qdrant) was not rebuilt; the steps below exist since 2026-12-24 but are not yet tried in a drill | #1828 |
 | Files can be up to a day old | #1829 |
 | The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
 
@@ -250,6 +250,45 @@ The first script checks blocked connections, stored credentials, sign-in with a 
 the document list, ten random documents (checksum of the original, last page of the PDF) and the search. It
 sets a throwaway password for a local account in the copy, because single sign-on is not reachable there.
 A running installation fills the index by itself with the task `sync_search_index`.
+
+### Bring search by meaning back
+
+Qdrant is not backed up. It holds nothing that cannot be computed again from the texts in the database, and a backup
+would add about 1.9 GB per night. After a disaster the embedding service rebuilds it, so the application is usable
+before that is done.
+
+| Rebuild of all 26,772 documents with text | Amount | How it is known |
+| --- | --- | --- |
+| Tokens | 124 million | 219,643 chunks, 564 tokens each on average in a sample of 16,000 (2026-12-24) |
+| Price | 2.50 USD | `text-embedding-3-small` at 0.02 USD per million tokens (2026-12-24) |
+| Time | 1 to 2 hours | Calculated from 1.8 s per document in 94 runs, with 12 free worker processes |
+
+Start it in a worker of the restored installation. A second start computes and pays for everything again.
+
+```bash
+docker compose exec worker celery -A app.celery_worker call reindex_document_vectors
+```
+
+The drill cannot reach the embedding service, so it proves the same path with a small local model and 300 random
+documents. Nothing leaves the namespace. Fetch the two model files on your computer first. The container checks their
+checksums. Replace the placeholders in `vectors.yaml` and run `check_manifests.py` on it as in step 2.
+
+```bash
+REV=761b726dd34fb83930e26aab4e9ac3899aa1fa78
+for file in onnx/model_quantized.onnx tokenizer.json; do
+  curl -fLO "https://huggingface.co/Xenova/multilingual-e5-small/resolve/$REV/$file"
+done
+kubectl apply -f examples/restore-drill/vectors.yaml
+$T wait --for=condition=Ready pod/drill-qdrant pod/drill-vectors --timeout=180s
+M=/models/multilingual-e5-small/$(echo $REV | cut -c1-12)
+$T exec drill-vectors -- mkdir -p $M /tmp/drill
+for file in model_quantized.onnx tokenizer.json; do $T exec -i drill-vectors -- sh -c "cat > $M/$file" < $file; done
+$T exec -i drill-vectors -- sh -c 'cat > /tmp/drill/vectors.py' < examples/restore-drill/rebuild_vector_index.py
+$T exec drill-vectors -- python /tmp/drill/vectors.py 300
+```
+
+The script asks with the stored AI summaries, which are worded differently from the documents. It passes when at least 80 %
+of them find their document among the first ten hits. It also prints how long the local model would need for everything.
 
 ### Sign in as admin without single sign-on
 
