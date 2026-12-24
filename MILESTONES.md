@@ -17,7 +17,8 @@ milestone of the same name; the order of work and the reasons are in
 
 ## The next stages
 
-The order after 1.0 is a proposal of 2026-12-24.
+Stage 2 after 1.0 was decided on 2026-12-24; the order of the stages 3 to 6 is
+a proposal.
 
 | Stage | Milestone | Release | Outcome | Done when |
 |---|---|---|---|---|

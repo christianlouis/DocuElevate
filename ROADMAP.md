@@ -75,8 +75,8 @@ the PR before it is cut:
 ## The next stages
 
 Proposed on 2026-12-24, after a comparison with other products and a check of
-the code. The maintainer has not confirmed it yet, neither `Alltag` as a part
-of 1.0 nor the order after it.
+the code. The maintainer chose `Vorgänge` as the stage after 1.0 on the same
+day. The order of the stages 3 to 6 is still a proposal.
 
 Most of what the roadmap of 2026-12-20 asked for is built. The biggest gap is
 now **proof in daily use**, not another feature. After that, a letter should
