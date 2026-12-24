@@ -1125,7 +1125,7 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 
 **POST** `/api/trash/restore` with `{"file_ids": [1, 2]}` puts documents back.
 
-**POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files. It needs
+**POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files in `WORKDIR` (a file that another document uses stays). It needs
 `ALLOW_FILE_DELETE` and refuses documents under legal hold (`409`). Only documents in your own trash are accepted;
 any other ID returns `404`.
 
