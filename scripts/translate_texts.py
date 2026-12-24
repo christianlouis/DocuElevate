@@ -10,15 +10,18 @@ Usage::
     python scripts/translate_texts.py --check                      # exit 1 while texts are missing
     python scripts/translate_texts.py --languages fr,nl --prefix front. --apply   # a slice
     python scripts/translate_texts.py --apply                      # every language
+    python scripts/translate_texts.py --mobile --apply             # the texts of the iPhone app
 
 ``--apply`` needs ``TRANSLATION_API_KEY`` and works with every OpenAI-compatible endpoint
 (``TRANSLATION_BASE_URL``, default ``https://api.openai.com/v1``). Only texts from ``en.json`` and
 their existing translations are sent.
 
-The script adds missing texts and never rewords an existing one, except with ``--changed``: then it
-also renews texts whose English original changed since they were translated. An answer that loses a
-placeholder or a fixed name, that is damaged or in the wrong language, is asked for once more and then left out, so the page
-keeps showing English. Finished batches are saved at once, so an interrupted run continues where it stopped.
+The script adds missing texts and never rewords an existing one. Two options go further: ``--changed``
+renews texts whose English original changed since they were translated, and ``--copies`` translates texts
+that somebody filled in with the English original. An answer that loses a
+placeholder or a fixed name, that is damaged or in the wrong language, is asked for once more and then
+left out, so the page keeps showing English. Finished batches are saved at once, so an interrupted run
+continues where it stopped.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ sys.path.insert(0, str(ROOT))
 from app.utils.i18n import DAMAGED_TEXT, SUPPORTED_LANGUAGES  # noqa: E402 - needs the path above
 
 TRANSLATIONS = ROOT / "frontend" / "translations"
+MOBILE_TRANSLATIONS = ROOT / "mobile" / "src" / "i18n"
 STATE_FILE = "translation_state.json"
 
 # Written by hand (en: source, de: Christian's decision of 2026-12-24). The script never touches them.
@@ -127,6 +131,29 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def load_texts(path: Path) -> dict[str, str]:
+    """Read a translation file as "section.key" to text; the iPhone app keeps one object per section."""
+    texts: dict[str, str] = {}
+    for key, value in load(path).items():
+        if isinstance(value, dict):
+            texts |= {f"{key}.{name}": text for name, text in value.items()}
+        else:
+            texts[key] = value
+    return texts
+
+
+def save_texts(path: Path, texts: dict[str, str]) -> None:
+    """Write a translation file, with one object per section when en.json next to it has them."""
+    if not any(isinstance(value, dict) for value in load(path.parent / "en.json").values()):
+        save(path, texts)
+        return
+    sections: dict[str, dict[str, str]] = {}
+    for key, text in texts.items():
+        section, name = key.split(".", 1)
+        sections.setdefault(section, {})[name] = text
+    save(path, sections)
+
+
 def save(path: Path, data: dict) -> None:
     """Write a JSON object in the format of the translation files, replacing the file in one step."""
     temporary = path.with_suffix(".tmp")
@@ -140,14 +167,28 @@ def fingerprint(text: str) -> str:
 
 
 def open_keys(
-    english: dict[str, str], translated: dict[str, str], state: dict[str, str], *, changed: bool = False
+    english: dict[str, str],
+    translated: dict[str, str],
+    state: dict[str, str],
+    german: dict[str, str] | None = None,
+    *,
+    changed: bool = False,
+    copies: bool = False,
 ) -> list[str]:
-    """Return the keys to translate: missing ones and, with *changed*, those whose English text changed."""
-    return [
-        key
-        for key, text in english.items()
-        if text.strip() and (key not in translated or (changed and key in state and state[key] != fingerprint(text)))
-    ]
+    """Return the keys to translate, in the order of en.json.
+
+    These are the missing ones and, with *changed*, those whose English text changed. With *copies* they
+    are also those that still hold the English text although the *german* one differs.
+    """
+
+    def is_open(key: str, text: str) -> bool:
+        if key not in translated:
+            return True
+        if changed and key in state and state[key] != fingerprint(text):
+            return True
+        return copies and translated[key] == text and (german or {}).get(key, text) != text
+
+    return [key for key, text in english.items() if text.strip() and is_open(key, text)]
 
 
 def find_problem(source: str, translation: object) -> str | None:
@@ -177,7 +218,7 @@ def words(text: str) -> set[str]:
 def load_vocabulary(directory: Path) -> dict[str, set[str]]:
     """Return the words of every language's file, to recognise the language of an answer."""
     codes = [language["code"] for language in SUPPORTED_LANGUAGES]
-    return {code: words(" ".join(load(directory / f"{code}.json").values())) for code in codes}
+    return {code: words(" ".join(load_texts(directory / f"{code}.json").values())) for code in codes}
 
 
 def wrong_language(code: str, texts: list[str], vocabulary: dict[str, set[str]]) -> str | None:
@@ -327,9 +368,9 @@ def store(directory: Path, english: dict[str, str], finished: dict[str, dict[str
     state = load(directory / STATE_FILE)
     for code, texts in finished.items():
         path = directory / f"{code}.json"
-        translated = load(path) | texts
+        translated = load_texts(path) | texts
         ordered = {key: translated[key] for key in english if key in translated}
-        save(path, ordered | translated)
+        save_texts(path, ordered | translated)
         state[code] = state.get(code, {}) | {key: fingerprint(english[key]) for key in texts}
     save(directory / STATE_FILE, state)
 
@@ -348,9 +389,9 @@ def translate_all(
     Returns the result per language, the usage, and whether the run stopped at *max_cost*. Requests that
     are already on their way when the limit is reached are still saved, so the cost can end slightly above it.
     """
-    english = load(directory / "en.json")
-    german = load(directory / "de.json")
-    vocabulary = load_vocabulary(directory)
+    english = load_texts(directory / "en.json")
+    german = load_texts(directory / "de.json")
+    vocabulary = load_vocabulary(TRANSLATIONS if directory == MOBILE_TRANSLATIONS else directory)
     results = {language["code"]: Result() for language in languages}
     total = Usage()
     stopped = False
@@ -367,7 +408,7 @@ def translate_all(
                     break
                 running: list[tuple[str, list[str], Future[tuple[str, Usage]]]] = []
                 for language, keys in waiting[group_start : group_start + workers]:
-                    translated = load(directory / f"{language['code']}.json")
+                    translated = load_texts(directory / f"{language['code']}.json")
                     system, user = build_prompt(language, keys, english, german, translated)
                     running.append((language["code"], keys, pool.submit(ask, system, user)))
                 finished: dict[str, dict[str, str]] = {}
@@ -418,9 +459,11 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--apply", action="store_true", help="translate and write the files (costs AI calls)")
     parser.add_argument("--check", action="store_true", help="exit with 1 while texts are missing")
     parser.add_argument("--languages", default="", help="comma-separated codes, default: all except en and de")
+    parser.add_argument("--mobile", action="store_true", help="the texts of the iPhone app instead of the web pages")
     parser.add_argument("--prefix", default="", help="only keys that start with this, for example front.")
     parser.add_argument("--limit", type=int, default=0, help="at most this many texts per language")
     parser.add_argument("--changed", action="store_true", help="also renew texts whose English original changed")
+    parser.add_argument("--copies", action="store_true", help="also translate texts that are still in English")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--effort", default="low", help="reasoning effort; empty for models without one")
     parser.add_argument(
@@ -449,16 +492,24 @@ def choose_languages(wanted: str) -> list[dict[str, str]]:
     return [available[code] for code in dict.fromkeys(codes)]
 
 
-def main(argv: list[str] | None = None, directory: Path = TRANSLATIONS) -> int:
+def main(argv: list[str] | None = None, directory: Path | None = None) -> int:
     """Run the command line."""
     arguments = parse_arguments(argv)
+    directory = directory or (MOBILE_TRANSLATIONS if arguments.mobile else TRANSLATIONS)
     languages = choose_languages(arguments.languages)
-    english = load(directory / "en.json")
+    if arguments.mobile and not arguments.languages:
+        # The app only knows the languages registered in its index.ts; name a new one to add it.
+        languages = [language for language in languages if (directory / f"{language['code']}.json").is_file()]
+    english = load_texts(directory / "en.json")
+    german = load_texts(directory / "de.json")
     state = load(directory / STATE_FILE)
     todo: dict[str, list[str]] = {}
     for language in languages:
         code = language["code"]
-        keys = open_keys(english, load(directory / f"{code}.json"), state.get(code, {}), changed=arguments.changed)
+        translated = load_texts(directory / f"{code}.json")
+        keys = open_keys(
+            english, translated, state.get(code, {}), german, changed=arguments.changed, copies=arguments.copies
+        )
         keys = [key for key in keys if key.startswith(arguments.prefix)]
         todo[code] = keys[: arguments.limit] if arguments.limit else keys
         print(f"{code:6} {language['name']:22} {len(todo[code]):5} to translate")
