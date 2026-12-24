@@ -31,6 +31,7 @@ from app.utils.attention_items import (
     produce_review,
     produce_split,
 )
+from app.utils.fact_reminders import instance_now
 
 TRIBE = "family"
 SECRET = "GEHEIMER OCR TEXT 4711"
@@ -86,7 +87,7 @@ def _fact(db: Session, record: FileRecord, days: int = 3) -> DocumentFact:
         owner_id=record.owner_id,
         kind="deadline",
         label="Zahlung",
-        due_date=dt.date.today() + dt.timedelta(days=days),
+        due_date=instance_now().date() + dt.timedelta(days=days),
         status="open",
     )
     db.add(fact)
