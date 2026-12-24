@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.28 (2026-12-24)
+
+### Features
+
+- **payments**: Read a bank statement with AI after a click
+  ([#1891](https://github.com/christianlouis/DocuElevate/pull/1891),
+  [`295e102`](https://github.com/christianlouis/DocuElevate/commit/295e102fdc6a15dc60b0085a9f83d28576f5804a))
+
+
 ## v0.276.27 (2026-12-24)
 
 ### Features
