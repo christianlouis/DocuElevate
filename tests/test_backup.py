@@ -468,13 +468,6 @@ class TestBackupTaskHelpers:
         found = [path.name for path in app_folder.rglob("*.py") if "BackupRecord.created_at.desc()" in path.read_text()]
         assert found == []
 
-    def test_daily_and_weekly_backups_wait_for_a_busy_worker(self):
-        """An hourly dump can take over an hour; the copy for the remote storage must not expire meanwhile."""
-        from app.celery_worker import celery
-
-        for name in ("backup-daily", "backup-weekly"):
-            assert celery.conf.beat_schedule[name]["options"]["expires"] >= 4 * 3600
-
     def test_storage_budget_refuses_to_delete_last_snapshot_per_tier(self, tmp_path, db_session):
         """Capacity failure is explicit when only protected recovery points remain."""
         from app.tasks.backup_tasks import _apply_storage_budget

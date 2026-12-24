@@ -68,6 +68,19 @@ class TestCeleryWorkerConfig:
         assert routes["app.tasks.backup_tasks.create_backup"]["queue"] == settings.celery_backup_queue
         assert routes["app.tasks.backup_tasks.cleanup_old_backups"]["queue"] == settings.celery_backup_queue
 
+    def test_daily_and_weekly_backups_wait_for_a_busy_worker(self) -> None:
+        """An hourly dump can take over an hour; the copy for the remote storage must not expire meanwhile."""
+        schedule = _reload_celery_worker().celery.conf.beat_schedule
+        for name in ("backup-daily", "backup-weekly"):
+            assert schedule[name]["options"]["expires"] >= 4 * 3600
+
+    def test_new_originals_are_copied_every_minute_on_a_worker_with_the_files(self) -> None:
+        mod = _reload_celery_worker()
+        name = "app.tasks.original_copy.copy_new_originals"
+        assert name in mod.celery.tasks
+        assert mod.celery.conf.beat_schedule["copy-new-originals"]["schedule"] <= 60
+        assert mod.celery.amqp.router.route({}, name)["queue"].name == "upload_maintenance"
+
     def test_registered_external_upload_tasks_have_upload_routes(self):
         mod = _reload_celery_worker()
         expected = {
