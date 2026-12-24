@@ -7175,7 +7175,7 @@
   "azure_storage.container_label": "Container",
   "azure_storage.container_hint": "Den Container muss es schon geben.",
   "azure_storage.access_label": "Zugriffsschlüssel oder Shared Access Signature (SAS)",
-  "azure_storage.access_hint": "Eine Signatur nur für diesen Container ist sicherer als der Schlüssel, denn der Schlüssel öffnet das ganze Speicherkonto. Sie braucht die Rechte zum Erstellen und Schreiben.",
+  "azure_storage.access_hint": "Eine Signatur nur für diesen Container ist sicherer als der Schlüssel, denn der Schlüssel öffnet das ganze Speicherkonto. Nötig sind die Rechte zum Erstellen und Schreiben.",
   "azure_storage.access_keep": "Lass das Feld leer, um den gespeicherten Wert zu behalten.",
   "azure_storage.test_ok": "Der Container ist mit diesem Zugang erreichbar.",
   "azure_storage.test_ok_no_list": "Azure akzeptiert diesen Zugang, er darf aber keine Dateien auflisten. Ob er schreiben darf, zeigt sich beim ersten Dokument.",
