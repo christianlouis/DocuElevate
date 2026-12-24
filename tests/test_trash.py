@@ -131,6 +131,110 @@ def test_purge_removes_only_expired_documents(db_session: Session, tribe, monkey
     assert trash.purge_expired(db_session, now=now) == 0  # idempotent
 
 
+def _with_files(db_session: Session, file_id: int, root: Path) -> dict[str, Path]:
+    """Give a document an original, a processed copy with its metadata file, and a working copy."""
+    paths = {
+        "original": root / "original" / f"{file_id}.pdf",
+        "processed": root / "processed" / f"{file_id}.pdf",
+        "metadata": root / "processed" / f"{file_id}.json",
+        "working": root / "tmp" / f"{file_id}.pdf",
+    }
+    for path in paths.values():
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"content")
+    record = trash.with_trashed(db_session.query(FileRecord)).filter_by(id=file_id).one()
+    record.original_file_path = str(paths["original"])
+    record.processed_file_path = str(paths["processed"])
+    record.local_filename = str(paths["working"])
+    db_session.commit()
+    return paths
+
+
+def test_delete_now_removes_the_files_but_the_trash_keeps_them(
+    client: TestClient, db_session: Session, tribe, monkeypatch, tmp_path: Path
+):
+    """#1972: until the final delete a restore needs the files, afterwards none may be left."""
+    _as(monkeypatch, "alice")
+    paths = _with_files(db_session, tribe["alice"], tmp_path)
+    others = _with_files(db_session, tribe["bob"], tmp_path)
+    client.delete(f"/api/files/{tribe['alice']}")
+    assert all(path.exists() for path in paths.values())
+    assert client.post("/api/trash/delete", json={"file_ids": [tribe["alice"]]}).status_code == 200
+    assert not any(path.exists() for path in paths.values())
+    assert all(path.exists() for path in others.values())
+
+
+def _expire(db_session: Session, *file_ids: int) -> None:
+    for file_id in file_ids:
+        db_session.get(FileRecord, file_id).deleted_at = datetime.now(timezone.utc) - timedelta(days=31)
+    db_session.commit()
+
+
+def test_a_file_that_another_document_uses_stays_until_the_last_one_goes(db_session: Session, tribe, tmp_path: Path):
+    paths = _with_files(db_session, tribe["alice"], tmp_path)
+    db_session.get(FileRecord, tribe["bob"]).original_file_path = f"original/{tribe['alice']}.pdf"  # another spelling
+    db_session.commit()
+    _expire(db_session, tribe["alice"])
+    assert trash.purge_expired(db_session) == 1
+    assert paths["original"].exists() and not paths["processed"].exists()
+    _expire(db_session, tribe["bob"])
+    assert trash.purge_expired(db_session) == 1
+    assert not paths["original"].exists()
+
+
+def test_two_expired_documents_with_one_file_leave_nothing(db_session: Session, tribe, tmp_path: Path):
+    paths = _with_files(db_session, tribe["alice"], tmp_path)
+    db_session.get(FileRecord, tribe["bob"]).original_file_path = str(paths["original"])
+    db_session.commit()
+    _expire(db_session, tribe["alice"], tribe["bob"])
+    assert trash.purge_expired(db_session) == 2
+    assert not paths["original"].exists()
+
+
+def test_purge_never_touches_paths_outside_the_working_folder_or_links(
+    db_session: Session, tribe, monkeypatch, tmp_path: Path
+):
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    monkeypatch.setattr(settings, "workdir", str(workdir))
+    outside = tmp_path / "outside.pdf"
+    inside = workdir / "kept.pdf"
+    for path in (outside, inside):
+        path.write_bytes(b"content")
+    (workdir / "link.pdf").symlink_to(inside)
+    record = db_session.get(FileRecord, tribe["alice"])
+    record.original_file_path = str(outside)
+    record.processed_file_path = str(workdir / ".." / "outside.pdf")
+    record.local_filename = str(workdir / "link.pdf")
+    _expire(db_session, tribe["alice"])
+    assert trash.purge_expired(db_session) == 1
+    assert outside.exists() and inside.exists()
+
+
+def test_a_document_whose_file_cannot_be_removed_stays_in_the_trash(
+    client: TestClient, db_session: Session, tribe, monkeypatch, tmp_path: Path
+):
+    stuck = _with_files(db_session, tribe["alice"], tmp_path)["original"]
+    unlink = Path.unlink
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        if self == stuck:
+            raise PermissionError
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    _expire(db_session, tribe["alice"], tribe["bob"])
+    assert trash.purge_expired(db_session) == 1  # bob's; the run ends although alice's fails
+    _as(monkeypatch, "alice")
+    assert client.post("/api/trash/delete", json={"file_ids": [tribe["alice"]]}).status_code == 500
+    db_session.expire_all()
+    assert trash.trashed_only(db_session.query(FileRecord)).one().id == tribe["alice"]
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    assert trash.purge_expired(db_session) == 1
+    assert not stuck.exists()
+
+
 def test_purge_keeps_documents_on_legal_hold(db_session: Session, tribe, monkeypatch):
     record = db_session.get(FileRecord, tribe["alice"])
     record.deleted_at = datetime.now(timezone.utc) - timedelta(days=400)
