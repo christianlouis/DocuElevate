@@ -5,7 +5,7 @@
 {% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">{% endblock %}
 {% macro now(one) -%}
 {% if one.broken %}{{ _("next.post_in.broken") }}{% if one.last %}. {{ _("next.post_in.last", when=lines.when(one.last)) }}{% endif %}
-{% elif one.kind == "phone" %}{{ _("next.post_in.last_seen", when=lines.when(one.last)) if one.last else _("next.post_in.connected") }}
+{% elif one.kind in ("phone", "scan_app") %}{{ _("next.post_in.last_seen", when=lines.when(one.last)) if one.last else _("scan_apps.never") if one.kind == "scan_app" else _("next.post_in.connected") }}
 {% elif one.kind == "scanner" %}{{ _("next.post_in.last_login", when=lines.when(one.last)) if one.last else _("next.post_in.never_login") }}
 {% else %}{{ _("next.post_in.last", when=lines.when(one.last)) if one.last else _("next.post_in.never") }}{% endif %}
 {%- endmacro %}
@@ -34,6 +34,7 @@
   {{ lines.line("/imap-accounts", _("next.post_in.add_mailbox"), _("next.post_in.add_mailbox_text"), connect) }}
   {{ lines.line("/integrations#sources", _("next.post_in.add_folder"), _("next.post_in.add_folder_text"), connect) }}
   {{ lines.line(scanner_path, _("next.post_in.add_scanner"), _("next.post_in.add_scanner_text"), connect) }}
+  {% if scan_apps_path %}{{ lines.line(scan_apps_path, _("next.post_in.add_scan_app"), _("next.post_in.add_scan_app_text"), connect) }}{% endif %}
   {{ lines.line("/account/devices", _("next.post_in.add_phone"), _("next.post_in.add_phone_text"), connect) }}
 </div>
 {% endblock %}

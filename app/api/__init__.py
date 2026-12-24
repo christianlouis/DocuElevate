@@ -80,6 +80,7 @@ from app.api.receipt_session import router as receipt_session_router  # Monthly 
 from app.api.review_queue import router as review_queue_router
 from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
+from app.api.scan_apps import router as scan_apps_router
 from app.api.scanner_guide import router as scanner_guide_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
@@ -163,6 +164,7 @@ router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(account_security_router)
 router.include_router(pdf_passwords_router)
+router.include_router(scan_apps_router)
 router.include_router(sftp_intake_router)
 router.include_router(inbound_mail_router)
 router.include_router(paperless_imports_router)

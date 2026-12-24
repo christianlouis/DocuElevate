@@ -68,6 +68,17 @@ async def security_page(request: Request) -> HTMLResponse | RedirectResponse:
     return templates.TemplateResponse("account/security.html", {"request": request})
 
 
+@router.get("/account/scan-apps", include_in_schema=False, response_model=None)
+@require_login
+async def scan_apps_page(request: Request) -> HTMLResponse | RedirectResponse:
+    """Render the page that connects scan apps and scanners (#1737). The data comes from the authenticated API."""
+    from app.config import settings
+
+    if not settings.scan_app_intake_enabled:
+        return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+    return templates.TemplateResponse("account/scan_apps.html", {"request": request})
+
+
 @router.get("/account/sftp", include_in_schema=False, response_model=None)
 @require_login
 async def sftp_intake_page(request: Request) -> HTMLResponse | RedirectResponse:
