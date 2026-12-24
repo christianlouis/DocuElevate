@@ -47,6 +47,8 @@ class GroupResult:
     settled: list[int] = field(default_factory=list)
     #: Not changed. ``title`` is empty for a question that does not exist or belongs to somebody else.
     failed: list[dict[str, Any]] = field(default_factory=list)
+    #: How many of the answered scans are split in a moment (:mod:`app.utils.split_start`).
+    splitting: int = 0
 
 
 def senders(db: Session, items: Iterable[AttentionItem]) -> dict[int, str]:
@@ -80,7 +82,9 @@ def group_items(
     return groups
 
 
-def _each(db: Session, item_ids: list[int], actor: str | None, action: Callable[[AttentionItem], None]) -> GroupResult:
+def _each(
+    db: Session, item_ids: list[int], actor: str | None, action: Callable[[AttentionItem], dict[str, Any] | None]
+) -> GroupResult:
     """Run *action* for every item the actor may answer; one that fails does not stop the others."""
     result = GroupResult()
     for item_id in dict.fromkeys(item_ids):
@@ -91,8 +95,9 @@ def _each(db: Session, item_ids: list[int], actor: str | None, action: Callable[
         record = db.get(FileRecord, item.file_id) if item.file_id else None
         title = document_name(record) if record is not None else ""
         try:
-            action(item)
+            outcome = action(item)
             result.done.append(item_id)
+            result.splitting += bool(outcome and outcome.get("splitting"))
         except AlreadyAnswered:
             db.rollback()
             result.settled.append(item_id)
@@ -112,10 +117,10 @@ def answer_group(db: Session, item_ids: list[int], answer_key: str, actor: str |
     if answer_key == OPEN_WEB:
         raise InvalidOption(answer_key)
 
-    def answer(item: AttentionItem) -> None:
+    def answer(item: AttentionItem) -> dict[str, Any]:
         if item.kind not in REVERSIBLE_KINDS:
             raise NotAllowed("this kind of question is answered one by one")
-        answer_question(db, int(item.id), answer_key, actor, channel)
+        return answer_question(db, int(item.id), answer_key, actor, channel)[1]
 
     return _each(db, item_ids, actor, answer)
 

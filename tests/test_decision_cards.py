@@ -94,14 +94,15 @@ def test_details_are_only_recommended_for_correction_when_something_is_missing(d
         assert "From Stadtwerke" in card["background"] and "Invoice" in card["background"]
 
 
-def test_a_split_verdict_says_that_nothing_is_split_yet(db_session):
+@pytest.mark.parametrize(("parts", "words"), [([(0, 5), (6, 11)], "a minute later"), ([(0, 11)], "stays one document")])
+def test_a_split_verdict_says_whether_the_scan_is_split(db_session, parts, words):
     scan = make_letter(db_session, "anna", "Scan")
-    db_session.add(
-        DocumentSplitProposal(file_id=scan, status="proposed", detector_version=1, page_count=12, part_count=4)
-    )
+    data = {"parts": [{"start_page": a, "end_page": b} for a, b in parts], "apply_failed": True}
+    row = {"status": "needs_review", "detector_version": 1, "page_count": 12, "part_count": len(parts)}
+    db_session.add(DocumentSplitProposal(file_id=scan, parts=json.dumps(data), **row))
     card = _card(db_session, ai.produce_split(db_session, scan))
-    assert card["background"] == "Pages: 12 · Letters found: 4"
-    assert "not split" in card["effects"]["correct"] and card["recommended"] is None
+    assert card["background"].startswith(f"Pages: 12 · Letters found: {len(parts)} · The last attempt")
+    assert words in card["effects"]["correct"] and card["recommended"] is None
 
 
 @pytest.mark.parametrize(

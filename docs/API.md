@@ -878,7 +878,7 @@ Questions name the document title only, never its text.
 | Kind | When it opens | Answers (`key`) | What the answer does |
 |---|---|---|---|
 | `review` | extracted data needs a check | `ok`, `open_web` | `ok` resolves the review like the review page without changes |
-| `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | stores the verdict like the split review page |
+| `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | `correct` splits the scan as proposed after one minute (not when an assistant answers over MCP, and not when the proposal has one part); `wrong` and `later` store the verdict |
 | `assign_person` | a Tribe intake document waits in the Tribe inbox | `person_1`…`person_3`, `open_web` | gives the document to that member like the Tribe inbox; Tribe admins answer |
 | `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every failed delivery step again |
 | `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d` | marks it done, or hides the question for three days |
@@ -916,7 +916,8 @@ questions the same answer; each one is checked and answered on its own (#1931). 
 settled means answered somewhere else before), `failed` (`id` and `title` of the questions that stay open; the title is
 empty when the question is not yours) and `confirmation`. Only kinds whose answers can be taken back are accepted:
 `review`, `split` and `fact_due`. **POST** `/api/attention/item-groups/undo` with `{"item_ids": [...]}` opens them
-again and returns the same fields. API tokens with limited scopes cannot use either route.
+again and returns the same fields. When the answer splits scans, the result also has `undo_seconds`: after that time the
+split cannot be called off any more. API tokens with limited scopes cannot use either route.
 
 **POST** `/api/attention/missing-page/{file_id}/keep` settles "a page is missing" for one of your own letters, so
 that nobody asks again. **GET** `/api/attention/letters/{file_id}/mark` returns where the words that point to a person
@@ -1276,7 +1277,7 @@ Send failed destination uploads again without running OCR, AI extraction or embe
 
 ### Split proposals for multi-letter scans
 
-A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. A proposal never changes a file, a share or a destination. A scan is split in two cases only: automatically for new uploads when `SPLIT_ON_INGEST_ENABLED` is on (see below), or when a person asks for it on the review page (`POST /api/document-splits/{file_id}/apply`).
+A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. A proposal never changes a file, a share or a destination. A scan is split in three cases only: automatically for new uploads when `SPLIT_ON_INGEST_ENABLED` is on (see below), when a person asks for it on the review page (`POST /api/document-splits/{file_id}/apply`), or when a person answers the question about the scan with `correct`.
 
 How a proposal is made:
 

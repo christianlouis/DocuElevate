@@ -103,6 +103,9 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   200 of them. Only kinds whose answers can be taken back form groups: details to check, stacks and due dates. A
   document whose own card would recommend a closer look starts without a tick. The answer of a group is sent at once,
   and **Undo** reopens the questions on the server. Cards with a due date come first, then the largest groups.
+- **Split is right** splits the scan (`app/utils/split_start.py`). Parts that were filed or delivered cannot be fetched
+  back, so the worker waits a minute, and **Undo** calls the split off until shortly before. When the split fails, the
+  question comes back.
 - Who a letter is for, stacks and failed filing keep their own pages on the start page, because these can do more. They
   are among the cards as well.
 
