@@ -286,7 +286,7 @@ class TestInTheBrowser:
             page = show(client, browser, f"/files/{file_id}")
             page.locator('[data-field="copy"]').click()
             page.get_by_role("button", name="Give it to Ben Sonntag").click()
-            page.get_by_text("The letter now also lies with Ben Sonntag.").wait_for()
+            page.get_by_text("Ben Sonntag now also has the letter.").wait_for()
             assert db_session.query(FileShare).count() == 1
             page.get_by_role("button", name="Take it back from Ben Sonntag").wait_for()
             page.keyboard.press("Escape")
