@@ -6075,7 +6075,7 @@
   "security.never": "nie",
   "security.passkeys": "Passkeys",
   "security.passkeys_text": "Melde dich mit Fingerabdruck, Gesicht oder Geräte-PIN an statt mit dem Passwort.",
-  "security.passkeys_unavailable": "Hier lassen sich keine Passkeys hinzufügen. Sie brauchen einen aktuellen Browser und eine HTTPS-Adresse mit Namen.",
+  "security.passkeys_unavailable": "Hier lassen sich keine Passkeys hinzufügen. Dafür brauchst du einen aktuellen Browser und eine HTTPS-Adresse mit Namen.",
   "security.passkey_add": "Passkey hinzufügen",
   "security.passkey_name": "Name des Passkeys",
   "security.passkey_name_example": "Mein iPhone",

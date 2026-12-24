@@ -140,7 +140,7 @@ def test_section_renders_inside_the_account_frame(client, path):
         patch.object(settings, "inbound_mail_address_pattern", "{name}@inbox.example.com"),
         patch.object(settings, "inbound_mail_secret", "0123456789abcdef"),
         patch.object(settings, "mcp_remote_enabled", True),
-        patch.object(settings, "auth_enabled", path == "/account/assistants"),
+        patch.object(settings, "auth_enabled", path in ("/account/assistants", "/account/security")),
         patch.object(settings, "public_base_url", "https://docs.example.com"),
     ):
         response = client.get(path, follow_redirects=False)

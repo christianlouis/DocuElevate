@@ -58,6 +58,7 @@ BOOTSTRAP = {
 NOT_MOVED = {
     ("audit_logs", "user"),
     ("documents", "recipient"),
+    ("local_user_passkeys", "user_handle"),  # random WebAuthn handle, not an owner id
     ("local_users", "username"),
     ("settings_audit_log", "changed_by"),
     ("sftp_credentials", "username"),
