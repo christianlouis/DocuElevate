@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from app import auth
 from app.middleware.audit_log import get_client_ip
 from app.services import login_links
+from app.services.tribe_invitations import has_own_data
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, templates
 
@@ -37,12 +38,15 @@ def logins_page(request: Request, db: Session = Depends(get_db)) -> Response:
         return RedirectResponse(url="/account/profile", status_code=302)
     user, owner_id = account
     result = request.query_params.get("result")
+    own_provider = login_links.own_provider(user)
     return templates.TemplateResponse(
         "account/logins.html",
         {
             "request": request,
             "logins": login_links.connected_logins(db, owner_id),
             "providers": auth.SOCIAL_PROVIDERS,
+            "own_provider": own_provider,
+            "account_is_empty": own_provider is not None and not has_own_data(db, owner_id),
             "result": result if result in login_links.RESULTS else None,
             "result_is_good": login_links.RESULTS.get(result or "", False),
             "is_admin": bool(user.get("is_admin")),
