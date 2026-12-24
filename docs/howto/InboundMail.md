@@ -165,6 +165,101 @@ Good to know:
   because the namespace is not updated everywhere at once.
 - Cloudflare then appears on the data processors page by itself.
 
+## For operators: Amazon SES
+
+SES stores each mail in an S3 bucket and tells DocuElevate through an SNS topic. With the region eu-central-1 (Frankfurt)
+the stored mail stays in the EU. Mails can be up to 40 MB. Use the same region for SES, the bucket and the topic.
+
+1. **Verify the domain** in SES and add an MX record for a subdomain such as `inbox.example.com` that points to
+   `inbound-smtp.eu-central-1.amazonaws.com` (priority 10).
+2. **Create a private S3 bucket** and allow SES to write to it (the SES console offers the policy when you create the rule).
+   Add a lifecycle rule that deletes objects after a few days: DocuElevate only reads them and keeps its own copy.
+3. **Create an SNS topic** (type Standard) and switch it to the newer signatures:
+
+   ```bash
+   aws sns set-topic-attributes --topic-arn <topic ARN> --attribute-name SignatureVersion --attribute-value 2
+   ```
+
+4. **Give DocuElevate read access**: an IAM user with `s3:GetObject` on this bucket only.
+5. **Configure DocuElevate** (API and workers). The secret is still needed to switch the feature on, although SES does not
+   send it. DocuElevate also uses these AWS credentials for S3 uploads and Textract; if you already have some, add the
+   permission to them.
+
+   ```bash
+   INBOUND_MAIL_ADDRESS_PATTERN={name}@inbox.example.com
+   INBOUND_MAIL_SECRET=<the secret>
+   INBOUND_MAIL_SES_TOPIC_ARN=arn:aws:sns:eu-central-1:<account>:<topic>
+   INBOUND_MAIL_SES_BUCKET=<the bucket>
+   AWS_ACCESS_KEY_ID=<key>
+   AWS_SECRET_ACCESS_KEY=<key>
+   ```
+
+6. **Subscribe DocuElevate to the topic**: protocol HTTPS, endpoint `https://docs.example.com/api/inbound/mail/ses`, *raw
+   message delivery* off. DocuElevate confirms the subscription by itself, but only for the configured topic.
+7. **Create a receipt rule** for the recipient condition `inbox.example.com` with spam and virus scanning on and one action:
+   *Deliver to S3 bucket* with your bucket and your topic. Leave *message encryption* off, because DocuElevate cannot read
+   mail encrypted that way. The rule set must be active.
+8. Set up an address in DocuElevate and send a test mail.
+
+SNS by default tries only three more times, 20 seconds apart, and no longer than an hour with a delivery policy of your own.
+Attach a **dead-letter queue** to the subscription, or a mail that arrives during a longer outage stays in the bucket
+unnoticed.
+
+Mail that SES calls spam or a virus, or whose sender it could not confirm, waits for a decision. A rule with an *SNS* action
+instead of S3 works too, but only for mails up to 150 KB; choose the encoding Base64 there.
+
+## For operators: SendGrid
+
+1. **Create a secret** as described for Postmark in step 1.
+2. Add an MX record for a subdomain such as `inbox.example.com` that points to `mx.sendgrid.net` (priority 10).
+3. **Configure DocuElevate** (API and workers) with `INBOUND_MAIL_ADDRESS_PATTERN={name}@inbox.example.com` and
+   `INBOUND_MAIL_SECRET`.
+4. In SendGrid open **Settings → Inbound Parse** and add the subdomain with this address:
+
+   ```text
+   https://sendgrid:<the secret>@docs.example.com/api/inbound/mail/sendgrid
+   ```
+
+   Switch on **POST the raw, full MIME message**; without it DocuElevate refuses the mail. Also switch on **Check incoming
+   emails for spam**. SendGrid checks only mails up to 2.5 MB.
+5. *Recommended:* let SendGrid sign its requests. Create a security policy with a signature through SendGrid's API, attach
+   it to the parse setting
+   ([SendGrid's guide](https://www.twilio.com/docs/sendgrid/for-developers/parsing-email/securing-your-parse-webhooks)) and
+   enter its public key as `INBOUND_MAIL_SENDGRID_PUBLIC_KEY`. From then on DocuElevate checks the signature instead of the
+   secret, so you can take the secret out of the address.
+6. The body limit of your reverse proxy must allow the mails; SendGrid recommends no more than 30 MB per mail.
+
+SendGrid repeats a request for 72 hours after every answer other than 2xx, also after 400 and 401.
+
+## For operators: Mailgun
+
+1. Add your subdomain, for example `inbox.example.com`, to Mailgun and set the MX records Mailgun shows for it. Choose the
+   EU region there if the mail should stay in the EU.
+2. In the settings of the domain, set the spam filter to **Mark spam with MIME headers**. Otherwise Mailgun does not pass on
+   its spam and SPF results.
+3. **Configure DocuElevate** (API and workers). The signing key is under **Settings → API Security** in Mailgun; it is not the
+   API key. The secret is still needed to switch the feature on, although Mailgun does not send it.
+
+   ```bash
+   INBOUND_MAIL_ADDRESS_PATTERN={name}@inbox.example.com
+   INBOUND_MAIL_SECRET=<the secret>
+   INBOUND_MAIL_MAILGUN_SIGNING_KEY=<webhook signing key>
+   ```
+
+4. **Create a route** with the expression *Catch All* (or a match for the subdomain) and the action *Forward* to
+
+   ```text
+   https://docs.example.com/api/inbound/mail/mailgun/mime
+   ```
+
+   The address has to end in `/mime`, because only then Mailgun sends the raw mail.
+5. Raise the body limit of your reverse proxy to at least `INBOUND_MAIL_MAX_MB`. In this form attachments can grow
+   noticeably.
+
+DocuElevate refuses requests that are older than twelve hours and any token it has seen before. It keeps those tokens in
+Redis; while Redis is down it answers 503. Mailgun repeats a request for eight hours after every answer other than 200 and
+406.
+
 ## For operators: any other source
 
 `POST /api/inbound/mail/raw` takes a plain RFC 822 mail, for example from a mail server's pipe:
@@ -180,6 +275,6 @@ SPF or spam, let it add `Received-SPF` and `X-Spam-Status` headers; DocuElevate 
 ## Notes
 
 - Originals are kept in `WORKDIR/inbound-mail`, which the API and the workers must share. Include it in your backup.
-- The provider sees the content of every mail. Postmark and Cloudflare are US companies; mention
-  the one you use in your privacy notice and list it with `DATA_PROCESSORS_EXTRA`, so it appears on the data processors page.
+- The provider sees the content of every mail. Postmark, Cloudflare, Amazon and SendGrid (Twilio)
+  are US companies, Mailgun belongs to Sinch in Sweden. Mention the one you use in your privacy notice and list it with `DATA_PROCESSORS_EXTRA`, so it appears on the data processors page.
 - Settings: [Configuration Guide → Own mail addresses](../ConfigurationGuide.md#own-mail-addresses).

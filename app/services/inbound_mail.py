@@ -74,6 +74,8 @@ class IncomingMail:
     #: What the Cloudflare Email Worker says about its copy (#1634), and how many failed in a row.
     copy_result: str | None = None
     copy_failures: int = 0
+    #: A value of the request that may be used only once.
+    once_token: str | None = None
 
 
 # ---------------------------------------------------------------------------

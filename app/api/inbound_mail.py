@@ -1,7 +1,8 @@
 """Incoming mail over HTTP (#1557): the public endpoint for mail providers and the account's own mail address.
 
 ``POST /api/inbound/mail/{provider}`` has no user session. It accepts only requests with the shared secret
-``INBOUND_MAIL_SECRET``, checks it before it reads the body and answers 503 while no secret is configured.
+``INBOUND_MAIL_SECRET`` and checks it before it reads the body, or with the signature of a provider that signs what it
+sends (:mod:`app.services.inbound_providers`). It answers 503 while the secret or a key it needs is not configured.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import binascii
 import hmac
 import json
 import logging
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -26,7 +28,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import InboundAddress, InboundMail, Tribe
 from app.services import inbound_addresses as addresses
-from app.services import inbound_mail, mail_copies
+from app.services import inbound_mail, inbound_providers, mail_copies
 from app.utils.i18n import detect_language, translate
 from app.utils.user_scope import get_current_owner_id
 
@@ -34,7 +36,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Incoming mail"])
 DbSession = Annotated[Session, Depends(get_db)]
 
-PROVIDERS = ("cloudflare", "postmark", "raw")
+PROVIDERS = ("cloudflare", "postmark", "raw", *inbound_providers.PROVIDERS)
 RATE = parse("300/minute")
 COPY_RATE = parse("5/hour")
 RECENT = 50
@@ -84,18 +86,22 @@ def _presented_secret(request: Request) -> str:
         return ""
 
 
-def _authenticate(request: Request) -> None:
+def _authenticate(request: Request, provider: str) -> None:
     expected = addresses.shared_secret()
     if not expected or not addresses.address_pattern():
         logger.error("Incoming mail refused: INBOUND_MAIL_SECRET or INBOUND_MAIL_ADDRESS_PATTERN is missing or invalid")
         raise HTTPException(status_code=503, detail="Incoming mail is not configured")
+    if provider in inbound_providers.PROVIDERS and not inbound_providers.ready(provider):
+        logger.error("Incoming mail refused: the settings for %s are missing or invalid", provider)
+        raise HTTPException(status_code=503, detail="This mail provider is not configured")
+    if not inbound_providers.needs_shared_secret(provider):
+        return
     if not hmac.compare_digest(_presented_secret(request).encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Wrong or missing secret", headers={"WWW-Authenticate": "Basic"})
 
 
-async def _limited_body(request: Request) -> bytes:
+async def _limited_body(request: Request, limit: int) -> bytes:
     """Read the body, also bounded when the client sends no Content-Length."""
-    limit = settings.inbound_mail_max_mb * 1024 * 1024
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
@@ -107,7 +113,10 @@ async def _limited_body(request: Request) -> bytes:
 
 
 def _receive(
-    provider: str, body: bytes, recipients: list[str], copy_result: str | None = None, copy_failures: str | None = None
+    provider: str,
+    body: bytes,
+    recipients: list[str],
+    headers: Mapping[str, str],
 ) -> list[tuple[int, str]]:
     from app.database import SessionLocal
     from app.utils.workdir_capacity import ensure_intake_capacity
@@ -117,11 +126,27 @@ def _receive(
         if provider == "postmark":
             incoming = inbound_mail.from_postmark(body)
         elif provider == "cloudflare":
-            incoming = inbound_mail.from_cloudflare(body, recipients, copy_result, copy_failures)
+            copy = headers.get("x-docuelevate-copy"), headers.get("x-docuelevate-copy-failures")
+            incoming = inbound_mail.from_cloudflare(body, recipients, *copy)
+        elif provider in inbound_providers.PROVIDERS:
+            signed = inbound_providers.adapt(provider, body, headers)
+            if signed is None:
+                return []
+            incoming = signed
         else:
             incoming = inbound_mail.from_raw(body, recipients)
         with SessionLocal() as db:
-            return [(int(mail.id), str(mail.state)) for mail in inbound_mail.receive(db, incoming)]
+            mails = [(int(mail.id), str(mail.state)) for mail in inbound_mail.receive(db, incoming)]
+        inbound_providers.remember(incoming)
+        return mails
+    except inbound_providers.BadSignature as exc:
+        logger.warning("Incoming mail from %s refused: %s", provider, exc)
+        raise HTTPException(status_code=401, detail="Wrong or missing signature") from None
+    except inbound_providers.TryAgain as exc:
+        logger.warning("Incoming mail from %s not taken now: %s", provider, exc)
+        raise HTTPException(status_code=503, detail="Please send this mail again later") from None
+    except inbound_providers.MailTooLarge:
+        raise HTTPException(status_code=413, detail="Mail is too large") from None
     except inbound_mail.InvalidMail:
         raise HTTPException(status_code=400, detail="No readable mail in this request") from None
     except inbound_mail.HeldMailboxFull:
@@ -133,17 +158,25 @@ async def receive_mail(request: Request, provider: str) -> dict[str, Any]:
     """Take one mail. Unknown recipients and repeated deliveries also get 200, so the provider stops sending them."""
     if not _within_rate(request):
         raise HTTPException(status_code=429, detail="Too many mails at once", headers={"Retry-After": "60"})
-    _authenticate(request)
+    _authenticate(request, provider)
     if provider not in PROVIDERS:
         raise HTTPException(status_code=404, detail="Unknown mail provider")
-    body = await _limited_body(request)
+    limit = settings.inbound_mail_max_mb * 1024 * 1024
+    body = await _limited_body(
+        request, min(limit, inbound_providers.MAX_NOTIFICATION) if provider == inbound_providers.SES else limit
+    )
     recipients = request.query_params.getlist("recipient")
-    copy = (request.headers.get("x-docuelevate-copy"), request.headers.get("x-docuelevate-copy-failures"))
-    mails = await run_in_threadpool(_receive, provider, body, recipients, *copy)
+    mails = await run_in_threadpool(_receive, provider, body, recipients, request.headers)
     for mail_id, state in mails:
         if state == inbound_mail.QUEUED:
             await run_in_threadpool(inbound_mail.enqueue, mail_id)
     return {"status": "accepted" if mails else "ignored", "mails": len(mails)}
+
+
+@router.post("/inbound/mail/mailgun/mime", summary="Receive a mail from a Mailgun route")
+async def receive_mailgun(request: Request) -> dict[str, Any]:
+    """The same for Mailgun, which sends the raw mail only to an address that ends in ``mime``."""
+    return await receive_mail(request, inbound_providers.MAILGUN)
 
 
 # ---------------------------------------------------------------------------
