@@ -53,7 +53,7 @@ Run it once before the first drill.
 | Gap | Issue |
 | --- | --- |
 | Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
-| Files can be up to a day old | #1829 |
+| Files can be up to a day old, until the external copy of new originals is switched on (next section) | #1829 |
 | The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
 
 ## 1. Choose the recovery point
@@ -194,6 +194,17 @@ kopia ls -lr SNAPSHOT_ID > /data/all.txt      # complete file list, under a minu
 Compare `original_file_path` and `processed_file_path` of all records with that list. Then put the paths of
 500 random documents into `/data/sample.txt` and run `restore_files.sh` with `SNAPSHOT_ID` set. In a real
 disaster restore the folders `processed`, `original`, `imap-staging`, `bulk_uploads` and `tmp` as a whole.
+
+With `ORIGINAL_COPY_DESTINATION` on, originals that arrived after the file backup are in external storage. Fetch them
+last, in the restored application, and reprocess those documents. This reduces the loss from up to a day to the time
+until the copy: the sweep runs every minute. A document that still waits for a free worker after its upload has no
+record yet and is copied once it has one.
+
+```bash
+docuelevate restore-originals && docuelevate restore-originals --apply
+```
+
+In a drill this connection is blocked on purpose. Test the command there only with a rule for the address of that storage.
 
 Watch the storage during every download (`ceph health detail`). Stop at the first slow operation.
 

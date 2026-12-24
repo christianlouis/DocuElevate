@@ -65,6 +65,7 @@ from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.inbound_mail import process_inbound_mail, sweep_inbound_mails, sync_mail_copies  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
+from app.tasks.original_copy import copy_new_originals  # noqa: F401
 
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
@@ -333,6 +334,13 @@ celery.conf.beat_schedule = {
         "schedule": crontab(hour="3", minute="30"),
         "options": {"expires": 3600},
     },
+    # External copy of new originals (#1829). Runs while the switch is off, too, because copies of documents that
+    # are deleted later still have to go; without any copies that is one small query.
+    "copy-new-originals": {
+        "task": "app.tasks.original_copy.copy_new_originals",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
     # ── Database backup tasks ──────────────────────────────────────────────
     # Hourly backup (kept for 4 days)
     "backup-hourly": (
@@ -351,7 +359,8 @@ celery.conf.beat_schedule = {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour="2", minute="30"),
             "kwargs": {"backup_type": "daily"},
-            "options": {"expires": 3600},
+            # An hourly dump of a large database can block the worker for over an hour.
+            "options": {"expires": 6 * 3600},
         }
         if settings.backup_enabled
         else None
@@ -363,7 +372,8 @@ celery.conf.beat_schedule = {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour="3", minute="10", day_of_week="0"),
             "kwargs": {"backup_type": "weekly"},
-            "options": {"expires": 3600},
+            # An hourly dump of a large database can block the worker for over an hour.
+            "options": {"expires": 6 * 3600},
         }
         if settings.backup_enabled
         else None
