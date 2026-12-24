@@ -12,7 +12,7 @@ The scripts and manifests are in `examples/restore-drill/`. They answer three qu
 | --- | --- | --- |
 | `recovery_point.py` | Do this file backup and this database target belong together? | Python |
 | `check_manifests.py` | Do the manifests stay inside the test namespace, on new storage? | Python, PyYAML |
-| `docuelevate restore-check` | Do the restored records and files match? | The restored copy |
+| `python -m app.cli restore-check` | Do the restored records and files match? | The restored copy |
 
 `rehearse.sh` practises the file restore on any computer with Docker, with invented files and without a cluster.
 Run it once before the first drill.
@@ -53,7 +53,6 @@ Run it once before the first drill.
 | Gap | Issue |
 | --- | --- |
 | Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
-| Search by meaning (Qdrant) was not rebuilt; the steps below exist since 2026-12-24 but are not yet tried in a drill | #1828 |
 | Files can be up to a day old | #1829 |
 | The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
 
@@ -289,6 +288,17 @@ $T exec drill-vectors -- python /tmp/drill/vectors.py 300
 
 The script asks with the stored AI summaries, which are worded differently from the documents. It passes when at least 80 %
 of them find their document among the first ten hits. It also prints how long the local model would need for everything.
+Documents with more than 200,000 characters are left out of the sample, because one of them can take many minutes.
+
+Result of 2026-12-24 in a restored copy without the internet:
+
+- The database was back in under 5 minutes, with 32,709 documents in the copy and in production for the same moment.
+- 300 documents became 2,586 chunks in 283 s (4 CPUs). 46 of 50 summaries found their document.
+- The local model would need about 11 hours for everything, so use the embedding service after a real disaster.
+- 221 of 26,185 documents were too long for the sample. The first attempt had no such limit. It was stopped after
+  13 minutes, 9 of them without a new entry in the index.
+- The run needs only the database, not the files or a Velero restore. Two production secrets were copied: the one for
+  the database backups and the one that pulls the image. `SESSION_SECRET` was a new random value.
 
 ### Sign in as admin without single sign-on
 
@@ -296,8 +306,8 @@ The restored copy cannot reach the sign-in service, and after a real disaster th
 one-time password for an existing admin in a shell of the application:
 
 ```bash
-$T exec drill-api -c api -- docuelevate emergency-login                       # lists the admins
-$T exec -it drill-api -c api -- docuelevate emergency-login --account ACCOUNT
+$T exec drill-api -c api -- python -m app.cli emergency-login                       # lists the admins
+$T exec -it drill-api -c api -- python -m app.cli emergency-login --account ACCOUNT
 $T port-forward pod/drill-api 8000:8000
 ```
 
@@ -306,12 +316,15 @@ that password. The `message` in the address matters: without it the page goes st
 `SSO_AUTO_LOGIN` is on. The copy shows the same documents as production, because the account stays the same. See the
 [CLI guide](CLIGuide.md) for the limits of this password.
 
+Tried on 2026-12-24 in the restored copy: the admin saw all 32,709 documents and the admin area, the overview showed the
+use, and a second sign-in with the same password was refused.
+
 ### Compare the sample
 
 Then compare all records of the sample with the restored files. The times come from the record in step 4:
 
 ```bash
-$T exec drill-api -c api -- docuelevate --format json restore-check --database-at TARGET \
+$T exec drill-api -c api -- python -m app.cli --format json restore-check --database-at TARGET \
   --files-from FROM --files-until UNTIL --ids-from /tmp/sample_ids.txt
 ```
 
@@ -357,3 +370,4 @@ cancelled restore of 2026-12-22 probably left the node agent on one node blocked
 | 2026-12-20 | Inventory | Not measured | Not measured | Stopped before the first change |
 | 2026-12-22 | Full file restore with Velero | Not measured | Not measured | Stopped after 10 minutes, storage overloaded |
 | 2026-12-23 | Whole database, 500 documents, limited to 10 MB/s | 21 min | 5 min database, 24 h files | Passed, gaps listed above |
+| 2026-12-24 | Whole database and search by meaning, no files | 5 min to the database | Not measured | Passed: 46 of 50 found, emergency sign-in works |

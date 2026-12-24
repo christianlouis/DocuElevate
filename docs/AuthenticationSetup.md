@@ -229,7 +229,7 @@ QR code login allows users to authenticate a mobile device by scanning a QR code
 ## Troubleshooting Authentication Issues
 
 - **Single sign-on is down and you need to get in as admin:** create a one-time password in a shell of the application with
-  `docuelevate emergency-login`. See the [CLI guide](CLIGuide.md).
+  `python -m app.cli emergency-login`. See the [CLI guide](CLIGuide.md).
 
 If you encounter issues with authentication:
 
