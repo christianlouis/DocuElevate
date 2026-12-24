@@ -145,6 +145,18 @@ def connected_logins(db: Session, owner_id: str) -> list[LoginIdentity]:
     return db.query(LoginIdentity).filter_by(owner_id=owner_id).order_by(LoginIdentity.id).all()
 
 
+def own_provider(user: dict[str, Any]) -> str | None:
+    """Return the provider whose sign-in opened this account itself, or ``None``.
+
+    Such a sign-in has no row in the list, because the account carries the provider's own ID. ``login_email`` marks
+    a session that a connected sign-in opened.
+    """
+    from app import auth
+
+    provider = user.get("auth_provider")
+    return provider if provider in auth.SOCIAL_PROVIDERS and "login_email" not in user else None
+
+
 def _other_way_in(db: Session, user: dict[str, Any], owner_id: str, others: list[LoginIdentity]) -> bool:
     """Return whether the person can still sign in without the sign-in that is about to go."""
     from app import auth

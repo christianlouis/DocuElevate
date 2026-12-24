@@ -397,6 +397,7 @@ Good to know:
 
 - Several sign-ins can be connected to one account, also two Google accounts. Only Apple is limited to one.
 - A sign-in that was tried before and opened an empty account can be connected. If that account already holds documents, connections or a Tribe, connecting is refused, because its content could no longer be reached.
+- Someone who signs in with the provider first lands in a new, empty account. There the page names that sign-in and explains the way: sign out, sign in as before, then connect it.
 - A sign-in that belongs to someone else's account is always refused.
 - **Disconnect** removes a sign-in and signs out all other browsers. The last way into an account cannot be removed.
 - A connected sign-in never has administrator rights. For the admin area, use the sign-in that has them.
