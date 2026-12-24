@@ -241,10 +241,10 @@ def test_password_for_several(client, db_session, tribe, browser):
         page.goto(address + PATHS[0])
         page.get_by_role("button", name="Enter password: Alpha").click()
         page.get_by_role("button", name="Try my saved passwords").click()
-        page.get_by_text("None of your saved passwords fits.").wait_for()
+        page.get_by_text("None of your saved passwords works.").wait_for()
         page.locator('[name="password"]').fill("wrong")
         page.get_by_role("button", name="Unlock").click()
-        page.get_by_text("This password does not fit.").wait_for()
+        page.get_by_text("This password is incorrect.").wait_for()
         assert page.locator('[name="password"]').input_value() == ""
         page.get_by_text("Also try it on the others (1)").click()
         page.locator('[name="password"]').fill("right")

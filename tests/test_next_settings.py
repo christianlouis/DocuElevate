@@ -143,7 +143,7 @@ def test_settings_say_what_applies(client, db_session, tribe, monkeypatch):
         "Anna, anna@home.example",
         "One mail a day at 06:00, only when a question is open<",
         "New interface, dark",
-        "1 rule makes letters private by itself",
+        "1 rule automatically makes letters private",
         "Does not read your letters",
         "2 are active",
         'href="/account/api-tokens"',
@@ -236,7 +236,7 @@ def test_post_in_shows_the_last_arrival(client, db_session, tribe):
     assert html.count("<strong>Annas iPhone</strong>") == 1
     assert "secret-user" not in html
     assert "Bens folder" not in html
-    assert "Your own mail address" not in html  # she has one
+    assert "Your own email address" not in html  # she has one
 
 
 def test_post_out_shows_the_last_delivery(client, db_session, tribe):

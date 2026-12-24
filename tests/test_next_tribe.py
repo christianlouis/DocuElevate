@@ -333,10 +333,10 @@ class TestInTheBrowser:
     def test_invite_and_withdraw(self, client, db_session, tribe, browser):
         with signed_in(client, "anna"), patch("app.api.tribes._send_invitation_mail", return_value=False):
             page = show(client, browser, PATH)
-            page.get_by_label("Mail address").fill("nobody")
+            page.get_by_label("Email address").fill("nobody")
             page.get_by_role("button", name="Invite", exact=True).click()
-            page.get_by_text("Please type a mail address.").wait_for()
-            page.get_by_label("Mail address").fill("oma@example.com")
+            page.get_by_text("Please enter an email address.").wait_for()
+            page.get_by_label("Email address").fill("oma@example.com")
             page.get_by_role("button", name="Invite", exact=True).click()
             page.get_by_text("Give this link to oma@example.com yourself.").wait_for()
             assert re.search(r"/invite/.{30,}", page.get_by_label("Invitation link").input_value())
