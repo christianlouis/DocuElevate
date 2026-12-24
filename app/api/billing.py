@@ -30,6 +30,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import SubscriptionPlan, Tribe, TribeSubscription, UserProfile
 from app.utils import tribe_subscriptions
+from app.utils.branding import register_brand
 from app.utils.i18n import translate as _translate
 from app.utils.user_scope import get_current_owner_id
 
@@ -38,6 +39,7 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 
 _templates_dir = pathlib.Path(__file__).parents[2] / "frontend" / "templates"
 _templates = Jinja2Templates(directory=str(_templates_dir))
+register_brand(_templates)
 _templates.env.globals["_"] = lambda key, **kwargs: _translate(key, "en", **kwargs)
 
 

@@ -19,6 +19,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.branding import BUILT_IN, Brand, instance_brand, logo_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -116,9 +117,18 @@ def extract_metadata_from_file(file_path):
     return metadata
 
 
-def attach_logo(msg):
-    """Attach the DocuElevate logo to the email with proper Content-ID."""
+def attach_logo(msg, brand: Brand = BUILT_IN):
+    """Attach the logo of *brand*, or the DocuElevate logo, to the email with proper Content-ID."""
     try:
+        own_logo = logo_bytes(brand)
+        if own_logo:
+            picture = MIMEImage(own_logo, "png")
+            picture.add_header("Content-ID", "<logo>")
+            picture.add_header("Content-Disposition", "inline", filename="logo.png")
+            msg.attach(picture)
+            return True
+        if brand.named:
+            return False
         # Try to find logo in workdir first (for customization)
         custom_logo_path = os.path.join(settings.workdir, "templates", "email", _LOGO_FILENAME)
         if os.path.exists(custom_logo_path):
@@ -293,7 +303,8 @@ def upload_to_email(
         return {"status": "Skipped", "reason": error}
 
     # Use provided subject or create default
-    subject = subject or f"DocuElevate Document: {filename}"
+    brand = instance_brand()
+    subject = subject or f"{brand.name} Document: {filename}"
 
     # Extract document metadata if available
     metadata = {}
@@ -312,7 +323,7 @@ def upload_to_email(
         msg.attach(alt_part)
 
         # Attach logo to the email
-        has_logo = attach_logo(msg)
+        has_logo = attach_logo(msg, brand)
 
         # Load and render template
         template = get_email_template(template_name)
@@ -321,7 +332,10 @@ def upload_to_email(
         context = {
             "filename": filename,
             "message": message or f"Attached is the document: {filename}",
-            "app_name": "DocuElevate",
+            "app_name": brand.name,
+            "accent": brand.accent,
+            "ground": brand.ground,
+            "own_logo": bool(brand.logo_id),
             "app_url": f"https://{settings.external_hostname}" if settings.external_hostname else None,
             "source_url": (
                 f"https://{settings.external_hostname}/files/{file_id}"

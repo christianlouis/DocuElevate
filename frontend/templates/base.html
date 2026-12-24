@@ -8,10 +8,10 @@
       data-theme-default="{{ ui_theme | default('docuelevate') }}"
       data-theme-account="{{ ui_account_design | default('') }}"
       data-color-scheme-account="{{ ui_account_color_scheme | default('') }}"
-      data-signed-in="{{ '1' if ui_signed_in else '' }}">
+      data-signed-in="{{ '1' if ui_signed_in else '' }}" {{ brand.attribute }}>
   <head>
     <meta charset="UTF-8" />
-    <title>{% block title %}DocuElevate{% endblock %}</title>
+    <title>{% filter brand_title %}{% block title %}DocuElevate{% endblock %}{% endfilter %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0{% if new_frame %}, viewport-fit=cover{% endif %}" />
     <!-- Anti-flash dark mode script: runs before CSS/JS to prevent white flash -->
     <script>
@@ -33,7 +33,7 @@
         if (scheme === 'dark' || (scheme === 'system' && prefersDark)) {
           root.classList.add('dark');
         }
-        if (!signedIn && {% if new_frame %}false && {% endif %}storedTheme && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
+        if (!signedIn && {% if new_frame %}false && {% endif %}storedTheme && !root.hasAttribute('data-brand') && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
           root.setAttribute('data-theme', storedTheme);
         }
       })();
@@ -41,6 +41,7 @@
     <!-- Tailwind CSS or other global CSS references -->
     <link rel="stylesheet" href="/static/styles.css" />
     {% if new_frame %}{% include "next/_frame_head.html" %}{% endif %}
+    {% include "components/brand_head.html" %}
     <!-- Alpine.js moved to head for earlier loading -->
     <script src="/static/vendor/alpinejs/3.17.6/alpine.min.js" defer></script>
     {% block head_css %}
@@ -166,6 +167,9 @@
         <!-- Brand + Icon -->
         <div class="flex-shrink-0">
           <a href="/" class="inline-flex items-center space-x-2">
+            {% if brand.logo_url %}
+            {% set mark_style = "max-height:2.5rem;max-width:11rem;object-fit:contain" %}{% include "components/brand_mark.html" %}
+            {% else %}
             <!-- Icon -->
             <span
               class="material-symbols-light--folder-managed-outline text-blue-500"
@@ -173,8 +177,9 @@
             ></span>
             <!-- Text -->
             <span class="text-xl font-bold text-blue-500 hover:text-blue-700">
-              DocuElevate
+              {{ brand.name }}
             </span>
+            {% endif %}
           </a>
         </div>
 
@@ -529,7 +534,7 @@
     <!-- Footer: copyright, legal links, support and version only -->
     <footer class="bg-white shadow" role="contentinfo">
       <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col items-center gap-2 text-sm text-gray-600 sm:flex-row sm:flex-wrap sm:justify-between">
-        <span>{{ _("footer.copyright", year="2025") }}</span>
+        <span>{{ brand.footer_text or _("footer.copyright", year="2025") }}</span>
         <nav aria-label="{{ _('footer.navigation') }}">
           <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             {% if legal_pages_enabled() %}
@@ -544,7 +549,9 @@
             <li><a href="/cookies" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.cookies") }}</a></li>
             <li><a href="/license" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.license") }}</a></li>
             <li><a href="/attribution" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.attributions") }}</a></li>
-            {% if not home_mode() %}
+            {% if brand.support_url %}
+            <li><a href="{{ brand.support_url }}" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.support") }}</a></li>
+            {% elif not home_mode() %}
             <li><a href="/support" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.support") }}</a></li>
             {% endif %}
           </ul>

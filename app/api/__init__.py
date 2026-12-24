@@ -25,6 +25,7 @@ from app.api.bank_consents import router as bank_consents_router  # Bank account
 from app.api.bank_lines import router as bank_lines_router  # Lines of an account (#1632)
 from app.api.billing import router as billing_router
 from app.api.binders import router as binders_router  # Year binder to print (#1619)
+from app.api.branding import router as branding_router
 from app.api.bulk_upload import router as bulk_upload_router
 from app.api.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.api.carveout import router as carveout_router
@@ -119,6 +120,7 @@ router = APIRouter()
 # Include all the routers
 router.include_router(admin_users_router)
 router.include_router(admin_tribes_router)
+router.include_router(branding_router)
 router.include_router(account_router)
 router.include_router(api_tokens_router)
 router.include_router(user_router)

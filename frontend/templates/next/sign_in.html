@@ -51,6 +51,6 @@
 <nav class="foot" aria-label="{{ _('footer.navigation') }}">
   {% if not home_mode %}<a href="/">{{ _("auth.return_home") }}</a>{% endif %}
   {% if legal_pages %}<a href="/privacy">{{ _("footer.privacy") }}</a><a href="/terms">{{ _("footer.terms") }}</a>{% endif %}
-  {% if not home_mode %}<a href="/support">{{ _("footer.support") }}</a>{% endif %}
+  {% if brand.support_url %}<a href="{{ brand.support_url }}">{{ _("footer.support") }}</a>{% elif not home_mode %}<a href="/support">{{ _("footer.support") }}</a>{% endif %}
 </nav>
 {% endblock %}

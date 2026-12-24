@@ -16,6 +16,7 @@ from app.services.bootstrap_admin import needs_own_admin_account
 from app.services.document_places import places_for
 from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.ai_provider import is_ai_provider_configured
+from app.utils.branding import brand_for_request
 from app.utils.config_validator.providers import get_provider_status
 from app.utils.features import feature_availability, home_mode
 from app.utils.i18n import translate
@@ -270,7 +271,7 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
     tiers = _prepare_onboarding_tiers(get_all_tiers(db))
     ai_configured = bool(get_provider_status()["AI Provider"]["configured"])
     deployment_label = _settings.deployment_label.strip()
-    instance_label = "DocuElevate"
+    instance_label = brand_for_request(request).name
     if deployment_label:
         instance_label = f"{instance_label} {deployment_label}"
 

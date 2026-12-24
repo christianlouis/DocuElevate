@@ -5,10 +5,10 @@
 .act { flex: none; max-width: 40%; color: var(--link); font-weight: 650; }
 .info .bad { color: var(--danger); }
 .line a.info { color: inherit; text-decoration: none; }
-.warn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 22px; padding: 18px 20px; border-radius: 18px; background: var(--yellow); color: var(--on-yellow); }
+.warn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 22px; padding: 18px 20px; border-radius: calc(18px * var(--round, 1)); background: var(--yellow); color: var(--on-yellow); }
 .warn > :first-child { flex: 1 1 260px; overflow-wrap: anywhere; }
 .warn span strong { display: block; }
-.warn a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 14px; background: #102543; color: #fff; font-weight: 650; text-decoration: none; }
+.warn a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: calc(14px * var(--round, 1)); background: #102543; color: #fff; font-weight: 650; text-decoration: none; }
 .warn a:focus-visible { outline-color: #102543; }
 .nothing { padding: 14px 4px; border-top: 1px solid var(--line); }
 .settings > .primary { margin-top: 24px; }
@@ -17,7 +17,7 @@
 .rest[open] .act { visibility: hidden; }
 .rest nav a { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 4px 0 20px; border-top: 1px solid var(--line); text-decoration: none; }
 .rest nav svg { color: var(--muted); }
-.sumup { display: grid; gap: 2px; margin-top: 22px; padding: 20px; border-radius: 18px; background: var(--sky); }
+.sumup { display: grid; gap: 2px; margin-top: 22px; padding: 20px; border-radius: calc(18px * var(--round, 1)); background: var(--sky); }
 .sumup strong { font-size: 22px; letter-spacing: -.02em; }
 .sumup span { color: var(--sky-text); }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

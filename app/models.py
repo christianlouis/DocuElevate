@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -183,6 +184,49 @@ class TribeSettings(Base):
     ai_key_set_by = Column(String, nullable=True)
     updated_by = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Branding(Base):
+    """The own look of the instance or of one Tribe (#1442). NULL means "as the instance", or the built-in look.
+
+    ``scope`` is ``instance`` or the id of the Tribe. The two ``tribes_*`` switches only count in the row of the
+    instance: whether Tribes may have a look of their own, and whether people who are not signed in may see it
+    (own sign-in address, invitations, shared links).
+    """
+
+    __tablename__ = "branding"
+
+    scope = Column(String(64), primary_key=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=True, unique=True)
+    product_name = Column(String(40), nullable=True)
+    accent = Column(String(7), nullable=True)
+    neutral = Column(String(7), nullable=True)
+    font = Column(String(30), nullable=True)
+    corners = Column(String(10), nullable=True)
+    footer_text = Column(String(200), nullable=True)
+    support_url = Column(String(500), nullable=True)
+    login_slug = Column(String(40), nullable=True, unique=True)
+    logo_id = Column(String(32), nullable=True)
+    logo_dark_id = Column(String(32), nullable=True)
+    icon_id = Column(String(32), nullable=True)
+    font_id = Column(String(32), nullable=True)
+    tribes_allowed = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    tribes_public = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BrandingFile(Base):
+    """An uploaded logo, icon or font (#1442). Served to everyone who knows its random id, so never anything private."""
+
+    __tablename__ = "branding_files"
+
+    id = Column(String(32), primary_key=True)
+    scope = Column(String(64), ForeignKey("branding.scope", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False)
+    content_type = Column(String(50), nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class TribeSubscription(Base):

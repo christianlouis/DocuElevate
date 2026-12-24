@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ ui_theme | default('docuelevate') }}">
+<html lang="en" data-theme="{{ ui_theme | default('docuelevate') }}" {{ brand.attribute }}>
   <head>
     <script>
       (function () {
         var t = localStorage.getItem('uiTheme');
-        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+        if (t && !document.documentElement.hasAttribute('data-brand') && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
       })();
     </script>
     <meta charset="UTF-8" />
-    <title>Shared Document – DocuElevate</title>
+    <title>{% filter brand_title %}Shared Document – DocuElevate{% endfilter %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Tailwind CSS -->
     <link rel="stylesheet" href="/static/styles.css" />
+    {% include "components/brand_head.html" %}
     <!-- Font Awesome -->
     <link rel="stylesheet" href="/static/vendor/fontawesome/6.5.1/css/all.min.css" />
     <style>
-      body { font-family: system-ui, sans-serif; }
+      html:not([data-brand]) body { font-family: system-ui, sans-serif; }
     </style>
   </head>
   <body class="bg-gray-50 min-h-screen flex flex-col items-center justify-center p-4">
@@ -27,7 +28,7 @@
         <!-- Brand header -->
         <div class="flex items-center justify-center gap-2 mb-2">
           <i class="fas fa-file-alt text-blue-500 text-xl" aria-hidden="true"></i>
-          <span class="text-lg font-bold text-gray-700">DocuElevate</span>
+          <span class="text-lg font-bold text-gray-700">{{ brand.name }}</span>
         </div>
 
         <!-- Loading state -->
@@ -103,7 +104,7 @@
       </div>
 
       <p class="text-center text-xs text-gray-400 mt-6">
-        Shared via <a href="/" class="underline hover:text-gray-600">DocuElevate</a>
+        Shared via <a href="/" class="underline hover:text-gray-600">{{ brand.name }}</a>
       </p>
     </div>
 

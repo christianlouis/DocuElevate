@@ -1,0 +1,11 @@
+{# Look of a Tribe, for its admins (#1442). #}
+{% extends "base.html" %}
+{% block title %}{{ tribe.name }} · {{ _("branding.title") }}{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-6xl px-4 py-6">
+  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ back_path }}">← {{ tribe.name }}</a></p>
+  {{ ui.page_header(_("branding.title"), subtitle=_("branding.intro_tribe"), icon="fas fa-palette") }}
+  {% include "components/branding_form.html" %}
+</div>
+{% endblock %}

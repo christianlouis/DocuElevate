@@ -27,6 +27,7 @@ from app.config import settings
 from app.database import get_db
 from app.middleware.rate_limit import require_auth_rate_limit
 from app.models import LocalUser, UserProfile
+from app.utils.branding import register_brand
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
 from app.utils.local_auth import (
@@ -44,6 +45,7 @@ router = APIRouter(tags=["local-auth"])
 
 _templates_dir = pathlib.Path(__file__).parents[2] / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(_templates_dir))
+register_brand(templates)
 templates.env.globals["_"] = lambda key, **kwargs: _translate(key, "en", **kwargs)
 
 # Bump these when the legal text changes.  The submitted version is persisted

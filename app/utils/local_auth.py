@@ -8,6 +8,7 @@ requirements.txt) and Python stdlib.
 
 import html
 import logging
+import re
 import secrets
 import smtplib
 import socket
@@ -21,6 +22,8 @@ from typing import Any
 import bcrypt
 
 from app.config import settings
+from app.utils.branding import BUILT_IN, Brand, brand_for_address, logo_bytes
+from app.utils.product_name import rename
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,11 @@ def is_token_expired(sent_at: datetime | None) -> bool:
 _MAIL_ART_DIR = Path(__file__).resolve().parents[2] / "frontend" / "static" / "images" / "art"
 
 
+# Around the header picture, so that a mail in an own look can show its logo there.
+_MAIL_TOP, _MAIL_TOP_END = "<!--top-->", "<!--/top-->"
+_MAIL_TOP_PART = re.compile(f"{_MAIL_TOP}.*?{_MAIL_TOP_END}", re.DOTALL)
+
+
 def _mail_html(*, heading: str, content: str, art: str, footer: str = "DocuElevate", lang: str = "en") -> str:
     """Return the HTML of an account mail: header picture, heading, content and footer.
 
@@ -72,12 +80,13 @@ def _mail_html(*, heading: str, content: str, art: str, footer: str = "DocuEleva
         footer: Small line at the end (HTML).
         lang: Language of the text.
     """
-    picture = ""
+    picture = _MAIL_TOP
     if (_MAIL_ART_DIR / f"mail-{art}.jpg").is_file():
-        picture = (
+        picture += (
             '<img src="cid:art" alt="" width="520" '
             'style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:6px 6px 0 0;">'
         )
+    picture += _MAIL_TOP_END
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -114,6 +123,26 @@ def _attach_art(related: MIMEMultipart, art: str) -> None:
     related.attach(image)
 
 
+def _dress(html_body: str, brand: Brand) -> tuple[str, bytes | None]:
+    """Return an account mail in the look of *brand* and the logo it shows as ``cid:brand``, if it has one."""
+    if brand == BUILT_IN:
+        return html_body, None
+    logo = logo_bytes(brand)
+    top = ""
+    if logo:
+        top = (
+            f'<div style="padding:28px 32px 0;"><img src="cid:brand" alt="{html.escape(brand.name, quote=True)}" '
+            'style="display:block;max-width:220px;max-height:64px;width:auto;height:auto;border:0;"></div>'
+        )
+    if logo or brand.themed:
+        html_body = _MAIL_TOP_PART.sub(lambda _match: top, html_body)
+    if brand.themed:
+        html_body = html_body.replace("#1e40af", brand.accent).replace(
+            "background:#d8ecfe", f"background:{brand.ground}"
+        )
+    return rename(html_body, html.escape(brand.name) if brand.named else None), logo
+
+
 def _smtp_send(
     subject: str,
     html_body: str,
@@ -122,7 +151,7 @@ def _smtp_send(
     art: str | None = None,
     reply_to: str | None = None,
 ) -> None:
-    """Send an HTML email via the configured SMTP server.
+    """Send an HTML email via the configured SMTP server, in the look that belongs to the recipient (#1442).
 
     Args:
         subject: Email subject line.
@@ -139,6 +168,12 @@ def _smtp_send(
         raise RuntimeError("SMTP is not configured (EMAIL_HOST missing). Cannot send email.")
 
     sender = settings.email_sender or settings.email_username or "noreply@docuelevate.local"
+    brand = brand_for_address(recipient)
+    name = brand.name if brand.named else None
+    subject, plain_body = rename(subject, name), rename(plain_body, name)
+    html_body, logo = _dress(html_body, brand)
+    if "cid:art" not in html_body:
+        art = None
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
@@ -147,10 +182,16 @@ def _smtp_send(
     if reply_to:
         msg["Reply-To"] = reply_to
     msg.attach(MIMEText(plain_body, "plain", "utf-8"))
-    if art:
+    if art or logo:
         related = MIMEMultipart("related")
         related.attach(MIMEText(html_body, "html", "utf-8"))
-        _attach_art(related, art)
+        if art:
+            _attach_art(related, art)
+        if logo:
+            picture = MIMEImage(logo, "png")
+            picture.add_header("Content-ID", "<brand>")
+            picture.add_header("Content-Disposition", "inline", filename="logo.png")
+            related.attach(picture)
         msg.attach(related)
     else:
         msg.attach(MIMEText(html_body, "html", "utf-8"))

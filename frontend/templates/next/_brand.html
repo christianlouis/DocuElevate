@@ -1,0 +1,5 @@
+{# Logo and name in the header of the new interface: the uploaded logo, the own name, or DocuElevate's (#1442). #}
+{% import "next/_ui.html" as ui with context %}
+{% if brand.logo_url %}{% set mark_style = "display:block;max-height:40px;max-width:min(180px, 46vw);object-fit:contain" %}{% include "components/brand_mark.html" %}
+{% elif brand.named %}{% if brand.icon_url %}<img src="{{ brand.icon_url }}" alt="" width="32" height="32">{% endif %}{{ brand.name }}
+{% else %}{{ ui.logo() }}DocuElevate{% endif %}

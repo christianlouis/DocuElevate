@@ -18,9 +18,9 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import LocalUser, LocalUserPasskey, LocalUserRecoveryCode, LocalUserTotp, LoginTicket
+from app.utils.branding import instance_brand
 from app.utils.encryption import decrypt_value, encrypt_value
 
-ISSUER = "DocuElevate"
 PERIOD = 30
 DIGITS = 6
 #: Neighbouring time steps that count as well, for clocks that are a little off.
@@ -102,8 +102,9 @@ def start(db: Session, user: LocalUser) -> tuple[str, str]:
         db.flush()
     db.add(LocalUserTotp(local_user_id=user.id, secret_encrypted=encrypted))
     db.commit()
-    label = quote(f"{ISSUER}:{user.email}")
-    query = urlencode({"secret": secret, "issuer": ISSUER, "digits": DIGITS, "period": PERIOD})
+    issuer = instance_brand(db).name.replace(":", " ")
+    label = quote(f"{issuer}:{user.email}")
+    query = urlencode({"secret": secret, "issuer": issuer, "digits": DIGITS, "period": PERIOD})
     return secret, f"otpauth://totp/{label}?{query}"
 
 

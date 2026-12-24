@@ -3,7 +3,7 @@
 {% set account_name = (nav_user.name if nav_user else "") or _("nav.account") %}
 <header id="header">
   <div class="top">
-    <a class="brand" href="/" aria-label="DocuElevate – {{ _('next.nav.post') }}">{{ ui.logo() }}DocuElevate</a>
+    <a class="brand" href="/" aria-label="{{ brand.name }} – {{ _('next.nav.post') }}">{% include "next/_brand.html" %}</a>
     <nav class="menu" aria-label="{{ _('nav.main_navigation') }}">
       {% for item in next_nav(current_path) %}
       <a href="{{ item.path }}"{% if item.key == "add" %} class="only-phone"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ ui.icon(item.icon, 22) }}{{ _("next.nav." ~ item.key) }}</a>

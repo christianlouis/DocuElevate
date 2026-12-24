@@ -4,12 +4,12 @@
    Blocks: title, art, content, foot. #}
 {% import "next/_ui.html" as ui with context %}
 <!DOCTYPE html>
-<html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}">
+<html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}" {{ brand.attribute }}>
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     {% if needs_script %}{% include "next/_rescue.html" %}{% endif %}
-    <title>{% block title %}DocuElevate{% endblock %} · DocuElevate</title>
+    <title>{% filter brand_title %}{% block title %}DocuElevate{% endblock %}{% endfilter %} · {{ brand.name }}</title>
     <script>
       // Light or dark before the first paint. Only reads what this browser chose before.
       (function () {
@@ -22,17 +22,18 @@
     </script>
     <meta name="robots" content="noindex">
     <meta name="csrf-token" content="{{ csrf_token | default('', true) }}">
-    <link rel="icon" href="/static/favicon.ico">
+    {% if not brand.icon_url %}<link rel="icon" href="/static/favicon.ico">{% endif %}
     <link rel="stylesheet" href="/static/next/frame.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/app.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/visitor.css?v={{ version | urlencode }}">
+    {% include "components/brand_head.html" %}
   </head>
   <body class="visitor" data-error="{{ _('next.error') }}" data-network="{{ _('auth.signup_network_error') }}">
     {% if needs_script %}{% include "next/_rescue_panel.html" %}{% endif %}
     <main data-interface="next">
       {% block art %}{% endblock %}
       <div class="inside">
-        <p class="brand">{{ ui.logo() }}DocuElevate</p>
+        <p class="brand">{% include "next/_brand.html" %}</p>
         {% block content %}{% endblock %}
       </div>
     </main>

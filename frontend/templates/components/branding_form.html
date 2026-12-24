@@ -1,0 +1,270 @@
+{# Form for the look of the instance or of one Tribe (#1442). Needs ``api_base``, ``fonts``, ``corners`` and ``tribe``.
+   The preview gets its variables from the server, so it cannot differ from what the pages show after saving. #}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm" %}
+{% set label = "block text-sm font-medium text-gray-700" %}
+{% set hint = "mt-1 text-xs text-gray-500" %}
+<style>[x-cloak] { display: none !important; }</style>
+<div x-data="brandingForm()" x-init="load()">
+  <p role="status" aria-live="polite" x-show="notice" x-cloak x-text="notice" class="mb-4 rounded-lg border px-4 py-3 text-sm"
+     :class="failed ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'"></p>
+  <p x-show="loaded && !allowed" x-cloak class="mb-4 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">{{ _("branding.not_allowed") }}</p>
+
+  <form @submit.prevent="save()" class="grid gap-6 lg:grid-cols-5" x-show="loaded && allowed" x-cloak>
+    <div class="space-y-6 lg:col-span-3">
+      {% call ui.card(title=_("branding.mark_title")) %}
+      <div class="space-y-5">
+        <div>
+          <label for="brand-name" class="{{ label }}">{{ _("branding.name") }}</label>
+          <input id="brand-name" type="text" maxlength="40" x-model="form.product_name" :placeholder="inherited.product_name || 'DocuElevate'" class="{{ field }}">
+          <p class="{{ hint }}">{{ _("branding.name_hint") }}</p>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.product_name" x-text="problem.product_name"></p>
+        </div>
+        {% for kind in ("logo", "logo_dark", "icon") %}
+        <div>
+          <span class="{{ label }}" id="brand-{{ kind }}-label">{{ _("branding." ~ kind) }}</span>
+          <p class="{{ hint }}">{{ _("branding." ~ kind ~ "_hint") }}</p>
+          <div class="mt-2 flex flex-wrap items-center gap-3">
+            <span x-show="files.{{ kind }}" class="inline-flex rounded border border-gray-200 p-2" style="background-color: {{ '#1a2640' if kind == 'logo_dark' else '#ffffff' }}">
+              <img :src="files.{{ kind }}" alt="" style="max-height:3rem;max-width:12rem;object-fit:contain"></span>
+            <label class="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500">
+              <span x-text="files.{{ kind }} ? i18n.replace : i18n.choose"></span>
+              <input type="file" class="sr-only" aria-labelledby="brand-{{ kind }}-label" accept="image/png,image/jpeg,image/webp" :disabled="busy" @change="upload('{{ kind }}', $event.target)">
+            </label>
+            <button type="button" x-show="files.{{ kind }}" @click="removeFile('{{ kind }}')" :disabled="busy" class="min-h-11 text-sm text-red-600 hover:text-red-800">{{ _("branding.remove") }}</button>
+          </div>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.{{ kind }}" x-text="problem.{{ kind }}"></p>
+        </div>
+        {% endfor %}
+      </div>
+      {% endcall %}
+
+      {% call ui.card(title=_("branding.colors_title")) %}
+      <div class="grid gap-5 sm:grid-cols-2">
+        {% for name in ("accent", "neutral") %}
+        <div>
+          <label for="brand-{{ name }}" class="{{ label }}">{{ _("branding." ~ name) }}</label>
+          <div class="mt-1 flex items-center gap-2">
+            <input type="color" class="h-11 w-14 cursor-pointer rounded border border-gray-300 bg-white p-1" aria-label="{{ _('branding.pick', field=_('branding.' ~ name)) }}"
+                   :value="colorValue('{{ name }}')" @input="form.{{ name }} = $event.target.value">
+            <input id="brand-{{ name }}" type="text" maxlength="7" x-model="form.{{ name }}" :placeholder="inherited.{{ name }} || '{{ '#1e40af' if name == 'accent' else _('branding.automatic') }}'" class="w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm">
+          </div>
+          <p class="{{ hint }}">{{ _("branding." ~ name ~ "_hint") }}</p>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.{{ name }}" x-text="problem.{{ name }}"></p>
+          {% if name == "accent" %}
+          <button type="button" x-show="suggestion" @click="form.accent = suggestion" class="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <span class="h-5 w-5 rounded-full border border-black/10" :style="{ backgroundColor: suggestion }" aria-hidden="true"></span><span x-text="i18n.take.replace('{color}', suggestion)"></span></button>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endcall %}
+
+      {% call ui.card(title=_("branding.type_title")) %}
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="brand-font" class="{{ label }}">{{ _("branding.font") }}</label>
+          <select id="brand-font" x-model="form.font" class="{{ field }}">
+            <option value="">{{ _("branding.as_instance") if tribe else _("branding.as_built_in") }}</option>
+            {% for key, name in fonts.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}
+            <option value="system">{{ _("branding.font_system") }}</option>
+            <option value="own" :disabled="!files.font">{{ _("branding.font_own") }}</option>
+          </select>
+          <div class="mt-2 flex flex-wrap items-center gap-3">
+            <label class="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500">
+              {{ _("branding.font_upload") }}<input type="file" class="sr-only" accept=".woff2,font/woff2" :disabled="busy" @change="upload('font', $event.target)"></label>
+            <button type="button" x-show="files.font" @click="removeFile('font')" :disabled="busy" class="min-h-11 text-sm text-red-600 hover:text-red-800">{{ _("branding.remove") }}</button>
+          </div>
+          <p class="{{ hint }}">{{ _("branding.font_hint") }}</p>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.font" x-text="problem.font"></p>
+        </div>
+        <div>
+          <label for="brand-corners" class="{{ label }}">{{ _("branding.corners") }}</label>
+          <select id="brand-corners" x-model="form.corners" class="{{ field }}">
+            <option value="">{{ _("branding.as_instance") if tribe else _("branding.as_built_in") }}</option>
+            {% for key in corners %}<option value="{{ key }}">{{ _("branding.corners_" ~ key) }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      {% endcall %}
+
+      {% call ui.card(title=_("branding.links_title")) %}
+      <div class="space-y-5">
+        <div>
+          <label for="brand-footer" class="{{ label }}">{{ _("branding.footer_text") }}</label>
+          <input id="brand-footer" type="text" maxlength="200" x-model="form.footer_text" :placeholder="inherited.footer_text || ''" class="{{ field }}">
+          <p class="{{ hint }}">{{ _("branding.footer_text_hint") }}</p>
+        </div>
+        <div>
+          <label for="brand-support" class="{{ label }}">{{ _("branding.support_url") }}</label>
+          <input id="brand-support" type="text" maxlength="500" x-model="form.support_url" :placeholder="inherited.support_url || 'https://'" class="{{ field }}">
+          <p class="{{ hint }}">{{ _("branding.support_url_hint") }}</p>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.support_url" x-text="problem.support_url"></p>
+        </div>
+        {% if tribe %}
+        <div>
+          <label for="brand-slug" class="{{ label }}">{{ _("branding.login_slug") }}</label>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <span class="break-all text-sm text-gray-500" x-text="loginBase"></span>
+            <input id="brand-slug" type="text" maxlength="40" autocapitalize="none" spellcheck="false" x-model="form.login_slug" class="w-48 rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm">
+          </div>
+          <p class="{{ hint }}" x-text="loginAllowed ? i18n.slugHint : i18n.slugOff"></p>
+          <p class="mt-1 text-sm text-red-700" role="alert" x-show="problem.login_slug" x-text="problem.login_slug"></p>
+        </div>
+        {% endif %}
+      </div>
+      {% endcall %}
+
+      {% if not tribe and multi_user_enabled %}
+      {% call ui.card(title=_("branding.tribes_title")) %}
+      <div class="space-y-4 text-sm text-gray-700">
+        {% for switch in ("tribes_allowed", "tribes_public") %}
+        <label class="flex items-start gap-3"><input type="checkbox" class="mt-1 h-5 w-5" x-model="form.{{ switch }}"{% if switch == "tribes_public" %} :disabled="!form.tribes_allowed"{% endif %}>
+          <span><span class="block font-medium text-gray-900">{{ _("branding." ~ switch) }}</span>{{ _("branding." ~ switch ~ "_hint") }}</span></label>
+        {% endfor %}
+      </div>
+      {% endcall %}
+      {% endif %}
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" :disabled="busy" class="min-h-11 rounded-md bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{{ _("common.save") }}</button>
+        <button type="button" :disabled="busy" @click="clearAll()" class="min-h-11 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">{{ _("branding.clear") }}</button>
+      </div>
+    </div>
+
+    <aside class="lg:col-span-2" aria-labelledby="brand-preview-title">
+      <div class="space-y-4 lg:sticky lg:top-4">
+        <h2 id="brand-preview-title" class="text-lg font-semibold text-gray-900">{{ _("branding.preview") }}</h2>
+        {% for mode in ("light", "dark") %}
+        {% set night = mode == "dark" %}
+        <div data-brand-preview="{{ mode }}" class="shadow" style="font-family:var(--font-sans, inherit);background:var({{ '--bg' if night else '--color-gray-100' }});color:var(--ink);border-radius:var(--radius-xl);padding:1.25rem">
+          <p class="text-xs" style="color:var(--muted)">{{ _("branding.preview_" ~ mode) }}</p>
+          <div class="mt-2 flex min-h-10 items-center gap-2">
+            {% set source = "(files.logo_dark || files.logo)" if night else "files.logo" %}
+            <img x-show="files.logo" :src="{{ source }}" alt="" style="max-height:2.5rem;max-width:11rem;object-fit:contain"{% if night %} :style="files.logo_dark ? {} : { background: '#fff', padding: '4px 8px', borderRadius: '6px' }"{% endif %}>
+            <strong x-show="!files.logo" class="text-xl" x-text="form.product_name || inherited.product_name || 'DocuElevate'"></strong>
+          </div>
+          <div class="mt-3" style="background:var(--surface, #fff);border-radius:var(--radius-lg);border:1px solid var(--line);padding:1rem">
+            <p class="font-semibold">{{ _("branding.preview_heading") }}</p>
+            <p class="mt-1 text-sm" style="color:var(--muted)">{{ _("branding.preview_text") }}</p>
+            <div class="mt-3 flex flex-wrap items-center gap-4">
+              <span class="px-4 py-2 text-sm font-semibold" style="background:var(--color-blue-600);color:#fff;border-radius:var(--radius-md)">{{ _("branding.preview_button") }}</span>
+              <span class="text-sm underline" style="color:var(--link)">{{ _("branding.preview_link") }}</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </aside>
+  </form>
+</div>
+<script>
+function brandingForm() {
+  const api = {{ api_base | tojson }};
+  const names = ['product_name', 'accent', 'neutral', 'font', 'corners', 'footer_text', 'support_url'];
+  return {
+    i18n: {{ {"choose": _("branding.choose"), "replace": _("branding.replace"), "saved": _("branding.saved"), "failed": _("branding.failed"),
+              "take": _("branding.take", color="{color}"), "slugHint": _("branding.login_slug_hint"), "slugOff": _("branding.login_slug_off"),
+              "cleared": _("branding.cleared")} | tojson }},
+    form: { product_name: '', accent: '', neutral: '', font: '', corners: '', footer_text: '', support_url: '', login_slug: '', tribes_allowed: true, tribes_public: false },
+    files: { logo: null, logo_dark: null, icon: null, font: null },
+    inherited: {}, problem: {}, suggestion: '', notice: '', failed: false, busy: false, loaded: false, allowed: true,
+    loginBase: '', loginAllowed: false, timer: null, asked: 0,
+    async request(path, options = {}) {
+      const headers = { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content };
+      if (options.json) { headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(options.json); }
+      const response = await fetch(api + path, { method: options.method || 'GET', headers, body: options.body });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) return data;
+      const detail = data.detail || {};
+      throw Object.assign(new Error(detail.message || (typeof detail === 'string' && detail) || this.i18n.failed), { field: detail.field, suggestion: detail.suggestion });
+    },
+    say(text, failed = false) { this.notice = text; this.failed = failed; },
+    fail(error) {
+      if (error.field) { this.problem = { [error.field]: error.message }; this.suggestion = error.suggestion || ''; }
+      this.say(error.message, true);
+    },
+    take(data, keepForm = false) {
+      if (!keepForm) {
+        names.forEach((name) => { this.form[name] = data.own[name] || ''; });
+        this.form.support_url = this.form.support_url.replace(/^mailto:/, '');
+        this.form.login_slug = data.login_slug || '';
+        this.form.tribes_allowed = data.tribes_allowed !== false;
+        this.form.tribes_public = data.tribes_public === true;
+      }
+      this.inherited = data.inherited;
+      this.files = data.own.files;
+      this.allowed = data.allowed !== false;
+      this.loginBase = data.login_base || '';
+      this.loginAllowed = data.login_allowed === true;
+      if (!keepForm) this.show(data.preview);
+    },
+    async load() {
+      try {
+        this.take(await this.request(''));
+        this.loaded = true;
+        // The options of a select exist only now, so its value has to be set once more.
+        this.$nextTick(() => { ['brand-font', 'brand-corners'].forEach((id) => { document.getElementById(id).value = this.form[id.slice(6)]; }); });
+        this.$watch('form', () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh(), 250); });
+      } catch (error) { this.say(error.message, true); }
+    },
+    show(style) {
+      let sheet = document.getElementById('brand-preview-font');
+      if (!sheet) { sheet = document.head.appendChild(document.createElement('style')); sheet.id = 'brand-preview-font'; }
+      sheet.textContent = style.font_face;
+      document.querySelectorAll('[data-brand-preview]').forEach((box) => {
+        box.style.removeProperty('--font-sans');
+        const values = box.dataset.brandPreview === 'dark' ? { ...style.light, ...style.dark } : style.light;
+        Object.entries(values).forEach(([name, value]) => box.style.setProperty(name, value));
+      });
+    },
+    colorValue(name) {
+      const value = this.form[name] || this.inherited[name] || (name === 'accent' ? '#1e40af' : this.form.accent || this.inherited.accent || '#1e40af');
+      return /^#[0-9a-f]{6}$/i.test(value) ? value : '#1e40af';
+    },
+    async refresh() {
+      const asked = ++this.asked;
+      try {
+        const style = await this.request('/preview', { method: 'POST', json: this.form });
+        if (asked !== this.asked) return;
+        this.problem = {}; this.suggestion = '';
+        this.show(style);
+      } catch (error) {
+        if (asked !== this.asked || !error.field) return;
+        this.problem = { [error.field]: error.message };
+        this.suggestion = error.suggestion || '';
+      }
+    },
+    async run(work, message) {
+      this.busy = true; this.problem = {}; this.suggestion = ''; this.notice = '';
+      try { await work(); this.say(message); } catch (error) { this.fail(error); } finally { this.busy = false; }
+    },
+    save() {
+      return this.run(async () => {
+        await this.request('', { method: 'PUT', json: this.form });
+        location.reload();
+      }, this.i18n.saved);
+    },
+    upload(kind, input) {
+      const file = input.files[0];
+      if (!file) return;
+      const body = new FormData();
+      body.append('file', file);
+      return this.run(async () => {
+        try { this.take(await this.request('/files/' + kind, { method: 'POST', body }), true); } finally { input.value = ''; }
+        if (kind === 'font') { this.form.font = 'own'; }
+      }, this.i18n.saved);
+    },
+    removeFile(kind) {
+      return this.run(async () => {
+        this.take(await this.request('/files/' + kind, { method: 'DELETE' }), true);
+        if (kind === 'font' && this.form.font === 'own') this.form.font = '';
+      }, this.i18n.saved);
+    },
+    clearAll() {
+      names.forEach((name) => { this.form[name] = ''; });
+      this.say(this.i18n.cleared);
+    },
+  };
+}
+</script>

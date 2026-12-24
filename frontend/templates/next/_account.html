@@ -18,6 +18,7 @@
   {{ ui.row("/account", "gear", _("next.settings.title"), nav_user.email if nav_user else "") }}
   {{ ui.row("/notifications", "bell", _("nav.notifications")) }}
   {{ ui.row("/help", "help", _("nav.help")) }}
+  {% if brand.support_url %}{{ ui.row(brand.support_url, "question", _("footer.support")) }}{% endif %}
   {% if nav_user and nav_user.is_admin %}{{ ui.row("/admin", "shield", _("nav.admin")) }}{% endif %}
   <button type="button" class="row" data-toggle-scheme data-light="{{ _('nav.switch_to_light') }}" data-dark="{{ _('nav.switch_to_dark') }}"><span class="symbol">{{ ui.icon("moon", 24) }}</span>{{ ui.info(_("nav.switch_to_dark")) }}</button>
   <button type="button" class="row" data-classic><span class="symbol">{{ ui.icon("back", 24) }}</span>{{ ui.info(_("next.to_classic"), _("next.to_classic_hint")) }}</button>

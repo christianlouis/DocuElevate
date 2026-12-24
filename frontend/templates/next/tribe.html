@@ -72,7 +72,7 @@
     {% for cell in cells %}
     <li>
       <a class="cell" data-color="{{ cell.color }}" href="{{ here('person', cell.id) }}"{% if cell == chosen %} aria-current="true"{% endif %}>
-        {% if cell.shows_storage %}<span class="hang"><small>{{ _("next.tribe.goes_to") }}</small><b>{{ cell.storages[0] if cell.storages else "DocuElevate" }}</b>{% if cell.storages | length > 1 %}<small>{{ _("next.tribe.more", count=cell.storages | length - 1) }}</small>{% endif %}</span>{% endif %}
+        {% if cell.shows_storage %}<span class="hang"><small>{{ _("next.tribe.goes_to") }}</small><b>{{ cell.storages[0] if cell.storages else brand.name }}</b>{% if cell.storages | length > 1 %}<small>{{ _("next.tribe.more", count=cell.storages | length - 1) }}</small>{% endif %}</span>{% endif %}
         <span class="lip"><b>{{ _("next.tribe.you", name=cell.person.name) if cell.person.is_self else cell.person.name }}</b>{% if cell.is_admin %}<small>{{ _("next.tribe.admin") }}</small>{% endif %}</span>
       </a>
     </li>

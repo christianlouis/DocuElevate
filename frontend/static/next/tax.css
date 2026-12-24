@@ -1,8 +1,8 @@
 /* Tax year and "what is coming up" of the new interface (#1861); on top of settings.css. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 22px; font-weight: 620; text-decoration: none; overflow-wrap: anywhere; }
+.chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: calc(22px * var(--round, 1)); font-weight: 620; text-decoration: none; overflow-wrap: anywhere; }
 .chips a[aria-current] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
-.check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: 18px; }
+.check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: calc(18px * var(--round, 1)); }
 .check .info { color: inherit; text-decoration: none; }
 .check p { margin: 14px 0; color: var(--ink); }
 .acts .primary, .acts .outline { min-width: 88px; }

@@ -21,6 +21,7 @@ from app.config import settings
 from app.database import SessionLocal, get_db  # noqa: F401
 from app.models import UserProfile
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, CONVERSION_EXTENSIONS, CONVERSION_MIME_TYPES
+from app.utils.branding import brand_context, brand_for_request, register_brand, show_look_of
 from app.utils.features import feature_availability
 from app.utils.i18n import (
     SUPPORTED_LANGUAGES,
@@ -61,6 +62,7 @@ def redirect_to_moved_page(request: Request, new_path: str) -> RedirectResponse:
 # Set up Jinja2 templates
 templates_dir = Path(__file__).parent.parent.parent / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
+register_brand(templates)
 
 
 def local_time(value: datetime | None, seconds: bool = False) -> Markup | str:
@@ -273,6 +275,8 @@ def _inject_global_context(ctx: dict) -> None:
     )
 
     req = ctx.get("request")
+    if req is not None and brand_for_request(req).themed:
+        ctx["ui_theme"] = DEFAULT_UI_THEME  # an own look lies on top of this one (#1442)
     if req is not None:
         # CSRF token
         if hasattr(req, "state") and hasattr(req.state, "csrf_token"):
@@ -323,7 +327,7 @@ def _inject_global_context(ctx: dict) -> None:
                 _hydrate_ui_prefs_from_db(req, session_user)
             account_design = str(req.session.get("ui_design") or "")
             account_scheme = str(req.session.get("ui_color_scheme") or "")
-            if account_design in UI_THEMES:
+            if account_design in UI_THEMES and not brand_for_request(req).themed:
                 ctx["ui_theme"] = account_design
                 ctx["ui_account_design"] = account_design
             if account_scheme in ("light", "dark", "system"):
@@ -406,6 +410,7 @@ def render_next_page(
     """
     if resolve_interface(request) != NEXT:
         return None
+    brand_context(request)  # *build* translates texts, and they carry the name of the look
     try:
         context = build()
         _inject_global_context(context := {**context, "request": request})
@@ -423,6 +428,7 @@ def follow_account(request: Request, db: Session, user_id: str | None) -> None:
 
     Call it only for links that work: a page that hides why a link is closed must look the same for every link.
     """
+    show_look_of(request, user_id)
     if not user_id or interface_mode() == MODE_OFF:
         return
     try:

@@ -14,6 +14,7 @@ Choose the method that matches your hardware or workflow:
 |-------|-------------|
 | [Guided setup](howto/GuidedSetup.md) | Answer four questions and get the steps that fit; also by voice with your own assistant |
 | [The New Interface](howto/NewInterface.md) | Switch it on, find your way around with pictures, and go back at any time |
+| [Your own logo and colours](howto/Branding.md) | Name, logo, colours and font for the whole installation and for each Tribe |
 | [Your first month as a self-employed user](howto/FirstMonthSelfEmployed.md) | From a box of receipts to a package your tax adviser can use, step by step |
 | [Which Scanner?](howto/ScannerRecommendations.md) | Three sheet-fed scanners that reach DocuElevate without a PC, with neutral price links |
 | [HP Enterprise Printer Setup](howto/HPPrinterSetup.md) | Configure HP MFPs for automatic scan-to-DocuElevate via email, network folder, or WebDAV |

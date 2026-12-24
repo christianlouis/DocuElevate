@@ -3,12 +3,12 @@
 {% import "next/_ui.html" as ui with context %}
 {% set current_path = request.url.path %}
 <!DOCTYPE html>
-<html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}">
+<html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}" {{ brand.attribute }}>
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     {% include "next/_rescue.html" %}
-    <title>{% block title %}{{ _("next.nav.post") }}{% endblock %} · DocuElevate</title>
+    <title>{% block title %}{{ _("next.nav.post") }}{% endblock %} · {{ brand.name }}</title>
     <script>
       // Light or dark before the first paint, by the same rules as the classic interface.
       (function () {
@@ -20,10 +20,11 @@
       })();
     </script>
     <meta name="csrf-token" content="{{ csrf_token | default('', true) }}">
-    <link rel="icon" href="/static/favicon.ico">
+    {% if not brand.icon_url %}<link rel="icon" href="/static/favicon.ico">{% endif %}
     <link rel="stylesheet" href="/static/next/frame.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/app.css?v={{ version | urlencode }}">
     {% block css %}{% endblock %}
+    {% include "components/brand_head.html" %}
     {% include "components/sentry.html" %}
   </head>
   <body {% include "next/_body_data.html" %}>
