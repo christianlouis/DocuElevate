@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.62 (2026-12-24)
+
+### Bug Fixes
+
+- Keep originals on reprocessing, keep notification addresses out of logs, drop default dates
+  ([#1960](https://github.com/christianlouis/DocuElevate/pull/1960),
+  [`c8a2a60`](https://github.com/christianlouis/DocuElevate/commit/c8a2a6082ab925c1d18892af9d1e85b6a385732e))
+
+
 ## v0.276.61 (2026-12-24)
 
 ### Features
