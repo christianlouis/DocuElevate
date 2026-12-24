@@ -5,10 +5,10 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
+import { themed, useColors } from "../context/BrandContext";
 import {
   ActivityIndicator,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
@@ -16,8 +16,6 @@ import {
 } from "react-native";
 
 export const colors = {
-  primary: "#1e40af",
-  primarySoft: "#eff6ff",
   text: "#111827",
   textMuted: "#6b7280",
   border: "#d1d5db",
@@ -28,6 +26,7 @@ export const colors = {
 
 /** Text input with a visible label above it (placeholders vanish while typing). */
 export function LabeledInput({ label, ...props }: TextInputProps & { label: string }): React.ReactElement {
+  const styles = useStyles();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -53,6 +52,8 @@ export function ChoiceRow({
   onPress: () => void;
   kind?: "checkbox" | "radio";
 }): React.ReactElement {
+  const styles = useStyles();
+  const { accent } = useColors();
   const icon =
     kind === "radio"
       ? checked
@@ -69,7 +70,7 @@ export function ChoiceRow({
       accessibilityState={{ checked }}
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={24} color={checked ? colors.primary : colors.textMuted} />
+      <Ionicons name={icon} size={24} color={checked ? accent : colors.textMuted} />
       <Text style={styles.choiceText}>{label}</Text>
     </Pressable>
   );
@@ -87,6 +88,7 @@ export function PrimaryButton({
   disabled?: boolean;
   loading?: boolean;
 }): React.ReactElement {
+  const styles = useStyles();
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -104,6 +106,7 @@ export function PrimaryButton({
 
 /** Text-only secondary action. */
 export function LinkButton({ title, onPress }: { title: string; onPress: () => void }): React.ReactElement {
+  const styles = useStyles();
   return (
     <Pressable style={styles.linkButton} onPress={onPress} accessibilityRole="link" accessibilityLabel={title}>
       <Text style={styles.linkText}>{title}</Text>
@@ -113,6 +116,7 @@ export function LinkButton({ title, onPress }: { title: string; onPress: () => v
 
 /** Inline error box. Renders nothing for an empty message. */
 export function ErrorBox({ message }: { message: string }): React.ReactElement | null {
+  const styles = useStyles();
   if (!message) return null;
   return (
     <View style={styles.errorBox} accessibilityRole="alert">
@@ -122,7 +126,7 @@ export function ErrorBox({ message }: { message: string }): React.ReactElement |
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   field: { gap: 6 },
   label: { fontSize: 14, fontWeight: "600", color: "#374151" },
   input: {
@@ -139,7 +143,7 @@ const styles = StyleSheet.create({
   choiceRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 4 },
   choiceText: { flex: 1, fontSize: 15, color: colors.text, lineHeight: 21 },
   button: {
-    backgroundColor: colors.primary,
+    backgroundColor: accent,
     borderRadius: 10,
     minHeight: 50,
     alignItems: "center",
@@ -150,7 +154,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
   linkButton: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  linkText: { color: colors.primary, fontSize: 15 },
+  linkText: { color: accent, fontSize: 15 },
   errorBox: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -160,4 +164,4 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   errorText: { flex: 1, color: colors.error, fontSize: 14, lineHeight: 20 },
-});
+}));

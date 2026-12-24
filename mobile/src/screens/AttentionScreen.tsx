@@ -24,6 +24,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import AttentionFeed from "../components/AttentionFeed";
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
@@ -31,13 +32,15 @@ import api from "../services/api";
 import { badgeTotal, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
-const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
+const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color?: string }[] = [
   { kind: "failed", icon: "close-circle-outline", color: "#b91c1c" },
   { kind: "delivery", icon: "cloud-offline-outline", color: "#b45309" },
-  { kind: "review", icon: "eye-outline", color: "#1e40af" },
+  { kind: "review", icon: "eye-outline" },
 ];
 
 export default function AttentionScreen() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const router = useRouter();
   const { list, item, at } = useLocalSearchParams<{ list?: string; item?: string; at?: string }>();
   const firstQuestion = item && /^\d+$/.test(item) ? Number(item) : undefined;
@@ -195,10 +198,10 @@ export default function AttentionScreen() {
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
         >
-          <Ionicons name="chevron-back" size={18} color="#1e40af" />
+          <Ionicons name="chevron-back" size={18} color={accent} />
           <Text style={styles.backText}>{t(`attention.${kind}`)}</Text>
         </Pressable>
-        {loading ? <ActivityIndicator size="large" color="#1e40af" style={{ marginTop: 32 }} /> : null}
+        {loading ? <ActivityIndicator size="large" color={accent} style={{ marginTop: 32 }} /> : null}
         {error ? (
           <View style={styles.centerBlock}>
             <Text style={styles.errorText}>{error}</Text>
@@ -335,7 +338,7 @@ export default function AttentionScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${t(`attention.${rowKind}`)}: ${count}`}
           >
-            <Ionicons name={icon} size={24} color={count ? color : "#9ca3af"} style={styles.rowIcon} />
+            <Ionicons name={icon} size={24} color={count ? color ?? accent : "#9ca3af"} style={styles.rowIcon} />
             <Text style={[styles.rowLabel, count === 0 && styles.rowLabelDone]}>{t(`attention.${rowKind}`)}</Text>
             <Text style={[styles.count, count === 0 && styles.rowLabelDone]}>{count}</Text>
           </Pressable>
@@ -349,7 +352,7 @@ export default function AttentionScreen() {
           accessibilityRole="link"
           accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={24} color="#1e40af" style={styles.rowIcon} />
+          <Ionicons name="chatbubble-ellipses-outline" size={24} color={accent} style={styles.rowIcon} />
           <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
           <Text style={styles.count}>{summary.questions}</Text>
         </Pressable>
@@ -359,6 +362,7 @@ export default function AttentionScreen() {
 }
 
 function CalmEmpty() {
+  const styles = useStyles();
   return (
     <View style={styles.centerBlock}>
       <Ionicons name="checkmark-circle-outline" size={48} color="#047857" style={{ marginBottom: 12 }} />
@@ -368,7 +372,7 @@ function CalmEmpty() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   container: { flex: 1, backgroundColor: "#f9fafb" },
   content: { padding: 16 },
   listsTitle: { fontSize: 14, fontWeight: "700", color: "#4b5563", marginBottom: 8 },
@@ -387,7 +391,7 @@ const styles = StyleSheet.create({
   rowLabelDone: { color: "#9ca3af" },
   count: { fontSize: 18, fontWeight: "700", color: "#111827" },
   back: { flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 },
-  backText: { fontSize: 17, fontWeight: "700", color: "#1e40af", marginLeft: 4 },
+  backText: { fontSize: 17, fontWeight: "700", color: accent, marginLeft: 4 },
   card: { backgroundColor: "#fff", borderRadius: 10, padding: 14, marginBottom: 12 },
   destination: { fontSize: 12, color: "#6b7280", marginBottom: 2 },
   groupTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
@@ -395,7 +399,7 @@ const styles = StyleSheet.create({
   fileBlock: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#e5e7eb" },
   actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 10 },
   actionButton: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 8,
     paddingHorizontal: 14,
     minHeight: 44,
@@ -406,7 +410,7 @@ const styles = StyleSheet.create({
   actionSecondaryText: { color: "#374151", fontWeight: "600", fontSize: 14 },
   actionError: { color: "#b91c1c", fontSize: 14, marginVertical: 8, lineHeight: 20 },
   webLink: { minHeight: 44, justifyContent: "center", alignItems: "center" },
-  webLinkText: { color: "#1e40af", fontSize: 14, textDecorationLine: "underline" },
+  webLinkText: { color: accent, fontSize: 14, textDecorationLine: "underline" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 24 },
   modalCard: { backgroundColor: "#fff", borderRadius: 12, padding: 16 },
   input: {
@@ -424,11 +428,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 44,
   },
-  fileName: { flex: 1, fontSize: 14, color: "#1e40af" },
+  fileName: { flex: 1, fontSize: 14, color: accent },
   centerBlock: { alignItems: "center", paddingVertical: 32 },
   errorText: { color: "#374151", fontSize: 15, textAlign: "center", marginBottom: 16, lineHeight: 21 },
-  retryButton: { backgroundColor: "#1e40af", borderRadius: 8, paddingHorizontal: 24, paddingVertical: 10 },
+  retryButton: { backgroundColor: accent, borderRadius: 8, paddingHorizontal: 24, paddingVertical: 10 },
   retryText: { color: "#fff", fontWeight: "600" },
   emptyText: { fontSize: 16, color: "#374151", marginBottom: 8 },
   emptyHint: { fontSize: 13, color: "#6b7280", textAlign: "center", paddingHorizontal: 32 },
-});
+}));

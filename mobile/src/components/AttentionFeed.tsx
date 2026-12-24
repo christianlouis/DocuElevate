@@ -23,6 +23,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { getLanguage, t, useLocale } from "../i18n";
 import api from "../services/api";
 import { captureDocument, ensureLocalUri, pickFiles, pickPhotos, type PickedDocument } from "../services/documentInput";
@@ -54,6 +55,8 @@ export interface AttentionFeedProps {
 }
 
 export default function AttentionFeed({ first, tapped, onChange, onSupported }: AttentionFeedProps) {
+  const styles = useStyles();
+  const { accent } = useColors();
   const router = useRouter();
   const { lang } = useLocale();
   const [list, setList] = useState<QuestionList | null>(null);
@@ -212,7 +215,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
               <Text style={styles.replyText}>{turn.reply}</Text>
             </View>
           ) : turn.question ? null : (
-            <ActivityIndicator style={styles.sending} color="#1e40af" accessibilityLabel={t("attention.sending")} />
+            <ActivityIndicator style={styles.sending} color={accent} accessibilityLabel={t("attention.sending")} />
           )}
         </View>
       ))}
@@ -225,7 +228,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
           </Pressable>
         </View>
       ) : null}
-      {!list && !loadError ? <ActivityIndicator color="#1e40af" style={styles.sending} /> : null}
+      {!list && !loadError ? <ActivityIndicator color={accent} style={styles.sending} /> : null}
 
       {question ? (
         <Appear key={question.id}>
@@ -249,7 +252,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
         onPress={chooseDocument}
         accessibilityRole="button"
       >
-        <Ionicons name="camera-outline" size={20} color="#1e40af" />
+        <Ionicons name="camera-outline" size={20} color={accent} />
         <Text style={styles.sendText}>{t("attention.send_document")}</Text>
       </Pressable>
     </View>
@@ -267,6 +270,7 @@ function QuestionBubble({
   onAnswer: (question: Question, key: string, label: string, text?: string) => Promise<void>;
   onOpen: (question: Question) => void;
 }) {
+  const styles = useStyles();
   const [writing, setWriting] = useState(false);
   const [words, setWords] = useState("");
   const { lang } = useLocale();
@@ -392,6 +396,7 @@ function QuestionBubble({
 }
 
 function QuietButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       style={({ pressed }) => [styles.quiet, (pressed || disabled) && styles.pressed]}
@@ -407,6 +412,7 @@ function QuietButton({ label, disabled, onPress }: { label: string; disabled: bo
 
 /** First page of the document; nothing when the server has no picture of it. */
 function Thumbnail({ fileId }: { fileId: number }) {
+  const styles = useStyles();
   const [source, setSource] = useState<{ uri: string; headers: Record<string, string> } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -446,7 +452,7 @@ function Appear({ children }: { children: React.ReactNode }) {
   return <Animated.View style={{ opacity: progress, transform: [{ translateY }] }}>{children}</Animated.View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent, accentSoft }) => ({
   feed: { marginBottom: 20 },
   bubble: {
     alignSelf: "flex-start",
@@ -474,7 +480,7 @@ const styles = StyleSheet.create({
   mine: {
     alignSelf: "flex-end",
     maxWidth: "85%",
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 16,
     borderBottomRightRadius: 4,
     paddingHorizontal: 14,
@@ -494,7 +500,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: "center",
   },
-  optionBest: { borderColor: "#1e40af", backgroundColor: "#eff6ff" },
+  optionBest: { borderColor: accent, backgroundColor: accentSoft },
   optionTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
   optionLabel: { flexShrink: 1, color: "#111827", fontWeight: "600", fontSize: 16 },
   best: {
@@ -502,7 +508,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 2,
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     color: "#fff",
     fontSize: 12,
     fontWeight: "600",
@@ -510,10 +516,10 @@ const styles = StyleSheet.create({
   consequence: { fontSize: 14, color: "#4b5563", marginTop: 2, lineHeight: 19 },
   known: { fontSize: 14, color: "#4b5563", marginTop: 4, lineHeight: 20 },
   answer: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#1e40af",
+    borderColor: accent,
     paddingHorizontal: 18,
     minHeight: 44,
     justifyContent: "center",
@@ -536,7 +542,7 @@ const styles = StyleSheet.create({
   later: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 },
   laterLabel: { fontSize: 13, color: "#4b5563" },
   quiet: { minHeight: 44, justifyContent: "center" },
-  quietText: { fontSize: 14, color: "#1e40af", fontWeight: "600" },
+  quietText: { fontSize: 14, color: accent, fontWeight: "600" },
   waiting: { fontSize: 13, color: "#4b5563", marginTop: 4 },
   error: { color: "#b91c1c", fontSize: 14, marginVertical: 6, lineHeight: 20 },
   send: {
@@ -548,8 +554,8 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#1e40af",
+    borderColor: accent,
     backgroundColor: "#fff",
   },
-  sendText: { color: "#1e40af", fontSize: 15, fontWeight: "600" },
-});
+  sendText: { color: accent, fontSize: 15, fontWeight: "600" },
+}));

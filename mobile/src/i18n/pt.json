@@ -178,7 +178,9 @@
     "back_login": "Voltar ao início de sessão",
     "capabilities_failed": "Não foi possível carregar as definições do servidor. Verifique o endereço do servidor e tente novamente.",
     "disabled": "O registo não está disponível neste servidor.",
-    "smtp_unavailable": "O registo não está disponível porque o envio de e-mails não está configurado no servidor."
+    "smtp_unavailable": "O registo não está disponível porque o envio de e-mails não está configurado no servidor.",
+    "invite_code": "Código de convite",
+    "invite_code_hint": "De momento, é necessário um código para criar uma conta. Introduza o que recebeu."
   },
   "onboarding": {
     "title": "Configurar a sua conta",

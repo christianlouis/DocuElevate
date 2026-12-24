@@ -1,8 +1,9 @@
 """API for the own look of the instance and of each Tribe (#1442).
 
 ``/admin/branding`` is for the operator, ``/tribes/{id}/branding`` for the admins of that Tribe and the operator.
-Both offer the same calls. Nobody can send CSS: colours are checked, everything else is chosen from a list, and
-uploads are pictures that are drawn anew here or fonts in one format.
+Both offer the same calls. ``/branding`` tells the iPhone app the look of the signed-in person (#1928).
+Nobody can send CSS: colours are checked, everything else is chosen from a list, and uploads are pictures that are
+drawn anew here or fonts in one format.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from app.utils.branding import (
     Look,
     file_url,
     is_brandable,
+    load_brand,
     look_of,
     style_parts,
 )
@@ -336,6 +338,20 @@ def _preview(request: Request, db: Session, scope: str, body: BrandingUpdate) ->
     values = _clean(request, body, base, has_font=bool(stored.font_id))
     look = Look(**values, font_id=stored.font_id).over(base)  # type: ignore[arg-type]
     return style_parts(look)
+
+
+@router.get("/branding")
+def get_my_look(request: Request, db: DbSession) -> dict[str, Any]:
+    """Return name, logo and colours for the signed-in person; ``null`` where the built-in look applies.
+
+    The app names the Tribe on its screens in the header ``X-DocuElevate-Tribe``. A Tribe the person does not belong
+    to counts as none.
+    """
+    owner_id = get_current_owner_id(request)
+    if not owner_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+    brand = load_brand(db, owner_id=owner_id, request=request)
+    return {"name": brand.name if brand.named else None, "logo_url": brand.logo_url, "colors": brand.app_colors}
 
 
 @router.get("/admin/branding")

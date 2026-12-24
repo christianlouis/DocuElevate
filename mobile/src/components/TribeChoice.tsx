@@ -3,13 +3,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { useTribes } from "../context/TribeContext";
 import { useLocale, t } from "../i18n";
 import { userMessage } from "../utils/errors";
 
 /** Rows to choose from. Draws nothing for somebody with nothing to choose. */
 export function TribeSelector() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { tribes, chosen, choose, refresh } = useTribes();
   // The id that is being saved; undefined while nothing is.
   const [saving, setSaving] = useState<string | null | undefined>(undefined);
@@ -52,12 +55,12 @@ export function TribeSelector() {
           >
             <Text style={[styles.name, selected && styles.nameSelected]}>{name}</Text>
             {saving === id ? (
-              <ActivityIndicator size="small" color="#1e40af" />
+              <ActivityIndicator size="small" color={accent} />
             ) : (
               <Ionicons
                 name={selected ? "radio-button-on" : "radio-button-off"}
                 size={22}
-                color={selected ? "#1e40af" : "#6b7280"}
+                color={selected ? accent : "#6b7280"}
               />
             )}
           </Pressable>
@@ -69,6 +72,8 @@ export function TribeSelector() {
 
 /** Says where uploads go ("upload") or that a list is limited ("list"). Nothing for "All Tribes"; leads to the choice. */
 export function TribeNote({ about, onSky = false }: { about: "upload" | "list"; onSky?: boolean }) {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { chosen } = useTribes();
   const router = useRouter();
   useLocale();
@@ -81,14 +86,14 @@ export function TribeNote({ about, onSky = false }: { about: "upload" | "list"; 
       accessibilityRole="button"
       accessibilityHint={t("tribe.change")}
     >
-      <Ionicons name={chosen.personal ? "person-outline" : "people-outline"} size={18} color="#1e40af" />
+      <Ionicons name={chosen.personal ? "person-outline" : "people-outline"} size={18} color={accent} />
       <Text style={styles.noteText}>{t(key, { tribe: chosen.name })}</Text>
       <Ionicons name="chevron-forward" size={16} color="#6b7280" />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent, accentSoft }) => ({
   selector: { marginTop: 16 },
   label: { fontSize: 14, color: "#374151" },
   hint: { color: "#4b5563", fontSize: 14, lineHeight: 19, marginTop: 2, marginBottom: 4 },
@@ -101,7 +106,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#f3f4f6",
   },
   name: { flex: 1, fontSize: 16, color: "#111827" },
-  nameSelected: { fontWeight: "600", color: "#1e40af" },
+  nameSelected: { fontWeight: "600", color: accent },
   note: {
     flexDirection: "row",
     alignItems: "center",
@@ -112,8 +117,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 12,
     borderRadius: 12,
-    backgroundColor: "#eff6ff",
+    backgroundColor: accentSoft,
   },
   noteOnSky: { alignSelf: "stretch", marginHorizontal: 0, marginTop: 14, marginBottom: 0, backgroundColor: "#ffffff" },
   noteText: { flex: 1, fontSize: 14, lineHeight: 19, color: "#1f2937" },
-});
+}));

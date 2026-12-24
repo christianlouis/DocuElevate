@@ -178,7 +178,9 @@
     "back_login": "Wróć do logowania",
     "capabilities_failed": "Nie udało się wczytać ustawień serwera. Sprawdź adres serwera i spróbuj ponownie.",
     "disabled": "Rejestracja na tym serwerze jest niedostępna.",
-    "smtp_unavailable": "Rejestracja jest niedostępna, ponieważ nie skonfigurowano poczty e-mail."
+    "smtp_unavailable": "Rejestracja jest niedostępna, ponieważ nie skonfigurowano poczty e-mail.",
+    "invite_code": "Kod zaproszenia",
+    "invite_code_hint": "Aby utworzyć nowe konto, potrzebujesz obecnie kodu. Wpisz otrzymany kod."
   },
   "onboarding": {
     "title": "Skonfiguruj konto",

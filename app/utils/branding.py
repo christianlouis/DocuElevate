@@ -185,6 +185,8 @@ class Brand:
     footer_text: str | None = None
     support_url: str | None = None
     logo_id: str | None = None
+    #: Shades for the iPhone app, ``None`` unless a main colour or tint is set.
+    app_colors: dict[str, str] | None = None
 
     @property
     def attribute(self) -> Markup:
@@ -193,6 +195,18 @@ class Brand:
 
 
 BUILT_IN = Brand()
+#: Shades the iPhone app needs, by the variable they come from. The app knows these names (mobile/src/utils/brand.ts).
+_APP_COLORS = {
+    "accent": "--color-blue-600",
+    "soft": "--color-blue-50",
+    "tint": "--color-blue-100",
+    "ink": "--ink",
+    "muted": "--muted",
+    "line": "--line",
+    "edge": "--edge",
+    "sky": "--sky",
+    "sky_text": "--sky-text",
+}
 _last_instance = BUILT_IN
 
 
@@ -215,6 +229,7 @@ def make_brand(look: Look) -> Brand:
         footer_text=look.footer_text,
         support_url=look.support_url,
         logo_id=look.logo_id,
+        app_colors={name: light[key] for name, key in _APP_COLORS.items()} if look.accent or look.neutral else None,
     )
 
 
@@ -225,11 +240,12 @@ def _shared_tribes(db: Session, owner_id: str) -> set[str]:
 
 def _tribe_of(db: Session, owner_id: str, branded: set[str], request: Request | None) -> str | None:
     """Return the Tribe whose look *owner_id* sees: the chosen one, else the only shared one."""
-    from app.utils.active_tribe import choice_of_request, chosen_tribe_id
+    from app.utils.active_tribe import chosen_tribe_id, tribe_in_view
 
     if not branded:
         return None
-    chosen = choice_of_request(db, request, owner_id) if request is not None else chosen_tribe_id(db, owner_id)
+    # The app names the Tribe on its screens, for the web the stored choice counts.
+    chosen = tribe_in_view(db, request) if request is not None else chosen_tribe_id(db, owner_id)
     if chosen:
         return chosen
     shared = _shared_tribes(db, owner_id)
@@ -379,6 +395,15 @@ def brand_for_address(address: str) -> Brand:
             return load_brand(db, owner_id=str(profile[0]) if profile else address.strip())
     except Exception as exc:  # noqa: BLE001 - see above
         logger.warning("Could not load the look of a mail: %s", type(exc).__name__)
+        return _last_instance
+
+
+def brand_for_owner(db: Session, owner_id: str) -> Brand:
+    """Return the look for a push notification to *owner_id*. Never fails, because the message matters more."""
+    try:
+        return load_brand(db, owner_id=owner_id)
+    except Exception as exc:  # noqa: BLE001 - see above
+        logger.warning("Could not load the look of a notification: %s", type(exc).__name__)
         return _last_instance
 
 

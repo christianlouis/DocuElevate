@@ -470,6 +470,7 @@ The backend exposes a dedicated `/api/mobile/` namespace:
 | `GET` | `/api/mobile/whoami` | Bearer | Get current user profile (includes `preferred_language`) |
 | `POST` | `/api/i18n/language` | Bearer | Sync language preference to server |
 | `GET`, `PUT` | `/api/tribes/active` | Bearer | Read and choose the Tribe to work in |
+| `GET` | `/api/branding` | Bearer | Own name, logo and colours, see [Your own look](howto/Branding.md#in-the-iphone-app) |
 
 All other API endpoints (file upload, file listing, etc.) work with Bearer token authentication.
 

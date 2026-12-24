@@ -4,14 +4,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { useAuth } from "../context/AuthContext";
 import { t, useLocale } from "../i18n";
 import api from "../services/api";
 import { webUrl } from "../utils/webLinks";
-import { Button, guarded, LoadError, Loading, palette, personColor, useScreenData } from "./ui";
+import { Button, guarded, LoadError, Loading, personColor, useScreenData } from "./ui";
 
 function TribeScreen() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { baseUrl } = useAuth();
   const [chosen, setChosen] = useState<string | undefined>();
@@ -109,7 +112,7 @@ function TribeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ next: palette }) => ({
   screen: { flex: 1, backgroundColor: palette.sky },
   content: { gap: 18, padding: 14, paddingBottom: 32 },
   alone: { flex: 1, justifyContent: "center", gap: 10, padding: 28, backgroundColor: palette.sky },
@@ -144,6 +147,6 @@ const styles = StyleSheet.create({
     backgroundColor: palette.pale,
   },
   freeText: { color: palette.blue, fontSize: 17, fontWeight: "700" },
-});
+}));
 
 export default guarded("tribe", TribeScreen);

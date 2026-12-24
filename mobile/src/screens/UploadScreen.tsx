@@ -20,10 +20,10 @@ import {
   Alert,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { FolderSourceCard } from "../components/FolderSourceCard";
 import { TribeNote } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
@@ -58,6 +58,7 @@ interface UploadItem {
 }
 
 export default function UploadScreen() {
+  const styles = useStyles();
   const { isAuthenticated } = useAuth();
   const { pendingFiles, clearPendingFiles } = useShare();
   const router = useRouter();
@@ -342,12 +343,14 @@ function UploadRow({
   onRetry: (item: UploadItem) => void;
   onOpen: (fileId: number) => void;
 }) {
+  const rowStyles = useRowStyles();
+  const { accent } = useColors();
   // Subscribe to language changes so status labels re-render.
   useLocale();
 
   const uploadIconProps: Record<UploadItem["status"], { name: keyof typeof Ionicons.glyphMap; color: string }> = {
     pending: { name: "time-outline", color: "#6b7280" },
-    uploading: { name: "arrow-up-circle-outline", color: "#1e40af" },
+    uploading: { name: "arrow-up-circle-outline", color: accent },
     done: { name: "checkmark-circle", color: "#059669" },
     error: { name: "close-circle", color: "#dc2626" },
   };
@@ -397,7 +400,7 @@ function UploadRow({
           {item.filename}
         </Text>
         {item.status === "uploading" && (
-          <ActivityIndicator size="small" color="#1e40af" />
+          <ActivityIndicator size="small" color={accent} />
         )}
         {item.status === "done" && !item.serverStatus && (
           <Text style={rowStyles.statusQueued}>{t("upload.status_queued")}</Text>
@@ -434,7 +437,7 @@ function UploadRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   container: { flex: 1, backgroundColor: "#f9fafb" },
   actions: {
     flexDirection: "row",
@@ -449,7 +452,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 80,
   },
-  cameraButton: { backgroundColor: "#1e40af" },
+  cameraButton: { backgroundColor: accent },
   photoLibraryButton: { backgroundColor: "#7c3aed" },
   fileButton: { backgroundColor: "#059669" },
   actionIcon: { marginBottom: 6 },
@@ -481,9 +484,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));
 
-const rowStyles = StyleSheet.create({
+const useRowStyles = themed(({ accent }) => ({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -510,5 +513,5 @@ const rowStyles = StyleSheet.create({
   statusQueued: { fontSize: 12, color: "#6b7280" },
   statusError: { fontSize: 12, color: "#dc2626" },
   errorDetail: { fontSize: 11, color: "#9ca3af", marginTop: 2 },
-  retryHint: { fontSize: 12, color: "#1e40af", fontWeight: "600", marginTop: 4 },
-});
+  retryHint: { fontSize: 12, color: accent, fontWeight: "600", marginTop: 4 },
+}));

@@ -178,7 +178,9 @@
     "back_login": "Tilbage til login",
     "capabilities_failed": "Serverindstillingerne kunne ikke indlæses. Tjek serveradressen, og prøv igen.",
     "disabled": "Du kan ikke oprette en konto på denne server.",
-    "smtp_unavailable": "Du kan ikke oprette en konto, fordi e-mail ikke er konfigureret."
+    "smtp_unavailable": "Du kan ikke oprette en konto, fordi e-mail ikke er konfigureret.",
+    "invite_code": "Invitationskode",
+    "invite_code_hint": "Lige nu skal du bruge en kode for at oprette en konto. Indtast den, du har fået."
   },
   "onboarding": {
     "title": "Konfigurer din konto",
