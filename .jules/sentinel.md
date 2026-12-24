@@ -1,3 +1,8 @@
+## 2026-12-24 - Files of deleted documents stayed on disk (#1972)
+**Vulnerability:** Deleting a document for good removed the database row, but not its original, processed and working file in `WORKDIR`, although the API docs promised it.
+**Learning:** "Deleted" has to be checked on disk, not only in the database. Tests looked at the row alone.
+**Prevention:** `trash.delete_permanently` removes a document's files together with its row, only inside `WORKDIR` and only when no other document uses them. If a file cannot be removed, the document stays in the trash and the next purge tries again.
+
 ## 2026-12-24 - Pushover address in the start-up log (#1915)
 **Vulnerability:** At start-up every notification address went through a list of patterns that hide tokens. Pushover (`pover://user@token`) matched none of them and was logged in full, on the API and in the workers. The configuration check logged a wrong address as it was, and Apprise's own warnings quote tokens.
 **Learning:** A mask that knows some formats lets every other one through. Log lines from INFO up also reach Sentry as breadcrumbs.

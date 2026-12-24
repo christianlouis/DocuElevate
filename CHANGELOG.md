@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.69 (2026-12-24)
+
+### Features
+
+- **integrations**: Choose sevdesk, FastBill or BuchhaltungsButler for the receipt inbox
+  ([#1977](https://github.com/christianlouis/DocuElevate/pull/1977),
+  [`30214c9`](https://github.com/christianlouis/DocuElevate/commit/30214c9be3d85e91c4812e0e605e088b20c78418))
+
+
 ## v0.276.68 (2026-12-24)
 
 ### Documentation

@@ -720,7 +720,7 @@ Deleting a document from the Documents page moves it to the trash instead of rem
 
 - **Restore** puts a document back in your list and in search.
 - **Delete now** removes it for good, including its files. This cannot be undone.
-- Documents in the trash are removed for good after 30 days. The operator can change this with `TRASH_RETENTION_DAYS`. Documents under legal hold are never removed automatically.
+- Documents in the trash are removed for good after 30 days, together with their files on the server. Copies at your storage destinations stay, and backups keep theirs until they expire. The operator can change this with `TRASH_RETENTION_DAYS`. Documents under legal hold are never removed automatically.
 
 Documents in the trash do not show up in lists, search, counts or the MCP and API results.
 

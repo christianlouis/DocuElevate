@@ -3,15 +3,18 @@
 Deleting a document moves it to the trash: the row stays, ``deleted_at`` is set, and the document leaves the text and
 vector search.  An ORM listener in ``app.models`` hides trashed rows from every query, so lists, counts, deliveries and
 workers no longer see them.  The owner can restore a document until ``TRASH_RETENTION_DAYS`` have passed; then the
-daily purge removes it for good, the same way the old immediate delete did.
+daily purge removes it for good, together with its files on disk (#1972).
 """
 
 from __future__ import annotations
 
 import logging
+import shutil
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
@@ -21,6 +24,19 @@ logger = logging.getLogger(__name__)
 
 #: Rows the purge removes per run, so one run cannot hold a long transaction.
 PURGE_BATCH = 500
+
+#: Columns of a document that name a file of its own in the working folder.
+FILE_COLUMNS = (
+    FileRecord.local_filename,
+    FileRecord.original_file_path,
+    FileRecord.processed_file_path,
+    FileRecord.original_pdfa_path,
+    FileRecord.processed_pdfa_path,
+    FileRecord.scan_archive_path,
+)
+
+#: Records per query that looks for other users of a file (keeps the number of SQL parameters low).
+_SHARED_LOOKUP_BATCH = 50
 
 
 def with_trashed(query: Query) -> Query:
@@ -109,8 +125,46 @@ def restore(db: Session, records: list[FileRecord]) -> list[int]:
     return ids
 
 
+def _own_files(record: FileRecord, root: Path) -> dict[Path, set[str]]:
+    """Files of *record* inside *root*, each with every spelling the database may hold for it (#1972)."""
+    names = [value for column in FILE_COLUMNS if (value := getattr(record, column.key))]
+    if record.processed_file_path:
+        names.append(str(Path(record.processed_file_path).with_suffix(".json")))  # the metadata next to the PDF
+    files: dict[Path, set[str]] = {}
+    for name in names:
+        path = Path(name) if Path(name).is_absolute() else root / name
+        resolved = path.resolve(strict=False)
+        if root not in resolved.parents or path.is_symlink():
+            logger.warning("File %s names a path outside the working folder or a link; it is left alone", record.id)
+            continue
+        files.setdefault(resolved, set()).update({name, str(path), str(resolved), str(resolved.relative_to(root))})
+    return files
+
+
+def _users_of(db: Session, files: list[dict[Path, set[str]]]) -> dict[Path, set[int]]:
+    """Every document, trashed ones included, that names one of *files*."""
+    users: dict[Path, set[int]] = defaultdict(set)
+    for start in range(0, len(files), _SHARED_LOOKUP_BATCH):
+        chunk = files[start : start + _SHARED_LOOKUP_BATCH]
+        by_name = {name: path for own in chunk for path, names in own.items() for name in names}
+        if not by_name:
+            continue
+        rows = with_trashed(db.query(FileRecord.id, *FILE_COLUMNS)).filter(
+            or_(*(column.in_(by_name) for column in FILE_COLUMNS))
+        )
+        for file_id, *names in rows:
+            for name in names:
+                if name in by_name:
+                    users[by_name[name]].add(int(file_id))
+    return users
+
+
 def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
-    """Remove trashed *records* for good, like the delete before the trash existed.  Commits."""
+    """Remove trashed *records* for good, together with their files in the working folder.  Commits.
+
+    A file that another document uses stays.  When a file cannot be removed, its document stays in the trash, so the
+    next purge tries again.  Returns the ids that are gone.
+    """
     if not records:
         return []
     from app.api.files import _delete_vector_chunks, _detach_processing_history
@@ -120,38 +174,58 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     from app.utils.start_page import invalidate_attention_counts
 
     ids = [int(r.id) for r in records]
+    root = Path(settings.workdir).resolve()
+    own_files = {int(r.id): _own_files(r, root) for r in records}
+    users = _users_of(db, list(own_files.values()))
     _delete_vector_chunks(records)
-    memberships = {r.id: (r.owner_id, property_memberships(db, r.id)) for r in records}
+    memberships = {int(r.id): (r.owner_id, property_memberships(db, r.id)) for r in records}
     _detach_processing_history(db, ids)
     mail_files = drop_originals_of_files(db, ids)
     # Not left to the foreign key: SQLite does not enforce it and gives ids out again, and a new document must never
     # take the place of a deleted one in the emergency folder.
     db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(ids)).delete(synchronize_session=False)
-    for record in records:
-        db.delete(record)
+    gone: list[int] = []
+    for file_id, record in zip(ids, records, strict=True):
+        try:
+            with db.begin_nested():
+                db.delete(record)
+                db.flush()  # a refused delete must show before the files are gone
+                for path in own_files[file_id]:
+                    if not users[path] - {file_id}:
+                        path.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("Could not remove the files of document %d, it stays: %s", file_id, type(exc).__name__)
+            continue
+        for path in own_files[file_id]:
+            users[path].discard(file_id)
+        gone.append(file_id)
     db.commit()
     for path in mail_files:
         path.unlink(missing_ok=True)
-    for file_id, (owner_id, years) in memberships.items():
+    for file_id in gone:
+        owner_id, years = memberships[file_id]
         discard_delivery_copies(file_id)
+        shutil.rmtree(root / "tmp" / "split-thumbs" / str(file_id), ignore_errors=True)
         queue_property_index(owner_id, years)
         invalidate_attention_counts(owner_id)
-    logger.info("Deleted %d file(s) permanently: %s", len(ids), ids)
-    return ids
+    logger.info("Deleted %d file(s) permanently: %s", len(gone), gone)
+    return gone
 
 
 def purge_expired(db: Session, now: datetime | None = None) -> int:
     """Delete documents whose retention is over; returns how many were removed."""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=retention_days())
     removed = 0
+    last_id = 0
     while True:
         batch = (
             trashed_only(db.query(FileRecord))
-            .filter(FileRecord.deleted_at < cutoff, FileRecord.legal_hold.isnot(True))
+            .filter(FileRecord.deleted_at < cutoff, FileRecord.legal_hold.isnot(True), FileRecord.id > last_id)
             .order_by(FileRecord.id)
             .limit(PURGE_BATCH)
             .all()
         )
         if not batch:
             return removed
+        last_id = int(batch[-1].id)  # a document that could not be removed waits for the next run
         removed += len(delete_permanently(db, batch))
