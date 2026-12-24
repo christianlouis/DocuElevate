@@ -1,6 +1,7 @@
 """Contracts and fixed costs (#1531): matching, price history, monthly total, cancel-by dates and scoping."""
 
 import datetime as dt
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Contract, ContractDocument, ContractPrice, DocumentFact, FileRecord
-from app.utils.contracts import attach_document, monthly_total, next_cancel_dates, provider_key
+from app.utils.contracts import (
+    attach_document,
+    is_contract_document,
+    monthly_total,
+    next_cancel_dates,
+    provider_key,
+    same_contract,
+)
 
 
 def _doc(db: Session, name: str, owner: str = "alice", facts: list[dict] | None = None) -> FileRecord:
@@ -191,3 +199,129 @@ def test_metadata_extraction_suggests_the_contract(db_session: Session) -> None:
 
     contract = db_session.query(Contract).one()
     assert contract.reference == "P-77" and contract.cancel_by == dt.date(2030, 9, 30)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "Online train ticket",
+        "Online-Bahnticket",
+        "Fahrkarte",
+        "Museum admission ticket",
+        "Brewery tour voucher",
+        "Gutschein",
+        "Fahrgastrechte-Entschädigung und Gutsche",
+        "Gift Card",
+        "Geschenkkarte",
+    ],
+)
+def test_tickets_and_vouchers_are_no_contracts(kind: str) -> None:
+    facts = [DocumentFact(kind="cancel_by", due_date=dt.date(2027, 1, 1))]
+    assert not is_contract_document({"document_type": kind, "kommunikationsart": "Vertrag"}, facts)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "Vertrag über ein Deutschlandticket",
+        "Deutschlandticket",
+        "Season ticket",
+        "Ticket insurance policy",
+        "Mietvertrag mit Gutschein",
+        "Service contract with voucher",
+        "Gutschrift",
+        "Stromliefervertrag",
+    ],
+)
+def test_real_contracts_that_mention_a_ticket_or_voucher_stay(kind: str) -> None:
+    assert is_contract_document({"document_type": kind, "kommunikationsart": "Vertrag"}, [])
+
+
+def _row(id_: int, number: str, **values) -> Contract:
+    fields = {"owner_id": "alice", "provider_key": "muster", "status": "suggested", "source": "ai", **values}
+    return Contract(id=id_, reference_key=number, **fields)
+
+
+@pytest.mark.unit
+def test_same_contract_finds_the_number_with_and_without_letters_only() -> None:
+    twins = same_contract([_row(1, "l1234567"), _row(2, "1234567")])
+    assert {k: v.id for k, v in twins.items()} == {2: 1}
+    confirmed = same_contract([_row(1, "l1234567"), _row(2, "1234567", status="active")])
+    assert {k: v.id for k, v in confirmed.items()} == {1: 2}
+
+    apart = [
+        [_row(1, "l1234567"), _row(2, "k1234567")],  # two letters: may be two contracts
+        [_row(1, "l1234567"), _row(2, "1234568")],
+        [_row(1, "a1"), _row(2, "1")],  # too short to mean anything
+        [_row(1, "l1234567"), _row(2, "1234567", provider_key="other")],
+        [_row(1, "l1234567"), _row(2, "1234567", owner_id="bob")],
+        [_row(1, "l1234567"), _row(2, "1234567", status="ended")],
+        [_row(1, "l1234567"), _row(2, "1234567", status="dismissed")],
+    ]
+    assert all(same_contract(rows) == {} for rows in apart)
+
+
+@pytest.mark.integration
+def test_listing_only_hints_and_a_merge_keeps_both_numbers(client: TestClient, db_session: Session, as_user) -> None:
+    metas = [_meta("L 1234567"), _meta("1234567")]
+    docs = [_doc(db_session, "with"), _doc(db_session, "without")]
+    for doc, meta in zip(docs, metas, strict=True):
+        doc.ai_metadata = json.dumps(meta)
+    one, two = (attach_document(db_session, d, m) for d, m in zip(docs, metas, strict=True))
+    db_session.commit()
+    keep_id, other_id = one.id, two.id
+    as_user("alice")
+
+    rows = {c["id"]: c for c in client.get("/api/contracts").json()["contracts"]}
+    assert len(rows) == 2 and rows[keep_id]["same_as"] is None
+    assert rows[other_id]["same_as"] == {"id": keep_id, "provider": "Muster Versicherung AG", "reference": "L 1234567"}
+
+    assert client.post(f"/api/contracts/{keep_id}/merge", json={"other_id": other_id}).status_code == 200
+    db_session.expire_all()
+    later = attach_document(db_session, _doc(db_session, "later"), _meta("1234567"))
+    db_session.commit()
+    assert later.id == keep_id and db_session.query(Contract).count() == 1
+
+
+@pytest.mark.integration
+def test_dismissed_entries_leave_the_list_and_can_be_put_back(client: TestClient, db_session: Session, as_user) -> None:
+    ticket = attach_document(db_session, _doc(db_session, "t"), _meta("T-1"))
+    ticket.kind = "Online train ticket"  # stored before tickets were left out
+    active = attach_document(db_session, _doc(db_session, "p"), _meta("P-1"))
+    active.status = "active"
+    theirs = attach_document(db_session, _doc(db_session, "b", owner="bob"), _meta("T-1"))
+    db_session.commit()
+    as_user("alice")
+
+    assert {c["id"]: c["one_off"] for c in client.get("/api/contracts").json()["contracts"]} == {
+        ticket.id: True,
+        active.id: False,
+    }
+    mixed = client.post("/api/contracts/dismiss", json={"ids": [ticket.id, theirs.id]})
+    db_session.expire_all()
+    assert mixed.status_code == 404 and ticket.status == theirs.status == "suggested"
+
+    done = client.post("/api/contracts/dismiss", json={"ids": [ticket.id, active.id]}).json()
+    db_session.expire_all()
+    assert done == {"dismissed": 1} and active.status == "active"  # a confirmed contract is never dismissed
+    assert [c["id"] for c in client.get("/api/contracts").json()["contracts"]] == [active.id]
+    assert [c["id"] for c in client.get("/api/contracts?status=dismissed").json()["contracts"]] == [ticket.id]
+    again = attach_document(db_session, _doc(db_session, "t2"), _meta("T-1"))
+    assert again.id == ticket.id and again.status == "dismissed"
+
+    client.patch(f"/api/contracts/{ticket.id}", json={"status": "suggested"})
+    assert len(client.get("/api/contracts").json()["contracts"]) == 2
+
+
+@pytest.mark.integration
+def test_dismissed_contract_has_no_note(db_session: Session) -> None:
+    from app.utils.agent_notes import contract_notes
+
+    contract = attach_document(db_session, _doc(db_session, "n"), _meta("N-1"))
+    db_session.commit()
+    assert [n.key for n in contract_notes(db_session, "alice", {}, None)] == [f"contract:{contract.id}"]
+    contract.status = "dismissed"
+    db_session.commit()
+    assert contract_notes(db_session, "alice", {}, None) == []

@@ -498,6 +498,9 @@ source. How-to: [Own mail address](howto/InboundMail.md).
 | `INBOUND_MAIL_ADDRESS_PATTERN` | Form of all addresses, with `{name}` for the user's part, e.g. `{name}@inbox.example.com` or `0123abcd+{name}@inbound.postmarkapp.com`. | *(empty: feature off)* |
 | `INBOUND_MAIL_SECRET` | Shared secret the provider sends with every mail, at least 16 characters. If it is missing or shorter, the endpoint answers 503. | *(empty)* |
 | `INBOUND_MAIL_MAX_MB` | Largest request a provider may send, in MB. Also raise the body limit of your reverse proxy for `/api/inbound/mail/`. | `110` |
+| `MAIL_COPY_CLOUDFLARE_ACCOUNT_ID` | Cloudflare account that receives the mail. With the next two settings, users can set up an address for online shops with a copy to their own mailbox. | *(empty: feature off)* |
+| `MAIL_COPY_CLOUDFLARE_NAMESPACE_ID` | Id of the Workers KV namespace the Email Worker reads. | *(empty)* |
+| `MAIL_COPY_CLOUDFLARE_API_TOKEN` | API token with *Email Routing Addresses: Edit* and *Workers KV Storage: Edit*. Stored encrypted. | *(empty)* |
 
 ### Bank accounts over FinTS
 

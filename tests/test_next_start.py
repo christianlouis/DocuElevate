@@ -13,6 +13,7 @@ from app.models import (
     DocumentRecipient,
     DocumentSplitProposal,
     FileProcessingStep,
+    InboundAddress,
     UserIntegration,
 )
 from app.utils.start_page import invalidate_attention_counts
@@ -163,6 +164,14 @@ class TestQuestions:
         invalidate_attention_counts("anna")
         assert "2 questions left." in html
         assert re.findall(r'class="askcard" href="(.*?)"', html) == ["/attention/failed", "/integrations"]
+
+    def test_paused_copies_of_mail_ask_only_on_the_web(self, client, db_session):
+        address = {"local_part": "anna", "name": "anna", "kind": "shops", "copy_to": "a@example.net"}
+        db_session.add(InboundAddress(owner_id="anna", copy_state="paused", **address))
+        db_session.commit()
+        assert 'class="askcard" href="/account/mail-address"' in _home(client, "anna")
+        with signed_in(client, "anna"):
+            assert client.get("/api/mobile/start").json()["open_total"] == 0
 
     def test_empty_account_leads_to_the_first_letter(self, client):
         html = _home(client, "anna", given_name="Anna")

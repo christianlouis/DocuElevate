@@ -146,6 +146,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             paused=attention["paused_count"],
             questions=start_page.get("questions", 0),
             mails=start_page.get("mails", 0),
+            copies_paused=start_page.get("copies_paused", 0),
             payments=payments,
             upcoming=start_page.get("upcoming", 0),
             # Tax season (#1530): January to July, last year's folder.  No query, just the date.
