@@ -212,7 +212,9 @@ async def accept_document(
         )
         return existing, True
 
-    target_name = f"intake_{intake.id}_{uuid.uuid4().hex}{extension}"
+    # Only our own spelling of a known extension reaches the file system, never text from the request.
+    stored_extension = next((known for known in ALLOWED_EXTENSIONS if known == extension), "")
+    target_name = f"intake_{intake.id}_{uuid.uuid4().hex}{stored_extension}"
     target_path = os.path.join(settings.workdir, target_name)
     try:
         await _save_chunks(chunks, target_path, expected_size)
