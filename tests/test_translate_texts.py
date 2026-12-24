@@ -255,7 +255,7 @@ def test_files_of_the_iphone_app_keep_their_sections(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("code", ["de", "es", "fr", "it"])
+@pytest.mark.parametrize("code", ["de", "es", "fr", "it", "pt", "nl", "pl", "cs", "da", "sv", "fi"])
 def test_iphone_app_texts_are_complete(code: str) -> None:
     """Every text of the iPhone app exists in every language it offers, with the same placeholders."""
     english = script.load_texts(script.MOBILE_TRANSLATIONS / "en.json")
