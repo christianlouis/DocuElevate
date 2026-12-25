@@ -34,6 +34,10 @@ _LINK_CHOICE = "ui_link_choice"
 """Entry in the request's state: the choice of the account that a link belongs to."""
 
 
+_NEW_ONLY = "ui_new_only"
+"""Entry in the request's state: this page exists in the new interface only."""
+
+
 def interface_mode() -> str:
     """Return the instance-wide mode; unknown values count as ``off``.
 
@@ -67,11 +71,19 @@ def follow_link_choice(request: Request, choice: str | None) -> None:
     setattr(request.state, _LINK_CHOICE, str(choice or ""))
 
 
+def show_new_page(request: Request) -> None:
+    """Show this one page in the new interface, whatever the account chose, because it has no classic version.
+
+    The instance mode ``off``, ``/classic`` and ``?ui=classic`` still win.
+    """
+    setattr(request.state, _NEW_ONLY, True)
+
+
 def resolve_interface(request: Request) -> str:
     """Return ``"next"`` or ``"classic"`` for *request*.
 
-    Order: instance mode ``off``, the ``/classic`` cookie, ``?ui=classic`` for this one request, the account's
-    choice from the session, for visitors the choice of the account behind the link, the instance default. Any
+    Order: instance mode ``off``, the ``/classic`` cookie, ``?ui=classic`` for this one request, a page that has no
+    classic version, the account's choice from the session, for visitors the choice of the account behind the link, the instance default. Any
     unknown value and any error gives ``"classic"``.
     """
     try:
@@ -80,6 +92,8 @@ def resolve_interface(request: Request) -> str:
             return CLASSIC
         if request.cookies.get(RESCUE_COOKIE) == CLASSIC or request.query_params.get("ui") == CLASSIC:
             return CLASSIC
+        if (request.scope.get("state") or {}).get(_NEW_ONLY):
+            return NEXT
         # Read the scope: the handler for status 500 can run without a session.
         session = request.scope.get("session") or {}
         choice = session.get(SESSION_KEY)

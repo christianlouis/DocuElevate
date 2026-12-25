@@ -6,8 +6,9 @@ Your documents stay where they are filed; a matter only remembers which letters 
 
 ## The page of a matter
 
-Matters have pages in the [new interface](NewInterface.md) only. In the classic interface they show up in questions and
-decision cards, and everywhere through the [API](../API.md#matters).
+The pages of matters have the look of the [new interface](NewInterface.md). They open from the classic interface too; the
+rest of the app stays as you chose it. Where the operator has switched the new interface off, matters show up in questions
+and decision cards only, and everywhere through the [API](../API.md#matters).
 
 Open your account menu and choose **Matters**, or follow the line **Matter** on the page of a letter. The list shows
 what is open, with the next date on top, and what waits for a reply. Matters that are done have a list of their own.

@@ -28,6 +28,7 @@ from app.utils.features import (
     home_mode,
     legal_pages_enabled,
 )
+from app.utils.ui_interface import MODE_OFF, interface_mode
 from app.views.account_nav import ACCOUNT_HOME_PATH, billing_configured
 
 # ``GET /setup`` is the first-run configuration wizard (app/views/wizard.py), so the hub lives below it.
@@ -90,6 +91,8 @@ PUBLIC_NAV: tuple[NavItem, ...] = (
 # Account menu: personal settings live in the account area (app/views/account_nav.py);
 # everything else a user configures is listed on the setup hub.
 ACCOUNT_NAV: tuple[NavItem, ...] = (
+    # Its pages use the new interface, so there are none while that is switched off.
+    NavItem("matters", "/matters", "fas fa-layer-group", enabled=lambda: interface_mode() != MODE_OFF),
     NavItem("account", ACCOUNT_HOME_PATH, "fas fa-user-circle"),
     NavItem("sign_out", "/logout", "fas fa-sign-out-alt"),
 )
