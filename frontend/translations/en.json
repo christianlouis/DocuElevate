@@ -6640,6 +6640,7 @@
   "attention_items.matter_number": "Matter {number}",
   "attention_feed.matter": "Done, the letters are in one matter.",
   "attention_feed.matter_no": "Noted. This letter stays on its own.",
+  "decision_cards.matter.question": "Do these two letters belong together?",
   "decision_cards.matter.matter_yes": "Both letters are kept together in one matter. They stay where they are filed.",
   "decision_cards.matter.matter_no": "The letters stay apart. DocuElevate does not ask about this number again.",
   "decision_cards.matter.join": "The letter joins the matter \"{title}\".",

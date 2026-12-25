@@ -6354,6 +6354,7 @@
   "attention_items.matter_number": "Vorgang {number}",
   "attention_feed.matter": "Erledigt, die Briefe liegen in einem Vorgang.",
   "attention_feed.matter_no": "Notiert. Dieser Brief bleibt für sich.",
+  "decision_cards.matter.question": "Gehören diese beiden Briefe zusammen?",
   "decision_cards.matter.matter_yes": "Beide Briefe kommen in einen Vorgang. Abgelegt bleiben sie, wo sie sind.",
   "decision_cards.matter.matter_no": "Die Briefe bleiben getrennt. Nach dieser Nummer fragt DocuElevate nicht noch einmal.",
   "decision_cards.matter.join": "Der Brief kommt zum Vorgang „{title}“.",

@@ -45,6 +45,9 @@ would end up in the same matter. The number of a contract that DocuElevate knows
 Account statements, credit card statements and statements of a homeowners' association (Hausgeldabrechnung) link
 nothing either: they quote the numbers of many other letters.
 
+The question shows both letters, the older one first, with the words around the number they share. Often that is enough
+to see whether they are about the same thing. A tap opens either letter.
+
 At most five of these questions are open at a time. The others wait their turn.
 
 ## Your choice counts
