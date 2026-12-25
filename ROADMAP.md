@@ -217,16 +217,11 @@ Epic: #1930. Open: 1 ready, 1 needs concept.
 
 ### Vorgänge
 
-Epic: #1934. Open: 1 in progress, 2 ready, 3 blocked.
+Epic: #1934. Open: 1 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1935 | Write the concept for matters: what belongs together and how it ends | in progress | high |
-| #1936 | Link letters of the same matter by their reference numbers | ready | high |
-| #1939 | Mark an invoice as paid when its payment is found in the bank statement | ready | high |
-| #1937 | Show one page per matter with timeline, state and next step | blocked | high |
-| #1938 | Remind me when a reply has not arrived | blocked | medium |
-| #1940 | Show on a payment reminder whether the invoice was already paid | blocked | medium |
+| #1970 | Close reminders of invoices whose payment was linked earlier | ready | low |
 
 ### Vollständig
 
@@ -271,11 +266,10 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 3 in progress.
+Open: 2 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | in progress | high |
 | #1829 | Shorten the loss window for files from a day to minutes | in progress | high |
 | #1826 | Leave database dumps and temporary files out of the file backup | in progress | medium |
 
