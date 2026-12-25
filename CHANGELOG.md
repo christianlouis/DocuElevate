@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.74 (2026-12-25)
+
+### Bug Fixes
+
+- **status**: Close an old failed conversion when the document goes on as a PDF
+  ([#1980](https://github.com/christianlouis/DocuElevate/pull/1980),
+  [`f8917ea`](https://github.com/christianlouis/DocuElevate/commit/f8917ea27a9def5b6f1d9a4a925824e68fd8ddfd))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`24c074c`](https://github.com/christianlouis/DocuElevate/commit/24c074c555cefcb4cc0ed40470f1c278744fc299))
+
+### Testing
+
+- **attention**: Use the instance time zone for due dates in tests
+  ([#1981](https://github.com/christianlouis/DocuElevate/pull/1981),
+  [`287cdaf`](https://github.com/christianlouis/DocuElevate/commit/287cdaf0755a07458217f32898fb9605a2be6791))
+
+
 ## Unreleased
 
 ### Testing
