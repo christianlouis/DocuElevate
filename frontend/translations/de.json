@@ -7394,7 +7394,6 @@
   "contracts.payment_kind": "So zahlst du",
   "contracts.payment_unknown": "Aus deinen Umsätzen erkennen",
   "contracts.payment_hint": "Bei Dauerauftrag oder Überweisung erinnert dich DocuElevate zwei Wochen, bevor sich der Betrag ändert.",
-<<<<<<< HEAD
   "regular_mail.title": "Kommt diese Post noch?",
   "regular_mail.text": "Diese Briefe kommen sonst regelmäßig. Der nächste ist noch nicht da.",
   "regular_mail.monthly": "Kommt sonst jeden Monat, zuletzt vom {date}.",
@@ -7410,8 +7409,7 @@
   "regular_mail.ended_title": "Regelmäßige Post, die nicht mehr kommt",
   "regular_mail.watch": "Wieder beobachten",
   "regular_mail.said_watch": "DocuElevate achtet wieder auf {label}.",
-  "regular_mail.private": "Ein privater Brief, der sonst regelmäßig kommt, ist noch nicht da."
-=======
+  "regular_mail.private": "Ein privater Brief, der sonst regelmäßig kommt, ist noch nicht da.",
   "account.nav.accuracy": "Wie oft die KI richtig liegt",
   "accuracy.intro": "Bei wie vielen deiner Dokumente du in den letzten 12 Monaten nichts korrigieren musstest.",
   "accuracy.none_read": "Die KI hat in den letzten 12 Monaten noch keines deiner Dokumente gelesen.",
@@ -7429,5 +7427,4 @@
   "accuracy.field": "Feld",
   "accuracy.documents": "Dokumente",
   "accuracy.field.bereich": "Thema"
->>>>>>> origin/main
 }

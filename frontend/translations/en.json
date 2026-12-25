@@ -7390,7 +7390,6 @@
   "contracts.payment_kind": "How you pay",
   "contracts.payment_unknown": "From your transactions",
   "contracts.payment_hint": "With a standing order or transfer, DocuElevate reminds you two weeks before the amount changes.",
-<<<<<<< HEAD
   "regular_mail.title": "Is this mail still coming?",
   "regular_mail.text": "These letters usually come regularly. The next one is not here yet.",
   "regular_mail.monthly": "Usually comes every month, last dated {date}.",
@@ -7406,8 +7405,7 @@
   "regular_mail.ended_title": "Regular mail that no longer comes",
   "regular_mail.watch": "Watch again",
   "regular_mail.said_watch": "DocuElevate watches {label} again.",
-  "regular_mail.private": "A private letter that usually comes regularly is not here yet."
-=======
+  "regular_mail.private": "A private letter that usually comes regularly is not here yet.",
   "account.nav.accuracy": "How often the AI is right",
   "accuracy.intro": "How many of your documents needed no correction from you in the last 12 months.",
   "accuracy.none_read": "The AI has not read any of your documents in the last 12 months.",
@@ -7425,5 +7423,4 @@
   "accuracy.field": "Field",
   "accuracy.documents": "Documents",
   "accuracy.field.bereich": "Topic"
->>>>>>> origin/main
 }
