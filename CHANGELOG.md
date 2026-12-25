@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.4 (2026-12-25)
+
+### Features
+
+- **letters**: Write cancellations, objections and replies from a contract or a letter
+  ([#1998](https://github.com/christianlouis/DocuElevate/pull/1998),
+  [`eef799b`](https://github.com/christianlouis/DocuElevate/commit/eef799b9228c077fe224dbf36917e6e8b6a6f273))
+
+
 ## v0.277.3 (2026-12-25)
 
 ### Features
