@@ -360,7 +360,7 @@ class TestInTheBrowser:
             page.get_by_text("Only they can read it then").wait_for()
             page.locator("[data-receiver]").click()
             page.evaluate("window.ui.notice('')")  # the time to take it back is over
-            page.wait_for_url("**/files")
+            page.wait_for_url("**/files", timeout=20_000)  # two pages load; CI once took 5 s for one
         record = get(db_session, FileRecord, file_id)
         assert (record.owner_id, record.is_private) == ("ben", True)
 
