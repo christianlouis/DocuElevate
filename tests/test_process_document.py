@@ -16,6 +16,7 @@ from pypdf.errors import LimitReachedError, PdfReadError
 
 from app.models import FileRecord, ProcessingLog
 from app.tasks.process_document import _extract_text_with_strict_pdf_fallback, process_document
+from app.utils.step_manager import get_file_step_status, update_step_status
 
 
 @pytest.mark.unit
@@ -687,6 +688,49 @@ def test_a_pdf_with_an_encoded_mail_name_is_not_sent_to_the_converter(db_session
     assert result["status"] != "Queued for PDF conversion"
     mock_celery.send_task.assert_not_called()
     assert mock_ocr.delay.call_args.args[0].endswith(".pdf")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize("readable", [True, False])
+def test_an_old_failed_conversion_is_closed_when_a_pdf_goes_on(db_session, tmp_path, readable):
+    """A finished document must not stay "failed" because of a conversion that is not needed any more."""
+    test_file = tmp_path / "stored.pdf?="
+    if readable:
+        writer = pypdf.PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        with open(test_file, "wb") as stream:
+            writer.write(stream)
+    else:
+        test_file.write_bytes(b"not a pdf")
+    record = FileRecord(
+        filehash="old", original_filename="Offer", local_filename=str(test_file), file_size=1, mime_type="x/y"
+    )
+    other = FileRecord(filehash="other", original_filename="b", local_filename="b", file_size=1, mime_type="x/y")
+    db_session.add_all([record, other])
+    db_session.commit()
+    file_id, other_id = record.id, other.id
+    for owner in (file_id, other_id):
+        update_step_status(db_session, owner, "convert_to_pdf", "failure", "Status code: 400")
+        update_step_status(db_session, owner, "call_gotenberg", "failure", "Status code: 400")
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.celery"),
+        patch("app.tasks.process_document.process_with_ocr"),
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_settings.enable_deduplication = False
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+        process_document.run(str(test_file), original_filename="Offer", file_id=file_id, force_cloud_ocr=True)
+
+    expected = "skipped" if readable else "failure"
+    for name in ("convert_to_pdf", "call_gotenberg"):
+        assert get_file_step_status(db_session, file_id)[name]["status"] == expected
+        assert get_file_step_status(db_session, other_id)[name]["status"] == "failure"
 
 
 @pytest.mark.unit

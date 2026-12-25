@@ -72,6 +72,24 @@ def initialize_file_steps(
     db.commit()
 
 
+def close_old_conversion_failure(db: Session, file_id: int) -> None:
+    """
+    Close a failed PDF conversion of an earlier attempt once processing goes on without a conversion.
+
+    The conversion steps are not run again for a readable PDF, so without this the old failure would
+    mark the finished document as failed for good. The caller commits.
+
+    Args:
+        db: Database session
+        file_id: ID of the file
+    """
+    db.query(FileProcessingStep).filter(
+        FileProcessingStep.file_id == file_id,
+        FileProcessingStep.step_name.in_(("convert_to_pdf", "call_gotenberg")),
+        FileProcessingStep.status == "failure",
+    ).update({FileProcessingStep.status: "skipped", FileProcessingStep.error_message: None}, synchronize_session=False)
+
+
 def add_upload_steps(db: Session, file_id: int, upload_destinations: List[str]) -> None:
     """
     Add upload destination steps for a file.

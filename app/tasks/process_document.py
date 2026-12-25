@@ -66,7 +66,7 @@ from app.utils.pdf_security import (
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.relink_files import archive_original
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
-from app.utils.step_manager import initialize_file_steps
+from app.utils.step_manager import close_old_conversion_failure, initialize_file_steps
 from app.utils.text_quality import check_text_quality, detect_pdf_text_source
 from app.utils.text_repair import completed_repair_source
 from app.utils.tribe_usage import book_document, count_pages
@@ -1096,6 +1096,8 @@ def process_document(
         _apply_pre_processing_routing(db, new_record, owner_id, task_id)
         snapshot_workflow_plan(db, new_record)
         initialize_file_steps(db, new_record.id, workflow_stages=workflow_stage_keys(new_record))
+        if is_pdf:
+            close_old_conversion_failure(db, new_record.id)
         db.commit()
 
         if new_record.pipeline_assignment_source == "routing_rule":
