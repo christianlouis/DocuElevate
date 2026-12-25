@@ -283,7 +283,12 @@ def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale:
         )
         opinion = (context.get("ai") or {}) if other.owner_id == item.owner_id else {}
         if (answer := opinion.get("answer")) in ("yes", "no", "unsure"):
-            card.reason = _say(f"matter.ai_{answer}", locale, reason=opinion["reason"])
+            sides = opinion.get("sides")
+            card.reason = (
+                _say("matter.ai_split", locale, yes=sides["yes"], no=sides["no"])
+                if sides
+                else _say(f"matter.ai_{answer}", locale, reason=opinion["reason"])
+            )
             card.recommended = f"matter_{answer}" if answer != "unsure" else None
     return card
 

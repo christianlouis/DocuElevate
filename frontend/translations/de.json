@@ -6363,6 +6363,7 @@
   "decision_cards.matter.ai_yes": "Die KI meint: eher ja. {reason}",
   "decision_cards.matter.ai_no": "Die KI meint: eher nein. {reason}",
   "decision_cards.matter.ai_unsure": "Die KI ist unsicher. {reason}",
+  "decision_cards.matter.ai_split": "Die KI ist unsicher: Mehrmals gefragt, war sie nicht immer derselben Meinung. Für Ja: {yes} Für Nein: {no}",
   "next.start.ask.matter": "Gehören diese Briefe zusammen?",
   "matters.setting_ai": "Die KI sagen lassen, ob zwei Briefe zusammengehören, wenn DocuElevate danach fragt, mit Begründung",
   "matters.setting_backfill": "Erlauben, dass ältere Briefe mit gleicher Nummer über die Befehlszeile zu Vorgängen verbunden werden",
