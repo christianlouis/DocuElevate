@@ -1207,9 +1207,9 @@ SETTING_METADATA = {
     "ocr_embed_text_layer": {
         "category": "OCR Engines",
         "description": (
-            "Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding. "
-            "Extracted text remains searchable inside DocuElevate when this is disabled. "
-            "Enable only when output PDFs also need selectable text and the worker has enough memory."
+            "Put the recognized text into scanned PDFs, so you can search and select it in every copy. "
+            "When this is off, only DocuElevate can search the text. "
+            "Turn it off only when the worker is short of memory."
         ),
         "description_key": "scan_cleanup.setting_embedding",
         "type": "boolean",

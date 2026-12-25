@@ -118,7 +118,7 @@
   "scan_cleanup.label": "Gescannte Seiten bereinigen",
   "scan_cleanup.setting_enabled": "Vor der Texterkennung Seiten ohne Textebene begradigen, ihre Ausrichtung korrigieren und Scanränder entfernen.",
   "scan_cleanup.setting_max_pages": "Bei mehr Seiten wird die Scanbereinigung übersprungen (Standardwert 40).",
-  "scan_cleanup.setting_embedding": "Füge deinen PDFs auswählbaren Text hinzu. Wenn du nur Tesseract nutzt, kombiniert die Scanbereinigung Texterkennung und Einbettung. Auch ohne Einbettung kannst du in DocuElevate nach dem Text suchen. Aktiviere die Einbettung nur, wenn du auswählbaren Text im PDF brauchst und der Worker genug Arbeitsspeicher hat.",
+  "scan_cleanup.setting_embedding": "Der erkannte Text kommt in gescannte PDFs. So kannst du ihn in jeder Kopie durchsuchen und markieren. Ist das aus, findest du den Text nur in DocuElevate. Schalte es nur aus, wenn der Worker zu wenig Arbeitsspeicher hat.",
   "scan_cleanup.embedding_skipped": "Die Scanbereinigung wurde übersprungen. Du kannst in DocuElevate weiterhin nach dem erkannten Text suchen.",
   "scan_cleanup.started": "Seitenausrichtung und Scanränder werden geprüft.",
   "scan_cleanup.success": "Die gescannten Seiten wurden bereinigt.",

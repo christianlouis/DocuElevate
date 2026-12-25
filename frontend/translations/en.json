@@ -118,7 +118,7 @@
   "scan_cleanup.label": "Clean up scanned pages",
   "scan_cleanup.setting_enabled": "Straighten and orient image-only pages and trim scanner borders before OCR.",
   "scan_cleanup.setting_max_pages": "Skip scan clean-up for documents above this page count (default 40).",
-  "scan_cleanup.setting_embedding": "Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding. Extracted text remains searchable inside DocuElevate when this is disabled. Enable only when output PDFs also need selectable text and the worker has enough memory.",
+  "scan_cleanup.setting_embedding": "Put the recognized text into scanned PDFs, so you can search and select it in every copy. When this is off, only DocuElevate can search the text. Turn it off only when the worker is short of memory.",
   "scan_cleanup.embedding_skipped": "Scan clean-up was skipped. OCR text remains searchable in DocuElevate.",
   "scan_cleanup.started": "Checking page orientation and scanner borders.",
   "scan_cleanup.success": "Scan clean-up complete.",

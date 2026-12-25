@@ -91,7 +91,8 @@ def clean_scan_pages(
         if not settings.scan_cleanup_enabled:
             raise ScanCleanupSkipped("disabled")
         # Account credentials or disabled AI can override the global provider list.
-        if settings.ocr_embed_text_layer:
+        # The photo fallback needs the normal OCR step, which adds the text layer afterwards.
+        if settings.ocr_embed_text_layer and not settings.ocr_photo_fallback:
             providers = get_ocr_providers(language=language)
             if [p.name for p in providers] == ["tesseract"]:
                 embedded_pages = []

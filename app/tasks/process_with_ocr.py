@@ -298,12 +298,12 @@ def process_with_ocr(
                 searchable_pdf_path=searchable_pdf_path,
             )
 
-        # If explicitly enabled and no provider produced a searchable PDF,
-        # post-process the original with ocrmypdf. This is intentionally opt-in:
-        # it runs OCR a second time and can be memory-intensive. The extracted
-        # text remains searchable inside DocuElevate without this PDF layer.
+        # If no provider produced a searchable PDF, add the text layer with
+        # ocrmypdf. This recognizes the pages a second time, so it only runs
+        # when clean-up could not do it in its own pass: other providers, long
+        # documents, or a clean-up that failed or ran out of time.
         embed_text_layer_enabled = getattr(settings, "ocr_embed_text_layer", False) is True
-        if searchable_pdf_path is None and embed_text_layer_enabled and scan_embedding is None:
+        if searchable_pdf_path is None and embed_text_layer_enabled:
             # Use the per-call language override; fall back to global setting
             embed_lang = (
                 language
@@ -332,17 +332,9 @@ def process_with_ocr(
                     task_id,
                     "embed_text_layer",
                     "skipped",
-                    "ocrmypdf unavailable – PDF will not have a searchable text layer",
+                    "OCRmyPDF could not add the text layer; the PDF stays without selectable text",
                     file_id=file_id,
                 )
-        elif searchable_pdf_path is None and scan_embedding is False:
-            log_task_progress(
-                task_id,
-                "embed_text_layer",
-                "skipped",
-                translate("scan_cleanup.embedding_skipped"),
-                file_id=file_id,
-            )
         elif searchable_pdf_path is None:
             log_task_progress(
                 task_id,
