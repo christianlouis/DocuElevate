@@ -1485,11 +1485,15 @@ class DocumentFact(Base):
     # so that undoing the link opens only what this payment closed. No foreign key: the date outlives the line.
     paid_on = Column(Date, nullable=True)
     paid_line_id = Column(Integer, nullable=True)
+    #: When it was opened again after it was closed (#1970); the run over earlier payments leaves such a fact alone.
+    reopened_at = Column(DateTime(timezone=True), nullable=True)
 
     @_validates("status")
     def _status_changed(self, _key: str, value: str) -> str:
         """Whoever changes the status takes over from the payment that closed the fact."""
         self.paid_on = self.paid_line_id = None
+        if value == "open" and self.status not in (None, "open"):
+            self.reopened_at = datetime.now(timezone.utc)
         return value
 
 

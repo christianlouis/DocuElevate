@@ -33,8 +33,29 @@ These stay open: part payments, invoices with several instalments, one payment f
 in. A mere suggestion changes nothing.
 
 **Undo** at the payment opens the reminder again. If you marked the payment as done yourself, it stays done. You can also
-open it again at the document; the link to the payment then stays. Payments that were linked before this was added
-change nothing.
+open it again at the document; the link to the payment then stays.
+
+### Payments that were linked earlier
+
+Payments that were linked before this was added change nothing by themselves. Whoever runs the server can go through them
+once:
+
+1. See what would happen. Nothing changes:
+
+    ```bash
+    docuelevate payments-close --owner anna@example.com
+    ```
+
+2. Open a few of the listed documents and check that they are paid. A reminder that should stay open: mark the payment
+   as done and open it again. DocuElevate remembers that.
+3. Set `PAID_INVOICES_BACKFILL_ENABLED=true` and close them:
+
+    ```bash
+    docuelevate payments-close --owner anna@example.com --apply
+    ```
+
+**Undo** at the payment opens a reminder again. DocuElevate remembers which reminders somebody opened again only since the
+version that brought this command, so check the list for older ones.
 
 ## The lists
 

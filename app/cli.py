@@ -1122,6 +1122,32 @@ def matters_link_command(ctx: click.Context, owner: str, days: int, apply_: bool
         _output(link_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
 
 
+@cli.command("payments-close")
+@click.option("--owner", required=True, help="Account whose own paid invoices should be closed.")
+@click.option("--apply", "apply_", is_flag=True, help="Close the reminders (default: only show what would happen).")
+@click.pass_context
+def payments_close_command(ctx: click.Context, owner: str, apply_: bool) -> None:
+    """Close reminders of invoices whose payment was linked earlier (#1970). A trial run unless --apply is given."""
+    from fastapi import Request
+
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.services.payment_matching import close_linked_earlier
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    if apply_ and not settings.paid_invoices_backfill_enabled:
+        raise click.ClickException("Switch PAID_INVOICES_BACKFILL_ENABLED on first.")
+    with SessionLocal() as db:
+        result = close_linked_earlier(db, owner, apply=apply_)
+        if apply_:
+            db.commit()
+        _output(result, "json")
+
+
 @cli.command("metadata-pilot")
 @click.option("--limit", type=click.IntRange(min=1, max=1000), default=200, show_default=True)
 @click.option("--max-usd", type=click.FloatRange(min=0.01, max=50), required=True, help="Hard ceiling for all calls.")
