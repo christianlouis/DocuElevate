@@ -114,7 +114,7 @@ def check_uptime_kuma(url: str | None = None) -> dict[str, object]:
     raise AssertionError("bounded Uptime Kuma retry loop did not return")
 
 
-@shared_task
+@shared_task(soft_time_limit=50, time_limit=60)
 def ping_uptime_kuma() -> dict[str, object]:
     """
     Periodic Celery task that pings the configured Uptime Kuma URL

@@ -81,6 +81,37 @@ class TestCeleryWorkerConfig:
         assert mod.celery.conf.beat_schedule["copy-new-originals"]["schedule"] <= 60
         assert mod.celery.amqp.router.route({}, name)["queue"].name == "upload_maintenance"
 
+    def test_nothing_slow_shares_the_queue_of_upload_dispatch_and_original_copies(self) -> None:
+        """That queue has one slot: a job of 15 minutes there would stop uploads and external copies as long."""
+        from app.celery_app import LONGEST_MAINTENANCE_TASK_SECONDS
+
+        mod = _reload_celery_worker()
+        route = mod.celery.amqp.router.route
+        limits = {
+            name: task.time_limit
+            for name, task in mod.celery.tasks.items()
+            if getattr(route({}, name).get("queue"), "name", None) == "upload_maintenance"
+        }
+        assert "app.tasks.dispatch_uploads.dispatch_upload_outbox" in limits
+        too_slow = {
+            name: limit for name, limit in limits.items() if not limit or limit > LONGEST_MAINTENANCE_TASK_SECONDS
+        }
+        assert too_slow == {}, "set a time limit, or route these to LONG_JOB_QUEUE"
+
+    def test_exports_and_imports_run_on_the_queue_for_long_jobs(self) -> None:
+        """Exact names win over the wildcards of their modules."""
+        mod = _reload_celery_worker()
+        for name in (
+            "app.tasks.agent_notes.write_notes",
+            "app.tasks.projects.match_project_documents",
+            "app.tasks.tax_export.build_tax_export",
+            "app.tasks.paperless_import.run_paperless_import",
+            "app.tasks.knowledge_research.run_knowledge_research",
+            "app.tasks.trash_purge.purge_trash",
+            "queue_vector_reindex",
+        ):
+            assert mod.celery.amqp.router.route({}, name)["queue"].name == "knowledge_research"
+
     def test_registered_external_upload_tasks_have_upload_routes(self):
         mod = _reload_celery_worker()
         expected = {
