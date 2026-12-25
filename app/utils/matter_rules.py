@@ -31,6 +31,13 @@ HINT_DAYS = 90
 #: An open matter without an open date is done after this many days without a letter.
 QUIET_DAYS = 90
 
+#: Documents that list what others have billed. The numbers in them belong to other letters, not to their sender.
+_LISTS = re.compile(
+    r"konto-?ausz(?:ug|üge|uege)|umsatz(?:übersicht|uebersicht|liste|anzeige)|kreditkarten-?abrechnung"
+    r"|(?:account|bank|card) statement|transaction (?:list|history)|haus-?geld-?abrechnung|wohn-?geld-?abrechnung",
+    re.IGNORECASE,
+)
+
 MAX_TEXT = 200_000
 MAX_REFERENCES = 30
 MAX_KEY = 40
@@ -158,6 +165,14 @@ def looks_like_date(key: str) -> bool:
         except ValueError:
             continue
     return False
+
+
+def lists_other_letters(kind: str | None, title: str | None = None) -> bool:
+    """Whether a document quotes the numbers of others, as an account statement does with every invoice.
+
+    The type decides, or a title that starts with it. "Please send your account statements" is a letter of its own.
+    """
+    return bool(_LISTS.search(kind or "") or _LISTS.match((title or "").strip()))
 
 
 def references(text: str | None) -> list[Reference]:

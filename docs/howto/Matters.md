@@ -21,6 +21,9 @@ There is no page for matters yet. For now they show up in questions and decision
 Customer, contract, insurance and tax numbers link nothing. They stay the same for years, so every bill of a provider
 would end up in the same matter. The number of a contract that DocuElevate knows does not count either.
 
+Account statements, credit card statements and statements of a homeowners' association (Hausgeldabrechnung) link
+nothing either: they quote the numbers of many other letters.
+
 At most five of these questions are open at a time. The others wait their turn.
 
 ## Your choice counts
@@ -44,7 +47,8 @@ letter in it. One private letter hides the whole matter from them, with its titl
 
 Only letters that arrive after the update are linked from the start. A new reminder does not find an invoice that was
 there before, until an operator has run the older letters through once. The run reads the stored text only and uses no
-AI. `--days` counts from the day a document arrived in DocuElevate, and the API token must belong to the account.
+AI. `--days` goes by the date on the letter, or by the day it arrived if it has none. The API token must belong to the
+account.
 
 1. Look at what would happen. Nothing is changed:
 

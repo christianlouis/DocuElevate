@@ -13,6 +13,7 @@ from app.utils.matter_rules import (
     is_quiet,
     known_references,
     lasting_keys,
+    lists_other_letters,
     looks_like_date,
     may_hint,
     references,
@@ -103,6 +104,31 @@ def test_known_numbers_are_found_in_any_spelling_but_not_inside_other_digits() -
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    ("kind", "lists"),
+    [
+        ("Account Statement", True),
+        ("Kontoauszug", True),
+        ("Kontoauszüge", True),
+        ("Kreditkartenabrechnung", True),
+        ("Hausgeldabrechnung", True),
+        ("Invoice", False),
+        ("Rechnung", False),
+        ("Nebenkostenabrechnung", False),
+        ("Mahnung", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_statements_list_the_numbers_of_others(kind: str | None, lists: bool) -> None:
+    assert lists_other_letters(kind) is lists
+
+
+def test_a_statement_is_also_known_by_the_start_of_its_title() -> None:
+    assert lists_other_letters("Information", "Kontoauszug für das Jahr 2025")
+    assert not lists_other_letters("Information", "Bitte senden Sie uns Ihre Kontoauszüge")
+
+
 def test_dates() -> None:
     assert looks_like_date("20260101") and looks_like_date("01022026") and looks_like_date("310126")
     assert not looks_like_date("90010011") and not looks_like_date("7710032") and not looks_like_date("999999")

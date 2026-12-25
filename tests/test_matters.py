@@ -182,6 +182,17 @@ def test_the_number_of_a_contract_links_nothing(db_session: Session) -> None:
 
 
 @pytest.mark.integration
+def test_an_account_statement_links_nothing_by_the_numbers_it_quotes(db_session: Session) -> None:
+    text = "Rate Darlehen AZ 4711008150, Handwerker Re. Nr. R2026471"
+    first = _letter(db_session, text, sender="Bank", kind="Account Statement", day=TODAY - dt.timedelta(days=30))
+    second = _letter(db_session, text, sender="Bank", kind="Kontoauszug")
+    invoice = _letter(db_session, "Rechnungsnummer: R2026471", sender="Handwerker")
+    assert [_matter_id(db_session, record) for record in (first, second, invoice)] == [None, None, None]
+    assert {row.file_id for row in db_session.query(DocumentReference)} == {invoice.id}
+    assert db_session.query(AttentionItem).filter_by(kind=KIND_MATTER).count() == 0
+
+
+@pytest.mark.integration
 def test_copies_and_letters_without_a_person_stay_out(db_session: Session) -> None:
     _invoice(db_session)
     for values in ({"is_duplicate": True}, {"assignment_pending": True}, {"deleted_at": dt.datetime.now(dt.UTC)}):
@@ -539,6 +550,18 @@ def test_older_letters_are_only_linked_with_the_switch_on(db_session: Session, m
         assert CliRunner().invoke(cli, ["matters-link", "--owner", "ben"]).exit_code != 0
     assert db_session.query(Matter).count() == 1
     assert {link.file_id for link in db_session.query(MatterDocument)} == ids
+
+
+@pytest.mark.integration
+def test_the_days_count_from_the_date_on_the_letter(db_session: Session) -> None:
+    """An imported archive arrives in one week, but its letters are years old."""
+    _invoice(db_session, day=TODAY - dt.timedelta(days=900), attach=False)
+    recent = _invoice(db_session, attach=False)
+    undated = _letter(db_session, "Ohne Datum", metadata={"date": None}, attach=False)
+    since = TODAY - dt.timedelta(days=90)
+    assert matters.link_older(db_session, "anna", since=since, apply=False)["letters"] == 2
+    assert matters.link_older(db_session, "anna", since=None, apply=False)["letters"] == 3
+    assert {recent.id, undated.id} <= {row.id for row in db_session.query(FileRecord)}
 
 
 # -- limited tokens -----------------------------------------------------------
