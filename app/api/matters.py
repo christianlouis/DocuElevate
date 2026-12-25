@@ -48,6 +48,14 @@ class MatterBody(BaseModel):
         return self
 
 
+class WaitBody(BaseModel):
+    """Until when the owner waits for the reply to a letter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    until: dt.date
+
+
 class PlaceBody(BaseModel):
     """Where a letter belongs: in a matter, together with another letter, or (both empty) in no matter."""
 
@@ -229,5 +237,18 @@ def place_letter(request: Request, file_id: int, body: PlaceBody, db: DbSession)
         service.bring_together(db, record, other)
     else:
         service.take_out(db, record)
+    db.commit()
+    return _place(db, request, record)
+
+
+@router.post("/files/{file_id}/matter/wait")
+@require_login
+def wait_for_reply(request: Request, file_id: int, body: WaitBody, db: DbSession) -> dict[str, Any]:
+    """Wait for the reply to a letter. DocuElevate reminds its owner once if none arrives by that day."""
+    record = _own_letter(db, request, file_id)
+    if not service.takes_part(record) or body.until < dt.date.today():
+        raise HTTPException(status_code=422, detail="Choose a day from today on, and a letter that is not a copy")
+    service.lock_owner(db, record.owner_id)
+    service.wait_for_reply(db, record, body.until)
     db.commit()
     return _place(db, request, record)

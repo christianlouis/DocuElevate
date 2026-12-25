@@ -58,6 +58,17 @@ A matter is open until you set it to done, or until nothing has arrived for 90 d
 date or payment. You can open it again at any time, and a new letter opens it by itself. If you are waiting for a reply,
 set it to **waiting** with a date; it then stays as it is.
 
+## When a reply does not arrive
+
+Choose **Wait for a reply** on the page of a matter, or right after you sent a document as a letter. If no letter has
+arrived in this matter by that day, DocuElevate reminds you once, on the next morning from 07:00. The reminder uses the
+channels you chose for dates and payments. The matter is then open again; a new date brings a new reminder.
+
+- A letter you send yourself does not end the waiting.
+- A reply only counts when it is in the matter. When it quotes no number of yours, DocuElevate cannot tell. Then open
+  the reply and choose **Link with another letter**.
+- A document you sent and that is in no matter yet starts one of its own.
+
 ## Who sees a matter
 
 A matter belongs to the person who owns its letters. Other people in your Tribe see it only if they may see **every**

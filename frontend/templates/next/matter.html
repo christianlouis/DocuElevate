@@ -17,6 +17,7 @@
       {{ _("next.matters.state_waiting_other" if not own else "next.matters.state_waited" if matter.waiting_until < today else "next.matters.state_waiting", date=format_date_l10n(matter.waiting_until)) }}
       {%- elif matter.state == "done" -%}
       {{ _("next.matters.state_" ~ (matter.done_reason if own and matter.done_reason in ("quiet", "paid") else "done"), date=format_date_l10n(matter.state_at)) }}
+      {%- elif matter.waiting_until %}{{ _("next.matters.state_waited", date=format_date_l10n(matter.waiting_until)) }}
       {%- else %}{{ _("next.matters.state_open") }}{% endif -%}
     </p>
     {% if step %}

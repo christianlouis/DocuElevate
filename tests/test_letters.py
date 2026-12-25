@@ -23,7 +23,7 @@ from pypdf import PdfReader, PdfWriter
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileRecord, LetterAccount, SentLetter
+from app.models import FileRecord, LetterAccount, Matter, SentLetter
 from app.services import letter_pdf, letters, letterxpress
 from app.services.letter_pdf import Address, LetterError
 from app.tasks.letters import refresh_letters
@@ -555,6 +555,11 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
         button.click()
         page.get_by_text("Der Brief ist übergeben").wait_for()
         assert len(service.uploads()) == 1
+        shot("done")
+        assert db_session.query(Matter).count() == 0  # waiting for a reply is only offered
+        page.get_by_role("button", name="Erinnere mich").click()
+        page.get_by_text("DocuElevate erinnert dich, wenn").wait_for()
+        assert db_session.query(Matter).one().state == "waiting"
         page.get_by_role("link", name="Zu deinen Briefen").click()
         page.get_by_text("Übergeben, wird gedruckt").wait_for()
         shot("list")

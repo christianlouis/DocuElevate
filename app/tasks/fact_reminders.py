@@ -1,4 +1,4 @@
-"""Daily reminders for dates and payments found in documents (#1525)."""
+"""Daily reminders for dates and payments found in documents (#1525), and for replies that did not arrive (#1938)."""
 
 import logging
 
@@ -6,6 +6,7 @@ from app.celery_app import celery
 from app.database import SessionLocal
 from app.utils.attention_items import produce_due_facts
 from app.utils.fact_reminders import send_due_reminders
+from app.utils.reply_reminders import send_reply_reminders
 
 logger = logging.getLogger(__name__)
 
@@ -20,5 +21,12 @@ def send_fact_reminders() -> dict[str, int]:
             db.rollback()
             logger.warning("Due-date questions failed: %s", type(exc).__name__)
         result = send_due_reminders(db)
+        try:
+            replies = send_reply_reminders(db)
+        except Exception as exc:  # noqa: BLE001 - the next hourly run tries again
+            db.rollback()
+            logger.warning("Reminders about replies failed: %s", type(exc).__name__)
+        else:
+            logger.info("Reply reminders: %d owner(s), %d matter(s)", replies["owners"], replies["matters"])
     logger.info("Fact reminders: %d owner(s), %d fact(s)", result["owners"], result["facts"])
     return result

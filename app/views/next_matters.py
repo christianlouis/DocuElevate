@@ -28,8 +28,6 @@ MATTERS_PATH = "/matters"
 PAGE_SIZE = 50
 #: How many other matters the page offers to move a letter to or to merge with.
 MAX_OTHERS = 50
-#: "Wait for a reply" suggests a day this far ahead.
-WAIT_DAYS = 14
 
 
 def _letters(db: Session, request: Request, matter_ids: Iterable[int]) -> dict[int, list[dict[str, Any]]]:
@@ -182,7 +180,7 @@ def _context(request: Request, db: Session, matter: Matter) -> dict[str, Any]:
         "step": _next_step(letters, facts),
         "others": _others(db, request, matter) if own else [],
         "today": today,
-        "wait_until": today + dt.timedelta(days=WAIT_DAYS),
+        "wait_until": today + dt.timedelta(days=service.WAIT_DAYS),
     }
 
 

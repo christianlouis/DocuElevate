@@ -15,7 +15,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import AttentionItem, FileRecord, NotificationPlan, TribeMembership
+from app.models import AttentionItem, FileRecord, Matter, NotificationPlan, TribeMembership
 from app.utils.answer_links import answers_by_link, base_url, issue_answer_link
 from app.utils.attention_feed import push_category, push_data
 from app.utils.attention_items import (
@@ -43,6 +43,7 @@ from app.utils.notification_plan import (
     stop_token,
     stored_plan,
 )
+from app.utils.reply_reminders import missing_replies, reply_line
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ class Round:
     back: list[AttentionItem]
     new: list[AttentionItem]
     reminders: list[Reminder] = field(default_factory=list)
+    replies: list[Matter] = field(default_factory=list)
 
 
 def _aware(value: dt.datetime) -> dt.datetime:
@@ -77,7 +79,7 @@ def _people(db: Session, today: dt.date) -> list[str]:
                 TribeMembership.role == "admin", TribeMembership.tribe_id.in_(tribes)
             )
         }
-    people |= set(collect(db, today, again=True))
+    people |= set(collect(db, today, again=True)) | set(missing_replies(db, today, again=True))
     return sorted(person for person in people if person)
 
 
@@ -208,6 +210,7 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
         path = web_url(sensitive[0]) if one else "/"
         blocks.append(_Block(text, None, [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
     dates = _date_lines(db, todo.reminders, listed, locale)
+    dates += [reply_line(db, matter, locale) for matter in todo.replies]
     count = len(todo.items)
     if count:
         subject = translate("digest.subject_one" if count == 1 else "digest.subject_many", locale, count=count)
@@ -277,7 +280,9 @@ def _send_push(db: Session, plan: NotificationPlan, items: list[AttentionItem]) 
     )
 
 
-def run_round(db: Session, owner_id: str, reminders: list[Reminder], now: dt.datetime) -> tuple[bool, bool]:
+def run_round(
+    db: Session, owner_id: str, reminders: list[Reminder], now: dt.datetime, replies: list[Matter] | None = None
+) -> tuple[bool, bool]:
     """Run today's round for one person if it is time; return whether a mail and a push went out."""
     local = instance_now(now)
     if not is_reachable(db, owner_id) or not has_arrived(db, owner_id):
@@ -289,10 +294,11 @@ def run_round(db: Session, owner_id: str, reminders: list[Reminder], now: dt.dat
     try:
         todo = _collect(db, plan, previous, now)
         todo.reminders = reminders
+        todo.replies = replies or []
         for item in todo.back:
             mark_resurfaced(item, now)
         address = digest_address(db, plan)
-        mailed = bool(address and (todo.back or todo.new or todo.reminders))
+        mailed = bool(address and (todo.back or todo.new or todo.reminders or todo.replies))
         if mailed and address:
             _send_mail(db, plan, todo, address)
         db.commit()
@@ -314,10 +320,11 @@ def run_rounds(db: Session, now: dt.datetime | None = None) -> dict[str, int]:
     now = now or dt.datetime.now(dt.timezone.utc)
     today = instance_now(now).date()
     due = collect(db, today, again=True)
+    replies = missing_replies(db, today, again=True)
     mails = pushes = 0
     for owner_id in _people(db, today):
         try:
-            mailed, pushed = run_round(db, owner_id, due.get(owner_id, []), now)
+            mailed, pushed = run_round(db, owner_id, due.get(owner_id, []), now, replies.get(owner_id))
         except Exception as exc:  # noqa: BLE001 - one person must not stop the others
             db.rollback()
             logger.warning("Daily round failed for one person: %s", type(exc).__name__)

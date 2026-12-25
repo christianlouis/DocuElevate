@@ -80,6 +80,14 @@
           'sent': _('letters.state_sent'), 'cancelled': _('letters.error_address'), 'checked': _('letters.state_checked')} | tojson | forceescape }}">
       {% call ui.card() %}
         <p class="text-sm text-gray-900" x-text="result"></p>
+        <form class="mt-4 rounded-lg bg-blue-50 p-4" x-show="sent && !waiting" @submit.prevent="wait($refs.until.value)">
+          <label class="{{ label }}">{{ _("letters.wait_label") }}
+            <input type="date" class="{{ field }}" x-ref="until" required min="{{ today }}" value="{{ wait_until }}" :disabled="busy"></label>
+          <p class="mt-1 text-sm text-gray-600">{{ _("letters.wait_text") }}</p>
+          <div class="mt-3">{{ ui.button(_("letters.wait"), type="submit", attrs={":disabled": "busy"}) }}</div>
+          <p class="mt-2 text-sm text-red-700" x-text="error"></p>
+        </form>
+        <p class="mt-4 text-sm text-gray-900" x-show="waiting" x-cloak>{{ _("letters.wait_done") }}</p>
         <div class="mt-4">{{ ui.button(_("letters.to_list"), href="/account/letters") }}</div>
       {% endcall %}
     </div>

@@ -15,8 +15,9 @@
     <a class="row line" href="/matters/{{ one.id }}">
       <span class="info"><strong>{{ one.title }}</strong>
         <span>{{ [letters, _("next.matters.last", date=format_date_l10n(one.last)) if one.last else ""] | select | join(", ") }}</span>
+        {% if one.until and one.state == "open" %}<span class="bad">{{ _("next.matters.state_waited", date=format_date_l10n(one.until)) }}</span>{% endif %}
         {% if one.step %}<span class="{{ 'bad' if one.step.late else 'step' }}">{{ [one.step.label, one.step.amount, _("next.matters.late" if one.step.late else "next.matters.by", date=format_date_l10n(one.step.due)) if one.step.due else ""] | select | join(" · ") }}</span>
-        {% elif one.until %}<span class="step">{{ _("next.matters.by", date=format_date_l10n(one.until)) }}</span>{% endif %}</span>
+        {% elif one.until and one.state == "waiting" %}<span class="step">{{ _("next.matters.by", date=format_date_l10n(one.until)) }}</span>{% endif %}</span>
       {{ ui.icon("right") }}
     </a>
     {% endfor %}

@@ -109,7 +109,7 @@ function letterAccount() {
 
 function letterForm(fileId) {
   return {
-    step: 'address', busy: false, error: '', letter: null, result: '',
+    step: 'address', busy: false, error: '', letter: null, result: '', sent: false, waiting: false,
     form: {
       recipient: { name: '', extra: '', street: '', zip: '', city: '', country: '' },
       cover: true, color: false, duplex: true, registered: '',
@@ -149,6 +149,7 @@ function letterForm(fileId) {
       this.error = '';
       try {
         const sent = await letterCall('POST', `/api/letters/${this.letter.id}/send`);
+        this.sent = !sent.test && ['accepted', 'held', 'sent', 'unclear'].includes(sent.status);
         this.finish(JSON.parse(this.$refs.done.dataset.states)[sent.status] || '');
       } catch (problem) {
         if (problem.text) {
@@ -158,6 +159,21 @@ function letterForm(fileId) {
           // No answer from DocuElevate: the letter may be on its way. The list knows, a second try could cost twice.
           this.finish(this.$refs.messages.dataset.lost);
         }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    // Only on request: remind the person when no reply has arrived by that day.
+    async wait(until) {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        await letterCall('POST', `/api/files/${fileId}/matter/wait`, { until });
+        this.waiting = true;
+      } catch (problem) {
+        this.error = this.$refs.messages.dataset.error;
       } finally {
         this.busy = false;
       }

@@ -1,5 +1,7 @@
 """Pages for printed letters: the access with the list of letters, and the form that sends one document."""
 
+from datetime import date, timedelta
+
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
@@ -7,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.letters import own_document
 from app.database import get_db
 from app.services.letters import account_of
+from app.services.matters import WAIT_DAYS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, require_login, templates
 
@@ -26,11 +29,14 @@ def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_d
     """Render the form that sends one document as a letter."""
     record = own_document(request, db, file_id)
     account = account_of(db, get_current_owner_id(request) or "default")
+    today = date.today()
     context = {
         "request": request,
         "file": record,
         "title": record.document_title or record.original_filename,
         "connected": account is not None,
         "live": bool(account and account.live),
+        "today": today.isoformat(),
+        "wait_until": (today + timedelta(days=WAIT_DAYS)).isoformat(),
     }
     return templates.TemplateResponse("letter_form.html", context)
