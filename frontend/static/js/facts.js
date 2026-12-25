@@ -169,6 +169,42 @@ function upcomingPage(locale) {
   });
 }
 
+// Regular mail that did not arrive (#1947): three answers, each can be taken back until the page is left.
+function regularMail(locale) {
+  return Object.assign(factsBase(locale), {
+    open: [],
+    ended: [],
+
+    async init() { await this.reload(); },
+
+    async reload() {
+      try {
+        const response = await fetch('/api/regular-mail');
+        if (!response.ok) return; // the dates below are the page; it works without this block
+        const data = await response.json();
+        this.open = data.open.map((hint) => ({ ...hint, said: '' }));
+        this.ended = data.ended;
+      } catch { /* see above */ }
+    },
+
+    name(hint) { return hint.title || hint.sender; },
+
+    when(hint, texts) { return texts[hint.rhythm].replace('{date}', () => this.date(hint.last_day)); },
+
+    async answer(hint, answer, said) {
+      if (await this.send('/api/regular-mail/' + encodeURIComponent(hint.id) + '/answer', 'POST', { answer })) {
+        hint.said = said.replace('{label}', () => this.name(hint));
+      }
+    },
+
+    async watch(hint) {
+      if (await this.send('/api/regular-mail/' + encodeURIComponent(hint.id) + '/answer', 'POST', { answer: 'watch' })) {
+        this.ended = this.ended.filter((one) => one.id !== hint.id);
+      }
+    },
+  });
+}
+
 function documentFacts(fileId, canEdit, locale) {
   return Object.assign(factsBase(locale), {
     fileId,

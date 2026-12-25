@@ -17,6 +17,12 @@
 .due .round { color: var(--muted); }
 .sum { flex: none; font-variant-numeric: tabular-nums; }
 .after { margin-top: 32px; }
+#regular ul { margin: 14px 0 0; padding: 0; list-style: none; }
+#regular li + li { margin-top: 12px; }
+#regular li[hidden] { display: none; }
+#regular .outline { min-height: 44px; min-width: 0; padding: 6px 16px; }
+#regular-ended { margin-top: 24px; }
+#regular-ended summary { display: flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 620; }
 [data-fresh="groups"] > .primary { margin-top: 20px; }
 button.choice[aria-pressed="true"] { color: var(--link); }
 button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }

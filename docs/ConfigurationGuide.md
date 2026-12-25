@@ -2166,7 +2166,7 @@ with an environment variable or on the settings page (category "Feature Flags").
 | `FEATURE_SAVED_SEARCHES`       | Saved searches on the search page (`/api/saved-searches`).                                                                 | `False`     |
 | `FEATURE_GRAPHQL`              | The GraphQL API at `/graphql`. The REST API and the MCP server are not affected.                                          | `False`     |
 | `FEATURE_USER_PIPELINES`       | Every user may edit pipelines, classification rules and routing rules and start Dropbox bulk imports. When off, only administrators can (the pipeline page is listed in the admin area); reading and processing are not affected. | `False`     |
-| `FEATURE_TAX_AND_DEADLINES`    | The tax folder (`/tax`), upcoming deadlines (`/upcoming`) and calendar feed (`/account/calendar`) pages and their menu entries. Their API routes, the `.ics` feed and stored data are not affected. | `False`     |
+| `FEATURE_TAX_AND_DEADLINES`    | The tax folder (`/tax`), upcoming deadlines (`/upcoming`) and calendar feed (`/account/calendar`) pages and their menu entries. The same switch turns on the questions about [regular mail that does not arrive](howto/RegularMail.md). The other API routes, the `.ics` feed and stored data are not affected. | `False`     |
 
 For a new switch, declare a boolean `feature_example` in `app/config.py` and register its metadata
 in `app/utils/settings_service.py`. Use `enabled=feature_switch("example")` for menus and

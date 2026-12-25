@@ -2108,6 +2108,19 @@ properties of the context profile) and `other`; marks are `address`, `name`, `pe
 Only the caller's own projects and documents are reachable; another user's get `404`. A token with the scope `read`
 may read projects but not change them, and never sees documents of level E.
 
+## Regular mail that does not arrive
+
+Questions about letters that usually come regularly. See [the guide](howto/RegularMail.md) for the rules. Needs the
+feature `FEATURE_TAX_AND_DEADLINES`; tokens with limited scopes are refused.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/regular-mail` | The caller's `open` questions and the `ended` series, each with `sender`, `title`, `file_id` of the last letter, `rhythm` (`monthly`, `quarterly`, `yearly`), `last_day` and `expected_on` |
+| `POST /api/regular-mail/{id}/answer` | Body `{"answer": "later"}`: `later` (still coming, asks once more after 30 days), `skip` (not this time), `end` (no longer coming), `undo` (take the answer back) or `watch` (watch an ended series again) |
+
+Only the owner of the letters sees and answers a question; everybody else gets `404`. An answer that does not fit the
+state of the question gets `409`.
+
 ## Matters
 
 A matter links the letters that belong together, such as an invoice and its reminders. See

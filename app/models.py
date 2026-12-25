@@ -1636,6 +1636,39 @@ class MatterDocument(Base):
     decided_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class RegularMailHint(Base):
+    """A regular letter that did not arrive as usual, and what its owner said about it (#1947). One row per series.
+
+    ``state`` is ``open`` (shown), ``later`` (the letter is still coming, ask again on ``ask_again_on``), ``skipped``
+    (not this time), ``ended`` (no hint for this series any more) or ``arrived``. The series are worked out anew from
+    the documents every day; only hints are stored.
+    """
+
+    __tablename__ = "regular_mail_hints"
+    __table_args__ = (UniqueConstraint("owner_id", "sender_key", "kind_key", name="uq_regular_mail_hints_series"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    #: Empty only on an instance without sign-in.
+    owner_id = Column(String(255), nullable=True, index=True)
+    sender_key = Column(String(200), nullable=False)
+    kind_key = Column(String(40), nullable=False)
+    #: The last letter of the series, and its sender and title for the hint.
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    sender = Column(String(200), nullable=False)
+    title = Column(String(300), nullable=False)
+    rhythm = Column(String(10), nullable=False)
+    last_day = Column(Date, nullable=False)
+    expected_on = Column(Date, nullable=False)
+    state = Column(String(8), nullable=False, default="open", server_default="open", index=True)
+    ask_again_on = Column(Date, nullable=True)
+    #: How often this gap was asked about: twice at most.
+    asked = Column(Integer, nullable=False, default=1, server_default="1")
+    #: The day of the daily mail that named the hint; empty while no mail did.
+    mailed_on = Column(Date, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class DocumentReference(Base):
     """An invoice, claim, case or order number on a letter (#1936), as printed and normalised for comparison.
 

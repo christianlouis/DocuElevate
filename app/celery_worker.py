@@ -90,6 +90,7 @@ from app.tasks.protection_backfill import run_protection_backfill  # noqa: F401
 from app.tasks.receipt_reminders import send_receipt_reminders  # noqa: F401
 from app.tasks.reconcile_file_privacy import reconcile_file_privacy  # noqa: F401
 from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
+from app.tasks.regular_mail import find_missing_mail  # noqa: F401
 from app.tasks.repair_text import repair_backlog_document  # noqa: F401
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
@@ -258,6 +259,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.matters.tend_matters",
         "schedule": crontab(minute="5", hour="4"),
         "options": {"expires": 3600},
+    },
+    # Regular mail that did not arrive (#1947): before the daily mail, which names each new hint once
+    "find-missing-mail": {
+        "task": "app.tasks.regular_mail.find_missing_mail",
+        "schedule": crontab(minute="25", hour="3"),
+        "options": {"expires": 7200},
     },
     # Does nothing unless MATTERS_AI_ENABLED is on
     "judge-matter-questions": {

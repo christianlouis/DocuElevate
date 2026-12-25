@@ -20,6 +20,37 @@
     {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
   {% endcall %}
 
+  {% set rhythms = {"monthly": _("regular_mail.monthly"), "quarterly": _("regular_mail.quarterly"), "yearly": _("regular_mail.yearly")} %}
+  <div x-data="regularMail({{ (current_locale | default('en')) | tojson | forceescape }})">
+    <section class="mb-6" id="regular-mail" x-show="open.length" style="display: none">
+      <h2 class="text-base font-semibold text-gray-900">{{ _("regular_mail.title") }}</h2>
+      <p class="mb-2 text-sm text-gray-600">{{ _("regular_mail.text") }}</p>
+      <p class="mb-2 text-sm text-red-800" role="alert" x-show="error" style="display: none">{{ _("upcoming.error") }}</p>
+      <ul class="divide-y divide-gray-100 rounded-lg bg-white shadow">
+        <template x-for="hint in open" :key="hint.id">
+          <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium"><a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + hint.file_id" x-text="name(hint)"></a><span class="text-gray-600" x-text="' · ' + hint.sender"></span></p>
+              <p class="text-xs text-gray-600" role="status" x-text="hint.said || when(hint, {{ rhythms | tojson | forceescape }})"></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <template x-if="!hint.said">
+                <span class="flex flex-wrap gap-2">
+                  {{ ui.button(_("regular_mail.later"), variant="secondary", size="sm", attrs={"@click": "answer(hint, 'later', hint.asked < 2 ? $el.dataset.said : $el.dataset.last)", "data-said": _("regular_mail.said_later"), "data-last": _("regular_mail.said_no_more"), ":disabled": "busy"}) }}
+                  {{ ui.button(_("regular_mail.skip"), variant="secondary", size="sm", attrs={"@click": "answer(hint, 'skip', $el.dataset.said)", "data-said": _("regular_mail.said_skip"), ":disabled": "busy"}) }}
+                  {{ ui.button(_("regular_mail.end"), variant="secondary", size="sm", attrs={"@click": "answer(hint, 'end', $el.dataset.said)", "data-said": _("regular_mail.said_end"), ":disabled": "busy"}) }}
+                </span>
+              </template>
+              <template x-if="hint.said">
+                {{ ui.button(_("next.undo"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "answer(hint, 'undo', '')", ":disabled": "busy"}) }}
+              </template>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </section>
+  </div>
+
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('upcoming.filter') }}">
     {{ ui.button(_("upcoming.filter_open"), size="sm", attrs={"@click": "show('open')", ":class": "status === 'open' ? '' : 'opacity-70'", ":aria-pressed": "status === 'open'"}) }}
     {{ ui.button(_("upcoming.filter_done"), variant="secondary", size="sm", attrs={"@click": "show('done')", ":class": "status === 'done' ? '' : 'opacity-70'", ":aria-pressed": "status === 'done'"}) }}
@@ -45,6 +76,17 @@
       </ul>
     </section>
   </template>
+  <details class="mb-6 mt-6 text-sm" x-data="regularMail({{ (current_locale | default('en')) | tojson | forceescape }})" x-show="ended.length" style="display: none">
+    <summary class="cursor-pointer text-gray-700">{{ _("regular_mail.ended_title") }}</summary>
+    <ul class="mt-2 divide-y divide-gray-100 rounded-lg bg-white shadow">
+      <template x-for="hint in ended" :key="hint.id">
+        <li class="flex items-center gap-2 px-4 py-3">
+          <span class="min-w-0 flex-1"><span x-text="name(hint)"></span><span class="text-gray-600" x-show="hint.title" x-text="' · ' + hint.sender"></span></span>
+          {{ ui.button(_("regular_mail.watch"), variant="secondary", size="sm", attrs={"@click": "watch(hint)", ":disabled": "busy"}) }}
+        </li>
+      </template>
+    </ul>
+  </details>
   {{ payment_dialog() }}
 </div>
 {% endblock %}

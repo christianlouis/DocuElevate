@@ -7393,5 +7393,21 @@
   "payment_change.direct_debit": "Lastschrift",
   "contracts.payment_kind": "So zahlst du",
   "contracts.payment_unknown": "Aus deinen Umsätzen erkennen",
-  "contracts.payment_hint": "Bei Dauerauftrag oder Überweisung erinnert dich DocuElevate zwei Wochen, bevor sich der Betrag ändert."
+  "contracts.payment_hint": "Bei Dauerauftrag oder Überweisung erinnert dich DocuElevate zwei Wochen, bevor sich der Betrag ändert.",
+  "regular_mail.title": "Kommt diese Post noch?",
+  "regular_mail.text": "Diese Briefe kommen sonst regelmäßig. Der nächste ist noch nicht da.",
+  "regular_mail.monthly": "Kommt sonst jeden Monat, zuletzt vom {date}.",
+  "regular_mail.quarterly": "Kommt sonst alle drei Monate, zuletzt vom {date}.",
+  "regular_mail.yearly": "Kommt sonst jedes Jahr, zuletzt vom {date}.",
+  "regular_mail.later": "Kommt noch",
+  "regular_mail.skip": "Diesmal nicht",
+  "regular_mail.end": "Kommt nicht mehr",
+  "regular_mail.said_later": "Fehlt der Brief in einem Monat immer noch, fragt DocuElevate noch einmal.",
+  "regular_mail.said_no_more": "DocuElevate fragt nach diesem Brief nicht noch einmal.",
+  "regular_mail.said_skip": "Die nächste Frage kommt erst, wenn wieder ein Brief ausbleibt.",
+  "regular_mail.said_end": "DocuElevate wartet nicht mehr auf {label}.",
+  "regular_mail.ended_title": "Regelmäßige Post, die nicht mehr kommt",
+  "regular_mail.watch": "Wieder beobachten",
+  "regular_mail.said_watch": "DocuElevate achtet wieder auf {label}.",
+  "regular_mail.private": "Ein privater Brief, der sonst regelmäßig kommt, ist noch nicht da."
 }

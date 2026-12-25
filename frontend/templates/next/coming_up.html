@@ -9,6 +9,26 @@
   <h1 tabindex="-1">{{ _("next.upcoming.done_title") if done else _("next.upcoming.title") }}</h1>
   {% if not done %}<p>{{ _("next.upcoming.text") }}</p>{% endif %}
 
+  {% if regular.open %}
+  <section id="regular">
+    <h2>{{ _("regular_mail.title") }}</h2>
+    <p>{{ _("regular_mail.text") }}</p>
+    <ul>
+      {% for hint in regular.open %}
+      <li class="check" data-hint="{{ hint.id }}" data-label="{{ hint.title or hint.sender }}">
+        <a class="info" href="/files/{{ hint.file_id }}"><strong>{{ hint.title }}</strong><span>{{ hint.sender }}</span></a>
+        <p>{{ _("regular_mail." ~ hint.rhythm, date=format_date_l10n(hint.last_day)) }}</p>
+        <div class="acts">
+          <button type="button" class="outline" data-answer="later" data-said="{{ _('regular_mail.said_later') if hint.asked < 2 else _('regular_mail.said_no_more') }}" aria-label="{{ _('regular_mail.later') }}: {{ hint.title }}">{{ _("regular_mail.later") }}</button>
+          <button type="button" class="outline" data-answer="skip" data-said="{{ _('regular_mail.said_skip') }}" aria-label="{{ _('regular_mail.skip') }}: {{ hint.title }}">{{ _("regular_mail.skip") }}</button>
+          <button type="button" class="outline" data-answer="end" data-said="{{ _('regular_mail.said_end') }}" aria-label="{{ _('regular_mail.end') }}: {{ hint.title }}">{{ _("regular_mail.end") }}</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% for group in groups %}
   <section class="due">
     <h2{% if group.key == "overdue" and not done %} class="late"{% endif %}>{{ _("upcoming.group_" ~ group.key) }}</h2>
@@ -33,11 +53,25 @@
     </ul>
   </section>
   {% endfor %}
-  <div class="sumup" id="nothing"{% if groups %} hidden{% endif %}>
+  <div class="sumup" id="nothing"{% if groups or regular.open %} hidden{% endif %}>
     <strong>{{ _("next.upcoming.nothing_done") if done else _("next.upcoming.nothing") }}</strong>
     {% if not done %}<span>{{ _("next.upcoming.nothing_text") }}</span>{% endif %}
   </div>
   {% if next_offset %}<p><a class="outline" href="?{{ 'status=done&amp;' if done }}offset={{ next_offset }}">{{ _("next.upcoming.more") }}</a></p>{% endif %}
+
+  {% if regular.ended %}
+  <details class="rest" id="regular-ended">
+    <summary>{{ _("regular_mail.ended_title") }}</summary>
+    <ul>
+      {% for hint in regular.ended %}
+      <li class="line" data-hint="{{ hint.id }}" data-label="{{ hint.title or hint.sender }}">
+        <span class="info"><strong>{{ hint.title or hint.sender }}</strong>{% if hint.title %}<span>{{ hint.sender }}</span>{% endif %}</span>
+        <button type="button" class="textbtn" data-answer="watch" data-said="{{ _('regular_mail.said_watch') }}" aria-label="{{ _('regular_mail.watch') }}: {{ hint.title or hint.sender }}">{{ _("regular_mail.watch") }}</button>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 
   <div class="after">
     {% if done %}
