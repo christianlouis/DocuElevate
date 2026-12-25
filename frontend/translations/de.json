@@ -7394,6 +7394,7 @@
   "contracts.payment_kind": "So zahlst du",
   "contracts.payment_unknown": "Aus deinen Umsätzen erkennen",
   "contracts.payment_hint": "Bei Dauerauftrag oder Überweisung erinnert dich DocuElevate zwei Wochen, bevor sich der Betrag ändert.",
+<<<<<<< HEAD
   "regular_mail.title": "Kommt diese Post noch?",
   "regular_mail.text": "Diese Briefe kommen sonst regelmäßig. Der nächste ist noch nicht da.",
   "regular_mail.monthly": "Kommt sonst jeden Monat, zuletzt vom {date}.",
@@ -7410,4 +7411,23 @@
   "regular_mail.watch": "Wieder beobachten",
   "regular_mail.said_watch": "DocuElevate achtet wieder auf {label}.",
   "regular_mail.private": "Ein privater Brief, der sonst regelmäßig kommt, ist noch nicht da."
+=======
+  "account.nav.accuracy": "Wie oft die KI richtig liegt",
+  "accuracy.intro": "Bei wie vielen deiner Dokumente du in den letzten 12 Monaten nichts korrigieren musstest.",
+  "accuracy.none_read": "Die KI hat in den letzten 12 Monaten noch keines deiner Dokumente gelesen.",
+  "accuracy.none_corrected": "Von der KI gelesen: {read}. Du hast noch keines dieser Dokumente korrigiert, deshalb gibt es auch noch keine Trefferquote. Eine Zahl sagt erst etwas aus, wenn du Fehler korrigierst, die dir auffallen.",
+  "accuracy.headline": "Bei {share} % deiner Dokumente hast du nichts korrigiert.",
+  "accuracy.detail": "Von der KI gelesen: {read}. Davon korrigiert: {corrected}.",
+  "accuracy.not_proof": "Ein Dokument ohne Korrektur ist kein Beweis, dass alles darin stimmt. Vielleicht hast du es noch nicht angesehen.",
+  "accuracy.most": "Dieses Feld hast du am häufigsten korrigiert: {field}.",
+  "accuracy.by_month": "Nach Monat",
+  "accuracy.month": "Angekommen im",
+  "accuracy.read": "Von der KI gelesen",
+  "accuracy.corrected": "Korrigiert",
+  "accuracy.untouched": "Ohne Korrektur",
+  "accuracy.by_field": "Korrigierte Felder",
+  "accuracy.field": "Feld",
+  "accuracy.documents": "Dokumente",
+  "accuracy.field.bereich": "Thema"
+>>>>>>> origin/main
 }

@@ -176,6 +176,29 @@ repository; keep it in a private, encrypted bucket.
    Empty or `Unknown` values are not checked.
 4. Run the harness on it with `--cases /workdir/goldset/cases.jsonl` as shown above.
 
+## How often was it right on your own documents
+
+The test sets above are prepared. **Account → How often the AI is right** (`/account/accuracy`) shows the figure for a
+person's own documents (#1932): for each of the last 12 months how many documents the AI read, how many of them the
+person corrected, and which fields were corrected most often. It covers only documents the person owns. The month is
+the one in which the document arrived (UTC).
+
+**A document without a correction is not proof that it was right.** Nobody may have looked at it. The figure is an upper
+limit, and as long as nothing was corrected the page shows no percentage at all, neither for the year nor for a month.
+
+What counts as a correction:
+
+- Every change to title, sender, recipient, type, category, date, tags, file name, amount or topic on the document
+  page, in the iPhone app, on the review page or through the API (`PATCH /api/files/{id}/metadata`). A field counts once per
+  document, however often it is changed.
+- A value that is set back to what the AI had said no longer counts.
+- Tagging many documents at once does not count, because it sorts documents and says nothing about the AI.
+- Documents in the trash do not count. When a document is deleted for good, its corrections are deleted as well.
+
+Corrections are always recorded. They reach the AI only when `METADATA_LEARN_FROM_CORRECTIONS` is on. To judge whether
+learning helps, compare the months before and after switching it on. Corrections made before this was recorded are
+taken over as "field corrected", without the values and dated by the last edit of the document.
+
 ## CI report
 
 The workflow `.github/workflows/extraction-eval.yml` runs the harness as a non-blocking job. It never fails the

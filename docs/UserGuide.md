@@ -248,6 +248,7 @@ button above the page) leads to its sections:
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
 | **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
 | **Where your documents are** | `/account/places` | The folders your documents are filed in, with a link where the service has one. It says so when a folder is in someone else's account and has to be shared with you |
+| **How often the AI is right** | `/account/accuracy` | How many documents the AI read each month, on how many you corrected nothing, and which field you corrected most often |
 | **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
 | **API tokens** | `/account/api-tokens` | Tokens for scripts and other tools |
 | **Shared links** | `/account/shared-links` | Links you created to share single documents |
@@ -412,9 +413,9 @@ You can set up the same service more than once, for example for two accounts. Dr
 
 ### Learning from your corrections
 
-When the operator switches on `METADATA_LEARN_FROM_CORRECTIONS`, DocuElevate remembers the fields you correct on a
-document (title, sender, recipient, type, tags, date, file name) together with what the AI had suggested. When a
-later document of yours names the same sender, the AI sees your last few corrections for that sender as examples,
+DocuElevate remembers the fields you correct on a document (title, sender, recipient, type, tags, date, file name)
+together with what the AI had suggested, and shows you under `/account/accuracy` how often that was needed. When the
+operator also switches on `METADATA_LEARN_FROM_CORRECTIONS`, it learns from them: when a later document of yours names the same sender, the AI sees your last few corrections for that sender as examples,
 so it does not repeat the same mistake. Only your own corrections are used, never those of other people in your
 Tribe, and no text from other documents is sent along. Fields you had already corrected before are not counted twice.
 

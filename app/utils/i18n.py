@@ -735,6 +735,12 @@ def format_datetime(value: datetime | None, locale: str = DEFAULT_LANGUAGE) -> s
     return _format_with_month(value, fmt, locale)
 
 
+def format_month(year: int, month: int, locale: str = DEFAULT_LANGUAGE) -> str:
+    """Return a month for a heading or a table, e.g. ``Dezember 2026``; ``12/2026`` where no month names are known."""
+    names = MONTH_NAMES.get(locale)
+    return f"{names[month - 1]} {year}" if names else f"{month:02d}/{year}"
+
+
 def format_number(value: int | float, locale: str = DEFAULT_LANGUAGE) -> str:
     """Format a number with locale-appropriate thousand separators."""
     lf = _LOCALE_FORMATS.get(locale, _LOCALE_FORMATS[DEFAULT_LANGUAGE])

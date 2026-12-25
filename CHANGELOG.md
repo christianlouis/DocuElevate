@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.1 (2026-12-25)
+
+### Features
+
+- **accuracy**: Show how often the AI needed no correction on own documents
+  ([#1995](https://github.com/christianlouis/DocuElevate/pull/1995),
+  [`9fcf4e0`](https://github.com/christianlouis/DocuElevate/commit/9fcf4e01956ce27df8e1680e86903f8e12360ed4))
+
+
 ## v0.277.0 (2026-12-25)
 
 ### Chores

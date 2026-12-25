@@ -88,7 +88,7 @@ def _money(cents: Any, currency: Any, language: str | None) -> str | None:
     return f"{number} {_clean_scalar(currency) or 'EUR'}"
 
 
-def _amount_from_metadata(metadata: dict[str, Any]) -> str | None:
+def amount_from_metadata(metadata: dict[str, Any]) -> str | None:
     """Return the amount of the document when the metadata leaves no doubt which one it is, else None."""
     language = _clean_scalar(metadata.get("language"))
     amounts = metadata.get("monetary_amounts")
@@ -139,7 +139,7 @@ def build_document_summary(file_record: FileRecord) -> dict[str, Any]:
         summary["title"] = _clean_scalar(file_record.document_title)
     # The extraction asks for neither a "date" nor a "betrag" field; both are in other fields.
     summary["date"] = summary["date"] or document_date(metadata)
-    summary["amount"] = summary["amount"] or _amount_from_metadata(metadata)
+    summary["amount"] = summary["amount"] or amount_from_metadata(metadata)
     edited = metadata.get("edited_fields")
     edited = edited if isinstance(edited, list) else []
     if "absender" in edited:  # a person's correction wins over the correspondent the AI chose

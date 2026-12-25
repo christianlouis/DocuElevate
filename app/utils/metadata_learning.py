@@ -1,9 +1,12 @@
-"""Learn from a user's own metadata corrections (#1709).
+"""Remember a user's own metadata corrections, count them (#1932) and learn from them (#1709).
 
 When a user corrects a field the AI filled in, the pair (AI value → user value) is stored with the sender the AI
-named. When a later document of the same owner mentions that sender, up to a few recent corrections are added to
-the extraction prompt as short examples. No document text is stored or reused, corrections never cross accounts,
-and the whole feature is off unless ``METADATA_LEARN_FROM_CORRECTIONS`` is on.
+named. This always happens, so that people can see how often a correction was needed
+(:mod:`app.utils.correction_statistics`).
+
+Learning is separate and off unless ``METADATA_LEARN_FROM_CORRECTIONS`` is on: when a later document of the same
+owner mentions that sender, up to a few recent corrections are added to the extraction prompt as short examples.
+No document text is stored or reused, and corrections never cross accounts.
 """
 
 from __future__ import annotations
@@ -18,10 +21,17 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord, MetadataCorrection
+from app.utils.document_facts import only_payment
+from app.utils.document_summary import amount_from_metadata
+from app.utils.money import parse_money, plain_money
+from app.utils.paperless_fields import document_date
+from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
 
 logger = logging.getLogger(__name__)
 
 LEARNED_FIELDS = ("title", "document_type", "absender", "empfaenger", "kommunikationsart", "date", "tags", "filename")
+#: Fields that are counted as corrections but never shown to the AI: the prompt asks for neither of them.
+COUNTED_ONLY_FIELDS = ("betrag", "bereich")
 MAX_EXAMPLES = 6
 _CANDIDATE_SENDERS = 300
 _MIN_KEY_LENGTH = 3
@@ -50,28 +60,46 @@ def _sender(metadata: dict[str, Any]) -> str:
     return ""
 
 
+def _ai_value(db: Session, record: FileRecord, before: dict[str, Any], field: str) -> Any:
+    """What the AI had said for *field*. It answers neither with a date nor with an amount field of that name."""
+    if field == "date":
+        return document_date(before)
+    if field == "betrag":
+        if (fact := only_payment(db, int(record.id))) and fact.amount_cents is not None:
+            return plain_money(int(fact.amount_cents), fact.currency)
+        money = parse_money(amount_from_metadata(before) or "")
+        return plain_money(*money) if money else None
+    return before.get(field)
+
+
 def record_corrections(
     db: Session, record: FileRecord, before: dict[str, Any], changed: dict[str, Any], owner_id: str | None
 ) -> int:
-    """Store one row per field the user changed whose previous value came from the AI. The caller commits."""
-    if not settings.metadata_learn_from_corrections or not owner_id:
-        return 0
-    already_edited = set(before.get("edited_fields") or [])
+    """Store one row per field the user changed whose previous value came from the AI. The caller commits.
+
+    Call it before the facts of the document are changed, because the amount the AI read is kept there.
+    """
+    edited = before.get("edited_fields")
+    already_edited = set(edited) if isinstance(edited, list) else set()
     sender = _sender(before)
     count = 0
     for field, new in changed.items():
-        if field not in LEARNED_FIELDS or field not in before:
+        if field not in LEARNED_FIELDS and field not in COUNTED_ONLY_FIELDS:
             continue
         if field in already_edited:
-            # Back to what the AI had said: the correction was taken back, so nothing may be learned from it.
-            db.query(MetadataCorrection).filter_by(file_id=record.id, field=field, ai_value=_value(new)).delete()
+            # Back to what the AI had said: the correction was taken back, so it neither counts nor teaches anything.
+            rows = db.query(MetadataCorrection).filter_by(file_id=record.id, field=field)
+            if field == "betrag" and not new:  # an empty amount means "as read from the letter"
+                rows.delete()
+            else:
+                rows.filter_by(ai_value=_value(new)).delete()
             continue
-        old = before.get(field)
+        old = _ai_value(db, record, before, field)
         if _value(old) == _value(new):
             continue
         db.add(
             MetadataCorrection(
-                owner_id=owner_id,
+                owner_id=owner_id or SINGLE_USER_PRIVACY_OWNER,
                 file_id=record.id,
                 field=field,
                 ai_value=_value(old),
@@ -101,7 +129,12 @@ def examples_for(db: Session, owner_id: str | None, text: str) -> list[MetadataC
         return []
     return (
         db.query(MetadataCorrection)
-        .filter(MetadataCorrection.owner_id == owner_id, MetadataCorrection.correspondent_key.in_(keys))
+        .filter(
+            MetadataCorrection.owner_id == owner_id,
+            MetadataCorrection.correspondent_key.in_(keys),
+            MetadataCorrection.field.in_(LEARNED_FIELDS),
+            MetadataCorrection.ai_value.isnot(None),  # counted later on, without the values (migration 176)
+        )
         .order_by(MetadataCorrection.created_at.desc(), MetadataCorrection.id.desc())
         .limit(MAX_EXAMPLES)
         .all()

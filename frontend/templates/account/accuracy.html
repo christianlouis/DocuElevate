@@ -1,0 +1,67 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.accuracy") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set labels = {"betrag": _("metadata.amount"), "bereich": _("accuracy.field.bereich")} %}
+{% macro label(field) %}{{ labels[field] if field in labels else _("metadata." ~ field) }}{% endmacro %}
+<div class="max-w-3xl space-y-6">
+  {{ ui.page_header(_("account.nav.accuracy"), subtitle=_("accuracy.intro"), icon="fas fa-bullseye") }}
+  {% call ui.card() %}
+  {% if not stats.read %}
+  <p class="text-gray-800">{{ _("accuracy.none_read") }}</p>
+  {% elif not stats.corrected %}
+  <p class="text-gray-800">{{ _("accuracy.none_corrected", read=format_number_l10n(stats.read)) }}</p>
+  {% else %}
+  <p class="text-lg font-semibold text-gray-900">{{ _("accuracy.headline", share=stats.untouched_percent) }}</p>
+  <p class="mt-1 text-gray-800">{{ _("accuracy.detail", read=format_number_l10n(stats.read), corrected=format_number_l10n(stats.corrected)) }}</p>
+  <p class="mt-1 text-gray-800">{{ _("accuracy.most", field=label(stats.fields[0].field)) }}</p>
+  <p class="mt-3 text-sm text-gray-600">{{ _("accuracy.not_proof") }}</p>
+  {% endif %}
+  {% endcall %}
+  {% if stats.corrected %}
+  {% call ui.card(title=_("accuracy.by_month")) %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm text-gray-800">
+      <thead class="text-gray-600">
+        <tr>
+          <th scope="col" class="py-2 pr-4 font-medium">{{ _("accuracy.month") }}</th>
+          <th scope="col" class="py-2 pr-4 text-right font-medium">{{ _("accuracy.read") }}</th>
+          <th scope="col" class="py-2 pr-4 text-right font-medium">{{ _("accuracy.corrected") }}</th>
+          <th scope="col" class="py-2 text-right font-medium">{{ _("accuracy.untouched") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in stats.months %}
+        <tr class="border-t border-gray-200">
+          <th scope="row" class="py-2 pr-4 font-normal">{{ row.label }}</th>
+          <td class="py-2 pr-4 text-right">{{ format_number_l10n(row.read) }}</td>
+          <td class="py-2 pr-4 text-right">{{ format_number_l10n(row.corrected) }}</td>
+          <td class="py-2 text-right">{% if row.corrected %}{{ row.untouched_percent }} %{% else %}–{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endcall %}
+  {% call ui.card(title=_("accuracy.by_field")) %}
+  <table class="w-full text-left text-sm text-gray-800">
+    <thead class="text-gray-600">
+      <tr>
+        <th scope="col" class="py-2 pr-4 font-medium">{{ _("accuracy.field") }}</th>
+        <th scope="col" class="py-2 text-right font-medium">{{ _("accuracy.documents") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in stats.fields %}
+      <tr class="border-t border-gray-200">
+        <th scope="row" class="py-2 pr-4 font-normal">{{ label(row.field) }}</th>
+        <td class="py-2 text-right">{{ format_number_l10n(row.documents) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

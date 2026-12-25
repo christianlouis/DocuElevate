@@ -14,6 +14,7 @@ from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
 from app.utils.ai_quality import quality_info
 from app.utils.attention_items import KIND_REVIEW, close_for_file
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
+from app.utils.metadata_learning import record_corrections
 from app.utils.metadata_prompt import filename_date
 from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.user_scope import get_current_owner_id, has_file_role
@@ -203,7 +204,10 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
     if item.status != "pending":
         raise HTTPException(status_code=409, detail="Review item has already been resolved")
     if body.metadata is not None:
+        previous = stored_metadata(file_record)
         apply_metadata_patch(file_record, body.metadata)
+        changed = body.metadata.model_dump(exclude_unset=True)
+        record_corrections(db, file_record, previous, changed, file_record.owner_id or owner_id)
     item.status = body.status
     item.resolved_by = owner_id
     item.resolution_note = body.note
