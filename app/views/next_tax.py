@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord
 from app.services.payment_matching import overview
+from app.services.regular_mail import page_hints
 from app.utils.contracts import monthly_total
 from app.utils.i18n import detect_language
 from app.utils.money import shown_money
@@ -119,6 +120,7 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
         "done": done,
         "next_offset": offset + PAGE_SIZE if page["total"] > offset + PAGE_SIZE else None,
         "contracts": _running_contracts(db, owner_id, language),
+        "regular": {"open": [], "ended": []} if done or offset else page_hints(db, owner_id),
     }
 
 

@@ -665,6 +665,12 @@ merged contract.
 Under **How you pay** you can say whether a contract is paid by standing order, transfer or direct debit. DocuElevate
 then [reminds you to change the standing order](howto/StandingOrders.md) when a letter announces a new amount.
 
+### Regular mail that does not arrive
+
+When a letter that comes every month, quarter or year is missing, **What is coming up** asks **Is this mail still
+coming?**. You answer with **Still coming**, **Not this time** or **No longer coming**. See
+[Regular Mail That Does Not Arrive](howto/RegularMail.md).
+
 ### E-invoices
 
 An e-invoice carries its values as data, so DocuElevate reads them exactly, without OCR or AI: invoice number, date,

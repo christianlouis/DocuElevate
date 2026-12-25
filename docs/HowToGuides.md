@@ -38,6 +38,7 @@ Choose the method that matches your hardware or workflow:
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
 | [Collect Everything About a House in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Keep the Letters of One Matter Together](howto/Matters.md) | See how an invoice and its reminders are linked by their number |
+| [Notice Regular Mail That Does Not Arrive](howto/RegularMail.md) | Get one question when a letter that comes every month, quarter or year is missing |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Emergency Folder](howto/EmergencyFolder.md) | Let someone you trust open chosen documents in an emergency, after a waiting period in which you can refuse |
 | [Send Documents to Any Service](howto/OutgoingWebhook.md) | Call n8n, a mail service or your own script for every document, with a payload you design |

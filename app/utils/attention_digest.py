@@ -15,7 +15,8 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import AttentionItem, FileRecord, Matter, NotificationPlan, TribeMembership
+from app.models import AttentionItem, FileRecord, Matter, NotificationPlan, RegularMailHint, TribeMembership
+from app.services.regular_mail import hint_lines, unmailed_hints
 from app.utils.answer_links import answers_by_link, base_url, issue_answer_link
 from app.utils.attention_feed import push_category, push_data
 from app.utils.attention_items import (
@@ -32,6 +33,7 @@ from app.utils.attention_items import (
     web_url,
 )
 from app.utils.fact_reminders import MIN_CONFIDENCE_FOR_LEAD, Reminder, collect, instance_now
+from app.utils.features import feature_enabled
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.notification_plan import (
     digest_address,
@@ -63,6 +65,7 @@ class Round:
     reminders: list[Reminder] = field(default_factory=list)
     replies: list[Matter] = field(default_factory=list)
     changes: list[PaymentChange] = field(default_factory=list)
+    missing: list[RegularMailHint] = field(default_factory=list)
 
 
 def _aware(value: dt.datetime) -> dt.datetime:
@@ -82,8 +85,13 @@ def _people(db: Session, today: dt.date) -> list[str]:
             )
         }
     people |= set(collect(db, today, again=True)) | set(missing_replies(db, today, again=True))
-    people |= set(payment_changes(db, today, again=True))
+    people |= set(payment_changes(db, today, again=True)) | set(_missing_mail(db))
     return sorted(person for person in people if person)
+
+
+def _missing_mail(db: Session) -> dict[str, list[RegularMailHint]]:
+    """Regular letters that did not arrive and that no mail has named yet (#1947)."""
+    return unmailed_hints(db) if feature_enabled("tax_and_deadlines") else {}
 
 
 def _items_for(db: Session, owner_id: str, now: dt.datetime) -> list[AttentionItem]:
@@ -160,6 +168,13 @@ def _question_block(db: Session, item: AttentionItem, owner_id: str, locale: str
     return _Block(question, note, links, more)
 
 
+def _missing_blocks(db: Session, hints: list[RegularMailHint], locale: str) -> list[_Block]:
+    """One entry per letter that did not arrive; the answers are given on the page, after signing in."""
+    open_page = (translate("digest.open", locale), f"{base_url()}/upcoming")
+    title = translate("regular_mail.title", locale)
+    return [_Block(title, line, [], [open_page]) for line in hint_lines(db, hints, locale)]
+
+
 def _date_line(reminder: Reminder, locale: str) -> str:
     fact = reminder.fact
     parts = [format_date(fact.due_date, locale), str(fact.label)]
@@ -212,12 +227,15 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
         text = translate("digest.private_one" if one else "digest.private_many", locale, count=len(sensitive))
         path = web_url(sensitive[0]) if one else "/"
         blocks.append(_Block(text, None, [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
+    blocks += _missing_blocks(db, todo.missing, locale)
     dates = _date_lines(db, todo.reminders, listed, locale)
     dates += [reply_line(db, matter, locale) for matter in todo.replies]
     dates += [change_line(change, locale) for change in todo.changes]
     count = len(todo.items)
     if count:
         subject = translate("digest.subject_one" if count == 1 else "digest.subject_many", locale, count=count)
+    elif todo.missing and not dates:
+        subject = translate("regular_mail.title", locale)
     else:
         subject = translate("digest.subject_dates", locale)
 
@@ -291,6 +309,7 @@ def run_round(
     now: dt.datetime,
     replies: list[Matter] | None = None,
     changes: list[PaymentChange] | None = None,
+    missing: list[RegularMailHint] | None = None,
 ) -> tuple[bool, bool]:
     """Run today's round for one person if it is time; return whether a mail and a push went out."""
     local = instance_now(now)
@@ -305,12 +324,16 @@ def run_round(
         todo.reminders = reminders
         todo.replies = replies or []
         todo.changes = changes or []
+        todo.missing = missing or []
         for item in todo.back:
             mark_resurfaced(item, now)
         address = digest_address(db, plan)
-        mailed = bool(address and (todo.back or todo.new or todo.reminders or todo.replies or todo.changes))
+        news = (todo.back, todo.new, todo.reminders, todo.replies, todo.changes, todo.missing)
+        mailed = bool(address and any(news))
         if mailed and address:
             _send_mail(db, plan, todo, address)
+            for hint in todo.missing:
+                hint.mailed_on = local.date()
         db.commit()
     except Exception:
         # Nothing went out: take links and marks back, and let the next hourly run try again.
@@ -332,11 +355,18 @@ def run_rounds(db: Session, now: dt.datetime | None = None) -> dict[str, int]:
     due = collect(db, today, again=True)
     replies = missing_replies(db, today, again=True)
     changes = payment_changes(db, today, again=True)
+    missing = _missing_mail(db)
     mails = pushes = 0
     for owner_id in _people(db, today):
         try:
             mailed, pushed = run_round(
-                db, owner_id, due.get(owner_id, []), now, replies.get(owner_id), changes.get(owner_id)
+                db,
+                owner_id,
+                due.get(owner_id, []),
+                now,
+                replies.get(owner_id),
+                changes.get(owner_id),
+                missing.get(owner_id),
             )
         except Exception as exc:  # noqa: BLE001 - one person must not stop the others
             db.rollback()
