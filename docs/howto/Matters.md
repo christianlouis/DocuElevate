@@ -53,7 +53,8 @@ to see whether they are about the same thing. A tap opens either letter.
 
 If your administrator switched on `MATTERS_AI_ENABLED`, the card also shows what the AI thinks: rather yes, rather no, or
 unsure, and why. When it is unsure, it says what is unclear and what you could check. Its answer is marked as recommended,
-but nothing happens until you choose. It appears within about ten minutes after the question.
+but nothing happens until you choose. The AI is asked up to three times. If it does not always say the same, the card calls
+it unsure, gives one reason for yes and one for no, and recommends nothing. It appears within about ten minutes after the question.
 
 The AI reads the start of both letters and the words around the shared number. It is not asked when AI is off for you
 or for the source of one of the letters, when a letter has protection level E, or when you are asked to choose between

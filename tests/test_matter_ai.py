@@ -1,4 +1,4 @@
-"""What the AI thinks of the question whether two letters belong together (#1936): asked once, shown, never acted on."""
+"""What the AI thinks of the question whether two letters belong together (#1936): asked again until it is sure, shown, never acted on."""
 
 import json
 from datetime import date
@@ -50,6 +50,8 @@ class Provider:
         self.prompts.append(messages[-1]["content"])
         if isinstance(self.answer, Exception):
             raise self.answer
+        if isinstance(self.answer, list):
+            return self.answer[(len(self.prompts) - 1) % len(self.answer)]
         return self.answer
 
 
@@ -62,10 +64,10 @@ def provider(monkeypatch):
     return fake
 
 
-def test_an_opinion_is_asked_once_and_shown_with_its_reason(db_session, provider):
+def test_an_opinion_is_stored_once_and_shown_with_its_reason(db_session, provider):
     item = _question(db_session)
     assert matter_ai.add_opinions(db_session) == 1
-    assert matter_ai.add_opinions(db_session) == 0 and len(provider.prompts) == 1
+    assert matter_ai.add_opinions(db_session) == 0 and len(provider.prompts) == matter_ai.ASKS
     prompt = provider.prompts[0]
     assert prompt.index("AUDIT-TEXT") < prompt.index("REFUND-TEXT") and "in German" in prompt
     record = db_session.get(FileRecord, item.file_id)
@@ -81,6 +83,26 @@ def test_the_reason_is_in_the_language_of_the_person(db_session, provider):
     _question(db_session)
     matter_ai.add_opinions(db_session)
     assert "in French" in provider.prompts[0]
+
+
+def test_replies_that_differ_count_as_unsure_with_both_reasons(db_session, provider):
+    yes = '{"answer": "yes", "reason": "Both name the bill."}'
+    provider.answer = [yes, yes, GOOD]
+    item = _question(db_session)
+    assert matter_ai.add_opinions(db_session) == 1 and len(provider.prompts) == 3
+    card = card_details(db_session, item, None, "de")
+    assert card.recommended is None and "unsicher" in card.reason
+    assert "Für Ja: Both name the bill." in card.reason
+    assert "Für Nein: The older letter only lists the bill." in card.reason
+
+
+def test_an_opinion_from_a_single_call_is_asked_again(db_session, provider):
+    item = _question(db_session)
+    item.context = json.dumps({**ai.context_of(item), "ai": {"answer": "yes", "reason": "Old.", "model": "m"}})
+    db_session.commit()
+    assert matter_ai.add_opinions(db_session) == 1 and matter_ai.add_opinions(db_session) == 0
+    db_session.refresh(item)
+    assert ai.context_of(item)["ai"]["answer"] == "no"
 
 
 def test_unsure_recommends_nothing_but_says_why(db_session, provider):
@@ -137,7 +159,7 @@ def test_two_letters_never_use_the_key_that_allows_training(db_session, provider
     monkeypatch.setattr(summary_ai, "ai_file_scope", lambda file_id: seen.append(file_id) or real(file_id))
     _question(db_session)
     matter_ai.add_opinions(db_session)
-    assert seen == [None]
+    assert set(seen) == {None}
 
 
 def test_a_choice_between_matters_gets_no_opinion(db_session, provider):
