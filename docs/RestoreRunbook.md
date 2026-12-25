@@ -52,9 +52,24 @@ Run it once before the first drill.
 
 | Gap | Issue |
 | --- | --- |
-| Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
-| Files can be up to a day old, until the external copy of new originals is switched on (next section) | #1829 |
-| The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
+| Database dumps made up more than a third of the file backup. Fixed, see "Since the drill" | #1826 |
+| Files could be up to a day old. Fixed for originals, see "Since the drill" | #1829 |
+| The full volume was not restored, only the file list was checked completely | Next drill |
+
+### Since the drill
+
+- **Originals:** production copies each new original to external storage since 2026-12-24
+  (`ORIGINAL_COPY_DESTINATION`). Measured on 2026-12-25 over 14 hours with 13 new originals: half of them were
+  copied within 49 seconds, the slowest took 62 seconds. The loss window for originals is therefore about one
+  minute, plus the time an upload waits for a free worker.
+- **Everything else in the volume** (processed PDFs, for example) still comes from the nightly file backup and can be
+  up to 24 hours old. Processed PDFs can be made again from the originals.
+- **Database dumps:** since 2026-12-25 new dumps go to their own volume (`BACKUP_DIR=/backups`), which the file backup
+  leaves out. The hourly dumps exist only there. Daily and weekly dumps are also copied to a second provider, and the
+  database has its own point-in-time backup. Dumps from before the change stay in `/workdir/backups` until they expire.
+- **Size:** on 2026-12-25 the volume held 111.9 GB, 40.0 GB of it dumps. Without them 72 GB remain, which take about
+  2 hours at 10 MB/s instead of 3.1 (calculated, not measured). `tmp` (5.8 GB) stays in the backup, because some
+  documents have their only file there.
 
 ## 1. Choose the recovery point
 
