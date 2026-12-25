@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.76 (2026-12-25)
+
+### Features
+
+- **matters**: Page per matter, reminder for missing replies, check of payment reminders
+  ([#1983](https://github.com/christianlouis/DocuElevate/pull/1983),
+  [`5bfecef`](https://github.com/christianlouis/DocuElevate/commit/5bfecefa1a66eb0b177d060aa23abf773297a49b))
+
+
 ## v0.276.75 (2026-12-25)
 
 ### Bug Fixes
