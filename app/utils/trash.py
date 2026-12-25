@@ -18,7 +18,14 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
-from app.models import INCLUDE_TRASHED, DocumentReference, EmergencyDocument, FileRecord, MatterDocument
+from app.models import (
+    INCLUDE_TRASHED,
+    DocumentReference,
+    EmergencyDocument,
+    FileRecord,
+    MatterDocument,
+    MetadataCorrection,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +195,7 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     for file_id, record in zip(ids, records, strict=True):
         try:
             with db.begin_nested():
-                for table in (MatterDocument, DocumentReference):
+                for table in (MatterDocument, DocumentReference, MetadataCorrection):
                     db.query(table).filter(table.file_id == file_id).delete(synchronize_session=False)
                 db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone

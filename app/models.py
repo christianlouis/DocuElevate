@@ -1110,7 +1110,7 @@ class PaperlessImportObject(Base):
 
 
 class MetadataCorrection(Base):
-    """A user's correction of an AI metadata field, used as an example for later documents (#1709)."""
+    """A user's correction of an AI metadata field: counted (#1932), and an example for later documents (#1709)."""
 
     __tablename__ = "metadata_corrections"
 

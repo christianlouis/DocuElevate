@@ -55,6 +55,16 @@ the declared method, key length and XMP metadata protection setting for the owne
 It excludes encryption dictionaries, key material and permission data. Other accounts,
 including editors of a shared PDF, cannot see this description.
 
+### Corrections of what the AI read
+
+When a person corrects a field the AI filled in (title, sender, recipient, type, date, tags, file name, amount or
+topic), DocuElevate stores the document, the field, the AI's value, the person's value (each cut after 160
+characters), the sender the AI had named, and the time. It stores no document text. The person sees the counts under
+`/account/accuracy`; other accounts do not, and no figure leaves the installation. The corrections reach the AI
+provider only when the operator switches on `METADATA_LEARN_FROM_CORRECTIONS`, and then only for later documents of
+the same person. A correction is deleted when it is taken back, when its document is deleted for good, and with the
+account.
+
 ### Optional saved PDF passwords
 
 Users may save credentials for future protected documents. Each account can opt in to saving successful manual inputs automatically. The opt-in is off by default. It excludes failed attempts and shared editors. Disabling it keeps existing entries. DocuElevate stores this preference, the account identifier, an encrypted password, a chosen or generated label, creation and last-use times and a use counter. Labels are readable metadata. A match can leave the label in the document owner's processing history after an entry is renamed or deleted. Failed checks can retain a document digest, attempt count and information about the set of saved entries to avoid redundant work. Other accounts with access to the document cannot see those events.

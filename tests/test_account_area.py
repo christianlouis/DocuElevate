@@ -70,6 +70,7 @@ def test_account_nav_lists_the_sections_in_order():
         "separator_sheets",
         "letters",
         "places",
+        "accuracy",
         "topic_folders",
         "context",
         "financial_accounts",
