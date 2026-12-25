@@ -7,6 +7,9 @@ Open **Account → Accounts and cards** and click **Transactions** next to a con
 with date, name, purpose, amount and where each transaction comes from. If it comes from a filed statement, the link
 opens that document.
 
+If the bank says how the money left, the list also names it: standing order, transfer or direct debit. DocuElevate uses
+this to [remind you of standing orders you have to change](StandingOrders.md).
+
 ## Three ways in
 
 | Way | Good for |

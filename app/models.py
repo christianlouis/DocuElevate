@@ -1479,6 +1479,8 @@ class DocumentFact(Base):
     reminded_1d = Column(DateTime(timezone=True), nullable=True)
     reminded_due = Column(DateTime(timezone=True), nullable=True)
     reminded_overdue = Column(DateTime(timezone=True), nullable=True)
+    #: When the owner was told to change a standing order or transfer because of this fact.
+    reminded_change = Column(DateTime(timezone=True), nullable=True)
     # Set while a payment in the bank statement closed this fact (#1939): its booking date, and its ``bank_lines.id``
     # so that undoing the link opens only what this payment closed. No foreign key: the date outlives the line.
     paid_on = Column(Date, nullable=True)
@@ -1535,6 +1537,8 @@ class Contract(Base):
     price_cents = Column(Integer, nullable=True)
     currency = Column(String(3), nullable=True)
     period = Column(String(12), nullable=True)
+    #: How the person pays it, in their own words: standing_order, transfer or direct_debit.
+    payment_kind = Column(String(16), nullable=True)
     start_date = Column(Date, nullable=True)
     renews_on = Column(Date, nullable=True)
     cancel_by = Column(Date, nullable=True)
@@ -3556,6 +3560,8 @@ class BankLine(Base):
     reference = Column(Text, nullable=True)
     #: Keyed hash of the other side's IBAN, to find the document that names the same IBAN. Never shown.
     counterparty_key = Column(String(64), nullable=True)
+    #: How money went out: standing_order, transfer or direct_debit; empty when the bank does not say.
+    payment_kind = Column(String(16), nullable=True)
     #: fints, eb (Enable Banking), csv, camt, mt940 or pdf (#1632); ``file_id`` is the statement document the line was read from.
     source = Column(String(10), nullable=False, default="fints", server_default="fints")
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)

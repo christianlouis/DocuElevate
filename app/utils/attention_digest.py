@@ -43,6 +43,7 @@ from app.utils.notification_plan import (
     stop_token,
     stored_plan,
 )
+from app.utils.payment_changes import PaymentChange, change_line, payment_changes
 from app.utils.reply_reminders import missing_replies, reply_line
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,7 @@ class Round:
     new: list[AttentionItem]
     reminders: list[Reminder] = field(default_factory=list)
     replies: list[Matter] = field(default_factory=list)
+    changes: list[PaymentChange] = field(default_factory=list)
 
 
 def _aware(value: dt.datetime) -> dt.datetime:
@@ -80,6 +82,7 @@ def _people(db: Session, today: dt.date) -> list[str]:
             )
         }
     people |= set(collect(db, today, again=True)) | set(missing_replies(db, today, again=True))
+    people |= set(payment_changes(db, today, again=True))
     return sorted(person for person in people if person)
 
 
@@ -211,6 +214,7 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
         blocks.append(_Block(text, None, [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
     dates = _date_lines(db, todo.reminders, listed, locale)
     dates += [reply_line(db, matter, locale) for matter in todo.replies]
+    dates += [change_line(change, locale) for change in todo.changes]
     count = len(todo.items)
     if count:
         subject = translate("digest.subject_one" if count == 1 else "digest.subject_many", locale, count=count)
@@ -281,7 +285,12 @@ def _send_push(db: Session, plan: NotificationPlan, items: list[AttentionItem]) 
 
 
 def run_round(
-    db: Session, owner_id: str, reminders: list[Reminder], now: dt.datetime, replies: list[Matter] | None = None
+    db: Session,
+    owner_id: str,
+    reminders: list[Reminder],
+    now: dt.datetime,
+    replies: list[Matter] | None = None,
+    changes: list[PaymentChange] | None = None,
 ) -> tuple[bool, bool]:
     """Run today's round for one person if it is time; return whether a mail and a push went out."""
     local = instance_now(now)
@@ -295,10 +304,11 @@ def run_round(
         todo = _collect(db, plan, previous, now)
         todo.reminders = reminders
         todo.replies = replies or []
+        todo.changes = changes or []
         for item in todo.back:
             mark_resurfaced(item, now)
         address = digest_address(db, plan)
-        mailed = bool(address and (todo.back or todo.new or todo.reminders or todo.replies))
+        mailed = bool(address and (todo.back or todo.new or todo.reminders or todo.replies or todo.changes))
         if mailed and address:
             _send_mail(db, plan, todo, address)
         db.commit()
@@ -321,10 +331,13 @@ def run_rounds(db: Session, now: dt.datetime | None = None) -> dict[str, int]:
     today = instance_now(now).date()
     due = collect(db, today, again=True)
     replies = missing_replies(db, today, again=True)
+    changes = payment_changes(db, today, again=True)
     mails = pushes = 0
     for owner_id in _people(db, today):
         try:
-            mailed, pushed = run_round(db, owner_id, due.get(owner_id, []), now, replies.get(owner_id))
+            mailed, pushed = run_round(
+                db, owner_id, due.get(owner_id, []), now, replies.get(owner_id), changes.get(owner_id)
+            )
         except Exception as exc:  # noqa: BLE001 - one person must not stop the others
             db.rollback()
             logger.warning("Daily round failed for one person: %s", type(exc).__name__)

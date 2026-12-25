@@ -7366,5 +7366,19 @@
   "integration_catalog.outgoing_webhook_need": "You need the address that the other service gives you. Templates below fill in the rest.",
   "integration_catalog.vector_database_label": "Document search by meaning",
   "integration_catalog.vector_database": "Makes the text of your documents searchable by meaning for assistants and the search.",
-  "integration_catalog.vector_database_need": "You need no access data. Test the connection once, then you can save."
+  "integration_catalog.vector_database_need": "You need no access data. Test the connection once, then you can save.",
+  "payment_change.title_one": "A payment needs a new amount",
+  "payment_change.title_many": "{count} payments need a new amount",
+  "payment_change.push_one": "The amount of a standing order or transfer changes. Open DocuElevate for details.",
+  "payment_change.push_many": "The amount of {count} standing orders or transfers changes. Open DocuElevate for details.",
+  "payment_change.line": "From {date}: {name}, {new} instead of {old} ({kind})",
+  "payment_change.line_new": "From {date}: {name}, new amount {new} ({kind})",
+  "payment_change.private": "From {date}: a new amount from a private letter",
+  "payment_change.hint": "Check the letter and change the standing order in good time: some banks need a few days. For a transfer, use the new amount next time.",
+  "payment_change.standing_order": "standing order",
+  "payment_change.transfer": "transfer",
+  "payment_change.direct_debit": "direct debit",
+  "contracts.payment_kind": "How you pay",
+  "contracts.payment_unknown": "From your transactions",
+  "contracts.payment_hint": "With a standing order or transfer, DocuElevate reminds you two weeks before the amount changes."
 }

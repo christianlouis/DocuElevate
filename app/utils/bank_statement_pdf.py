@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from app.services.fints_client import Line
+from app.utils.payment_kind import read_kind
 
 logger = logging.getLogger(__name__)
 
@@ -255,6 +256,7 @@ def _to_lines(rows: list[_Row], values: list[int], last: date | None) -> list[Li
                 currency="EUR",
                 counterparty=counterparty[:300] or None,
                 reference=row.text()[:2000] or None,
+                payment_kind=read_kind(names=[row.title]) if kind_first and value < 0 else None,
             )
         )
     return lines

@@ -27,6 +27,7 @@ from app.utils.contracts import (
     next_cancel_dates,
     same_contract,
 )
+from app.utils.payment_kind import KINDS
 from app.utils.protection import LEVEL_E
 from app.utils.token_scopes import is_limited_token
 from app.utils.upcoming import invalidate_upcoming_counts
@@ -50,6 +51,7 @@ class ContractBody(BaseModel):
     price_cents: int | None = Field(default=None, ge=0, le=10**10)
     currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
     period: str | None = None
+    payment_kind: str | None = None
     start_date: dt.date | None = None
     renews_on: dt.date | None = None
     cancel_by: dt.date | None = None
@@ -147,6 +149,8 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         raise HTTPException(status_code=422, detail="Unknown status")
     if data.get("period") is not None and data["period"] not in PERIOD_MONTHS:
         raise HTTPException(status_code=422, detail="Unknown period")
+    if data.get("payment_kind") is not None and data["payment_kind"] not in KINDS:
+        raise HTTPException(status_code=422, detail="Unknown payment kind")
     if "price_cents" in data and contract.price_cents is not None and data["price_cents"] != contract.price_cents:
         db.add(
             ContractPrice(
@@ -161,7 +165,7 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         data["currency"] = data["currency"].upper()
     for key, value in data.items():
         setattr(contract, key, value)
-    if set(data) - {"status"}:
+    if set(data) - {"status", "payment_kind"}:
         contract.source = "user"
     ensure_cancel_fact(db, contract)
     db.commit()

@@ -638,6 +638,9 @@ one provider wrote the same number with and without letters in front (`L 1234567
 **Merge**. Nothing is merged or taken off without your click. After a merge, later letters with either number go to the
 merged contract.
 
+Under **How you pay** you can say whether a contract is paid by standing order, transfer or direct debit. DocuElevate
+then [reminds you to change the standing order](howto/StandingOrders.md) when a letter announces a new amount.
+
 ### E-invoices
 
 An e-invoice carries its values as data, so DocuElevate reads them exactly, without OCR or AI: invoice number, date,

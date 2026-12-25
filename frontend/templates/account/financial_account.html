@@ -14,6 +14,7 @@
                 "no_lines": _("bank_lines.ai_state.no_lines"), "too_long": _("bank_lines.ai_state.too_long"),
                 "failed": _("bank_lines.ai_state.failed"), "off": _("bank_lines.ai_state.off"),
                 "ai_off": _("bank_lines.ai_state.off"), "ai_protected": _("bank_lines.ai_state.protected")},
+  "kinds": {"standing_order": _("payment_change.standing_order"), "transfer": _("payment_change.transfer"), "direct_debit": _("payment_change.direct_debit")},
   "sources": {"fints": _("bank_lines.source.fints"), "csv": _("bank_lines.source.csv"), "camt": _("bank_lines.source.camt"),
               "mt940": _("bank_lines.source.mt940"), "pdf": _("bank_lines.source.pdf"),
               "eb": _("bank_lines.source.eb")},
@@ -59,7 +60,8 @@
                   <span class="block break-words text-xs text-gray-600" x-text="line.reference || ''"></span></td>
                 <td class="whitespace-nowrap py-2 pr-3 text-xs">
                   <a class="text-blue-600 hover:underline" x-show="line.file_id" :href="'/files/' + line.file_id" x-text="labels.document"></a>
-                  <span class="text-gray-600" x-show="!line.file_id" x-text="labels.sources[line.source] || ''"></span></td>
+                  <span class="text-gray-600" x-show="!line.file_id" x-text="labels.sources[line.source] || ''"></span>
+                  <span class="block text-gray-600" x-show="line.payment_kind" x-text="labels.kinds[line.payment_kind] || ''"></span></td>
                 <td class="whitespace-nowrap py-2 text-right font-medium" x-text="money(line.amount_cents, line.currency)"></td>
               </tr>
             </template>

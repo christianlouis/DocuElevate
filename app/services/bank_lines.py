@@ -114,6 +114,8 @@ def store_lines(
             row.file_id = file_id
         if line.counterparty_iban and not row.counterparty_key:
             row.counterparty_key = digest("account", line.counterparty_iban)
+        if line.payment_kind and not row.payment_kind:
+            row.payment_kind = line.payment_kind
     for line in new:
         key, number = _identity(line), 0
         while (found := hashlib.sha256(f"{key}#{number}".encode()).hexdigest()) in hashes:
@@ -130,6 +132,7 @@ def store_lines(
                 counterparty=line.counterparty,
                 reference=line.reference,
                 counterparty_key=digest("account", line.counterparty_iban) if line.counterparty_iban else None,
+                payment_kind=line.payment_kind,
                 source=source,
                 file_id=file_id,
                 line_hash=found,
@@ -316,6 +319,7 @@ def lines_of_month(db: Session, account: FinancialAccount, month: str) -> list[d
             "currency": row.currency,
             "counterparty": row.counterparty,
             "reference": row.reference,
+            "payment_kind": row.payment_kind,
             "source": row.source,
             "file_id": row.file_id,
         }

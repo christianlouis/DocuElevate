@@ -7370,5 +7370,19 @@
   "integration_catalog.outgoing_webhook_need": "Du brauchst die Adresse, die dir der andere Dienst nennt. Vorlagen unten füllen den Rest aus.",
   "integration_catalog.vector_database_label": "Dokumentensuche nach Bedeutung",
   "integration_catalog.vector_database": "Macht den Text deiner Dokumente für Assistenten und die Suche nach Bedeutung auffindbar.",
-  "integration_catalog.vector_database_need": "Du brauchst keine Zugangsdaten. Teste einmal die Verbindung, dann kannst du speichern."
+  "integration_catalog.vector_database_need": "Du brauchst keine Zugangsdaten. Teste einmal die Verbindung, dann kannst du speichern.",
+  "payment_change.title_one": "Bei einer Zahlung ändert sich der Betrag",
+  "payment_change.title_many": "Bei {count} Zahlungen ändert sich der Betrag",
+  "payment_change.push_one": "Bei einem Dauerauftrag oder einer Überweisung ändert sich der Betrag. Details findest du in DocuElevate.",
+  "payment_change.push_many": "Bei {count} Daueraufträgen oder Überweisungen ändert sich der Betrag. Details findest du in DocuElevate.",
+  "payment_change.line": "Ab {date}: {name}, {new} statt {old} ({kind})",
+  "payment_change.line_new": "Ab {date}: {name}, neuer Betrag {new} ({kind})",
+  "payment_change.private": "Ab {date}: neuer Betrag aus einem privaten Brief",
+  "payment_change.hint": "Prüfe den Brief und ändere den Dauerauftrag rechtzeitig: Manche Banken brauchen dafür ein paar Tage. Bei einer Überweisung nimmst du beim nächsten Mal den neuen Betrag.",
+  "payment_change.standing_order": "Dauerauftrag",
+  "payment_change.transfer": "Überweisung",
+  "payment_change.direct_debit": "Lastschrift",
+  "contracts.payment_kind": "So zahlst du",
+  "contracts.payment_unknown": "Aus deinen Umsätzen erkennen",
+  "contracts.payment_hint": "Bei Dauerauftrag oder Überweisung erinnert dich DocuElevate zwei Wochen, bevor sich der Betrag ändert."
 }
