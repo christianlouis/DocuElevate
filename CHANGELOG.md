@@ -18,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#1984](https://github.com/christianlouis/DocuElevate/pull/1984),
   [`76fc6bb`](https://github.com/christianlouis/DocuElevate/commit/76fc6bbcd9c499fb30965d797ed4a3986292418c))
 
+- Refresh the roadmap tables ([#1985](https://github.com/christianlouis/DocuElevate/pull/1985),
+  [`3fefb6b`](https://github.com/christianlouis/DocuElevate/commit/3fefb6b422452b20c41a1f6e7e8e38877bcd5ef8))
+
+- **changelog**: Update changelog [skip ci]
+  ([`1e47dff`](https://github.com/christianlouis/DocuElevate/commit/1e47dff08b88d30304d346948939395769181cd4))
+
+
+## Unreleased
+
+### Documentation
+
+- Record the measured loss window and the smaller file backup
+  ([#1984](https://github.com/christianlouis/DocuElevate/pull/1984),
+  [`76fc6bb`](https://github.com/christianlouis/DocuElevate/commit/76fc6bbcd9c499fb30965d797ed4a3986292418c))
+
 
 ## v0.276.76 (2026-12-25)
 
