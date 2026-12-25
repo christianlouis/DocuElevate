@@ -1122,6 +1122,49 @@ def matters_link_command(ctx: click.Context, owner: str, days: int, apply_: bool
         _output(link_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
 
 
+@cli.command("text-layer")
+@click.option("--owner", required=True, help="Account whose own documents should be handled.")
+@click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")
+@click.option("--limit", type=click.IntRange(min=1), default=20, show_default=True, help="At most this many documents.")
+@click.option("--lanes", type=click.IntRange(min=1, max=8), default=1, show_default=True, help="Documents at a time.")
+@click.option("--apply", "apply_", is_flag=True, help="Change the PDFs (default: only list the documents).")
+@click.option("--take-back", is_flag=True, help="With --apply and --file-id: put the PDFs without the layer back.")
+@click.option("--results", is_flag=True, help="Show the results so far, for all accounts, and do nothing else.")
+@click.option("--stop", is_flag=True, help="End a running backfill after the current documents.")
+def text_layer_command(
+    owner: str,
+    file_ids: tuple[int, ...],
+    limit: int,
+    lanes: int,
+    apply_: bool,
+    take_back: bool,
+    results: bool,
+    stop: bool,
+) -> None:
+    """Add the recognized text to scans processed without it and replace their delivered copies. No AI."""
+    from itertools import islice
+
+    from app.config import settings
+    from app.tasks.text_layer_backfill import start
+    from app.utils import text_layer_backfill as backfill
+
+    if take_back and not (apply_ and file_ids):
+        raise click.UsageError("--take-back needs --apply and --file-id.")
+    if stop:
+        backfill.results_root().mkdir(parents=True, exist_ok=True)
+        (backfill.results_root() / backfill.STOP_FILE).touch()
+        click.echo("The backfill ends after the current documents.")
+        return
+    if results:
+        _output(backfill.report(), "json")
+        return
+    if apply_ and not settings.text_layer_backfill_enabled:
+        raise click.ClickException("Switch TEXT_LAYER_BACKFILL_ENABLED on first.")
+    ids = list(file_ids) or list(islice(backfill.candidates(owner), limit))
+    queued = start(owner, ids, lanes=lanes, take_back=take_back) if apply_ else 0
+    _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "queued": queued}, "json")
+
+
 @cli.command("payments-close")
 @click.option("--owner", required=True, help="Account whose own paid invoices should be closed.")
 @click.option("--apply", "apply_", is_flag=True, help="Close the reminders (default: only show what would happen).")

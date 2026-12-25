@@ -358,6 +358,8 @@ class Settings(BaseSettings):
     # delivered copy can be searched and selected outside DocuElevate too.
     # With Tesseract alone, scan clean-up does this in its one OCRmyPDF pass.
     ocr_embed_text_layer: bool = True
+    # Allow `docuelevate text-layer --apply` to add the layer to documents processed without it.
+    text_layer_backfill_enabled: bool = False
 
     # Strategy for merging results from multiple OCR providers.
     # - ai_merge  : Ask the AI model to produce the best merged text (default).

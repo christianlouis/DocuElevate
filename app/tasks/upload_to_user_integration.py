@@ -448,6 +448,14 @@ def _create_webdav_folders(base_url: str, folder: str, auth: tuple[str, str], ve
         _requests.request("MKCOL", current, auth=auth, verify=verify_ssl, timeout=30)
 
 
+def webdav_address(cfg: dict[str, Any], filename: str) -> str:
+    """Return the address of *filename* in the folder of a WebDAV destination."""
+    target = urljoin((cfg.get("url") or "").rstrip("/") + "/", (cfg.get("folder") or "").lstrip("/"))
+    if not target.endswith("/"):
+        target += "/"
+    return urljoin(target, filename)
+
+
 def _upload_webdav(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to a WebDAV server using per-user credentials."""
     import requests as _requests
@@ -461,12 +469,7 @@ def _upload_webdav(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], t
     if not url:
         raise ValueError("WebDAV integration is missing url in config")
 
-    filename = os.path.basename(file_path)
-    folder = folder.lstrip("/")
-    target = urljoin(url.rstrip("/") + "/", folder)
-    if not target.endswith("/"):
-        target += "/"
-    dest = urljoin(target, filename)
+    dest = webdav_address(cfg, os.path.basename(file_path))
 
     def _put() -> _requests.Response:
         with open(file_path, "rb") as fh:

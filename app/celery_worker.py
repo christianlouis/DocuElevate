@@ -99,6 +99,7 @@ from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_docu
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
 from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
+from app.tasks.text_layer_backfill import add_text_layer, replace_delivered_copy  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
 from app.tasks.trash_purge import purge_trash  # noqa: F401
 
