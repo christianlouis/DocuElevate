@@ -8,6 +8,7 @@ stays off for the document, so that it cannot undo what the person chose.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import tempfile
@@ -18,6 +19,8 @@ from typing import Any
 
 import pikepdf
 from PIL import Image, ImageChops, ImageOps, ImageSequence, ImageStat
+
+logger = logging.getLogger(__name__)
 
 #: Pages of one document that can be turned by hand. Every page is rendered twice to find its present position.
 MAX_PAGES = 100
@@ -62,8 +65,49 @@ def count_pages(path: str) -> int:
         raise PageTurnError("unreadable") from None
 
 
-def apply_turns(path: str, turns: list[int]) -> None:
-    """Turn the pages of the working copy *path*. The file is replaced only once it is complete."""
+def _drop_hidden_text(pdf: pikepdf.Pdf, content: Any, mode: int, *, depth: int = 0) -> bool:
+    """Remove the invisible text that a scanner or OCR put over the picture in a page or form *content*."""
+    if depth > 5:
+        return False
+    resources = content.resources if isinstance(content, pikepdf.Page) else content.get("/Resources", None)
+    forms = resources.get("/XObject", None) if resources is not None else None
+    kept: list[Any] = []
+    saved: list[int] = []
+    dropped = False
+    for instruction in pikepdf.parse_content_stream(content):
+        operator = str(instruction.operator)
+        if operator == "q":
+            saved.append(mode)
+        elif operator == "Q" and saved:
+            mode = saved.pop()
+        elif operator == "Tr":
+            mode = int(instruction.operands[0])
+        elif operator == "Do" and forms is not None:
+            form = forms.get(str(instruction.operands[0]), None)
+            if form is not None and form.get("/Subtype", None) == "/Form":
+                dropped |= _drop_hidden_text(pdf, form, mode, depth=depth + 1)
+        elif mode == 3 and operator in ("Tj", "TJ", "'", '"'):
+            dropped = True
+            if operator in ("'", '"'):  # these two also start a new line
+                kept.append(pikepdf.ContentStreamInstruction([], pikepdf.Operator("T*")))
+            continue
+        kept.append(instruction)
+    if dropped:
+        data = pikepdf.unparse_content_stream(kept)
+        if isinstance(content, pikepdf.Page):
+            content.obj.Contents = pdf.make_stream(data)
+        else:
+            content.write(data)
+    return dropped
+
+
+def apply_turns(path: str, turns: list[int]) -> bool:
+    """Turn the pages of the working copy *path*. The file is replaced only once it is complete.
+
+    Text that a scanner read from a page lying on its side is of no use, so a turned page loses its invisible text
+    layer. Returns ``True`` when that happened and the text must be recognized again.
+    """
+    dropped = False
     with tempfile.TemporaryDirectory(dir=os.path.dirname(path)) as directory:
         turned = os.path.join(directory, "turned.pdf")
         with pikepdf.open(path) as pdf:
@@ -72,8 +116,13 @@ def apply_turns(path: str, turns: list[int]) -> None:
             for page, angle in zip(pdf.pages, turns, strict=True):
                 if angle:
                     page.rotate(angle, relative=True)
+                    try:
+                        dropped |= _drop_hidden_text(pdf, page, 0)
+                    except (pikepdf.PdfError, AttributeError, IndexError, TypeError, ValueError):
+                        logger.info("Kept the text layer of a turned page: its content cannot be read")
             pdf.save(turned)
         os.replace(turned, path)
+    return dropped
 
 
 def _pdf_pictures(path: str, pages: int) -> list[Image.Image]:

@@ -646,14 +646,17 @@ def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     return {**scope, **inherited}
 
 
-def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> None:
-    """Turn the working copy the way a person chose. A PDF that cannot be turned is processed as it is."""
+def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> bool:
+    """Turn the working copy the way a person chose. A PDF that cannot be turned is processed as it is.
+
+    Returns ``True`` when a useless text layer was removed.
+    """
     try:
-        apply_turns(pdf_path, turns)
+        dropped = apply_turns(pdf_path, turns)
     except Exception as exc:
         logger.warning("[%s] Could not turn the pages of file %s (%s)", task_id, file_id, type(exc).__name__)
         log_task_progress(task_id, "turn_pages", "skipped", translate("turn_pages.log_skipped"), file_id=file_id)
-        return
+        return False
     log_task_progress(
         task_id,
         "turn_pages",
@@ -662,6 +665,7 @@ def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> 
         file_id=file_id,
         detail=json.dumps({"turns": turns}),
     )
+    return dropped
 
 
 def _starts_like_pdf(path: str) -> bool:
@@ -1182,7 +1186,7 @@ def process_document(
         if page_turns is not None:
             # Text a scanner read from pages lying on their side is of no use.
             force_cloud_ocr = force_cloud_ocr or detect_pdf_text_source(new_local_path) == TextSource.OCR_PREVIOUS
-            _turn_pages(task_id, file_id, new_local_path, page_turns)
+            force_cloud_ocr = _turn_pages(task_id, file_id, new_local_path, page_turns) or force_cloud_ocr
 
     quality = quality_kwargs(self, quality_level)
 

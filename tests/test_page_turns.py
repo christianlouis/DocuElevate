@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pikepdf
 import pytest
 from PIL import Image, ImageDraw
+from pypdf import PdfReader
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
@@ -59,6 +60,32 @@ def test_apply_turns_adds_to_the_angle_of_the_page(tmp_path):
         apply_turns(path, [90])
     assert rotations(path) == [0, 180]
     assert [item.name for item in tmp_path.iterdir()] == ["a.pdf"]
+
+
+@pytest.mark.parametrize("in_form", [False, True])
+def test_a_turned_page_loses_the_text_the_scanner_read(tmp_path, in_form):
+    """The layer was read from a page on its side. Visible text and pages that stay as they are keep theirs."""
+    path = tmp_path / "scanned.pdf"
+    layer = b"BT /F1 12 Tf 3 Tr 50 50 Td (hidden) Tj (more) ' 0 Tr (visible) Tj ET"
+    with pikepdf.new() as pdf:
+        font = pikepdf.Dictionary(Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica)
+        for _ in range(2):
+            page = pdf.add_blank_page(page_size=(400, 600))
+            resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+            page.obj.Resources = resources
+            page.obj.Contents = pdf.make_stream(layer)
+            if in_form:
+                form = pdf.make_stream(layer, Type=pikepdf.Name.XObject, Subtype=pikepdf.Name.Form)
+                form.BBox, form.Resources = [0, 0, 400, 600], resources
+                page.obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Fx=form))
+                page.obj.Contents = pdf.make_stream(b"q /Fx Do Q")
+        pdf.save(path)
+
+    assert apply_turns(str(path), [0, 0]) is False
+    assert apply_turns(str(path), [90, 0]) is True
+    first, second = (page.extract_text() for page in PdfReader(path).pages)
+    assert "visible" in first and "hidden" not in first and "more" not in first
+    assert "hidden" in second
 
 
 @needs_poppler
