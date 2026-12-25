@@ -11,7 +11,7 @@
   <section>
     <h2>{{ _("reply.what") }}</h2>
     {% for kind in kinds %}
-    <button type="button" class="row line choice" data-write="{{ kind }}" data-file="{{ letter.id }}">{{ ui.info(_("reply.kind_" ~ kind), _("reply.kind_" ~ kind ~ "_text")) }}{{ ui.icon("right") }}</button>
+    <button type="button" class="row line choice" data-write="{{ kind }}" data-file="{{ letter.id }}">{{ ui.info(_("reply.kind_" ~ kind), _("reply.kind_" ~ kind ~ "_text" ~ ("_ai" if kind == "reply" and can_write else ""))) }}{{ ui.icon("right") }}</button>
     {% endfor %}
   </section>
   {% endif %}

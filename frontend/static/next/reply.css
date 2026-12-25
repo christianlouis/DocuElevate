@@ -10,6 +10,7 @@
 .sheet .signed { margin-top: 8cqw !important; padding-bottom: 6cqw; }
 .gap { padding: 0 .4em; border: 1px dashed #9a6400; border-radius: 4px; background: #ffdf85; color: #4d2f00; font-weight: 600; }
 .reply-field { align-items: flex-start; padding: 12px 0; }
+.reply-field > span:first-child { hyphens: auto; }
 .reply-field > svg { margin-top: 4px; }
 .reply-field small { display: block; margin-top: 2px; color: var(--muted); font-size: 15px; font-weight: 450; }
 .facts h1 + p, .facts h1 + .state { margin-bottom: 14px; }
@@ -27,5 +28,5 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
   .sheet { aspect-ratio: auto; padding-bottom: 12px; }
   .sheet p, .sheet h2, .sheet address { font-size: 14px; }
   .sheet .from { padding-top: 28px; font-size: 10px; }
-  .reply-field { grid-template-columns: 116px minmax(0, 1fr) auto; }
+  .reply-field > span:first-child { width: 30%; }
 }

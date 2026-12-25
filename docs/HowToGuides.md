@@ -42,7 +42,7 @@ Choose the method that matches your hardware or workflow:
 | [Emergency Folder](howto/EmergencyFolder.md) | Let someone you trust open chosen documents in an emergency, after a waiting period in which you can refuse |
 | [Send Documents to Any Service](howto/OutgoingWebhook.md) | Call n8n, a mail service or your own script for every document, with a payload you design |
 | [Send a Document as a Printed Letter](howto/SendLetters.md) | Have a document printed, stamped and posted, after a preview with the price |
-| [Write a Cancellation or an Objection](howto/WriteLetters.md) | Get the letter filled in from your contract or the notice, check it and file it as a PDF |
+| [Write a Cancellation, an Objection or a Reply](howto/WriteLetters.md) | Get the letter filled in from your contract or the notice, check it and file it as a PDF |
 | [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |
 | [Notes for a Second Brain](howto/NotesForSecondBrain.md) | Let DocuElevate write a Markdown note for what needs action, and one page per contract and project |
 | [Send receipts to your tax software](howto/ReceiptInbox.md) | Mail confirmed tax receipts to WISO Steuer-Box, Lexware Office, sevdesk, FastBill, BuchhaltungsButler and similar inboxes |

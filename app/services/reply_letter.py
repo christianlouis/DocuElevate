@@ -1,7 +1,7 @@
 """Text and paper of an own letter (#1943): fixed German templates, visible gaps, and the PDF after DIN 5008.
 
 ``content`` is the JSON of a :class:`app.models.LetterDraft`. The letters are in German whatever language the app
-speaks, because their readers are German companies and authorities. No AI is used here.
+speaks, because their readers are German companies and authorities. No AI is used in this module.
 """
 
 from __future__ import annotations
@@ -16,7 +16,9 @@ from app.utils.einvoice_pdf import FONT, FONT_BOLD
 
 CANCELLATION = "cancellation"
 OBJECTION = "objection"
-KINDS = (CANCELLATION, OBJECTION)
+#: A free reply. The person writes its text, or the AI does after a click, see ``app/utils/reply_ai.py``.
+REPLY = "reply"
+KINDS = (CANCELLATION, OBJECTION, REPLY)
 
 GREETING = "Sehr geehrte Damen und Herren,"
 CLOSING = "Mit freundlichen Grüßen"
@@ -44,8 +46,9 @@ def _phrases(kind: str, content: dict[str, Any]) -> dict[str, str]:
     if kind == CANCELLATION:
         end = day_text(content.get("end"))
         phrases["end"] = f"fristgerecht zum {end}, hilfsweise {NEXT_POSSIBLE}" if end else NEXT_POSSIBLE
-    elif kind == OBJECTION:
-        phrases["word"] = content["word"]
+    else:
+        if kind == OBJECTION:
+            phrases["word"] = content["word"]
         phrases["notice_day"] = day_text(content.get("notice_day")) or "[Datum fehlt]"
     return phrases
 
@@ -62,6 +65,8 @@ def compose(kind: str, content: dict[str, Any]) -> tuple[str, str]:
         ]
         if content.get("debit"):
             paragraphs.append("Eine erteilte Einzugsermächtigung widerrufe ich zum Ende des Vertrags.")
+    elif kind == REPLY:
+        subject, paragraphs = f"Ihr Schreiben vom {part['notice_day']}{number}", ["[Text fehlt]"]
     else:
         notice = f"Ihren Bescheid vom {part['notice_day']}{number}"
         subject = f"{part['word']} gegen {notice}"

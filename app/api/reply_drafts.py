@@ -1,11 +1,12 @@
-"""Write a cancellation or an objection (#1943): start a draft, change it, and file it as a document.
+"""Write a cancellation, an objection or a free reply (#1943): start a draft, change it, and file it as a document.
 
-Only the author sees a draft, also within a Tribe. Nothing is sent from here.
+Only the author sees a draft, also within a Tribe. AI writes the text of a free reply, only when asked. Nothing is sent from here.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -17,11 +18,14 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import reply_drafts as service
-from app.services.letter_pdf import LetterError
-from app.services.reply_letter import missing
+from app.services.letter_pdf import Address, LetterError
+from app.services.reply_letter import REPLY, missing
+from app.utils import reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import get_current_owner_id
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["reply drafts"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -65,7 +69,7 @@ class NewDraft(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["cancellation", "objection"]
+    kind: Literal["cancellation", "objection", "reply"]
     file_id: int | None = None
     contract_id: int | None = None
 
@@ -93,6 +97,7 @@ class DraftBody(BaseModel):
     subject: str | None = Field(default=None, max_length=300)
     body: str | None = Field(default=None, max_length=20_000)
     reset: bool = Field(default=False, description="Go back to the text of the template")
+    undo: bool = Field(default=False, description="Go back to the text before the last one of the AI")
 
     @field_validator("subject", "body", mode="before")
     @classmethod
@@ -118,6 +123,14 @@ class DraftBody(BaseModel):
         if not value.replace("\n", "").isprintable():
             raise ValueError("Only plain text")
         return value
+
+
+class Notes(BaseModel):
+    """What the reply has to say, in the person's words."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", hide_input_in_errors=True)
+
+    notes: str = Field(min_length=3, max_length=2000)
 
 
 def author(request: Request) -> str:
@@ -211,6 +224,34 @@ def change_draft(request: Request, draft_id: int, body: DraftBody, db: DbSession
     values = {key: value for key, value in values.items() if value is not None or key in nullable}
     try:
         service.change(db, draft, values)
+    except service.ReplyError as exc:
+        raise _refused(request, exc) from exc
+    db.commit()
+    return draft_to_dict(draft)
+
+
+@router.post("/reply-drafts/{draft_id}/write", summary="Let the AI write a free reply")
+@require_login
+def write_draft(request: Request, draft_id: int, body: Notes, db: DbSession) -> dict[str, Any]:
+    """Write the text from the letter and the notes. The text before it is kept, and nothing is filed or sent."""
+    draft = own_draft(request, db, draft_id)
+    if draft.filed_at is not None:
+        raise _refused(request, service.ReplyError("filed"))
+    record = own_document(request, db, int(draft.file_id)) if draft.kind == REPLY and draft.file_id else None
+    if record is None or not reply_ai.possible(db, record):
+        raise _refused(request, service.ReplyError("ai_off"))
+    own = Address(**service.content_of(draft)["sender"])
+    try:
+        written = reply_ai.write(db, record, own, body.notes)
+    except Exception as exc:  # noqa: BLE001 - whatever the provider raises, the draft stays as it was
+        logger.warning("No reply written for draft %s (%s)", draft_id, type(exc).__name__)
+        written = None
+    if written is None:
+        raise _refused(request, service.ReplyError("ai_failed"))
+    db.expire_all()
+    draft = own_draft(request, db, draft_id)  # it may have been changed, filed or deleted in the meantime
+    try:
+        service.take_text(db, draft, *written, body.notes)
     except service.ReplyError as exc:
         raise _refused(request, exc) from exc
     db.commit()

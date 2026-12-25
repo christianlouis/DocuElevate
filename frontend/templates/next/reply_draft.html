@@ -2,6 +2,7 @@
    then takes the parts marked with data-fresh from the new page. The letter itself is always in German. #}
 {% extends "next/_layout.html" %}
 {% set name = content.word or _("reply.kind_" ~ draft.kind) %}
+{% set day_label = _("reply.letter_day") if draft.kind == "reply" else _("reply.notice_day") %}
 {% set filed_already = draft.filed_at is not none %}
 {% block title %}{{ name }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
@@ -13,9 +14,9 @@
 {{ [one.name, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim, one.country] | select | join(", ") }}
 {%- for key in ("name", "street", "zip", "city") if side ~ "_" ~ key in gaps %} {{ gap(side ~ "_" ~ key) }}{% endfor %}
 {%- endmacro %}
-{% macro line(label, dialog, source=None) -%}
+{% macro line(label, dialog, source=None, lang=None) -%}
 {% if filed_already %}<div class="field reply-field">{% else %}<button type="button" class="field reply-field" data-open="{{ dialog }}">{% endif %}
-  <span>{{ label }}</span><b>{{ caller() }}{% if source %}<small>{{ source.text }}</small>{% endif %}</b>
+  <span{% if lang %} lang="{{ lang }}"{% endif %}>{{ label }}</span><b>{{ caller() }}{% if source %}<small>{{ source.text }}</small>{% endif %}</b>
 {% if filed_already %}</div>{% else %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% endif %}
 {%- endmacro %}
 {% block content %}
@@ -55,17 +56,17 @@
       <div class="fields">
         {% call line(_("reply.to"), "recipient", sources.recipient) %}{{ address("recipient") }}{% endcall %}
         {% call line(_("reply.from"), "sender", sources.sender) %}{{ address("sender") }}{% endcall %}
-        {% call line(content.number_label, "number", None if content.no_number else sources.number) %}{% if content.number %}{{ content.number }}{% elif content.no_number %}{{ _("reply.no_number") }}{% else %}{{ gap("number") }}{% endif %}{% endcall %}
+        {% call line(content.number_label, "number", None if content.no_number else sources.number, "de") %}{% if content.number %}{{ content.number }}{% elif content.no_number %}{{ _("reply.no_number") }}{% else %}{{ gap("number") }}{% endif %}{% endcall %}
         {% if draft.kind == "cancellation" %}
         {% call line(_("reply.end"), "end", sources.end) %}{{ format_date_l10n(days.end) if content.end else _("reply.next_possible") }}{% endcall %}
         {% else %}
-        {% call line(_("reply.notice_day"), "notice-day", sources.notice_day) %}{% if content.notice_day %}{{ format_date_l10n(days.notice_day) }}{% else %}{{ gap("notice_day") }}{% endif %}{% endcall %}
-        {% call line(_("reply.word"), "word") %}{{ content.word }}<small>{{ _("reply.word_text") }}</small>{% endcall %}
+        {% call line(day_label, "notice-day", sources.notice_day) %}{% if content.notice_day %}{{ format_date_l10n(days.notice_day) }}{% else %}{{ gap("notice_day") }}{% endif %}{% endcall %}
+        {% if draft.kind == "objection" %}{% call line(_("reply.word"), "word") %}{{ content.word }}<small>{{ _("reply.word_text") }}</small>{% endcall %}{% endif %}
         {% endif %}
-        {% call line(_("reply.text"), "text") %}{{ _("reply.text_own") if content.edited else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
+        {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}
-        {% endif %}<a href="/files/{{ sources[one].file_id }}">{{ {"recipient": _("reply.to"), "sender": _("reply.from"), "number": content.number_label, "notice_day": _("reply.notice_day")}[one] }}</a>{% if not loop.last %}, {% else %}</p>{% endif %}{% endfor %}
+        {% endif %}<a href="/files/{{ sources[one].file_id }}">{{ {"recipient": _("reply.to"), "sender": _("reply.from"), "number": content.number_label, "notice_day": day_label}[one] }}</a>{% if not loop.last %}, {% else %}</p>{% endif %}{% endfor %}
       {% if until %}
       <p class="state{% if until.state != 'fine' %} soon{% endif %}"><strong>{{ _("reply.cancel_by", date=until.day) }}</strong>{% if until.state != "fine" %} {{ _("reply.cancel_" ~ until.state) }}{% endif %}</p>
       {% endif %}
@@ -77,10 +78,12 @@
       </div>
       {% endif %}
       <div class="state"><strong>{{ _("reply.way_title") }}</strong> {{ _("reply.way_" ~ way) }}{% if way == "text" %} {{ _("reply.way_button") }}{% endif %}</div>
+      {% if check and not filed_already %}<p class="state soon"><strong>{{ _("reply.check") }}</strong> {{ check | join(" · ") }}</p>{% endif %}
       {% if not filed_already %}
       <p class="danger" id="reply-wrong" role="alert"></p>
       <div class="actions">
-        <button type="button" class="primary" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
+        {% if can_write %}<button type="button" class="{{ 'outline' if content.by_ai else 'primary' }}" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
+        <button type="button" class="{{ 'outline' if can_write and not content.by_ai else 'primary' }}" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
         <button type="button" class="textbtn" data-open="text">{{ _("reply.change_text") }}</button>
         <button type="button" class="textbtn danger" data-open="discard">{{ _("reply.discard") }}</button>
       </div>
@@ -136,13 +139,26 @@
 </div>
 {% endcall %}
 {% else %}
-{% call ui.dialog("notice-day", _("reply.notice_day")) %}
-<p>{{ _("reply.notice_text") }}</p>
-<div id="notice-day-body" data-fresh><form data-save="notice"><label>{{ _("reply.notice_day") }}<input type="date" name="notice_day" required max="{{ today.isoformat() }}" value="{{ content.notice_day or '' }}"></label><button type="submit" class="primary">{{ _("common.save") }}</button></form></div>
+{% call ui.dialog("notice-day", day_label) %}
+<p>{{ _("reply.letter_text") if draft.kind == "reply" else _("reply.notice_text") }}</p>
+<div id="notice-day-body" data-fresh><form data-save="notice"><label>{{ day_label }}<input type="date" name="notice_day" required max="{{ today.isoformat() }}" value="{{ content.notice_day or '' }}"></label><button type="submit" class="primary">{{ _("common.save") }}</button></form></div>
 {% endcall %}
-{% call ui.dialog("word", _("reply.word")) %}
+{% if draft.kind == "objection" %}{% call ui.dialog("word", _("reply.word")) %}
 <p>{{ _("reply.word_text") }}</p>
 <div id="word-body" data-fresh>{% for word in objection_words %}<button type="button" class="choice wide" data-set='{"word": "{{ word }}"}'>{{ ui.info(word) }}{% if word == content.word %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}</div>
+{% endcall %}{% endif %}
+{% endif %}
+{% if can_write %}
+{% call ui.dialog("write", _("reply.ai_write"), "wide-dialog") %}
+<p>{{ _("reply.ai_text") }}</p>
+<div id="write-body" data-fresh>
+  <form data-ask>
+    <label>{{ _("reply.ai_notes") }}<textarea name="notes" minlength="3" maxlength="2000" required rows="5" placeholder="{{ _('reply.ai_example') }}">{{ content.notes or "" }}</textarea></label>
+    <button type="submit" class="primary">{{ _("reply.ai_start") }}</button>
+    <p class="hint" role="status" data-busy hidden>{{ _("reply.ai_busy") }}</p>
+    <p class="danger" id="ask-wrong" role="alert"></p>
+  </form>
+</div>
 {% endcall %}
 {% endif %}
 {% call ui.dialog("text", _("reply.change_text"), "wide-dialog") %}
@@ -153,7 +169,7 @@
     <label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" required rows="12" lang="de">{{ content.body }}</textarea></label>
     <button type="submit" class="primary">{{ _("common.save") }}</button>
   </form>
-  {% if content.edited %}<button type="button" class="outline" data-set='{"reset": true}'>{{ _("reply.text_reset") }}</button>{% endif %}
+  {% if content.body_before is defined %}<button type="button" class="outline" data-set='{"undo": true}'>{{ _("reply.text_undo") }}</button>{% elif content.edited and draft.kind != "reply" %}<button type="button" class="outline" data-set='{"reset": true}'>{{ _("reply.text_reset") }}</button>{% endif %}
 </div>
 {% endcall %}
 {% call ui.dialog("discard", _("reply.discard")) %}

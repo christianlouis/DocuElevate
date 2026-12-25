@@ -1,7 +1,8 @@
-# Write a Cancellation or an Objection
+# Write a Cancellation, an Objection or a Reply
 
-DocuElevate fills in a cancellation or an objection from your contract or the letter you received. You check it, change
-what you like and file it as a PDF. **Nothing is sent in this step.** The text is a fixed German template; no AI is used.
+DocuElevate fills in a cancellation, an objection or a reply from your contract or the letter you received. You check it,
+change what you like and file it as a PDF. **Nothing is sent in this step.** The letters are in German. Cancellations and
+objections use a fixed text without AI.
 
 DocuElevate does not judge whether a cancellation or an objection makes sense, and it does not work out deadlines. When
 much depends on it, get legal advice.
@@ -19,7 +20,7 @@ taken over. You can also enter it in the first letter you write.
 | Where | What you can write |
 |---|---|
 | **Contracts > Write a cancellation** | A cancellation of this contract |
-| A letter you received **> Write a reply** | A cancellation, or an objection to an official notice |
+| A letter you received **> Write a reply** | A cancellation, an objection to an official notice, or a free reply |
 | The page of a [matter](Matters.md) **> Write a reply** | The same, for the newest letter you received there |
 
 You find letters you began under **Matters > Letters you began**. Only you can see a draft, also within your Tribe.
@@ -40,6 +41,18 @@ with the original. The pencil changes a detail; **Change the text** lets you edi
 - **Objection:** the page quotes what the notice says about objecting. Tax offices call it "Einspruch", most others
   "Widerspruch"; you can switch. The letter says that reasons will follow. Remember to send them.
 
+## Let the AI write a reply
+
+A **free reply** starts with address, number and date filled in and an empty text. Write the text yourself, or choose
+**Write with AI**, note down what it should say and start it. The button is there when your administrator switched on
+`REPLY_AI_ENABLED` and AI is allowed for this letter; letters of [protection level E](ProtectionLevels.md) are never read.
+
+- The AI gets the letter and your notes. Your name and address are taken out first, as far as they are known.
+- It should say what your notes say and nothing more. Read the text before you file it.
+- What it does not know becomes a yellow gap. A date or number that is neither in the letter nor in your notes is listed,
+  so that you check it.
+- The text before it is kept: **Change the text > Bring back the previous text**.
+
 ## File it
 
 **File as a PDF** makes the letter a document of its own, in the same matter as the letter it answers. Whoever may see
@@ -55,6 +68,7 @@ The page says how the letter should arrive:
 | Most consumer contracts | [Printed letter through LetterXpress](SendLetters.md), or the PDF in an e-mail. Many providers have a cancellation button on their website |
 | Objection to a tax office | LetterXpress or the PDF |
 | Other authorities, and a flat or a job | Print it, sign it by hand and post it yourself |
+| A free reply | A letter or an e-mail, unless your signature matters |
 | Not clear | Sign it by hand, to be safe |
 
 LetterXpress prints no handwritten signature. Afterwards choose **Wait for a reply** to be reminded when none arrives.

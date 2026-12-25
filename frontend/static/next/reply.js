@@ -41,14 +41,40 @@
     ui.notice(data.saved);
   });
 
+  /** Let the AI write. It takes a while, so the dialog stays open and says so; a refusal appears there too. */
+  const ask = (form, body) => run(async () => {
+    const button = form.querySelector('button');
+    const wait = form.querySelector('[data-busy]');
+    const wrong = document.getElementById('ask-wrong');
+    button.disabled = true;
+    wait.hidden = false;
+    wrong.textContent = '';
+    try {
+      await ui.api(`${path}/write`, { method: 'POST', body });
+      form.closest('dialog').close();
+      await refresh();
+    } catch (error) {
+      if (!form.isConnected || !form.closest('dialog').open) throw error;
+      wrong.textContent = typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
+    } finally {
+      button.disabled = false;
+      wait.hidden = true;
+    }
+  });
+
   document.addEventListener('submit', (event) => {
     const { save: part } = event.target.dataset;
     const waits = 'wait' in event.target.dataset;
-    if (!part && !waits) return;
+    const asks = 'ask' in event.target.dataset;
+    if (!part && !waits && !asks) return;
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.target));
     if (part) {
       save(['recipient', 'sender'].includes(part) ? { [part]: values } : values);
+      return;
+    }
+    if (asks) {
+      ask(event.target, values);
       return;
     }
     run(async () => {

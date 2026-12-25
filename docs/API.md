@@ -2309,14 +2309,17 @@ Letters cost money, so these endpoints need a full sign-in or a token without li
 ### Drafts of own letters
 
 A draft belongs to the person who wrote it; everybody else gets `404`, also within the Tribe. API tokens with limited
-scopes get `403`. Nothing is sent. See [Write a Cancellation or an Objection](howto/WriteLetters.md).
+scopes get `403`. Nothing is sent. See [Write a Cancellation, an Objection or a Reply](howto/WriteLetters.md).
 
-- `POST /api/reply-drafts` with `kind` (`cancellation` or `objection`) and `file_id`, or `contract_id` for a
+- `POST /api/reply-drafts` with `kind` (`cancellation`, `objection` or `reply`) and `file_id`, or `contract_id` for a
   cancellation, returns the draft. A draft that is still open for the same letter or contract is returned again.
 - `GET /api/reply-drafts` lists the open drafts, `GET /api/reply-drafts/{id}` returns one with `sources` (where each
   detail comes from) and `gaps` (what is missing).
 - `PATCH /api/reply-drafts/{id}` changes `recipient`, `sender`, `number`, `number_label`, `end`, `notice_day`, `word`,
   `subject` or `body`; `{"reset": true}` returns to the template.
+- `POST /api/reply-drafts/{id}/write` with `notes` lets the AI write the text of a free reply. `check` lists dates and
+  numbers that are neither in the letter nor in the notes. `{"undo": true}` in a `PATCH` brings the previous text back.
+  `409` when AI may not be used or gave no usable text.
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.

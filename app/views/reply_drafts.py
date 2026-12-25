@@ -13,8 +13,9 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import matters
 from app.services import reply_drafts as service
-from app.services.reply_letter import CANCELLATION, CLOSING, OBJECTION, day_text, missing, pieces
+from app.services.reply_letter import CANCELLATION, CLOSING, OBJECTION, REPLY, day_text, missing, pieces
 from app.utils import letter_reading as reading
+from app.utils import reply_ai
 from app.utils.attention_items import document_name
 from app.utils.i18n import detect_language, format_date, translate
 from app.utils.ui_interface import NEXT, resolve_interface, show_new_page
@@ -70,7 +71,11 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "closing": CLOSING,
         "written_on": day_text(day.isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},
-        "labels": reading.OBJECTION_LABELS if draft.kind == OBJECTION else reading.CANCELLATION_LABELS,
+        "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(
+            str(draft.kind), tuple(dict.fromkeys(reading.OBJECTION_LABELS + reading.CANCELLATION_LABELS))
+        ),
+        "can_write": draft.kind == REPLY and draft.filed_at is None and reply_ai.possible(db, letter),
+        "check": [value for value in content.get("check") or [] if value in content["body"]],
         "objection_words": reading.WORDS,
         "note": note,
         "only_court": reading.only_court(note),
@@ -106,13 +111,16 @@ def _drafts(db: Session, owner: str, file_id: int | None = None) -> list[dict[st
 def _choice_context(db: Session, owner: str, record: FileRecord) -> dict[str, Any]:
     contract = service.contract_of(db, record)
     text = str(record.ocr_text or "")
-    fits = OBJECTION if reading.is_notice(str(record.document_title or ""), text) else None
-    fits = CANCELLATION if contract is not None else fits
-    kinds = [CANCELLATION, OBJECTION] if fits != OBJECTION else [OBJECTION, CANCELLATION]
+    kinds = [REPLY, CANCELLATION, OBJECTION]
+    if contract is not None:
+        kinds = [CANCELLATION, REPLY, OBJECTION]
+    elif reading.is_notice(str(record.document_title or ""), text):
+        kinds = [OBJECTION, REPLY, CANCELLATION]
     return {
         "letter": record,
         "title": document_name(record),
         "kinds": kinds,
+        "can_write": reply_ai.possible(db, record),
         "drafts": _drafts(db, owner, int(record.id)),
     }
 

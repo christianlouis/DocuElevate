@@ -1,4 +1,4 @@
-"""Drafts of cancellations and objections (#1943): fill them in, change them, and file them as a document.
+"""Drafts of cancellations, objections and free replies (#1943): fill them in, change them, and file them as a document.
 
 The details come from the contract, the letter and the account, each with its source. What is not known stays a visible
 gap. Nothing is sent from here: a filed letter is an ordinary document that the person may send as a letter afterwards.
@@ -30,7 +30,7 @@ from app.models import (
 )
 from app.services import matters
 from app.services.letter_pdf import Address
-from app.services.reply_letter import CANCELLATION, OBJECTION, as_text, compose, missing, render_pdf, rewrite
+from app.services.reply_letter import CANCELLATION, OBJECTION, REPLY, as_text, compose, missing, render_pdf, rewrite
 from app.utils import letter_reading as reading
 from app.utils.contracts import provider_key
 from app.utils.file_operations import hash_file
@@ -192,9 +192,12 @@ def _cancellation(contract: Contract | None, letters: list[FileRecord], today: d
     return {**content, "sources": sources}
 
 
-def _objection(record: FileRecord, party: str) -> dict[str, Any]:
+def _about_letter(record: FileRecord, party: str, kind: str) -> dict[str, Any]:
+    """Return the details of an objection to a letter or of a free reply to it."""
     text, metadata = str(record.ocr_text or ""), metadata_of(record)
     number = reading.find_number(text, objection=True)
+    if number is None and kind == REPLY:
+        number = reading.find_number(text, objection=False)
     stored = clean_value(metadata.get("reference_number"))
     if number is None and stored:
         number = reading.Number(reading.label_of(text, stored) or "Aktenzeichen", stored[:80])
@@ -202,10 +205,13 @@ def _objection(record: FileRecord, party: str) -> dict[str, Any]:
         day = dt.date.fromisoformat(document_date(metadata) or "").isoformat()
     except ValueError:
         day = None  # a gap, never the day it came in
-    title = f"{record.document_title or ''} {clean_value(metadata.get('document_type')) or ''}"
+    word = {}
+    if kind == OBJECTION:
+        title = f"{record.document_title or ''} {clean_value(metadata.get('document_type')) or ''}"
+        word = {"word": reading.objection_word(party, title, reading.find_objection_note(text))}
     source = int(record.id)
     return {
-        "word": reading.objection_word(party, title, reading.find_objection_note(text)),
+        **word,
         "notice_day": day,
         "number": number.value if number else "",
         "number_label": number.label if number else "Aktenzeichen",
@@ -244,14 +250,14 @@ def create(
     Args:
         db: Database session.
         owner_id: The author; nobody else sees the draft.
-        kind: ``cancellation`` or ``objection``.
+        kind: ``cancellation``, ``objection`` or ``reply``.
         record: The letter it answers. A cancellation finds its contract by itself.
         contract: The contract to cancel.
         today: For tests.
     """
     if kind == CANCELLATION and contract is None and record is not None:
         contract = contract_of(db, record)
-    if kind == OBJECTION:
+    if kind != CANCELLATION:
         contract = None
     known = open_draft(db, owner_id, kind, record, contract)
     if known is not None:
@@ -266,7 +272,7 @@ def create(
     else:
         party = matters.counterparty_of(metadata_of(record)) if record is not None else ""
     day = today or dt.date.today()
-    content = _cancellation(contract, letters, day) if kind == CANCELLATION else _objection(record, party)  # type: ignore[arg-type]
+    content = _cancellation(contract, letters, day) if kind == CANCELLATION else _about_letter(record, party, kind)  # type: ignore[arg-type]
     file_owner = record.owner_id if record is not None else contract.owner_id if contract is not None else None
     have = {int(one.id) for one in letters}
     letters += [one for one in _letters_of_party(db, file_owner, party) if int(one.id) not in have]
@@ -301,7 +307,7 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
     Addresses are kept for the next letter. ``subject`` and ``body`` make the text the person's own; ``reset`` goes
-    back to the template.
+    back to the template, ``undo`` to the text before the last one of the AI.
     """
     if draft.filed_at is not None:
         raise ReplyError("filed")
@@ -334,7 +340,19 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
             text = values[name].strip()
             after["edited"] = after["edited"] or text != after[name]
             after[name] = text
+    if values.get("undo") and before.get("body_before") is not None:
+        after.update(body=before["body_before"], body_before=before["body"], edited=True)
     draft.content = json.dumps(after, ensure_ascii=False)
+    db.flush()
+
+
+def take_text(db: Session, draft: LetterDraft, text: str, without_basis: list[str], notes: str) -> None:
+    """Put the text of the AI into the draft and keep the one before it. The caller commits."""
+    if draft.filed_at is not None:
+        raise ReplyError("filed")
+    content = content_of(draft)
+    content.update(body_before=content["body"], body=text, edited=True, by_ai=True, notes=notes, check=without_basis)
+    draft.content = json.dumps(content, ensure_ascii=False)
     db.flush()
 
 
@@ -355,6 +373,8 @@ def deadline(db: Session, draft: LetterDraft, today: dt.date | None = None) -> t
 def way_of(db: Session, draft: LetterDraft) -> str:
     """Return how the letter has to arrive, see :func:`app.utils.letter_reading.way_to_send`."""
     content = content_of(draft)
+    if draft.kind == REPLY:
+        return "reply"
     if draft.kind == OBJECTION:
         office = "finanzamt" in f"{content.get('party')} {content['recipient']['name']}".lower()
         return reading.way_to_send(objection=content["word"], tax_office=office)
@@ -373,15 +393,15 @@ def way_of(db: Session, draft: LetterDraft) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _title(draft: LetterDraft, content: dict[str, Any]) -> str:
-    word = "Kündigung" if draft.kind == CANCELLATION else content["word"]
-    return f"{word} {content['recipient']['name']}"
+def _word(draft: LetterDraft, content: dict[str, Any]) -> str:
+    """Return the kind of letter, as it stands in title and type of the document."""
+    return {CANCELLATION: "Kündigung", REPLY: "Antwort"}.get(str(draft.kind)) or content["word"]
 
 
 def _metadata(draft: LetterDraft, content: dict[str, Any], day: dt.date) -> dict[str, Any]:
     """Return what the AI would otherwise read from the letter; nobody has to, because it was written here."""
-    word = "Kündigung" if draft.kind == CANCELLATION else content["word"]
-    title, recipient = _title(draft, content), content["recipient"]["name"]
+    word, recipient = _word(draft, content), content["recipient"]["name"]
+    title = f"{word} {recipient}"
     return {
         "filename": f"{day.isoformat()}_{sanitize_filename(title).replace(' ', '_')}",
         "title": title,
