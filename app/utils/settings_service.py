@@ -4392,6 +4392,53 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "pdf_password_guess_enabled": {
+        "category": "Core",
+        "description": (
+            "Offer to guess an unknown password for a locked PDF the account owns, using UPPPDF "
+            "(a list of common passwords, and pdfcrack when the brute-force switch is on). Off by default."
+        ),
+        "description_key": "pdf_unlock.guess_enabled",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "pdf_password_bruteforce_enabled": {
+        "category": "Core",
+        "description": (
+            "Let a guess run also try pdfcrack brute force. Needs the pdfcrack tool. "
+            "Strong encryption cannot be broken this way. Off by default."
+        ),
+        "description_key": "pdf_unlock.bruteforce_enabled",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "pdf_password_guess_max_mb": {
+        "category": "Core",
+        "description": "Skip password guessing above this size in MB.",
+        "description_key": "pdf_unlock.guess_size",
+        "type": "integer",
+        "min": 0,
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "pdf_password_guess_budget_seconds": {
+        "category": "Core",
+        "description": (
+            "Hard time limit in seconds for one password-guessing attempt. The whole attempt is "
+            "killed when it elapses, so this is the ceiling on compute spent per locked PDF."
+        ),
+        "description_key": "pdf_unlock.guess_budget",
+        "type": "float",
+        "min": 0,
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     # File upload size limits
     "max_upload_size": {
         "category": "Core",

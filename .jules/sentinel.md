@@ -631,3 +631,18 @@ confirmation, or switched off by the operator.
 new people. `_switched_off` in `app/api/local_auth.py` tells the two meanings apart. A confirmation link works once and
 ends in `finish_local_login`, which keeps the second step. Mail links use `PUBLIC_BASE_URL` first. Tests in
 `tests/test_trial_signup.py`.
+
+## 2026-12-25 - Guessing an unknown PDF password with UPPPDF (abozaralizadeh/UPPPDF)
+**Vulnerability (design risk):** A password-guessing and brute-force path can be pointed at other people's
+documents, can leak a discovered password into a log or a stray file, and can block the processing workers
+if it runs unbounded (the December capacity incidents).
+**Learning:** A new unlock method must obey the same rails as the hardened saved-password path: owner-only,
+isolated, bounded, and silent about secrets.
+**Prevention:** `PDF_PASSWORD_GUESS_ENABLED` is off by default; `PDF_PASSWORD_BRUTEFORCE_ENABLED` gates pdfcrack.
+Guessing is owner-only (`_unlock_once` owner check), single-document only (rejected in `unlock-batch`), size-capped
+(`PDF_PASSWORD_GUESS_MAX_MB`) and runs in a fresh `python -I` child (`app/utils/pdf_guess_worker.py`) with stdout
+and stderr muted and UPPPDF's password-memory file confined to a temp dir that is deleted. The parent
+(`guess_for_request` in `app/utils/pdf_unlock.py`) starts the child in its own session and kills the whole process
+group at `PDF_PASSWORD_GUESS_BUDGET_SECONDS`, so pdfcrack cannot outlive the budget. The unlocked copy is verified
+unencrypted and published with the existing atomic, no-overwrite path. No discovered password is stored. Tests in
+`tests/test_pdf_guess.py`.

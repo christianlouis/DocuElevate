@@ -83,6 +83,7 @@ from app.utils.pdf_unlock import (
     UnlockQueueError,
     WrongPdfPasswordError,
     check_saved_for_request,
+    guess_for_request,
     publish_staged_unlock,
     read_saved_password,
     record_password_use,
@@ -1787,6 +1788,7 @@ class UnlockPassword(BaseModel):
     save_as: str | None = Field(default=None, min_length=1, max_length=120, repr=False)
     password_id: int | None = Field(default=None, gt=0, le=2**63 - 1)
     try_saved: bool = False
+    guess: bool = False
     _remembered: bool = PrivateAttr(default=False)
 
 
@@ -1820,10 +1822,12 @@ async def _unlock_body(request: Request) -> UnlockPassword:
     body = await _read_unlock_body(request)
     if not isinstance(body, UnlockPassword) or (settings.auth_enabled and get_current_owner_id(request) is None):
         raise HTTPException(401, translate("pdf_unlock.sign_in", _metadata_locale(request)))
-    if sum((body.password is not None, body.password_id is not None, body.try_saved)) != 1 or (
+    if sum((body.password is not None, body.password_id is not None, body.try_saved, body.guess)) != 1 or (
         body.save_as is not None and body.password is None
     ):
         raise HTTPException(422, translate("pdf_passwords.invalid_choice", _metadata_locale(request)))
+    if body.guess and not settings.pdf_password_guess_enabled:
+        raise HTTPException(403, translate("pdf_unlock.guess_disabled", _metadata_locale(request)))
     return body
 
 
@@ -1912,6 +1916,21 @@ def _unlock_once(
             raise HTTPException(413, translate("pdf_unlock.too_large", locale))
         with tempfile.TemporaryDirectory(dir=target.parent) as directory:
             staged = Path(directory) / "staged.pdf"
+            if body.guess:
+                cap = settings.pdf_password_guess_max_mb * 1024 * 1024
+                if cap and source.stat().st_size > cap:
+                    raise HTTPException(413, translate("pdf_unlock.too_large", locale))
+                _count_unlock_attempt(record.owner_id, locale)
+                # Each locked PDF gets its own hard budget, never shared across a batch.
+                found = guess_for_request(
+                    source,
+                    staged,
+                    bruteforce=settings.pdf_password_bruteforce_enabled,
+                    deadline=time.monotonic() + settings.pdf_password_guess_budget_seconds,
+                )
+                if not found:
+                    raise HTTPException(422, translate("pdf_unlock.guess_no_match", locale))
+                return publish_staged_unlock(db, record, staged, target, batch=batch)
             if body.password is None:
                 _unlock_with_saved(request, db, record, body, source, staged, locale, deadline)
                 return publish_staged_unlock(db, record, staged, target, batch=batch)
@@ -1955,6 +1974,8 @@ def _unlock_once(
         raise HTTPException(409, translate("pdf_unlock.conflict", locale)) from None
     except UnlockQueueError:
         raise HTTPException(503, translate("pdf_unlock.queue_failed", locale)) from None
+    except TimeoutError:
+        raise HTTPException(503, translate("pdf_passwords.timeout", locale)) from None
     except ValueError:
         raise HTTPException(400, translate("pdf_unlock.unreadable", locale)) from None
     except Exception:
@@ -1974,6 +1995,9 @@ def unlock_file(
 @router.post("/files/unlock-batch", openapi_extra=_unlock_schema(UnlockBatch))
 def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_body)], db: DbSession) -> JSONResponse:
     """Try one password choice per file and queue successes at work-list priority."""
+    if body.guess:
+        # Guessing is slow per file; never loop it inside one synchronous request.
+        raise HTTPException(422, translate("pdf_unlock.guess_single_only", _metadata_locale(request)))
     deadline = _saved_deadline()
     owner = get_current_owner_id(request)
     if body.file_ids is None:

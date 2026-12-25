@@ -4,12 +4,12 @@ function pdfUnlockChoices() {
 
 // Leave the password in the input only until submission. Never store it in
 // Alpine state, which can survive a failed request or a history navigation.
-async function submitPdfPassword(form, ids, batch, trySaved = false) {
+async function submitPdfPassword(form, ids, batch, trySaved = false, guess = false) {
   const input = form.querySelector('input[type="password"]');
   const selected = form.querySelector('select')?.value;
   const labelField = form.querySelector('[data-save-as]');
   const label = labelField?.value.trim();
-  const choice = trySaved ? { try_saved: true } : selected ? { password_id: Number(selected) }
+  const choice = guess ? { guess: true } : trySaved ? { try_saved: true } : selected ? { password_id: Number(selected) }
     : { password: input.value, ...(label && { save_as: label }) };
   input.value = '';
   const path = batch ? 'unlock-batch' : ids[0] + '/unlock';

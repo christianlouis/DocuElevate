@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,12 @@ from app.utils.user_scope import has_file_role
 
 UNLOCKED_SUFFIX = ".unlocked.pdf"
 _CHECKER = Path(__file__).with_name("pdf_password_worker.py")
+_GUESS_CHECKER = Path(__file__).with_name("pdf_guess_worker.py")
+
+# Exit codes of pdf_guess_worker.py.
+_GUESS_OK = 0
+_GUESS_NOT_ENCRYPTED = 2
+_GUESS_NO_MATCH = 4
 
 
 class WrongPdfPasswordError(ValueError):
@@ -307,6 +314,58 @@ def _check_candidates(
     if process.returncode:
         raise ValueError
     return int(output)
+
+
+def guess_for_request(source: Path, staged: Path, *, bruteforce: bool, deadline: float) -> bool:
+    """Guess an unknown password for the account's own PDF with UPPPDF, within a hard budget.
+
+    Returns True when ``staged`` now holds the unlocked copy, False when nothing worked.
+    The whole process group is killed at the deadline, so brute force never outlives the
+    budget or blocks the worker.
+    """
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    payload = json.dumps([str(source), str(staged), bool(bruteforce)])
+    env = {"PDF_GUESS_PAYLOAD": payload}
+    if os.name == "nt":
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    with subprocess.Popen(  # noqa: S603
+        [sys.executable, "-I", "-B", str(_GUESS_CHECKER)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        # A new session lets us kill pdfcrack together with the worker on timeout.
+        start_new_session=os.name != "nt",
+    ) as process:
+        try:
+            process.communicate(timeout=remaining)
+        except subprocess.TimeoutExpired:
+            _terminate_group(process)
+            raise TimeoutError from None
+        finally:
+            if process.poll() is None:
+                _terminate_group(process)
+    if time.monotonic() >= deadline:
+        raise TimeoutError
+    if process.returncode == _GUESS_OK:
+        return True
+    if process.returncode == _GUESS_NOT_ENCRYPTED:
+        raise PdfNotEncryptedError
+    if process.returncode == _GUESS_NO_MATCH:
+        return False
+    raise ValueError
+
+
+def _terminate_group(process: subprocess.Popen) -> None:
+    try:
+        if os.name != "nt":
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        else:
+            process.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        process.kill()
 
 
 def check_saved_for_request(

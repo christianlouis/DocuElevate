@@ -1803,6 +1803,16 @@ class Settings(BaseSettings):
     pdf_password_auto_max_mb: int = Field(default=50, ge=0)
     pdf_password_auto_budget_seconds: float = Field(default=20, ge=0, allow_inf_nan=False)
 
+    # Guess an unknown password for the account's own locked PDF with UPPPDF
+    # (abozaralizadeh/UPPPDF, MIT): a list of common passwords and, when the
+    # brute-force switch is on, pdfcrack. Off by default. The budget is a hard
+    # compute cap: the whole attempt is killed when it elapses, so brute force
+    # stays short unless this is raised, and never blocks document processing.
+    pdf_password_guess_enabled: bool = Field(default=False)
+    pdf_password_bruteforce_enabled: bool = Field(default=False)
+    pdf_password_guess_max_mb: int = Field(default=25, ge=0)
+    pdf_password_guess_budget_seconds: float = Field(default=60, ge=0, allow_inf_nan=False)
+
     # File upload size limits (for security - see SECURITY_AUDIT.md)
     max_upload_size: int = Field(
         default=1073741824,  # 1GB in bytes (1024 * 1024 * 1024)
