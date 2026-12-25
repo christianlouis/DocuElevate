@@ -105,6 +105,7 @@ def test_paid(db_session: Session) -> None:
 
 def test_not_paid(db_session: Session) -> None:
     _invoice(db_session)
+    _booking(db_session, 40)
     _booking(db_session, 2)
     claim = _claim(db_session, _reminder(db_session))
     assert [one.state for one in claim.invoices] == ["unpaid"] and claim.statement_day == _day(-2)
@@ -122,6 +123,15 @@ def test_not_known(db_session: Session) -> None:
     claim = _claim(db_session, reminder)
     assert claim.invoices[0].state == "unknown"
     assert "bank statements end on" in describe(claim.invoices[0], claim.statement_day, "en")
+
+
+def test_statements_that_begin_after_the_invoice_do_not_say_unpaid(db_session: Session) -> None:
+    _invoice(db_session)
+    reminder = _reminder(db_session)
+    _booking(db_session, 2)
+    claim = _claim(db_session, reminder)
+    assert (claim.invoices[0].state, claim.invoices[0].gap_until) == ("unknown", _day(-2))
+    assert "bank statements only begin on" in describe(claim.invoices[0], claim.statement_day, "en")
 
 
 def test_a_suggested_payment_is_not_called_unpaid(db_session: Session) -> None:
@@ -198,6 +208,7 @@ def test_one_reminder_for_two_invoices(db_session: Session) -> None:
     reminder = _reminder(db_session, "RE-2026-471", "RE-2026-582", cents=15500)
     assert len({matters.linked_matter(db_session, one.id).id for one in (first, second, reminder)}) == 1
     _pay(db_session, first, 2, 10000)
+    _booking(db_session, 40)
     claim = _claim(db_session, reminder)
     assert [one.state for one in claim.invoices] == ["paid", "unpaid"] and claim.extra_cents == 500
     assert _coming(db_session) == [reminder.id]

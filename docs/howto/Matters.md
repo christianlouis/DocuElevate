@@ -67,9 +67,9 @@ The page of the matter then says what the reminder is about: every invoice with 
 | It says | What that means |
 |---|---|
 | Paid, or marked as paid | Your bank statement shows the payment, or you marked it as paid yourself |
-| No payment found | Your statements reach beyond the date of the invoice and show no payment. The newest entry is named |
+| No payment found | Your statements cover the time from the date of the invoice on and show no payment. The newest entry is named |
 | A payment may belong to it | A payment looks similar. Check it under **Payments** |
-| Not known | There are no bank statements, or they end before the date of the invoice |
+| Not known | There are no bank statements, they end before the date of the invoice, or they begin after it |
 
 If the reminder asks for more than the invoices, the difference is shown, for example a fee. DocuElevate does not judge
 whether the claim is lawful. Only you see this part, not the other people in your Tribe.

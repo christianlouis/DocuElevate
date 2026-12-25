@@ -6712,6 +6712,7 @@
   "matters.invoice_unpaid": "No payment found. Newest entry in your bank statements: {date}",
   "matters.invoice_check": "A payment may belong to it. Please check it under Payments",
   "matters.invoice_unknown": "Not known whether it was paid: there are no bank statements",
+  "matters.invoice_unknown_before": "Not known whether it was paid: your bank statements only begin on {date}",
   "matters.invoice_unknown_since": "Not known whether it was paid: your bank statements end on {date}",
   "matters.reminder_extra": "The reminder asks for {amount} more, for example a fee.",
   "next.matters.claim": "What the reminder is about",

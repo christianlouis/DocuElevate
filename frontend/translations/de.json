@@ -6426,6 +6426,7 @@
   "matters.invoice_unpaid": "Keine Zahlung gefunden. Neueste Buchung in deinen Kontoauszügen: {date}",
   "matters.invoice_check": "Eine Zahlung könnte dazugehören. Prüfe sie bitte unter Zahlungen",
   "matters.invoice_unknown": "Nicht bekannt, ob sie bezahlt ist: Es gibt keine Kontoauszüge",
+  "matters.invoice_unknown_before": "Nicht bekannt, ob sie bezahlt ist: Deine Kontoauszüge beginnen erst am {date}",
   "matters.invoice_unknown_since": "Nicht bekannt, ob sie bezahlt ist: Deine Kontoauszüge reichen nur bis {date}",
   "matters.reminder_extra": "Die Mahnung verlangt {amount} mehr, zum Beispiel eine Gebühr.",
   "next.matters.claim": "Worum es in der Mahnung geht",
