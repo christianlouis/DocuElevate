@@ -16,6 +16,7 @@ from typing import Annotated, Any
 
 import strawberry
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from strawberry.fastapi import GraphQLRouter
 
@@ -23,6 +24,7 @@ from app.auth import get_current_user
 from app.config import settings
 from app.database import get_db
 from app.models import ApplicationSettings, FileRecord, Pipeline, PipelineStep, UserProfile
+from app.utils.feature_usage import record_use
 from app.utils.user_scope import apply_owner_filter, tribe_peer_user_ids
 
 logger = logging.getLogger(__name__)
@@ -448,6 +450,8 @@ async def get_graphql_context(
         # authenticated GraphQL principal so session, OAuth, and bearer flows
         # all reach exactly the same tenant/Tribe policy.
         request.state.api_token_user = user
+        if request.method == "POST":
+            await run_in_threadpool(record_use, "graphql")
     return {"request": request, "db": db, "user": user}
 
 

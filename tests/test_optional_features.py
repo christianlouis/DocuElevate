@@ -19,6 +19,7 @@ ALL_FEATURES = (
     "comments_annotations",
     "sharing",
     "saved_searches",
+    "notification_channels",
     "graphql",
     "user_pipelines",
     "tax_and_deadlines",

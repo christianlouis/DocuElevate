@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import InAppNotification, NotificationPlan, UserNotificationPreference, UserNotificationTarget
+from app.utils.features import require_feature
 from app.utils.notification_plan import plan_of, stored_plan
 from app.utils.user_notification import USER_EVENT_LABELS
 from app.utils.user_scope import get_current_owner_id
@@ -23,6 +24,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/user-notifications", tags=["user-notifications"])
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+#: People's own mail servers and webhooks are an optional feature (#1933).
+OWN_CHANNELS = [Depends(require_feature("notification_channels"))]
 
 # ---------------------------------------------------------------------------
 # Auth helper (mirrors api_tokens.py pattern)
@@ -250,7 +254,7 @@ async def mark_all_read(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/targets")
+@router.get("/targets", dependencies=OWN_CHANNELS)
 async def list_targets(
     owner_id: CurrentOwner,
     db: DbSession,
@@ -265,7 +269,7 @@ async def list_targets(
     return [_target_to_dict(t) for t in targets]
 
 
-@router.post("/targets", status_code=status.HTTP_201_CREATED)
+@router.post("/targets", dependencies=OWN_CHANNELS, status_code=status.HTTP_201_CREATED)
 async def create_target(
     body: NotificationTargetCreate,
     owner_id: CurrentOwner,
@@ -291,7 +295,7 @@ async def create_target(
     return _target_to_dict(target)
 
 
-@router.put("/targets/{target_id}", status_code=status.HTTP_200_OK)
+@router.put("/targets/{target_id}", dependencies=OWN_CHANNELS, status_code=status.HTTP_200_OK)
 async def update_target(
     target_id: int,
     body: NotificationTargetUpdate,
@@ -337,7 +341,7 @@ async def update_target(
     return _target_to_dict(target)
 
 
-@router.delete("/targets/{target_id}", status_code=status.HTTP_200_OK)
+@router.delete("/targets/{target_id}", dependencies=OWN_CHANNELS, status_code=status.HTTP_200_OK)
 async def delete_target(
     target_id: int,
     owner_id: CurrentOwner,
@@ -368,7 +372,7 @@ async def delete_target(
     return {"detail": "Target deleted"}
 
 
-@router.post("/targets/{target_id}/test", status_code=status.HTTP_200_OK)
+@router.post("/targets/{target_id}/test", dependencies=OWN_CHANNELS, status_code=status.HTTP_200_OK)
 async def test_target(
     target_id: int,
     owner_id: CurrentOwner,

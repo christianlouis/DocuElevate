@@ -1623,6 +1623,13 @@ class Settings(BaseSettings):
         default=False,
         description="Enable saved searches on the search page.",
     )
+    feature_notification_channels: bool = Field(
+        default=False,
+        description=(
+            "Let people add their own mail servers and webhooks for notifications on /notifications. "
+            "Inbox, push and the daily mail are not affected."
+        ),
+    )
     feature_graphql: bool = Field(
         default=False,
         description="Serve the GraphQL API at /graphql. The REST API and the MCP server are not affected.",
