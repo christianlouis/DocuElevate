@@ -80,6 +80,7 @@ from app.api.protection_backfill import router as protection_backfill_router
 from app.api.qr_auth import router as qr_auth_router
 from app.api.queue import router as queue_router
 from app.api.receipt_session import router as receipt_session_router  # Monthly receipts session (#1620)
+from app.api.regular_mail import router as regular_mail_router
 from app.api.reply_drafts import router as reply_drafts_router  # Own letters (#1943)
 from app.api.review_queue import router as review_queue_router
 from app.api.routing_rules import router as routing_rules_router
@@ -195,6 +196,7 @@ router.include_router(document_splits_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
 router.include_router(matters_router)
+router.include_router(regular_mail_router, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 router.include_router(projects_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)

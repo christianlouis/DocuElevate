@@ -78,6 +78,7 @@ nav:
       - Transactions of an Account: howto/BankLines.md
       - Payments and Receipts: howto/PaymentsAndReceipts.md
       - Reminders to Change a Standing Order: howto/StandingOrders.md
+      - Regular Mail That Does Not Arrive: howto/RegularMail.md
       - Print a Year as a Binder: howto/YearBinder.md
       - Start Your Assistant on a Property Year: howto/PropertyYearFile.md
       - Receipts for DATEV: howto/DatevExport.md

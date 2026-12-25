@@ -34,6 +34,30 @@
     });
   }
 
+  // ── Regular mail that did not arrive (#1947) ──
+  function reply(line, button) {
+    const box = line.closest('section, details');
+    const next = line.nextElementSibling || line.previousElementSibling;
+    const show = (visible) => {
+      line.hidden = !visible;
+      box.hidden = !box.querySelector('li:not([hidden])');
+      document.getElementById('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
+    };
+    show(false);
+    (next && !next.hidden ? next.querySelector('a, button') : page.querySelector('h1')).focus();
+    ui.later(button.dataset.said.replace('{label}', () => line.dataset.label), {
+      path: `/api/regular-mail/${encodeURIComponent(line.dataset.hint)}/answer`,
+      body: { answer: button.dataset.answer },
+      back: (error) => {
+        if (error?.status === 404) return true; // the letter arrived or is gone, and so is the question
+        show(true);
+        if (error) ui.notice(document.body.dataset.error);
+        else button.focus();
+        return false;
+      },
+    });
+  }
+
   // ── Paying with the banking app ──
   let paying = null;
 
@@ -81,6 +105,10 @@
     }
     const button = event.target.closest('#due button');
     if (!button) return;
+    if (button.dataset.answer) {
+      reply(button.closest('[data-hint]'), button);
+      return;
+    }
     const line = button.closest('[data-fact]');
     if ('pay' in button.dataset) pay(line);
     else settle(line, button.dataset.status);

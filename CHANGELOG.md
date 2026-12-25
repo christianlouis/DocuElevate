@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.3 (2026-12-25)
+
+### Features
+
+- **upcoming**: Ask when a regular letter does not arrive
+  ([#1997](https://github.com/christianlouis/DocuElevate/pull/1997),
+  [`777276d`](https://github.com/christianlouis/DocuElevate/commit/777276dc9d40948a6467e0c6c9338f28226ddb88))
+
+
 ## v0.277.2 (2026-12-25)
 
 ### Features
