@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Chores
+
+- **i18n**: Fill the texts of 13 languages and refresh the roadmap tables
+  ([#1993](https://github.com/christianlouis/DocuElevate/pull/1993),
+  [`e7a3ae3`](https://github.com/christianlouis/DocuElevate/commit/e7a3ae319365e295a5e271735ee30c145193967d))
+
+
 ## v0.276.83 (2026-12-25)
 
 ### Features
