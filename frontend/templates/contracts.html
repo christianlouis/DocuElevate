@@ -77,6 +77,10 @@
                 <span x-text="historyText(old)"></span>
               </template>
             </p>
+            <p class="mt-2 text-sm" x-show="contract.cancellation">
+              <a class="text-blue-600 hover:underline dark:text-blue-400" :href="contract.cancellation ? '/files/' + contract.cancellation.file_id : null"
+                 x-text="cancellationText(contract)"></a>
+            </p>
             <p class="mt-2 text-sm" x-show="contract.latest_document_id">
               <a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + contract.latest_document_id"
                  x-text="contract.documents.length ? contract.documents[0].title : ''"></a>
@@ -96,6 +100,11 @@
             <template x-if="contract.status === 'dismissed'">
               {{ ui.button(_("contracts.put_back"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'suggested'})", ":disabled": "busy"}) }}
             </template>
+            {% if ui_interface_mode != "off" %}
+            <template x-if="contract.status === 'suggested' || contract.status === 'active'">
+              {{ ui.button(_("reply.write_cancellation"), variant="secondary", size="sm", icon="fas fa-envelope-open-text", attrs={"@click": "cancelByLetter(contract)", ":disabled": "busy"}) }}
+            </template>
+            {% endif %}
             {{ ui.button(_("upcoming.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "startEdit(contract)", ":disabled": "busy"}) }}
             <template x-if="contract.status === 'suggested' || contract.status === 'active'">
               {{ ui.button(_("contracts.end"), variant="secondary", size="sm", icon="fas fa-flag-checkered", attrs={"@click": "save(contract, {status: 'ended'})", ":disabled": "busy"}) }}
@@ -143,6 +152,7 @@ function contractsPage(locale) {
     "until": _("contracts.price_until"),
     "sameAs": _("contracts.same_as"),
     "oneOffs": _("contracts.one_offs"),
+    "cancelled": _("reply.cancellation_written"),
   } | tojson }};
   return {
     locale, status: 'open', contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
@@ -169,6 +179,9 @@ function contractsPage(locale) {
     sameText(c) {
       if (!c.same_as) return '';
       return String(i18n.sameAs).replace('{contract}', () => c.same_as.provider + (c.same_as.reference ? ' · ' + c.same_as.reference : ''));
+    },
+    cancellationText(c) {
+      return c.cancellation ? String(i18n.cancelled).replace('{date}', () => this.date(c.cancellation.written_on)) : '';
     },
     oneOffs() { return this.contracts.filter((c) => c.one_off).map((c) => c.id); },
     oneOffText() { return String(i18n.oneOffs).replace('{count}', this.oneOffs().length); },
@@ -214,6 +227,19 @@ function contractsPage(locale) {
     },
     async mergeInto(c) {
       if (await this.request('/api/contracts/' + encodeURIComponent(c.same_as.id) + '/merge', 'POST', { other_id: c.id })) await this.load();
+    },
+
+    async cancelByLetter(c) {
+      this.busy = true;
+      this.error = false;
+      try {
+        const response = await fetch('/api/reply-drafts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'cancellation', contract_id: c.id }),
+        });
+        if (!response.ok) throw new Error();
+        location.assign('/reply-drafts/' + Number((await response.json()).id));
+      } catch { this.error = true; } finally { this.busy = false; }
     },
 
     async saveEdit(c) {

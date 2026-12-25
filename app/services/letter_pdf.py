@@ -51,16 +51,8 @@ class Address:
         return [line for line in lines if line]
 
 
-def _address_sheet(sender: Address, recipient: Address) -> bytes:
-    from fpdf import FPDF
-
-    if not FONT.is_file():
-        raise LetterError("font")
-    pdf = FPDF(unit="mm", format="A4")
-    pdf.set_creation_date(datetime(2000, 1, 1, tzinfo=timezone.utc))
-    pdf.set_auto_page_break(False)
-    pdf.add_page()
-    pdf.add_font("Letter", fname=str(FONT))
+def address_field(pdf: Any, sender: Address, recipient: Address) -> None:
+    """Write both addresses into the window of the envelope, with the font ``Letter`` of *pdf*."""
     left, width = 25.0, 80.0
 
     def write(y: float, height: float, size: float, text: str) -> None:
@@ -74,10 +66,23 @@ def _address_sheet(sender: Address, recipient: Address) -> bytes:
         pdf.set_xy(left, y)
         pdf.cell(width, height, text)
 
-    pdf.c_margin = 0
     write(57.0, 4.0, 7, " · ".join(sender.lines()))
     for index, line in enumerate(recipient.lines()):
         write(63.0 + index * 5, 5.0, 10, line)
+
+
+def _address_sheet(sender: Address, recipient: Address) -> bytes:
+    from fpdf import FPDF
+
+    if not FONT.is_file():
+        raise LetterError("font")
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.set_creation_date(datetime(2000, 1, 1, tzinfo=timezone.utc))
+    pdf.set_auto_page_break(False)
+    pdf.add_page()
+    pdf.add_font("Letter", fname=str(FONT))
+    pdf.c_margin = 0
+    address_field(pdf, sender, recipient)
     return bytes(pdf.output())
 
 

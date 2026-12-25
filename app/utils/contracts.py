@@ -17,7 +17,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import Contract, ContractDocument, ContractPrice, DocumentFact, FileRecord
+from app.models import Contract, ContractDocument, ContractPrice, DocumentFact, FileRecord, LetterDraft
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +272,9 @@ def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
     db.query(ContractPrice).filter(ContractPrice.contract_id == other.id).update(
         {ContractPrice.contract_id: keep.id}, synchronize_session=False
     )
+    db.query(LetterDraft).filter(LetterDraft.contract_id == other.id).update(
+        {LetterDraft.contract_id: keep.id}, synchronize_session=False
+    )
     for field in (
         "price_cents",
         "currency",
@@ -344,6 +347,13 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         .all()
     )
     monthly = monthly_cents(contract)
+    cancellation = (
+        db.query(LetterDraft.filed_file_id, LetterDraft.filed_at)
+        .join(FileRecord, FileRecord.id == LetterDraft.filed_file_id)
+        .filter(LetterDraft.contract_id == contract.id, LetterDraft.kind == "cancellation")
+        .order_by(LetterDraft.filed_at.desc())
+        .first()
+    )
     return {
         "id": contract.id,
         "provider": contract.provider,
@@ -364,6 +374,9 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
             for fid, title, name, created in links
         ],
         "latest_document_id": links[0][0] if links else None,
+        "cancellation": {"file_id": cancellation[0], "written_on": cancellation[1].date().isoformat()}
+        if cancellation
+        else None,
         "price_history": [
             {
                 "price_cents": p.price_cents,

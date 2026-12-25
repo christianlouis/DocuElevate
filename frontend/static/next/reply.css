@@ -1,0 +1,31 @@
+/* An own letter (#1943); on top of letter.css. The sheet has the proportions of A4 and stays paper in dark mode too. */
+.sheet { container-type: inline-size; min-width: 0; min-height: 0; aspect-ratio: 210 / 297; padding: 0; background: #fff; color: #111; box-shadow: 0 1px 3px rgb(var(--shade) / .2), 0 8px 16px -4px rgb(var(--shade) / .25); }
+.sheet > * { margin: 0 9.5% 0 11.9%; }
+.sheet p, .sheet h2, .sheet address { color: #111; font-size: clamp(9px, 2.05cqw, 15px); font-style: normal; font-weight: 400; line-height: 1.5; letter-spacing: 0; overflow-wrap: anywhere; }
+.sheet .from { padding-top: 26cqw; color: #444; font-size: clamp(6px, 1.35cqw, 10px); }
+.sheet address { display: grid; justify-items: start; min-height: 14cqw; margin-top: 1cqw; }
+.sheet .day { margin-top: 4cqw; text-align: right; }
+.sheet h2 { margin-top: 4.5cqw; font-weight: 700; }
+.sheet h2 ~ p { margin-top: 2.6cqw; }
+.sheet .signed { margin-top: 8cqw !important; padding-bottom: 6cqw; }
+.gap { padding: 0 .4em; border: 1px dashed #9a6400; border-radius: 4px; background: #ffdf85; color: #4d2f00; font-weight: 600; }
+.reply-field { align-items: flex-start; padding: 12px 0; }
+.reply-field > svg { margin-top: 4px; }
+.reply-field small { display: block; margin-top: 2px; color: var(--muted); font-size: 15px; font-weight: 450; }
+.facts h1 + p, .facts h1 + .state { margin-bottom: 14px; }
+.facts .hint a { color: var(--link); }
+.state.soon { background: #fff1b1; color: #5a3500; }
+.state strong { font-weight: 700; }
+.state blockquote { max-height: 260px; margin: 8px 0 0; padding-left: 12px; overflow-y: auto; border-left: 3px solid var(--edge); font-size: 15px; white-space: pre-line; }
+.state .danger { margin-top: 8px; font-size: 16px; }
+#reply-wrong:empty { display: none; }
+textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); border-radius: calc(10px * var(--round, 1)); background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; font-weight: 450; resize: vertical; }
+.wide-dialog { max-width: 680px; }
+.choice.wide, .popup div > .outline { width: 100%; margin-top: 10px; }
+
+@media (max-width: 760px) {
+  .sheet { aspect-ratio: auto; padding-bottom: 12px; }
+  .sheet p, .sheet h2, .sheet address { font-size: 14px; }
+  .sheet .from { padding-top: 28px; font-size: 10px; }
+  .reply-field { grid-template-columns: 116px minmax(0, 1fr) auto; }
+}

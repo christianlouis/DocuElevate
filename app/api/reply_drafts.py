@@ -1,0 +1,257 @@
+"""Write a cancellation or an objection (#1943): start a draft, change it, and file it as a document.
+
+Only the author sees a draft, also within a Tribe. Nothing is sent from here.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy.orm import Session
+
+from app.api.letters import own_document
+from app.auth import require_login
+from app.database import get_db
+from app.models import Contract, FileRecord, LetterDraft
+from app.services import reply_drafts as service
+from app.services.letter_pdf import LetterError
+from app.services.reply_letter import missing
+from app.utils.i18n import detect_language, translate
+from app.utils.token_scopes import is_limited_token
+from app.utils.user_scope import get_current_owner_id
+
+router = APIRouter(tags=["reply drafts"])
+DbSession = Annotated[Session, Depends(get_db)]
+
+Line = Annotated[str, Field(max_length=80)]
+
+
+class _Lines(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", hide_input_in_errors=True)
+
+    @field_validator("name", "extra", "street", "zip", "city", "country", check_fields=False)
+    @classmethod
+    def _printable(cls, value: str) -> str:
+        if not value.isprintable():
+            raise ValueError("Only one line of text")
+        return value
+
+
+class OwnAddress(_Lines):
+    """The person's own address. Parts may stay empty; the letter shows them as gaps."""
+
+    name: Line = ""
+    street: Line = ""
+    zip: str = Field(default="", pattern=r"^(\d{5})?$")
+    city: Line = ""
+
+
+class PartyAddress(_Lines):
+    """The address of the other side. ``country`` stays empty for Germany."""
+
+    name: Line = ""
+    extra: Line = ""
+    street: Line = ""
+    zip: str = Field(default="", max_length=12)
+    city: Line = ""
+    country: Line = ""
+
+
+class NewDraft(BaseModel):
+    """What to write: about a letter or about a contract."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["cancellation", "objection"]
+    file_id: int | None = None
+    contract_id: int | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> NewDraft:
+        if (self.file_id is None) == (self.contract_id is None):
+            raise ValueError("Give either file_id or contract_id")
+        if self.contract_id is not None and self.kind != "cancellation":
+            raise ValueError("Only a cancellation starts at a contract")
+        return self
+
+
+class DraftBody(BaseModel):
+    """What may be changed. Only the fields that are sent change."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    recipient: PartyAddress | None = None
+    sender: OwnAddress | None = None
+    number: Line | None = Field(default=None, description="Empty: write without a number")
+    number_label: str | None = Field(default=None, min_length=1, max_length=40)
+    end: dt.date | None = Field(default=None, description="Null: at the next possible date")
+    notice_day: dt.date | None = None
+    word: Literal["Widerspruch", "Einspruch"] | None = None
+    subject: str | None = Field(default=None, max_length=300)
+    body: str | None = Field(default=None, max_length=20_000)
+    reset: bool = Field(default=False, description="Go back to the text of the template")
+
+    @field_validator("subject", "body", mode="before")
+    @classmethod
+    def _pasted(cls, value: Any) -> Any:
+        """Take out what word processors put into copied text and nobody sees."""
+        if isinstance(value, str):
+            value = value.replace("\u00a0", " ").replace("\u202f", " ").replace("\u00ad", "").replace("\u200b", "")
+        return value
+
+    @field_validator("number", "number_label", "subject")
+    @classmethod
+    def _one_line(cls, value: str | None) -> str | None:
+        if value is not None and not value.isprintable():
+            raise ValueError("Only one line of text")
+        return value.strip() if value is not None else None
+
+    @field_validator("body")
+    @classmethod
+    def _plain(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.replace("\r\n", "\n").replace("\t", " ")
+        if not value.replace("\n", "").isprintable():
+            raise ValueError("Only plain text")
+        return value
+
+
+def author(request: Request) -> str:
+    """Return who writes. An access token with limited scopes was not made for writing letters."""
+    if is_limited_token(request):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Drafts of letters need a full sign-in")
+    return get_current_owner_id(request) or "default"
+
+
+def own_draft(request: Request, db: Session, draft_id: int) -> LetterDraft:
+    """Return a draft of the caller, or raise 404."""
+    draft = db.query(LetterDraft).filter_by(id=draft_id, owner_id=author(request)).one_or_none()
+    if draft is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft not found")
+    return draft
+
+
+def own_contract(request: Request, db: Session, contract_id: int) -> Contract:
+    """Return a contract of the caller, or raise 404."""
+    owner_id = get_current_owner_id(request)
+    owned = Contract.owner_id.is_(None) if owner_id is None else Contract.owner_id == owner_id
+    contract = db.query(Contract).filter(Contract.id == contract_id, owned).first()
+    if contract is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Contract not found")
+    return contract
+
+
+def draft_to_dict(draft: LetterDraft) -> dict[str, Any]:
+    """Return a draft with its gaps and the source of each value."""
+    content = service.content_of(draft)
+    return {
+        "id": draft.id,
+        "kind": draft.kind,
+        "file_id": draft.file_id,
+        "contract_id": draft.contract_id,
+        "filed_file_id": draft.filed_file_id,
+        "filed": draft.filed_at is not None,
+        "gaps": missing(content),
+        **content,
+    }
+
+
+def _refused(request: Request, exc: service.ReplyError | LetterError) -> HTTPException:
+    area = "letters" if isinstance(exc, LetterError) else "reply"
+    text = translate(f"{area}.error_{exc.key}", detect_language(request))
+    return HTTPException(status.HTTP_409_CONFLICT, text)
+
+
+@router.get("/reply-drafts", summary="Letters not filed yet")
+@require_login
+def list_drafts(request: Request, db: DbSession) -> list[dict[str, Any]]:
+    """Return the caller's open drafts, the one changed last first."""
+    rows = (
+        db.query(LetterDraft)
+        .filter(LetterDraft.owner_id == author(request), LetterDraft.filed_at.is_(None))
+        .order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc())
+        .limit(100)
+    )
+    return [draft_to_dict(row) for row in rows]
+
+
+@router.post("/reply-drafts", status_code=status.HTTP_201_CREATED, summary="Write a letter")
+@require_login
+def create_draft(request: Request, body: NewDraft, db: DbSession) -> dict[str, Any]:
+    """Fill in the template from the contract, the letter and the account.
+
+    An open draft of the same kind for the same letter or contract is returned instead of a second one.
+    """
+    owner = author(request)
+    record: FileRecord | None = own_document(request, db, body.file_id) if body.file_id is not None else None
+    contract = own_contract(request, db, body.contract_id) if body.contract_id is not None else None
+    draft = service.create(db, owner, body.kind, record=record, contract=contract)
+    db.commit()
+    return draft_to_dict(draft)
+
+
+@router.get("/reply-drafts/{draft_id}", summary="One draft")
+@require_login
+def get_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
+    """Return one draft of the caller."""
+    return draft_to_dict(own_draft(request, db, draft_id))
+
+
+@router.patch("/reply-drafts/{draft_id}", summary="Change a draft")
+@require_login
+def change_draft(request: Request, draft_id: int, body: DraftBody, db: DbSession) -> dict[str, Any]:
+    """Change details or text. An address is also kept for the next letter."""
+    draft = own_draft(request, db, draft_id)
+    values = body.model_dump(mode="json", exclude_unset=True)
+    nullable = ("end", "notice_day")
+    values = {key: value for key, value in values.items() if value is not None or key in nullable}
+    try:
+        service.change(db, draft, values)
+    except service.ReplyError as exc:
+        raise _refused(request, exc) from exc
+    db.commit()
+    return draft_to_dict(draft)
+
+
+@router.delete("/reply-drafts/{draft_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Throw a draft away")
+@require_login
+def delete_draft(request: Request, draft_id: int, db: DbSession) -> None:
+    """Delete a draft that is not filed. A filed letter is a document and is deleted like one."""
+    draft = own_draft(request, db, draft_id)
+    if draft.filed_at is not None:
+        raise _refused(request, service.ReplyError("filed"))
+    db.delete(draft)
+    db.commit()
+
+
+@router.post("/reply-drafts/{draft_id}/file", summary="File a draft as a PDF")
+@require_login
+def file_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
+    """Make a document out of the draft, in the matter of the letter it answers. Nothing is sent."""
+    draft = own_draft(request, db, draft_id)
+    try:
+        record = service.file_draft(db, draft)
+    except (service.ReplyError, LetterError) as exc:
+        raise _refused(request, exc) from exc
+    return {"file_id": record.id, "title": record.document_title}
+
+
+@router.get("/letters/address", summary="Own address for letters")
+@require_login
+def get_own_address(request: Request, db: DbSession) -> dict[str, Any]:
+    """Return the caller's address and where it comes from."""
+    address, source = service.own_address(db, author(request))
+    return {"address": {key: address[key] for key in ("name", "street", "zip", "city")}, "source": source}
+
+
+@router.put("/letters/address", summary="Set the own address for letters")
+@require_login
+def put_own_address(request: Request, body: OwnAddress, db: DbSession) -> dict[str, Any]:
+    """Keep the address for all further letters. Drafts that exist already keep theirs."""
+    service.remember(db, author(request), "", body.model_dump())
+    db.commit()
+    return get_own_address(request, db)

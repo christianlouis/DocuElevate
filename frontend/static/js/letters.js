@@ -25,13 +25,16 @@ async function letterCall(method, path, body) {
 function letterAccount() {
   return {
     connected: false, loaded: false, busy: false, letters: [], status: '', error: '', credit: '', problem: '',
+    own: { name: '', street: '', zip: '', city: '' },
     form: { username: '', live: false, sender: { name: '', street: '', zip: '', city: '' } },
 
     async init() {
       await this.run(async () => {
-        const [account, letters] = await Promise.all([
-          letterCall('GET', '/api/letters/account'), letterCall('GET', '/api/letters'),
+        const [own, account, letters] = await Promise.all([
+          letterCall('GET', '/api/letters/address'), letterCall('GET', '/api/letters/account'), letterCall('GET', '/api/letters'),
         ]);
+        this.own = own.address;
+        this.form.sender = { ...own.address };
         this.show(account);
         this.letters = letters;
         this.loaded = true;
@@ -68,6 +71,13 @@ function letterAccount() {
         this.show(await letterCall('PUT', '/api/letters/account', body));
         this.$refs.key.value = '';
         this.status = this.$refs.messages.dataset.saved;
+      });
+    },
+
+    async saveOwn() {
+      await this.run(async () => {
+        this.own = (await letterCall('PUT', '/api/letters/address', this.own)).address;
+        this.status = this.$refs.messages.dataset.own;
       });
     },
 
@@ -113,6 +123,13 @@ function letterForm(fileId) {
     form: {
       recipient: { name: '', extra: '', street: '', zip: '', city: '', country: '' },
       cover: true, color: false, duplex: true, registered: '',
+    },
+
+    init() {
+      const written = JSON.parse(this.$root.dataset.recipient || '{}');
+      if (!written.name) return;
+      Object.assign(this.form.recipient, written);
+      this.form.cover = false; // the address is on the letter itself
     },
 
     async prepare() {

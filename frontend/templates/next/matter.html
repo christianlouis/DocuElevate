@@ -47,6 +47,7 @@
       <button type="button" class="outline" data-state="open">{{ ui.icon("undo", 18) }}{{ _("next.matters.reopen") }}</button>
       {% else %}
       <button type="button" class="outline" data-state="done">{{ ui.icon("check", 18) }}{{ _("next.matters.finish") }}</button>
+      {% if answer %}<a class="outline" href="/files/{{ answer }}/reply">{{ ui.icon("pen", 18) }}{{ _("reply.write") }}</a>{% endif %}
       <button type="button" class="outline" data-open="wait">{{ ui.icon("calendar", 18) }}{{ _("next.matters.wait") }}</button>
       {% endif %}
     </div>

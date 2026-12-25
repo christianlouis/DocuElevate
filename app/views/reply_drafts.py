@@ -1,0 +1,151 @@
+"""Pages for own letters (#1943): what to write about a letter, the open drafts, and one draft as it will be printed."""
+
+import datetime as dt
+from typing import Any
+
+from fastapi import Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+from sqlalchemy.orm import Session
+
+from app.api.letters import own_document
+from app.api.reply_drafts import author, own_draft
+from app.database import get_db
+from app.models import Contract, FileRecord, LetterDraft
+from app.services import matters
+from app.services import reply_drafts as service
+from app.services.reply_letter import CANCELLATION, CLOSING, OBJECTION, day_text, missing, pieces
+from app.utils import letter_reading as reading
+from app.utils.attention_items import document_name
+from app.utils.i18n import detect_language, format_date, translate
+from app.utils.ui_interface import NEXT, resolve_interface, show_new_page
+from app.utils.user_scope import apply_owner_filter
+from app.views.base import APIRouter, render_next_page, require_login
+
+router = APIRouter()
+
+#: These pages exist in the new interface only. Where it is switched off, the list of letters appears instead.
+CLASSIC_PATH = "/files?ui=classic"
+
+
+def _source_text(
+    db: Session, request: Request, content: dict[str, Any], name: str, contract: Contract | None
+) -> dict[str, Any]:
+    """Return where a value comes from, with a link when it stands in a letter."""
+    language = detect_language(request)
+    source = content["sources"].get(name, "none")
+    if source == "letter" and (file_id := content["sources"].get(f"{name}_file")):
+        record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+        if record is not None:
+            day = matters.letter_day(record)
+            shown = {"title": document_name(record), "date": format_date(day, language) if day else ""}
+            return {"text": translate("reply.from_letter", language, **shown), "file_id": int(record.id)}
+    if source == "contract" and contract is None:
+        source = "none"
+    return {"text": translate(f"reply.from_{source}", language), "file_id": None}
+
+
+def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
+    content = service.content_of(draft)
+    contract = db.get(Contract, draft.contract_id) if draft.contract_id else None
+    letter = db.get(FileRecord, draft.file_id) if draft.file_id else None
+    filed = (
+        apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == draft.filed_file_id), request).first()
+        if draft.filed_file_id
+        else None
+    )
+    day = draft.filed_at.date() if draft.filed_at else dt.date.today()
+    note = reading.find_objection_note(str(letter.ocr_text or "")) if letter and draft.kind == OBJECTION else ""
+    names = ("recipient", "sender", "number", "end" if draft.kind == CANCELLATION else "notice_day")
+    language = detect_language(request)
+    until = service.deadline(db, draft)
+    return {
+        "draft": draft,
+        "content": content,
+        "gaps": missing(content),
+        "days": {name: dt.date.fromisoformat(content[name]) for name in ("end", "notice_day") if content.get(name)},
+        "paragraphs": [
+            [pieces(line) for line in paragraph.split("\n")] for paragraph in content["body"].split("\n\n") if paragraph
+        ],
+        "subject": pieces(content["subject"]),
+        "closing": CLOSING,
+        "written_on": day_text(day.isoformat()),
+        "sources": {name: _source_text(db, request, content, name, contract) for name in names},
+        "labels": reading.OBJECTION_LABELS if draft.kind == OBJECTION else reading.CANCELLATION_LABELS,
+        "objection_words": reading.WORDS,
+        "note": note,
+        "only_court": reading.only_court(note),
+        "until": {"day": format_date(until[0], language), "state": until[1]} if until else None,
+        "way": service.way_of(db, draft),
+        "letter": letter,
+        "filed": filed,
+        "matter": matters.linked_matter(db, int(filed.id)) if filed is not None else None,
+        "today": dt.date.today(),
+        "wait_until": dt.date.today() + dt.timedelta(days=matters.WAIT_DAYS),
+    }
+
+
+def _drafts(db: Session, owner: str, file_id: int | None = None) -> list[dict[str, Any]]:
+    """Return the open drafts, all of them or those about one letter."""
+    query = db.query(LetterDraft).filter(LetterDraft.owner_id == owner, LetterDraft.filed_at.is_(None))
+    if file_id is not None:
+        query = query.filter(LetterDraft.file_id == file_id)
+    rows = query.order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc()).limit(100)
+    return [
+        {
+            "id": row.id,
+            "kind": row.kind,
+            "to": content["recipient"]["name"],
+            "day": row.updated_at,
+            "word": content.get("word"),
+        }
+        for row in rows
+        for content in [service.content_of(row)]
+    ]
+
+
+def _choice_context(db: Session, owner: str, record: FileRecord) -> dict[str, Any]:
+    contract = service.contract_of(db, record)
+    text = str(record.ocr_text or "")
+    fits = OBJECTION if reading.is_notice(str(record.document_title or ""), text) else None
+    fits = CANCELLATION if contract is not None else fits
+    kinds = [CANCELLATION, OBJECTION] if fits != OBJECTION else [OBJECTION, CANCELLATION]
+    return {
+        "letter": record,
+        "title": document_name(record),
+        "kinds": kinds,
+        "drafts": _drafts(db, owner, int(record.id)),
+    }
+
+
+@router.get("/reply-drafts", include_in_schema=False)
+@require_login
+def drafts_page(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Show the letters the person began and did not file yet."""
+    show_new_page(request)
+    owner = author(request)
+    page = render_next_page(request, "reply_drafts.html", lambda: {"letter": None, "drafts": _drafts(db, owner)}, db)
+    return page or RedirectResponse(CLASSIC_PATH, status_code=302)
+
+
+@router.get("/files/{file_id}/reply", include_in_schema=False)
+@require_login
+def choice_page(request: Request, file_id: int, db: Session = Depends(get_db)) -> Response:
+    """Let the owner of a letter choose what to write about it."""
+    show_new_page(request)
+    record, owner = own_document(request, db, file_id), author(request)
+    page = render_next_page(request, "reply_drafts.html", lambda: _choice_context(db, owner, record), db)
+    return page or RedirectResponse(CLASSIC_PATH, status_code=302)
+
+
+@router.get("/reply-drafts/{draft_id}", include_in_schema=False)
+@require_login
+def draft_page(request: Request, draft_id: int, db: Session = Depends(get_db)) -> Response:
+    """Show one draft to its author. For everybody else it does not exist."""
+    show_new_page(request)
+    if resolve_interface(request) != NEXT:
+        return RedirectResponse(CLASSIC_PATH, status_code=302)
+    draft = own_draft(request, db, draft_id)
+    page = render_next_page(request, "reply_draft.html", lambda: _draft_context(request, db, draft), db)
+    if page is None:
+        raise HTTPException(status_code=500, detail="The draft cannot be shown")
+    return page

@@ -3850,6 +3850,48 @@ class SentLetter(Base):
     checked_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class LetterDraft(Base):
+    """A letter that a person writes: a cancellation, an objection or a free reply (#1943). Only its author sees it.
+
+    ``content`` is a JSON object with addresses, details, text and where each value comes from. ``file_id`` is the
+    letter it answers. Filing makes a document of its own out of it (``filed_file_id``); nothing is ever sent from here.
+    """
+
+    __tablename__ = "letter_drafts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    kind = Column(String(12), nullable=False)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    contract_id = Column(Integer, ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True, index=True)
+    content = Column(Text, nullable=False)
+    filed_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    filed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class LetterAddress(Base):
+    """A postal address that a person wrote down for own letters (#1943).
+
+    ``party_key`` is the normalised name of the other side, or empty for the person's own address.
+    """
+
+    __tablename__ = "letter_addresses"
+    __table_args__ = (UniqueConstraint("owner_id", "party_key", name="uq_letter_addresses_owner_party"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    party_key = Column(String(200), nullable=False, default="", server_default="")
+    name = Column(String(80), nullable=False, default="", server_default="")
+    extra = Column(String(80), nullable=False, default="", server_default="")
+    street = Column(String(80), nullable=False, default="", server_default="")
+    zip = Column(String(12), nullable=False, default="", server_default="")
+    city = Column(String(80), nullable=False, default="", server_default="")
+    country = Column(String(80), nullable=False, default="", server_default="")
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class ArchiveSortItem(Base):
     """One file of an archive sort run: copy *source_path* to *target_path*; the original is never touched."""
 

@@ -80,6 +80,7 @@ from app.api.protection_backfill import router as protection_backfill_router
 from app.api.qr_auth import router as qr_auth_router
 from app.api.queue import router as queue_router
 from app.api.receipt_session import router as receipt_session_router  # Monthly receipts session (#1620)
+from app.api.reply_drafts import router as reply_drafts_router  # Own letters (#1943)
 from app.api.review_queue import router as review_queue_router
 from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
@@ -228,5 +229,6 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(pass_on_router, dependencies=[Depends(require_feature("sharing"))])

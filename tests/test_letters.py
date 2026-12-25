@@ -533,7 +533,7 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
         page.get_by_label("API-Schlüssel").fill(KEY)
         labels = ("Name oder Firma", "Straße und Hausnummer", "Postleitzahl", "Ort")
         for label, value in zip(labels, SENDER.values(), strict=True):
-            page.get_by_label(label, exact=True).fill(value)
+            page.locator("form:not(#own-address)").get_by_label(label, exact=True).fill(value)
         page.get_by_label("Briefe wirklich drucken").check()
         page.get_by_role("button", name="Prüfen und speichern").click()
         page.get_by_text("Guthaben bei LetterXpress: 12,50").wait_for()

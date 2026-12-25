@@ -195,6 +195,9 @@
         {{ ui.button(_("mail_address.download_mail"), variant="secondary", icon="fas fa-envelope",
                      href="/api/files/" ~ file.id ~ "/mail") }}
       {% endif %}
+      {% if current_user_role == "owner" and ui_interface_mode != "off" %}
+        {{ ui.button(_("reply.write"), variant="secondary", icon="fas fa-pen", href="/files/" ~ file.id ~ "/reply") }}
+      {% endif %}
       {% if processed_file_exists and current_user_role == "owner" %}
         {{ ui.button(_("letters.send_link"), variant="secondary", icon="fas fa-envelopes-bulk",
                      href="/files/" ~ file.id ~ "/letter") }}

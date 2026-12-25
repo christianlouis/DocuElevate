@@ -25,6 +25,7 @@ on.
 
 1. Open a document of yours and choose **Send as a letter**.
 2. Enter the recipient. For a letter abroad also fill in the country.
+   When DocuElevate [wrote the letter](WriteLetters.md), the address is filled in already and the extra sheet is off.
 3. Choose how it is printed:
     - **Sheet with the address in front** is on by default. Switch it off only when the document is a letter with the
       address in the right place for the window.

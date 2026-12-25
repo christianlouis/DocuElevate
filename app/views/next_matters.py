@@ -213,6 +213,7 @@ def _context(request: Request, db: Session, matter: Matter) -> dict[str, Any]:
     return {
         "matter": matter,
         "own": own,
+        "answer": next((one["id"] for one in reversed(letters) if not one["out"]), None) if own else None,
         "letters": [{**one, "facts": facts.get(one["id"], [])} for one in letters],
         "numbers": list(dict.fromkeys(numbers)),
         "step": _next_step(letters, facts),

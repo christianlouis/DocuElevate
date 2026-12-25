@@ -77,6 +77,8 @@ _VALUE = (
     rf"(?!{_DATE})([A-Z0-9][A-Z0-9./-]*(?<![./-])\b"
     rf"(?: (?!{_DATE})(?:\d[A-Z0-9./-]{{0,14}}(?<![./-])|[A-Z])\b(?![.,:/]\d)){{0,4}})"
 )
+#: A number behind its label, in group 1; for other modules that look for labelled numbers.
+NUMBER_VALUE = _VALUE
 _LABELLED = [
     (kind, re.compile(r"\b(?i:" + "|".join(labels) + r")(?![a-zäöüß])" + _VALUE)) for kind, labels in _LABELS.items()
 ]

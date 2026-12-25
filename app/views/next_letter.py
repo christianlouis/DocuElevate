@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
+from app.services.matters import direction_of
 from app.utils import pass_on
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
@@ -159,6 +160,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "file": record,
         "fields": _fields(db, record, detect_language(request)),
         "can_edit": can_edit,
+        "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
         "can_send_letter": role == "owner" and bool(record.processed_file_path),
         "person": None if record.assignment_pending else by_id.get(record.owner_id),
         "copies": _copies(db, record, people, role == "owner"),
