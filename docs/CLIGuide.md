@@ -321,7 +321,7 @@ sends no completion message, no review push and no webhook. This also applies wh
 
 ### `matters-link` — Link older letters that share a number
 
-Links the letters of one account that arrived in the last days into [matters](howto/Matters.md). It uses no AI. Run it on
+Links the letters of one account that are dated in the last days into [matters](howto/Matters.md). It uses no AI. Run it on
 a host with the application's database settings; the API token must belong to the account.
 
 ```bash

@@ -44,6 +44,7 @@ from app.utils.matter_rules import (
     is_quiet,
     known_references,
     lasting_keys,
+    lists_other_letters,
     may_hint,
     number_key,
     references,
@@ -303,7 +304,8 @@ def attach(
         kind=_document_type(metadata),
         amounts=_amounts(db, [int(record.id)]).get(int(record.id), frozenset()),
     )
-    found = _find_references(db, record, content)
+    lists = lists_other_letters(letter.kind, clean_value(metadata.get("title")))
+    found = [] if lists else _find_references(db, record, content)
     refused = _refused_keys(db, record.owner_id, [r.key for r in found], letter.counterparty_key)
     letter = replace(letter, numbers=tuple((r.key, r.kind) for r in found if r.key not in refused))
 
@@ -718,7 +720,8 @@ def link_older(db: Session, owner_id: str | None, *, since: dt.date | None, appl
     """Go through the letters a person already has, oldest first. Reads the stored text only, so it costs no AI calls.
 
     Without *apply* everything is rolled back in the end and only the counts remain. With it every letter is committed
-    on its own, so a run that stops can simply be started again.
+    on its own, so a run that stops can simply be started again. *since* is about the date on the letter; one without a
+    date counts from the day it came in.
     """
     query = db.query(FileRecord.id, FileRecord.ai_metadata, FileRecord.created_at).filter(
         _is(FileRecord.owner_id, owner_id),
@@ -728,9 +731,9 @@ def link_older(db: Session, owner_id: str | None, *, since: dt.date | None, appl
         FileRecord.ocr_text.isnot(None),
         FileRecord.ocr_text != "",
     )
-    if since is not None:
-        query = query.filter(FileRecord.created_at >= dt.datetime.combine(since, dt.time.min, tzinfo=dt.timezone.utc))
     days = sorted((letter_day(row) or dt.date.min, int(row.id)) for row in query)
+    if since is not None:
+        days = [(day, file_id) for day, file_id in days if day >= since]
     counts = dict.fromkeys((NONE, COPY, START, JOIN, ASK), 0)
     touched: list[int] = []
     for _, file_id in days:
