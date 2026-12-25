@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.82 (2026-12-25)
+
+### Bug Fixes
+
+- **similarity**: Stop the embedding backfill from retrying documents without text
+  ([#1992](https://github.com/christianlouis/DocuElevate/pull/1992),
+  [`dc6f405`](https://github.com/christianlouis/DocuElevate/commit/dc6f405dd576c97735e7513edcccb6b8eb50caeb))
+
+
 ## v0.276.81 (2026-12-25)
 
 ### Bug Fixes
