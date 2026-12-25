@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.7 (2026-12-25)
+
+### Features
+
+- **ocr**: Add the text layer to older scans and replace their delivered copies
+  ([#2001](https://github.com/christianlouis/DocuElevate/pull/2001),
+  [`c91a445`](https://github.com/christianlouis/DocuElevate/commit/c91a44530ab2caf2574544595a9e44d3bf5eb6ba))
+
+
 ## v0.277.6 (2026-12-25)
 
 ### Features
