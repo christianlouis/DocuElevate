@@ -134,6 +134,8 @@ def _event(
 
 def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None = None) -> str:
     """Return the feed of the owner's open, dated facts on the owner's own documents."""
+    from app.services.payment_reminders import replaced_payments
+
     now = now or dt.datetime.now(dt.timezone.utc)
     stamp = f"{now:%Y%m%dT%H%M%SZ}"
     base_url = base_url.rstrip("/")
@@ -142,6 +144,9 @@ def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None
         .join(FileRecord, DocumentFact.file_id == FileRecord.id)
         .filter(DocumentFact.status == "open", DocumentFact.due_date.isnot(None))
     )
+    replaced = replaced_payments(db, owner_id=owner_id if settings.multi_user_enabled else None)
+    if replaced:
+        query = query.filter(DocumentFact.id.notin_(replaced))
     if settings.multi_user_enabled:
         query = query.filter(FileRecord.owner_id == owner_id)
     rows = query.order_by(DocumentFact.due_date, DocumentFact.id).limit(1000).all()

@@ -2089,7 +2089,7 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 
 ## Projects
 
-A project collects the documents about a house, a renovation or another matter of one person. See
+A project collects the documents about a house, a renovation or another long-running topic of one person. See
 [Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use` (both are the
 properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
 
@@ -2116,10 +2116,15 @@ A matter links the letters that belong together, such as an invoice and its remi
 | Method and path | Purpose |
 |---|---|
 | `GET /api/matters?state=open` | The matters the caller may see (`open`, `waiting`, `done` or `all`), each with its `letters` (`file_id`, `title`, `date`, `direction` `in` or `out`, `source` `rule` or `user`) |
+| `GET /api/matters/letters?search=` | Up to 10 own letters that match, newest first, to put into a matter, each with the `matter` it is in now |
 | `GET /api/matters/{id}` | One matter |
 | `PATCH /api/matters/{id}` | `title`, or `state`: `done`, `open`, or `waiting` together with `waiting_until` (a date) |
 | `GET /api/files/{id}/matter` | The `matter` of a letter, or a `hint` at a recent one of the same sender without a shared number |
 | `PUT /api/files/{id}/matter` | `{"matter_id": n}` moves the letter there, `{"with_file_id": n}` puts it together with another letter, `{}` takes it out. No rule changes this later |
+
+`POST /api/files/{id}/matter/wait` with `{"until": "2027-01-15"}` waits for the reply to a letter; one without a matter
+starts its own. The owner is reminded once on the day after. The matter is then `open` and keeps `waiting_until` until a
+letter arrives or its state is changed.
 
 `done_reason` is `quiet` (nothing arrived for 90 days) or `user`. Other people in the Tribe see a matter only when they
 may see every letter in it; otherwise they get `404`. Only the owner (`is_owner`) can change it. API tokens with limited

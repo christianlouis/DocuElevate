@@ -181,6 +181,18 @@ dates and folder in place. A correction is saved at once and can be undone.
 - **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
   is behind *All details and functions*, the classic page.
 
+## Matters
+
+`/matters` and `/matters/<id>` show letters that belong together (`app/views/next_matters.py`, `matter.js`). The guide for
+the people who use it is [here](howto/Matters.md). In the classic interface both addresses lead to the list of letters.
+
+- **Who sees what:** `visible_matters()` decides. A matter with one hidden letter looks like one that does not exist.
+  Others only read, and they do not learn when a payment left the bank account.
+- **Next step:** computed on every view, the earliest open fact of the letters. Nothing is stored.
+- **Ways back:** name and state are saved at once and can be undone. Moving letters and merging are held in the browser
+  until **Undo** is gone, because a merge cannot be taken apart again.
+- **Choosing a letter:** `next/_letter_picker.html` and `letter-picker.js`, also on the page of a letter.
+
 ## Tribe
 
 `/account/tribes` shows one compartment per member of a shared Tribe. The tag in it says where that person's post goes.

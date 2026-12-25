@@ -33,11 +33,23 @@ def invalidate_upcoming_counts(owner_id: str | None) -> None:
 
 
 def facts_query(db: Session, request: Request, owner_id: str | None, status: str = "open") -> Query:
-    """Facts of the owner's own documents with the given status, joined to their document."""
+    """Facts of the owner's own documents with the given status, joined to their document.
+
+    A payment that a later reminder asks for again is left out of the open ones, so its amount appears once (#1940).
+    """
     query = own_files(
         db.query(DocumentFact, FileRecord).join(FileRecord, DocumentFact.file_id == FileRecord.id), request, owner_id
     )
-    return query.filter(DocumentFact.status == status)
+    query = query.filter(DocumentFact.status == status)
+    return without_replaced(db, query, owner_id) if status == "open" else query
+
+
+def without_replaced(db: Session, query: Query, owner_id: str | None) -> Query:
+    """Leave out the owner's open payments that another entry stands for."""
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db, owner_id=owner_id if settings.multi_user_enabled else None)
+    return query.filter(DocumentFact.id.notin_(replaced)) if replaced else query
 
 
 def group_for(due: dt.date | None, today: dt.date) -> str:
@@ -118,12 +130,12 @@ def upcoming_count(db: Session, request: Request, owner_id: str | None, today: d
         return int(cached)
     today = today or dt.date.today()
     horizon = today + dt.timedelta(days=TILE_WINDOW_DAYS)
-    count = int(
-        facts_query(db, request, owner_id)
-        .filter(DocumentFact.due_date.isnot(None), DocumentFact.due_date <= horizon)
-        .with_entities(func.count(DocumentFact.id))
-        .scalar()
-        or 0
-    )
+    files = own_files(db.query(DocumentFact).join(FileRecord, DocumentFact.file_id == FileRecord.id), request, owner_id)
+    query = files.filter(
+        DocumentFact.status == "open", DocumentFact.due_date.isnot(None), DocumentFact.due_date <= horizon
+    ).with_entities(func.count(DocumentFact.id))
+    count = int(query.scalar() or 0)
+    if count:  # most visits to the start page need no second look
+        count = int(without_replaced(db, query, owner_id).scalar() or 0)
     cache_set(key, count, ttl=30)
     return count

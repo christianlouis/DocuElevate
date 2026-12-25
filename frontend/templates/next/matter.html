@@ -1,0 +1,131 @@
+{# One matter (#1937): its state, the next step and all letters in order. matter.js changes it and then takes the parts
+   marked with data-fresh from the new page. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ matter.title }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">{% endblock %}
+{% macro due(one) -%}
+{{ _("next.matters.late" if one.late else "next.matters.by", date=format_date_l10n(one.due)) if one.due else "" }}
+{%- endmacro %}
+{% block content %}
+<div class="page slim settings">
+  <a class="back" href="/matters">{{ ui.icon("back", 18) }}{{ _("next.matters.title") }}</a>
+  <div id="matter-head" data-fresh>
+    <h1>{% if own %}<button type="button" class="rename" data-open="name">{{ matter.title }}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 20) }}</button>{% else %}{{ matter.title }}{% endif %}</h1>
+    <p role="status" id="matter-state" data-title="{{ matter.title }}" data-state="{{ matter.state }}" data-until="{{ matter.waiting_until.isoformat() if matter.waiting_until else '' }}">
+      {%- if matter.state == "waiting" and matter.waiting_until -%}
+      {{ _("next.matters.state_waiting_other" if not own else "next.matters.state_waited" if matter.waiting_until < today else "next.matters.state_waiting", date=format_date_l10n(matter.waiting_until)) }}
+      {%- elif matter.state == "done" -%}
+      {{ _("next.matters.state_" ~ (matter.done_reason if own and matter.done_reason in ("quiet", "paid") else "done"), date=format_date_l10n(matter.state_at)) }}
+      {%- elif matter.waiting_until %}{{ _("next.matters.state_waited", date=format_date_l10n(matter.waiting_until)) }}
+      {%- else %}{{ _("next.matters.state_open") }}{% endif -%}
+    </p>
+    {% if step %}
+    <a class="sumup" href="/files/{{ step.letter }}">
+      <span>{{ _("next.matters.next_step") }}</span>
+      <strong>{{ step.label }}</strong>
+      {% if step.amount or step.due %}<span{% if step.late %} class="bad"{% endif %}>{{ [step.amount, due(step)] | select | join(" · ") }}</span>{% endif %}
+    </a>
+    {% elif letters %}
+    <div class="sumup"><strong>{{ _("next.matters.nothing_open") }}</strong><span>{{ _("next.matters.nothing_open_text") }}</span></div>
+    {% endif %}
+    {% if claim %}
+    <section class="claim">
+      <h2>{{ _("next.matters.claim") }}</h2>
+      <p><a href="/files/{{ claim.reminder.id }}">{{ claim.reminder.title }}</a></p>
+      {% for one in claim.invoices %}
+      <p data-invoice="{{ one.id }}" data-paid="{{ one.state }}"><a href="/files/{{ one.id }}"><strong>{{ one.title }}</strong></a>
+        <span>{{ [one.amount, one.text] | select | join(" · ") }}</span></p>
+      {% else %}<p>{{ _("next.matters.claim_none") }}</p>
+      {% endfor %}
+      {% if claim.extra %}<p>{{ claim.extra }}</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if own %}
+    <div class="acts todo">
+      {% if matter.state == "done" %}
+      <button type="button" class="outline" data-state="open">{{ ui.icon("undo", 18) }}{{ _("next.matters.reopen") }}</button>
+      {% else %}
+      <button type="button" class="outline" data-state="done">{{ ui.icon("check", 18) }}{{ _("next.matters.finish") }}</button>
+      <button type="button" class="outline" data-open="wait">{{ ui.icon("calendar", 18) }}{{ _("next.matters.wait") }}</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <section id="matter-letters" data-fresh>
+    <h2>{{ _("next.matters.letters") }}</h2>
+    {% if numbers %}<p class="shared">{{ _("next.matters.shared", numbers=numbers | join(", ")) }}</p>{% endif %}
+    {% if not letters %}<p class="nothing">{{ _("next.matters.empty") }}</p>{% endif %}
+    <ol class="timeline">
+      {% for one in letters %}
+      <li data-letter="{{ one.id }}" data-title="{{ one.title }}">
+        <span class="mark{% if one.out %} out{% endif %}">{{ ui.icon("share" if one.out else "mail", 18) }}<span class="sr-only">{{ _("next.matters.out") if one.out else _("next.matters.in") }}</span></span>
+        <div class="info">
+          <a href="/files/{{ one.id }}"><strong>{{ one.title }}</strong></a>
+          <span>{{ [format_date_l10n(one.day) if one.day else "", _("next.matters.to" if one.out else "next.matters.from", name=one.with) if one.with else ""] | select | join(" · ") }}</span>
+          {% for fact in one.facts %}
+          <span class="{{ 'bad' if fact.late else 'step' if fact.open and not fact.replaced else 'over' }}">{{ [fact.label, fact.amount, due(fact) if fact.open else _("upcoming.paid_on", date=format_date_l10n(fact.paid)) if fact.paid else _("next.matters.fact_done")] | select | join(" · ") }}</span>
+          {% endfor %}
+        </div>
+        {% if own %}<button type="button" class="round" data-move aria-label="{{ _('next.matters.move_label', title=one.title) }}" title="{{ _('next.matters.move') }}">{{ ui.icon("out", 19) }}</button>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% if own %}
+    <div class="acts">
+      <button type="button" class="outline" data-open="letters">{{ ui.icon("plus", 18) }}{{ _("next.matters.add") }}</button>
+      {% if others %}<button type="button" class="textbtn" data-open="merge">{{ ui.icon("join", 18) }}{{ _("next.matters.merge") }}</button>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+<script type="application/json" id="matter-data">{{ {
+  "matter": matter.id,
+  "text": {
+    "saved": _("next.matters.said_state"), "out": _("next.matters.said_out"), "moved": _("next.matters.said_moved"),
+    "added": _("next.matters.said_added"), "merged": _("next.matters.said_merged"),
+  },
+} | tojson }}</script>
+{% endblock %}
+{% block dialogs %}
+{% if own %}
+{% call ui.dialog("name", _("next.matters.name")) %}
+<form id="name-form">
+  <input id="name-value" maxlength="300" required autocomplete="off" value="{{ matter.title }}" aria-labelledby="name-title">
+  <button type="submit" class="primary">{{ _("common.save") }}</button>
+</form>
+{% endcall %}
+{% call ui.dialog("wait", _("next.matters.wait")) %}
+<p>{{ _("next.matters.wait_text") }}</p>
+<form id="wait-form">
+  <label>{{ _("next.matters.wait_label") }}<input type="date" id="wait-until" required min="{{ today.isoformat() }}" value="{{ wait_until.isoformat() }}"></label>
+  <button type="submit" class="primary">{{ _("common.save") }}</button>
+</form>
+{% endcall %}
+{% call ui.dialog("letters", _("next.matters.add")) %}
+{% include "next/_letter_picker.html" %}
+{% endcall %}
+{% call ui.dialog("move", _("next.matters.move")) %}
+<div id="move-body" data-fresh>
+  <button type="button" class="choice" data-target="">{{ ui.info(_("next.matters.take_out"), _("next.matters.take_out_text")) }}{{ ui.icon("right", 18) }}</button>
+  {% if others %}
+  <h3>{{ _("next.matters.move_to") }}</h3>
+  {% for one in others %}
+  <button type="button" class="choice" data-target="{{ one.id }}" data-name="{{ one.title }}">{{ ui.info(one.title) }}{{ ui.icon("right", 18) }}</button>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endcall %}
+{% call ui.dialog("merge", _("next.matters.merge")) %}
+<div id="merge-body" data-fresh>
+  <p>{{ _("next.matters.merge_text") }}</p>
+  {% for one in others %}
+  <button type="button" class="choice" data-merge="{{ one.letters[0] }}" data-name="{{ one.title }}">{{ ui.info(one.title) }}{{ ui.icon("right", 18) }}</button>
+  {% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+{% endblock %}
+{% block js %}{% if own %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/matter.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

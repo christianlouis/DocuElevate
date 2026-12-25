@@ -36,6 +36,9 @@ Pages of another size are fitted onto upright A4. A letter holds at most 94 shee
 
 ## Afterwards
 
+Right after sending, DocuElevate offers to wait for the reply. Choose a day and **Remind me**. If nothing has arrived by
+then, you get [one reminder](Matters.md#when-a-reply-does-not-arrive).
+
 **Account > Send letters** lists your letters. Their state is updated every half hour. You can take a letter back for
 15 minutes.
 

@@ -36,7 +36,7 @@ Choose the method that matches your hardware or workflow:
 | [DocuElevate Address at Online Shops](howto/ShopMailAddress.md) | Give shops a DocuElevate address: invoices become documents, and a copy of every mail reaches your own mailbox |
 | [Scan Apps and WebDAV](howto/ScanApps.md) | Let a scan app or scanner send straight to DocuElevate, over WebDAV or as if it were Paperless-ngx |
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
-| [Collect a House or Another Matter in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
+| [Collect Everything About a House in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Keep the Letters of One Matter Together](howto/Matters.md) | See how an invoice and its reminders are linked by their number |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Emergency Folder](howto/EmergencyFolder.md) | Let someone you trust open chosen documents in an emergency, after a waiting period in which you can refuse |

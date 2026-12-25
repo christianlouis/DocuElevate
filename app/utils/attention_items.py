@@ -627,8 +627,19 @@ def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bo
         .order_by(DocumentFact.due_date.asc(), DocumentFact.id.asc())
         .all()
     )
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db)
+    if replaced:
+        for item in db.query(AttentionItem).filter(
+            AttentionItem.kind == KIND_FACT_DUE, AttentionItem.state == STATE_OPEN
+        ):
+            if context_of(item).get("fact_id") in replaced:
+                item.state, item.answered_at = STATE_OBSOLETE, _now()
     seen: set[tuple[int, str | None]] = set()
     for fact, record in rows:
+        if fact.id in replaced:
+            continue  # a payment reminder asks for the same amount
         key = (int(record.id), fact.owner_id or record.owner_id)
         if key in seen:
             continue  # one item per document and owner: the soonest date

@@ -1,0 +1,6 @@
+{# Search for an own letter to link (#1937). letter-picker.js fills it and reports the choice. #}
+<div class="picker" data-in="{{ _('next.matters.found_in') }}" data-not="{{ file.id if file else '' }}" data-not-in="{{ matter.id if matter and not file else '' }}">
+  <input type="search" data-pick-search maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="{{ _('next.matters.search') }}" aria-label="{{ _('next.matters.search') }}">
+  <div data-pick-list aria-live="polite"></div>
+  <p data-pick-none hidden>{{ _("next.matters.found_none") }}</p>
+</div>

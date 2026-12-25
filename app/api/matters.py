@@ -9,18 +9,25 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session, defer
 
 from app.auth import require_login
+from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, Matter, MatterDocument
 from app.services import matters as service
 from app.utils.attention_items import document_name
-from app.utils.user_scope import apply_owner_filter
+from app.utils.letter_search import find_letters
+from app.utils.protection import metadata_of
+from app.utils.tribe_people import tribe_people
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 router = APIRouter(tags=["matters"])
+
+#: How many letters a search for one to link returns.
+MAX_FOUND = 10
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -39,6 +46,14 @@ class MatterBody(BaseModel):
         if (self.state == service.WAITING) != (self.waiting_until is not None):
             raise ValueError("waiting needs a date, and only waiting has one")
         return self
+
+
+class WaitBody(BaseModel):
+    """Until when the owner waits for the reply to a letter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    until: dt.date
 
 
 class PlaceBody(BaseModel):
@@ -140,6 +155,38 @@ def list_matters(
     return {"matters": [_to_dict(db, request, matter) for matter in rows]}
 
 
+@router.get("/matters/letters")
+@require_login
+def find_letters_to_link(
+    request: Request, db: DbSession, search: Annotated[str, Query(max_length=200)] = ""
+) -> dict[str, Any]:
+    """Find own letters that can be put into a matter, newest first, each with the matter it is in now."""
+    people = tribe_people(db, get_current_owner_id(request))
+    me = people[0] if settings.multi_user_enabled and people[0].user_id else None
+    found = [one.file_id for one in find_letters(db, request, people, " ".join(search.split()), me).letters]
+    query = db.query(FileRecord).options(defer(FileRecord.ocr_text)).filter(FileRecord.id.in_(found))
+    records = {int(record.id): record for record in apply_owner_filter(query, request)}
+    letters = []
+    for file_id in found:
+        record = records.get(file_id)
+        if record is None or not service.is_own(request, record.owner_id) or not service.takes_part(record):
+            continue
+        day = service.letter_day(record)
+        matter = service.linked_matter(db, file_id)
+        letters.append(
+            {
+                "file_id": file_id,
+                "title": document_name(record),
+                "counterparty": service.counterparty_of(metadata_of(record), service.direction_of(db, file_id)),
+                "date": day.isoformat() if day else None,
+                "matter": {"id": matter.id, "title": matter.title} if matter else None,
+            }
+        )
+        if len(letters) == MAX_FOUND:
+            break
+    return {"letters": letters}
+
+
 @router.get("/matters/{matter_id}")
 @require_login
 def get_matter(request: Request, matter_id: int, db: DbSession) -> dict[str, Any]:
@@ -190,5 +237,18 @@ def place_letter(request: Request, file_id: int, body: PlaceBody, db: DbSession)
         service.bring_together(db, record, other)
     else:
         service.take_out(db, record)
+    db.commit()
+    return _place(db, request, record)
+
+
+@router.post("/files/{file_id}/matter/wait")
+@require_login
+def wait_for_reply(request: Request, file_id: int, body: WaitBody, db: DbSession) -> dict[str, Any]:
+    """Wait for the reply to a letter. DocuElevate reminds its owner once if none arrives by that day."""
+    record = _own_letter(db, request, file_id)
+    if not service.takes_part(record) or body.until < dt.date.today():
+        raise HTTPException(status_code=422, detail="Choose a day from today on, and a letter that is not a copy")
+    service.lock_owner(db, record.owner_id)
+    service.wait_for_reply(db, record, body.until)
     db.commit()
     return _place(db, request, record)

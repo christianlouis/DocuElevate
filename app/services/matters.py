@@ -71,6 +71,8 @@ MAX_QUESTIONS = 5
 #: How many matters one question offers to choose from.
 MAX_CHOICES = 3
 MAX_TITLE = 300
+#: "Wait for a reply" suggests a day this far ahead.
+WAIT_DAYS = 14
 #: States of a posted letter that was handed over to the letter service.
 _SENT_STATES = ("sending", "unclear", "accepted", "held", "sent")
 
@@ -443,6 +445,8 @@ def _wake(matter: Matter, direction: str, day: dt.date | None) -> None:
         return
     if matter.state == DONE or (matter.state == WAITING and direction == "in"):
         set_state(matter, OPEN, source=BY_RULE)
+    elif matter.state == OPEN and direction == "in":
+        matter.waiting_until = None  # the reply came after all, only late
 
 
 def linked_matter(db: Session, file_id: int) -> Matter | None:
@@ -453,6 +457,23 @@ def linked_matter(db: Session, file_id: int) -> Matter | None:
         .filter(MatterDocument.file_id == file_id, MatterDocument.status == LINKED)
         .first()
     )
+
+
+def wait_for_reply(db: Session, record: FileRecord, until: dt.date) -> Matter:
+    """A person waits for the reply to a letter. A letter without a matter starts one of its own (#1938)."""
+    matter = linked_matter(db, int(record.id))
+    if matter is None:
+        # Posting it made the recipient the other side, so its numbers are stored again under that name.
+        attach(db, record)
+        matter = linked_matter(db, int(record.id))
+    if matter is None:
+        counterparty = counterparty_of(metadata_of(record), direction_of(db, int(record.id)))
+        name = str(record.document_title or record.original_filename or f"#{record.id}")
+        matter = _create(db, record.owner_id, counterparty, name)
+        move(db, record, matter)
+    set_state(matter, WAITING, source=BY_USER)
+    matter.waiting_until = until
+    return matter
 
 
 def take_out(db: Session, record: FileRecord) -> bool:
@@ -618,19 +639,23 @@ def last_days(db: Session, matter_ids: Iterable[int]) -> dict[int, dt.date]:
 def close_quiet(db: Session, today: dt.date | None = None) -> int:
     """Set open matters to done after 90 days without a letter and without an open date. The caller commits.
 
-    Never from ``waiting``.  A matter that a person opened again gets another 90 days from that moment.
+    Never from ``waiting``.  A matter that a person opened again gets another 90 days from that moment, and one whose
+    reply did not arrive 90 days from the day it was expected.
     """
     today = today or dt.date.today()
     matters = {int(matter.id): matter for matter in db.query(Matter).filter(Matter.state == OPEN)}
     if not matters:
         return 0
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db, matter_ids=matters)
     busy = {
         int(matter_id)
-        for (matter_id,) in db.query(MatterDocument.matter_id)
+        for matter_id, fact_id in db.query(MatterDocument.matter_id, DocumentFact.id)
         .join(FileRecord, FileRecord.id == MatterDocument.file_id)
         .join(DocumentFact, DocumentFact.file_id == FileRecord.id)
         .filter(MatterDocument.status == LINKED, DocumentFact.status == "open")
-        .distinct()
+        if fact_id not in replaced
     }
     closed = 0
     for matter_id, day in last_days(db, matters).items():
@@ -639,6 +664,8 @@ def close_quiet(db: Session, today: dt.date | None = None) -> int:
             since = max(day, matter.state_at.date())
         else:
             since = day
+        if matter.waiting_until:
+            since = max(since, matter.waiting_until)
         if matter_id not in busy and is_quiet(since, today):
             set_state(matter, DONE, source=BY_RULE, reason="quiet")
             closed += 1

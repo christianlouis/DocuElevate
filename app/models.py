@@ -1576,6 +1576,7 @@ class Matter(Base):
 
     ``state`` is ``open``, ``waiting`` (for a reply, until ``waiting_until``) or ``done``; ``done_reason`` is ``paid``,
     ``quiet`` or ``user``. ``state_source`` and ``title_source`` say whether a rule or the person set the value last.
+    An open matter with ``waiting_until`` waited for a reply that did not arrive by that day (#1938).
     Only the owner changes a matter; others see it when they may see every letter in it.
     """
 

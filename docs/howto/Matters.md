@@ -4,8 +4,28 @@ An invoice, the reminder and the letter of the collection agency belong together
 DocuElevate links such letters into a **matter** when they share a number. This happens as letters arrive, without AI.
 Your documents stay where they are filed; a matter only remembers which letters belong together.
 
-There is no page for matters yet. For now they show up in questions and decision cards, and through the
-[API](../API.md#matters).
+## The page of a matter
+
+Matters have pages in the [new interface](NewInterface.md) only. In the classic interface they show up in questions and
+decision cards, and everywhere through the [API](../API.md#matters).
+
+Open your account menu and choose **Matters**, or follow the line **Matter** on the page of a letter. The list shows
+what is open, with the next date on top, and what waits for a reply. Matters that are done have a list of their own.
+
+The page of a matter shows all its letters in order, received and sent, with their amounts and dates. **Next step** is
+the earliest payment or date that is still open. There you can:
+
+- **Change the name:** tap the title.
+- **Add a letter:** search for it by title, sender or amount.
+- **Move a letter or take it out:** the arrow next to the letter.
+- **Merge with another matter:** its letters move into the matter you are looking at, which keeps its name.
+- **Wait for a reply** until a day, set it to **Done**, or **Open again**.
+
+Every step can be undone for ten seconds. After that a merge cannot be taken apart in one step; you would move the
+letters one by one.
+
+**To start a matter yourself,** open one of the letters and choose **Link with another letter**. If a recent matter of
+the same sender may fit, DocuElevate names it there.
 
 ## When letters are linked
 
@@ -37,6 +57,40 @@ At most five of these questions are open at a time. The others wait their turn.
 A matter is open until you set it to done, or until nothing has arrived for 90 days and none of its letters has an open
 date or payment. You can open it again at any time, and a new letter opens it by itself. If you are waiting for a reply,
 set it to **waiting** with a date; it then stays as it is.
+
+A matter is also done when a bank statement shows the last open payment. Undoing that payment opens it again.
+
+## When a payment reminder arrives
+
+The page of the matter then says what the reminder is about: every invoice with its amount, and whether it was paid.
+
+| It says | What that means |
+|---|---|
+| Paid, or marked as paid | Your bank statement shows the payment, or you marked it as paid yourself |
+| No payment found | Your statements reach beyond the date of the invoice and show no payment. The newest entry is named |
+| A payment may belong to it | A payment looks similar. Check it under **Payments** |
+| Not known | There are no bank statements, or they end before the date of the invoice |
+
+If the reminder asks for more than the invoices, the difference is shown, for example a fee. DocuElevate does not judge
+whether the claim is lawful. Only you see this part, not the other people in your Tribe.
+
+Each amount appears **once** in the list of coming payments, in reminders and in your calendar: the reminder takes the
+place of the invoice, or the invoice stays when the reminder names no date. When the invoice was paid before the
+reminder was written, neither appears.
+
+DocuElevate recognises a reminder by its type or the start of its title. It leaves out the difference when a letter
+names several amounts.
+
+## When a reply does not arrive
+
+Choose **Wait for a reply** on the page of a matter, or right after you sent a document as a letter. If no letter has
+arrived in this matter by that day, DocuElevate reminds you once, on the next morning from 07:00. The reminder uses the
+channels you chose for dates and payments. The matter is then open again; a new date brings a new reminder.
+
+- A letter you send yourself does not end the waiting.
+- A reply only counts when it is in the matter. When it quotes no number of yours, DocuElevate cannot tell. Then open
+  the reply and choose **Link with another letter**.
+- A document you sent and that is in no matter yet starts one of its own.
 
 ## Who sees a matter
 

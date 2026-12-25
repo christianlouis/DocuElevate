@@ -174,6 +174,7 @@ def test_core_path(client, db_session, tribe, browser, interface):
         "/account/tribes",
         "/tax/2025",
         "/upcoming",
+        "/matters",
         "/attention/failed",
         "/attention/delivery",
         "/attention/cards",

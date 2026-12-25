@@ -92,6 +92,7 @@ class TestWhoSeesWhat:
             "Pay by": "01/15/2026",
             "Letter date": "01/07/2026",
             "Filed in": "Only in DocuElevate",
+            "Matter": "Link with another letter",
             "Copy for": "Pass on",
         }
         assert html.count("data-field=") == 8  # everything and the title can be corrected
@@ -359,7 +360,7 @@ class TestInTheBrowser:
             page.get_by_text("Only they can read it then").wait_for()
             page.locator("[data-receiver]").click()
             page.evaluate("window.ui.notice('')")  # the time to take it back is over
-            page.wait_for_url("**/files")
+            page.wait_for_url("**/files", timeout=20_000)  # two pages load; CI once took 5 s for one
         record = get(db_session, FileRecord, file_id)
         assert (record.owner_id, record.is_private) == ("ben", True)
 

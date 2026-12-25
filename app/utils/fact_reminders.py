@@ -110,11 +110,14 @@ def collect(db: Session, today: dt.date, *, again: bool = False) -> dict[str, li
         .order_by(DocumentFact.due_date, DocumentFact.id)
         .all()
     )
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db) if rows else frozenset()
     off_cache: dict[str, set[str]] = {}
     grouped: dict[str, list[Reminder]] = {}
     for fact, record in rows:
         kind = _kind_for(fact.due_date, today)
-        if kind is None or (not again and getattr(fact, _COLUMN[kind]) is not None):
+        if kind is None or fact.id in replaced or (not again and getattr(fact, _COLUMN[kind]) is not None):
             continue
         if kind == "7d" and fact.confidence is not None and fact.confidence < MIN_CONFIDENCE_FOR_LEAD:
             continue
@@ -191,13 +194,17 @@ def _email_targets(db: Session, owner_id: str) -> list[dict[str, Any]]:
     return configs
 
 
-def _send(db: Session, owner_id: str, items: list[Reminder]) -> None:
+def language_of_owner(db: Session, owner_id: str) -> str | None:
+    """Return the language an owner chose in the profile, if any."""
     profile = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).first()
-    locale = profile[0] if profile else None
-    count = len(items)
-    suffix = "one" if count == 1 else "many"
-    title = translate(f"reminders.title_{suffix}", locale, count=count)
-    detail = detail_text(items, locale)
+    return profile[0] if profile else None
+
+
+def notify_owner(db: Session, owner_id: str, *, title: str, detail: str, push_key: str, count: int) -> None:
+    """Send one message through the channels an owner chose for dates and payments.
+
+    The in-app notice and the mail carry *detail*. The push carries the text *push_key* with the *count* only.
+    """
     create_in_app_notification(owner_id=owner_id, event_type=EVENT_FACT_DUE, title=title, message=detail)
     # The daily mail lists the same dates; nobody gets two mails about them (#1587).
     configs = [] if digest_address(db, plan_of(db, owner_id)) else _email_targets(db, owner_id)
@@ -211,13 +218,22 @@ def _send(db: Session, owner_id: str, items: list[Reminder]) -> None:
         from app.utils.push_notification import send_push_to_owner
 
         with named(brand_for_owner(db, owner_id)):  # the text says "Open DocuElevate"
-            body = translate(f"reminders.push_{suffix}", locale, count=count)
+            body = translate(push_key, language_of_owner(db, owner_id), count=count)
         send_push_to_owner(
             owner_id=owner_id,
             title=title,
             body=body,
             data={"event_type": EVENT_FACT_DUE},
         )
+
+
+def _send(db: Session, owner_id: str, items: list[Reminder]) -> None:
+    locale = language_of_owner(db, owner_id)
+    count = len(items)
+    suffix = "one" if count == 1 else "many"
+    title = translate(f"reminders.title_{suffix}", locale, count=count)
+    detail = detail_text(items, locale)
+    notify_owner(db, owner_id, title=title, detail=detail, push_key=f"reminders.push_{suffix}", count=count)
 
 
 def send_due_reminders(db: Session, now: dt.datetime | None = None) -> dict[str, int]:

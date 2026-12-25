@@ -219,8 +219,24 @@ def _fact_due(db: Session, item: AttentionItem, record: FileRecord | None, local
             _say("fact_due.known", locale, date=due) if due else None,
             _amount(fact.amount_cents, fact.currency, locale),
             str(fact.payee or "")[:80],
+            _reminder(db, fact, locale),
         )
     return card
+
+
+def _reminder(db: Session, fact: DocumentFact, locale: str | None) -> str | None:
+    """Say of a payment reminder whether its one invoice was paid, and what was added (#1940)."""
+    from app.services.matters import linked_matter
+    from app.services.payment_reminders import claims_of, describe, describe_extra
+
+    matter = linked_matter(db, int(fact.file_id)) if fact.kind == "payment_due" else None
+    if matter is None or matter.owner_id != fact.owner_id:
+        return None
+    owner = str(matter.owner_id) if matter.owner_id else None
+    claim = next((one for one in claims_of(db, int(matter.id), owner) if one.letter.id == fact.file_id), None)
+    if claim is None or len(claim.invoices) != 1:
+        return None
+    return _line(describe(claim.invoices[0], claim.statement_day, locale), describe_extra(claim, locale))
 
 
 def _mail(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
