@@ -337,14 +337,15 @@ worker:
 
 ### Worker Queue Tuning
 
-Celery workers process four queues with different priorities:
+These queues matter most when you split the work over several workers:
 
 | Queue | Purpose |
 |-------|---------|
 | `document_processor` | Main document processing tasks (OCR, conversion) |
 | `default` | Metadata extraction, storage uploads |
 | `celery` | Built-in Celery management tasks |
-| `knowledge_research` | Interactive, exhaustive document research jobs |
+| `upload_maintenance` | Short, frequent jobs: starting uploads (every 5 seconds), copying new originals to external storage (every minute), reminders |
+| `knowledge_research` | Jobs that may take minutes: document research, tax folders, binders, imports, archive sorting, notes, daily mails, emptying the trash |
 
 To dedicate workers to specific queues in high-volume deployments:
 
@@ -355,17 +356,23 @@ celery -A app.celery_worker worker -Q document_processor --concurrency=4
 # General worker — everything else
 celery -A app.celery_worker worker -Q default,celery --concurrency=2
 
-# Interactive research worker — isolate user-facing analysis from backfills
+# Worker for long jobs — research, exports, imports and clean-ups
 celery -A app.celery_worker worker -Q knowledge_research --concurrency=1
 
 # Search reconciliation worker — drain large lexical-index gaps independently
 celery -A app.celery_worker worker -Q search_index --concurrency=1
 ```
 
-Run at least one `knowledge_research` worker wherever the knowledge chat API is
-enabled. Keep its concurrency deliberately low and scale it independently;
-otherwise long corpus imports can delay an interactive research job before it
-even starts.
+Run at least one worker with the queue `knowledge_research` in every
+installation; the shipped Compose files, the Helm chart and the lite image do.
+It needs `WORKDIR` and the same settings as the main worker. Without it, tax
+folders, binders, imports, daily mails and the emptying of the trash do not run.
+Raise its concurrency if a long import delays research or an export.
+
+Keep one worker for `upload_maintenance` that serves no other queue. It has one
+slot, so a long job there would hold up new uploads and the external copies of
+new originals. No task on this queue may run longer than 330 seconds; a test
+checks this. Route longer work to `LONG_JOB_QUEUE` in `app/celery_app.py`.
 
 Run one `search_index` worker wherever Meilisearch is enabled. It processes
 bounded bulk updates and can drain a restored corpus without occupying document

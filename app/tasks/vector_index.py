@@ -154,7 +154,7 @@ def index_document_vectors(self, file_id: int, source_task_id: str | None = None
     return {"status": "success", "file_id": file_id, "chunks_indexed": count}
 
 
-@celery.task(name="queue_vector_reindex")
+@celery.task(name="queue_vector_reindex", soft_time_limit=240, time_limit=300)
 def queue_vector_reindex(file_ids: list[int]) -> dict:
     """Queue an index refresh for the given documents, one page at a time."""
     if not settings.vector_index_enabled:

@@ -70,7 +70,7 @@ def send_tribe_webhook(self, integration_id: int, file_id: int) -> dict[str, Any
             db.commit()
 
 
-@celery.task
+@celery.task(soft_time_limit=240, time_limit=300)
 def send_waiting_webhooks() -> dict[str, int]:
     """Send ``document.distributed`` for documents whose other destinations are finished."""
     from app.tasks.upload_to_user_integration import upload_to_user_integration
@@ -116,7 +116,7 @@ def send_waiting_webhooks() -> dict[str, int]:
     return {"sent": sent, "waiting": waiting, "dropped": dropped}
 
 
-@celery.task
+@celery.task(soft_time_limit=240, time_limit=300)
 def purge_webhook_calls() -> int:
     """Remove lines of the log that are older than :data:`app.services.outgoing_webhook.KEEP_CALLS`."""
     with SessionLocal() as db:
