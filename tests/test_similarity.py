@@ -1043,6 +1043,39 @@ class TestBackfillMissingEmbeddingsTask:
 
     @pytest.mark.unit
     @patch("app.tasks.compute_embedding.compute_document_embedding.delay")
+    def test_documents_without_real_text_do_not_block_the_batch(self, mock_delay, db_session):
+        """A full batch of whitespace-only texts must not keep a real document waiting (#1964)."""
+        blanks = ["", " ", "\n\n\n", "\t\r\n", "\x0b\x0c", "\xa0\n", "\u2003\u3000"]
+        texts = [*blanks, None, "\n Real text \n"]
+        records = [
+            FileRecord(
+                filehash=f"blank{number}",
+                local_filename=f"/tmp/blank{number}.pdf",
+                file_size=100,
+                original_filename=f"blank{number}.pdf",
+                ocr_text=text,
+            )
+            for number, text in enumerate(texts)
+        ]
+        db_session.add_all(records)
+        db_session.commit()
+
+        from app.tasks.compute_embedding import backfill_missing_embeddings
+
+        with (
+            patch("app.tasks.compute_embedding.SessionLocal") as mock_session_local,
+            patch("app.tasks.compute_embedding.settings.embedding_backfill_batch_size", 2),
+        ):
+            mock_session_local.return_value.__enter__ = lambda self: db_session
+            mock_session_local.return_value.__exit__ = lambda self, *args: None
+
+            result = backfill_missing_embeddings()
+
+        assert result["queued"] == 1
+        mock_delay.assert_called_once_with(records[-1].id)
+
+    @pytest.mark.unit
+    @patch("app.tasks.compute_embedding.compute_document_embedding.delay")
     def test_empty_database(self, mock_delay, db_session):
         """Should queue nothing when no files need embeddings."""
         from app.tasks.compute_embedding import backfill_missing_embeddings
