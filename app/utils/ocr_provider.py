@@ -280,7 +280,7 @@ def embed_text_layer(
     *,
     language: str = "eng",
     scan_pages: list[int] | None = None,
-    timeout: float = 600,
+    timeout: float | None = None,
     rotated_pages: list[int] | None = None,
 ) -> bool:
     """Embed a searchable text layer into a PDF using ``ocrmypdf``.
@@ -302,7 +302,8 @@ def embed_text_layer(
             ``-l``.  Defaults to ``"eng"``.  Use ``+``-separated codes for
             multi-language documents, e.g. ``"eng+deu"``.
         scan_pages: Image-only page indices for a combined geometry and recognition pass.
-        timeout: Maximum run time for OCRmyPDF in seconds.
+        timeout: Maximum run time for OCRmyPDF in seconds. Defaults to 10 seconds
+            per page, at least 10 and at most 30 minutes.
         rotated_pages: Optional output list for turns made in a combined pass.
 
     Returns:
@@ -315,6 +316,11 @@ def embed_text_layer(
     """
     if not os.path.exists(input_pdf_path):
         raise FileNotFoundError(f"embed_text_layer: input file not found: {input_pdf_path}")
+
+    if timeout is None:
+        from app.utils.tribe_usage import count_pages  # noqa: PLC0415
+
+        timeout = min(1800, max(600, 10 * count_pages(input_pdf_path)))
 
     if scan_pages:
         # The clean-up caller owns its temporary output and deadline. Propagate
@@ -361,6 +367,12 @@ def embed_text_layer(
         ocrmypdf_bin,
         "--skip-text",  # skip pages that already have a text layer (e.g. Azure output)
         "--quiet",  # suppress progress output; errors still appear on stderr
+        "--output-type",  # keep the scan as it is instead of rewriting it as PDF/A
+        "pdf",
+        "--optimize",
+        "0",
+        "--jobs",  # several workers share the cores and memory of one machine
+        "2",
         "-l",
         language,
         input_pdf_path,
@@ -373,7 +385,14 @@ def embed_text_layer(
     # ocrmypdf_bin is resolved via shutil.which() (trusted system PATH).
     # input_pdf_path / final_output are internal workdir paths, not raw user input.
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
+        proc = subprocess.run(  # noqa: S603
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+        )
     except subprocess.TimeoutExpired:
         logger.warning("[embed_text_layer] ocrmypdf timed out after %s s; skipping text-layer embedding", timeout)
         if in_place and os.path.exists(final_output):

@@ -354,11 +354,10 @@ class Settings(BaseSettings):
     scan_cleanup_enabled: bool = True
     scan_cleanup_max_pages: int = 40
 
-    # Optionally run the resource-intensive ocrmypdf post-processing step when
-    # the selected OCR provider returns text but no searchable PDF. Extracted
-    # OCR text is indexed by DocuElevate regardless, so fresh installations
-    # keep this disabled to work reliably on modest hardware.
-    ocr_embed_text_layer: bool = False
+    # Put the recognized text into the scanned PDF, so that every stored and
+    # delivered copy can be searched and selected outside DocuElevate too.
+    # With Tesseract alone, scan clean-up does this in its one OCRmyPDF pass.
+    ocr_embed_text_layer: bool = True
 
     # Strategy for merging results from multiple OCR providers.
     # - ai_merge  : Ask the AI model to produce the best merged text (default).

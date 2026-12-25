@@ -1428,7 +1428,7 @@ DocuElevate supports multiple OCR engines that can be used individually or in co
 |-----------------------|---------------------------------------------------------------------------------------------------|-------------|
 | `OCR_PROVIDERS`          | Comma-separated list of OCR engines to use, e.g. `tesseract`, `azure`, `azure,tesseract`.                            | `tesseract` |
 | `OCR_MERGE_STRATEGY`     | Strategy for combining results from multiple providers: `ai_merge`, `longest`, or `primary`.                        | `ai_merge`  |
-| `OCR_EMBED_TEXT_LAYER`   | Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding in one pass.           | `false`     |
+| `OCR_EMBED_TEXT_LAYER`   | Put the recognized text into scanned PDFs, so every stored and delivered copy can be searched and selected.           | `true`      |
 | `OCR_PHOTO_FALLBACK`     | Read a page again with the local `rapidocr` engine when it is a phone photo or Tesseract's text is unusable. Needs `onnxruntime` (in the lite image). | `false`, lite image: `true` |
 | `LOCAL_OCR_DIR`          | Where the model files of `rapidocr` are stored. Put them there yourself to run offline. | `<workdir>/models/ocr` |
 | `SCAN_CLEANUP_ENABLED`   | Straighten scanned pages, correct their orientation and trim dark scanner borders before OCR.                        | `true`      |
@@ -1541,14 +1541,14 @@ Not all OCR providers embed a searchable text layer in the output PDF. The table
 | **Provider**      | **Embeds text layer?** | **Notes** |
 |-------------------|------------------------|-----------|
 | `azure`           | ✅ Yes                 | Azure Document Intelligence returns a PDF/A with an embedded text layer. |
-| `tesseract`       | ❌ No (text only)      | Text is extracted and indexed; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
+| `tesseract`       | ❌ No (text only)      | Text is extracted and indexed; adding it to the PDF is controlled by `OCR_EMBED_TEXT_LAYER` (on by default). |
 | `easyocr`         | ❌ No (text only)      | Same as above. |
 | `rapidocr`        | ❌ No (text only)      | Same as above. |
-| `mistral`         | ❌ No (text only)      | Mistral OCR API returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
-| `google_docai`    | ❌ No (text only)      | Google Cloud Document AI returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
-| `aws_textract`    | ❌ No (text only)      | AWS Textract returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
+| `mistral`         | ❌ No (text only)      | Mistral OCR API returns plain text; adding it to the PDF is controlled by `OCR_EMBED_TEXT_LAYER` (on by default). |
+| `google_docai`    | ❌ No (text only)      | Google Cloud Document AI returns plain text; adding it to the PDF is controlled by `OCR_EMBED_TEXT_LAYER` (on by default). |
+| `aws_textract`    | ❌ No (text only)      | AWS Textract returns plain text; adding it to the PDF is controlled by `OCR_EMBED_TEXT_LAYER` (on by default). |
 
-The extracted OCR text is always indexed and searchable inside DocuElevate. Set `OCR_EMBED_TEXT_LAYER=true` if output PDFs must also contain selectable text. With Tesseract as the sole provider, scan clean-up and text embedding share one OCRmyPDF call. The OCR stage reads that layer directly. Other text-only providers can require an additional `ocrmypdf --skip-text` pass. Embedding is disabled by default and skipped if OCRmyPDF is unavailable.
+The extracted OCR text is always indexed and searchable inside DocuElevate. With `OCR_EMBED_TEXT_LAYER=true` (the default) the output PDFs contain the text as well, so it can be searched and selected in every copy. With Tesseract as the sole provider, scan clean-up and text embedding share one OCRmyPDF call, and the OCR stage reads that layer directly. An additional `ocrmypdf --skip-text` pass adds the layer when that is not possible: with other text-only providers, with `OCR_PHOTO_FALLBACK=true`, and when clean-up was skipped or failed, for example above `SCAN_CLEANUP_MAX_PAGES`. This pass may take 10 seconds per page, at least 10 and at most 30 minutes. If it fails or OCRmyPDF is unavailable, processing continues without the layer and the step "embed_text_layer" in the processing log says so. Set `OCR_EMBED_TEXT_LAYER=false` when a worker is short of memory. Documents processed while the setting was off keep their PDFs until you process them again.
 
 #### Azure Document Intelligence
 
@@ -1592,7 +1592,8 @@ With `OCR_PHOTO_FALLBACK=true` Tesseract still reads every page first. A page is
 
 The second text replaces the first only when it holds at least 10 percent more letters and digits, or when the first one was
 unusable. At most 20 pages per document are read again. The step "run_ocr_providers" on the processing page says how many pages
-were replaced. The fallback does not run when scan clean-up already added the text layer (`OCR_EMBED_TEXT_LAYER=true`).
+were replaced. With `OCR_EMBED_TEXT_LAYER=true`, Tesseract adds the text layer to the PDF in a separate pass afterwards. The layer
+of a photo page therefore holds the text from Tesseract, while DocuElevate itself uses the better one.
 
 **Models:** 13 MB, loaded once from `huggingface.co` at a fixed revision and checked against stored checksums before every
 start. If the download fails, documents keep the text from Tesseract. To run offline, put the files here:

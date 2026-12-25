@@ -1323,7 +1323,7 @@ class TestProcessWithOCRTextLayerEmbedding:
 
     @patch("app.tasks.process_with_ocr.log_task_progress")
     @patch("app.tasks.process_with_ocr.rotate_pdf_pages")
-    def test_embed_text_layer_disabled_by_default(self, mock_rotate, mock_log, tmp_path):
+    def test_embed_text_layer_can_be_switched_off(self, mock_rotate, mock_log, tmp_path):
         """Text-only OCR stays searchable without a second, expensive OCR pass."""
         from app.tasks.process_with_ocr import process_with_ocr
         from app.utils.ocr_provider import OCRResult

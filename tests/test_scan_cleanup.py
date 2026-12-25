@@ -22,6 +22,7 @@ from app.tasks.process_document import process_document
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages
 from app.utils.delivery_status import PROCESSING_STATUS_STEPS
+from app.utils.ocr_provider import OCRResult, embed_text_layer
 from app.utils.processing_budget import ProcessingBudget
 from app.utils.scan_cleanup import ScanCleanupSkipped, clean_scan
 from app.views.files import _compute_processing_flow
@@ -271,7 +272,7 @@ def test_intake_and_reprocessing_use_new_copy_and_respect_opt_out(tmp_path, db_s
 
 
 @pytest.mark.parametrize("crop_fails", [False, True])
-def test_combined_embedding_is_only_recognition_pass(working_copy, monkeypatch, crop_fails):
+def test_combined_embedding_leaves_text_in_the_pdf(working_copy, monkeypatch, crop_fails):
     path, record = working_copy
     before = path.read_bytes()
     monkeypatch.setattr(settings, "ocr_embed_text_layer", True)
@@ -301,18 +302,96 @@ def test_combined_embedding_is_only_recognition_pass(working_copy, monkeypatch, 
     ):
         outcome = clean_scan_pages.run(path.name, record.id)
         process_with_ocr.run(*queue.call_args.args, **queue.call_args.kwargs)
-    run.assert_called_once()
-    cmd = run.call_args.args[0]
+    # A second pass adds the layer only when the cleaned copy had to be dropped.
+    assert run.call_count == (2 if crop_fails else 1)
+    assert "Text already here" in PdfReader(path).pages[0].extract_text()
+    cmd = run.call_args_list[0].args[0]
     assert "--tesseract-timeout" not in cmd and "--deskew" in cmd and "--rotate-pages" in cmd
     provider.process.assert_not_called()
     assert "Text already here" not in str(outcome) + str(log.call_args_list)
     if crop_fails:
         assert outcome["reason"] == "budget_exhausted"
-        assert path.read_bytes() == before
+        assert path.read_bytes() != before
         rotate.assert_called_once_with(path.name, "Text already here", {}, record.id)
     else:
         assert outcome["status"] == "success"
         rotate.assert_called_once_with(path.name, "Text already here", {}, record.id, handled_pages=[0])
+
+
+def test_long_scan_still_gets_a_text_layer(working_copy, monkeypatch):
+    """Clean-up skips long documents, but their PDF must not lose the text layer."""
+    path, record = working_copy
+    _pages(path, 3)
+    monkeypatch.setattr(settings, "ocr_embed_text_layer", True)
+    monkeypatch.setattr(settings, "ocr_providers", "tesseract")
+    monkeypatch.setattr(settings, "scan_cleanup_max_pages", 2)
+    provider = Mock()
+    provider.name = "tesseract"
+    provider.process.return_value = OCRResult(provider="tesseract", text="Recognized")
+
+    def recognize(cmd, **kwargs):
+        _pages(Path(cmd[-1]), 3, text=True)
+        return subprocess.CompletedProcess(cmd, 0, stderr="")
+
+    with (
+        patch("app.utils.ocr_provider.shutil", **{"which.return_value": "/usr/bin/ocrmypdf"}),
+        patch("app.utils.ocr_language_manager.ensure_tesseract_languages", return_value=[]),
+        patch("app.utils.ocr_provider.subprocess.run", side_effect=recognize) as run,
+        patch("app.tasks.clean_scan_pages.process_with_ocr.delay") as queue,
+        patch("app.tasks.process_with_ocr.get_ocr_providers", return_value=[provider]),
+        patch("app.tasks.process_with_ocr.log_task_progress"),
+        patch("app.tasks.process_with_ocr.check_text_quality"),
+        patch("app.tasks.process_with_ocr.SessionLocal", return_value=nullcontext(Mock())),
+        patch("app.tasks.process_with_ocr.rotate_pdf_pages.delay") as rotate,
+    ):
+        assert clean_scan_pages.run(path.name, record.id)["reason"] == "page_limit"
+        process_with_ocr.run(*queue.call_args.args, **queue.call_args.kwargs)
+    run.assert_called_once()
+    assert run.call_args.kwargs["timeout"] == 600
+    assert "Text already here" in PdfReader(path).pages[0].extract_text()
+    rotate.assert_called_once_with(path.name, "Recognized", {}, record.id)
+
+
+def test_photo_fallback_keeps_the_normal_ocr_step(working_copy, monkeypatch):
+    """The photo engine runs in the OCR step, so clean-up must not recognize the text itself."""
+    path, record = working_copy
+    monkeypatch.setattr(settings, "ocr_embed_text_layer", True)
+    monkeypatch.setattr(settings, "ocr_photo_fallback", True)
+    monkeypatch.setattr(settings, "ocr_providers", "tesseract")
+    cleaned = {"pages": 1, "rotated": [], "deskewed": True, "cropped": []}
+    with (
+        patch("app.tasks.clean_scan_pages.clean_scan", return_value=cleaned) as clean,
+        patch("app.tasks.clean_scan_pages.process_with_ocr.delay") as queue,
+    ):
+        clean_scan_pages.run(path.name, record.id)
+    assert clean.call_args.kwargs["embedded_pages"] is None
+    assert queue.call_args.kwargs["scan_embedding"] is None
+    assert queue.call_args.kwargs["scan_text"] is None
+
+
+def test_text_layer_is_on_by_default():
+    """Searchable PDFs are a core task; #1185 once switched them off unnoticed."""
+    assert type(settings).model_fields["ocr_embed_text_layer"].default is True
+
+
+@pytest.mark.skipif(not shutil.which("ocrmypdf") or not shutil.which("tesseract"), reason="needs OCRmyPDF")
+def test_real_scan_is_searchable_afterwards(tmp_path):
+    """Run the real tools: every page of the cleaned scan and of the plain pass carries its text."""
+    font = ImageFont.load_default(size=60)
+    sheets = []
+    for number in ("one", "two"):
+        sheet = Image.new("L", (1240, 1754), 255)
+        ImageDraw.Draw(sheet).text((120, 300), f"Rental contract page {number}", font=font, fill=0)
+        sheets.append(sheet)
+    source, cleaned, plain = (tmp_path / name for name in ("in.pdf", "cleaned.pdf", "plain.pdf"))
+    sheets[0].save(source, resolution=150, save_all=True, append_images=sheets[1:])
+    texts: list[str] = []
+    clean_scan(str(source), str(cleaned), language="eng", embedded_pages=texts)
+    assert embed_text_layer(str(source), str(plain), language="eng")
+    for result in (cleaned, plain):
+        found = [page.extract_text() for page in PdfReader(result).pages]
+        assert ["Rental contract" in text for text in found] == [True, True]
+    assert len(texts) == 2
 
 
 def test_azure_does_not_turn_same_page_twice(working_copy):
