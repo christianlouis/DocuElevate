@@ -198,3 +198,73 @@ def test_guess_is_owner_only(
     monkeypatch.setattr("app.api.files.guess_for_request", lambda *a, **k: True)
     other = _record(db_session, owner="bob")
     assert client.post(_url(other), json={"guess": True}).status_code == 404
+
+
+def test_cli_batch_owner_scope_dry_run_and_apply(
+    tmp_path: Path, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pdf-guess-batch CLI: owner-only, dry run by default, one document at a time."""
+    from click.testing import CliRunner
+    from sqlalchemy.orm import sessionmaker
+
+    from app.cli import cli
+    from app.models import ProcessingLog
+    from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
+    from app.utils.pdf_unlock import unlocked_target
+
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    monkeypatch.setattr(settings, "pdf_password_guess_max_mb", 25)
+    monkeypatch.setattr(settings, "pdf_password_guess_budget_seconds", 30.0)
+    originals = tmp_path / "original"
+    originals.mkdir()
+
+    def locked(owner: str, file_id: int) -> FileRecord:
+        source = originals / f"doc{file_id}.pdf"
+        _pdf(source, password=COMMON)  # weak, in the common list
+        record = FileRecord(
+            id=file_id,
+            owner_id=owner,
+            filehash=f"h{file_id}",
+            file_size=source.stat().st_size,
+            local_filename=str(source),
+            original_file_path=str(source),
+        )
+        db_session.add(record)
+        db_session.add(
+            ProcessingLog(file_id=file_id, step_name="check_text", status="failure", detail=ENCRYPTED_PDF_ERROR_CODE)
+        )
+        return record
+
+    locked("alice", 1)
+    locked("bob", 2)  # another account's locked PDF must never be touched
+    db_session.commit()
+
+    target = unlocked_target(originals / "doc1.pdf")
+    factory = sessionmaker(bind=db_session.get_bind())
+
+    def publish(db: Session, record: FileRecord, staged: Path, dest: Path, **_kw: object) -> str:
+        os.replace(staged, dest)  # stand in for the full swap/continue-processing machinery
+        return "ok"
+
+    args = ["--token", "synthetic", "pdf-guess-batch", "--owner", "alice"]
+    runner = CliRunner()
+    with (
+        patch("app.database.SessionLocal", factory),
+        patch("app.utils.user_scope.get_current_owner_id", return_value="alice"),
+        patch("app.api.queue.read_queue_depths", return_value={"queues": {"document_processor": 0}}),
+        patch("app.utils.pdf_unlock.publish_staged_unlock", side_effect=publish) as published,
+    ):
+        dry = runner.invoke(cli, args)
+        assert dry.exit_code == 0, dry.output
+        assert "\n1\n" in "\n" + dry.output and "\n2\n" not in "\n" + dry.output  # only alice's id, listed once
+        assert not target.exists() and published.call_count == 0  # dry run changes nothing
+
+        wrong = runner.invoke(cli, ["--token", "synthetic", "pdf-guess-batch", "--owner", "bob"])
+        assert wrong.exit_code != 0 and "must belong" in wrong.output
+
+        applied = runner.invoke(cli, args + ["--apply"])
+        assert applied.exit_code == 0, applied.output
+        assert published.call_count == 1
+        assert '"unlocked": 1' in applied.output and '"dry_run": false' in applied.output
+        with pikepdf.open(target) as pdf:
+            assert not pdf.is_encrypted  # the published copy is genuinely unlocked

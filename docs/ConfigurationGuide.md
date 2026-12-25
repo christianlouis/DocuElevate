@@ -273,6 +273,12 @@ The full Docker image ships `qpdf` and `pdfcrack` for this. Keep the budget smal
 stays short; raise it only when you accept the extra compute per locked PDF. Restart the API and
 processing workers after a change to the size or budget.
 
+To try a whole backlog of locked PDFs at once, run the CLI in a worker pod:
+`docuelevate --token <de_…> pdf-guess-batch --owner <account>`. It works only on that account's own
+documents, one at a time, waits out a busy processing queue, and stops at `--total-seconds` (default
+900). It is a dry run that only lists the candidate file IDs unless you add `--apply`; add
+`--bruteforce` to include `pdfcrack`. A found password is never printed or stored.
+
 ### File Upload Size Limits
 
 **Security Feature**: Control file upload sizes to prevent resource exhaustion attacks. See [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md#5-file-upload-size-limits) for security details.
