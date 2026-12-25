@@ -205,6 +205,7 @@ OPTIONAL_FEATURE_SETTINGS = (
     "feature_comments_annotations",
     "feature_sharing",
     "feature_saved_searches",
+    "feature_notification_channels",
     "feature_graphql",
     "feature_user_pipelines",
     "feature_tax_and_deadlines",

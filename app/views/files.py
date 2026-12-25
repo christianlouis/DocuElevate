@@ -18,6 +18,7 @@ from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.destination_rules import describe_skip
+from app.utils.feature_usage import record_use
 from app.utils.features import feature_availability, require_feature
 from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
@@ -1451,6 +1452,8 @@ def duplicates_page(
     from app.models import FileRecord
     from app.utils.duplicate_scope import apply_duplicate_scope
 
+    if page == 1:
+        record_use("duplicates")
     try:
         # Find hashes that have at least one is_duplicate=True record
         dup_hashes_query = apply_duplicate_scope(

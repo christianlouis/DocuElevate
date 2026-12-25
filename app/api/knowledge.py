@@ -21,6 +21,7 @@ from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
+from app.utils.feature_usage import record_use
 from app.utils.features import feature_availability, require_feature
 from app.utils.protection import LEVEL_E
 from app.utils.similarity import embedding_signature
@@ -834,6 +835,7 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
     from app.utils.ai_provider import get_ai_provider
 
     require_ai_for_request(request, db)
+    record_use("ask_archive")
     if _is_research_question(body.message):
         return _queue_research_job(request, body, db)
     available = feature_availability()

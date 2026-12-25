@@ -22,6 +22,7 @@ from app.config import settings
 from app.models import DocumentFact, FileRecord, UserNotificationPreference, UserNotificationTarget, UserProfile
 from app.utils.attention_push import push_enabled
 from app.utils.document_facts import fact_to_dict
+from app.utils.features import feature_enabled
 from app.utils.i18n import translate
 from app.utils.notification_plan import digest_address, plan_of
 from app.utils.user_notification import (
@@ -164,6 +165,8 @@ def detail_text(items: list[Reminder], locale: str | None) -> str:
 def _email_targets(db: Session, owner_id: str) -> list[dict[str, Any]]:
     """Active mail targets; mail is on by default unless the owner switched this event off for the target."""
     configs: list[dict[str, Any]] = []
+    if not feature_enabled("notification_channels"):
+        return configs
     for target in (
         db.query(UserNotificationTarget)
         .filter(
