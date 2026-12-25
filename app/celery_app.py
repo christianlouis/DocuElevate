@@ -73,6 +73,12 @@ if is_redis_backend(settings.effective_celery_result_backend):
     celery.conf.redis_socket_timeout = 30
     celery.conf.redis_socket_keepalive = True
 
+#: Queue for work that may take many minutes: research over the archive, exports, imports and clean-ups.
+#: The name dates from its first use and stays, because workers of existing installations listen to it.
+LONG_JOB_QUEUE = "knowledge_research"
+#: A task on upload_maintenance must end within this time (see the routes below).
+LONGEST_MAINTENANCE_TASK_SECONDS = 330
+
 # Set the default queue and routing so that tasks are enqueued on "document_processor"
 celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {
@@ -80,7 +86,27 @@ celery.conf.task_routes = {
     "app.tasks.clean_scan_pages.clean_scan_pages": {"queue": "document_processor"},
     "app.tasks.imap_tasks.pull_all_inboxes": {"queue": "imap_polling"},
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
-    "app.tasks.knowledge_research.run_knowledge_research": {"queue": "knowledge_research"},
+    "app.tasks.knowledge_research.run_knowledge_research": {"queue": LONG_JOB_QUEUE},
+    # upload_maintenance has one slot, shared by the upload dispatcher (every 5 seconds) and the copy of
+    # new originals (every minute). Jobs that may run longer than LONGEST_MAINTENANCE_TASK_SECONDS would
+    # hold up both, so they run on the queue for long background work, which every deployment consumes.
+    "app.tasks.agent_notes.write_notes": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.agent_sidecar.backfill_agent_sidecars": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.archive_sort.run_archive_sort": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.attention_backfill.backfill_attention_items": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.attention_digest.send_attention_digests": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.binder_export.build_binder": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.box_sign_in.renew_box_sign_ins": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.demo_cleanup.wipe_demo": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.emergency_folder.advance_emergency_folders": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.letters.refresh_letters": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.paperless_import.run_paperless_import": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.projects.*": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.tax_export.build_tax_export": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.trash_purge.purge_trash": {"queue": LONG_JOB_QUEUE},
+    # Quick, but like projects and the trash it needs the vector index, whose settings the worker for
+    # upload_maintenance often does not have.
+    "queue_vector_reindex": {"queue": LONG_JOB_QUEUE},
     "app.tasks.batch_tasks.sync_search_index": {"queue": "search_index"},
     "app.tasks.prepare_delivery_copy.prepare_delivery_copy": {"queue": "pdf_tools"},
     # The dispatcher only publishes durable outbox entries.  It must not wait
@@ -112,7 +138,6 @@ celery.conf.task_routes = {
     "app.tasks.outgoing_webhook.*": {"queue": "upload_maintenance"},
     # Agent-readable companion files (#1578) are small second uploads to the same destinations.
     "app.tasks.agent_sidecar.deliver_agent_sidecar": {"queue": settings.celery_upload_queue},
-    "app.tasks.agent_sidecar.backfill_agent_sidecars": {"queue": "upload_maintenance"},
     "app.tasks.agent_sidecar.withdraw_agent_sidecars": {"queue": "upload_maintenance"},
     "app.tasks.agent_sidecar.deliver_context_file": {"queue": settings.celery_upload_queue},
     "app.tasks.agent_sidecar.write_property_index": {"queue": settings.celery_upload_queue},
@@ -120,35 +145,22 @@ celery.conf.task_routes = {
     "app.tasks.bank_statements.read_bank_statement_with_ai": {"queue": "document_processor"},
     "app.tasks.payment_matching.match_payments": {"queue": "document_processor"},
     "app.tasks.bank_consents.*": {"queue": "default"},
-    "app.tasks.letters.refresh_letters": {"queue": "upload_maintenance"},
-    "app.tasks.box_sign_in.renew_box_sign_ins": {"queue": "upload_maintenance"},
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
-    "app.tasks.attention_digest.send_attention_digests": {"queue": "upload_maintenance"},
-    "app.tasks.emergency_folder.advance_emergency_folders": {"queue": "upload_maintenance"},
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
     "app.tasks.subscription_tasks.give_referral_months": {"queue": "upload_maintenance"},
     "app.tasks.subscription_tasks.advance_tribe_trials": {"queue": "upload_maintenance"},
     "app.tasks.subscription_tasks.send_tribe_fair_use_notes": {"queue": "upload_maintenance"},
     "app.tasks.receipt_reminders.send_receipt_reminders": {"queue": "upload_maintenance"},
-    "app.tasks.archive_sort.run_archive_sort": {"queue": "upload_maintenance"},
-    "app.tasks.projects.*": {"queue": "upload_maintenance"},
     "app.tasks.agent_notes.*": {"queue": "upload_maintenance"},
-    "app.tasks.attention_backfill.backfill_attention_items": {"queue": "upload_maintenance"},
-    "app.tasks.tax_export.build_tax_export": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.delete_expired_tax_exports": {"queue": "upload_maintenance"},
-    "app.tasks.binder_export.build_binder": {"queue": "upload_maintenance"},
     "app.tasks.binder_export.delete_expired_binders": {"queue": "upload_maintenance"},
     "app.tasks.demo_cleanup.expire_demo_accounts": {"queue": "upload_maintenance"},
-    "app.tasks.demo_cleanup.wipe_demo": {"queue": "upload_maintenance"},
     "app.tasks.bootstrap_admin.move_late_arrivals": {"queue": "upload_maintenance"},
     "app.tasks.app_welcome.send_due_app_codes": {"queue": "upload_maintenance"},
-    "queue_vector_reindex": {"queue": "upload_maintenance"},
     "app.tasks.original_copy.copy_new_originals": {"queue": "upload_maintenance"},
-    "app.tasks.trash_purge.purge_trash": {"queue": "upload_maintenance"},
     "app.tasks.inbound_mail.*": {"queue": "upload_maintenance"},
     "app.tasks.sftp_intake.ingest_sftp_uploads": {"queue": "upload_maintenance"},
-    "app.tasks.paperless_import.run_paperless_import": {"queue": "upload_maintenance"},
     "app.tasks.uptime_kuma_tasks.ping_uptime_kuma": {"queue": "upload_maintenance"},
     # Backups may be isolated on a dedicated worker in production. The default
     # remains document_processor for standalone deployments.

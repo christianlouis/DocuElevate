@@ -26,7 +26,9 @@ def _priority(batch: UploadBatch | None) -> int:
     return 2 if batch and batch.total_files <= SMALL_BATCH_FILES else 6
 
 
-@celery.task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=5)
+@celery.task(
+    bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=5, soft_time_limit=60, time_limit=90
+)
 def dispatch_upload_item(self, outbox_id: int, claim_token: str) -> dict[str, object]:
     """Publish one claimed entry.
 
@@ -106,7 +108,7 @@ def dispatch_upload_item(self, outbox_id: int, claim_token: str) -> dict[str, ob
         return {"status": "queued", "file_id": item.file_id, "task_id": task.id}
 
 
-@celery.task
+@celery.task(soft_time_limit=60, time_limit=90)
 def dispatch_upload_outbox(limit: int = MAX_DISPATCH_PER_TICK) -> int:
     """Claim and submit a bounded fair slice; safe across multiple beat pods."""
     limit = min(max(1, int(limit)), MAX_DISPATCH_PER_TICK)
@@ -148,7 +150,7 @@ def dispatch_upload_outbox(limit: int = MAX_DISPATCH_PER_TICK) -> int:
     return len(claims)
 
 
-@celery.task
+@celery.task(soft_time_limit=120, time_limit=150)
 def reconcile_upload_states(limit: int = 100) -> int:
     """Release capacity only at the pipeline's declared terminal stage.
 

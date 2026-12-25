@@ -39,7 +39,7 @@ def _is_transient_disconnect(error: OperationalError) -> bool:
     )
 
 
-@celery.task(name="app.tasks.monitor_stalled_steps.monitor_stalled_steps")
+@celery.task(name="app.tasks.monitor_stalled_steps.monitor_stalled_steps", soft_time_limit=240, time_limit=300)
 def monitor_stalled_steps():
     """
     Periodic task to detect and mark stalled processing steps as failed.

@@ -347,7 +347,7 @@ class TestGrant:
         worker_source = (Path(__file__).resolve().parent.parent / "app" / "celery_worker.py").read_text("utf-8")
         assert f'"task": "{name}"' in worker_source
         assert "renew_box_sign_ins" in worker_source.split("beat_schedule")[0]
-        assert celery.conf.task_routes[name]["queue"] == "upload_maintenance"
+        assert celery.conf.task_routes[name]["queue"] == "knowledge_research"
 
 
 @pytest.mark.unit
