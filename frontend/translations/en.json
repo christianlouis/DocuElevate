@@ -4799,6 +4799,7 @@
   "payments.package_make": "Create the package",
   "payments.make_link": "Create a link for 24 hours",
   "payments.nothing_to_export": "There are no business payments or confirmed business receipts in this year.",
+  "payments.setting_backfill": "Allow closing the reminders of invoices whose payment was linked earlier from the command line",
   "payments.open_link": "Match payments and receipts",
   "bank_lines.title": "Account",
   "bank_lines.intro": "Transactions of this account, from your bank, from an export file or from your filed statements. Only you see them.",

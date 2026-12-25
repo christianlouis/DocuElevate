@@ -20,6 +20,9 @@ from app.utils.step_manager import update_step_status
 
 logger = logging.getLogger(__name__)
 
+# Everything ``str.strip()`` removes. TRIM alone only removes spaces.
+_WHITESPACE = "".join(char for char in map(chr, range(0x3001)) if char.isspace())
+
 
 def _queue_vector_index(file_id: int) -> None:
     if not settings.vector_index_enabled:
@@ -237,7 +240,7 @@ def backfill_missing_embeddings(self) -> dict:
         logger.info("[%s] Backfill skipped: AI provider '%s' is not configured", task_id, provider)
         return {"queued": 0, "status": "skipped", "detail": "AI provider is not configured"}
 
-    from sqlalchemy import or_
+    from sqlalchemy import func, or_
 
     from app.utils.ai_consent import ai_enabled_file_condition
 
@@ -251,9 +254,11 @@ def backfill_missing_embeddings(self) -> dict:
             signature_stale_condition(FileRecord.embedding_model),
         )
         query = db.query(FileRecord.id).filter(
-            FileRecord.ocr_text.isnot(None),
-            FileRecord.ocr_text != "",
             needs_embedding,
+            FileRecord.ocr_text.isnot(None),
+            # The task skips a text of only whitespace. Queued here, such documents would come back
+            # in every run and take the places of documents that need an embedding.
+            func.trim(FileRecord.ocr_text, _WHITESPACE) != "",
         )
         if not local:
             query = query.filter(ai_enabled_file_condition(db))

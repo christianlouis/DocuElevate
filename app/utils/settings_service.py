@@ -3085,6 +3085,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paid_invoices_backfill_enabled": {
+        "category": "Processing",
+        "description_key": "payments.setting_backfill",
+        "description": "Allow closing the reminders of invoices whose payment was linked earlier from the command line",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "matters_ai_enabled": {
         "category": "Processing",
         "description_key": "matters.setting_ai",

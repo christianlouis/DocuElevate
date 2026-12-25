@@ -154,6 +154,7 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
 
     Open facts with ``source = ai`` are replaced. Facts a person created or edited (``source = user``) and
     facts marked done or dismissed stay as they are, and the model's version of them is not added again.
+    The same fact found again still counts as opened again by a person.
     """
     today = today or dt.date.today()
     kept = [
@@ -161,10 +162,15 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
         for fact in db.query(DocumentFact).filter(DocumentFact.file_id == record.id).all()
         if not (fact.source == "ai" and fact.status == "open")
     ]
-    db.query(DocumentFact).filter(
+    old = db.query(DocumentFact).filter(
         DocumentFact.file_id == record.id, DocumentFact.source == "ai", DocumentFact.status == "open"
-    ).delete(synchronize_session=False)
+    )
+    replaced = old.with_entities(
+        DocumentFact.kind, DocumentFact.due_date, DocumentFact.amount_cents, DocumentFact.reopened_at
+    ).all()
+    old.delete(synchronize_session=False)
     known = {_identity(fact.kind, fact.due_date, fact.amount_cents) for fact in kept}
+    reopened = {_identity(kind, due, cents): at for kind, due, cents, at in replaced if at is not None}
     stale_before = today - dt.timedelta(days=STALE_AFTER_DAYS)
     added = 0
     for fact in facts:
@@ -179,6 +185,7 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
                 iban=encrypt_value(fact["iban"]) if fact["iban"] else None,
                 status="done" if stale else "open",
                 source="ai",
+                reopened_at=reopened.get(_identity(fact["kind"], fact["due_date"], fact["amount_cents"])),
             )
         )
         added += 1

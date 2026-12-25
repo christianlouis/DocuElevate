@@ -4799,6 +4799,7 @@
   "payments.package_make": "Paket erstellen",
   "payments.make_link": "Link für 24 Stunden erstellen",
   "payments.nothing_to_export": "In diesem Jahr gibt es keine geschäftlichen Zahlungen und keine bestätigten geschäftlichen Belege.",
+  "payments.setting_backfill": "Erlauben, dass Erinnerungen an Rechnungen mit früher zugeordneter Zahlung über die Befehlszeile geschlossen werden",
   "payments.open_link": "Zahlungen und Belege zuordnen",
   "bank_lines.title": "Konto",
   "bank_lines.intro": "Umsätze dieses Kontos, von deiner Bank, aus einer Exportdatei oder aus deinen abgelegten Auszügen. Nur du siehst sie.",
