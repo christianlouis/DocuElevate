@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.79 (2026-12-25)
+
+### Features
+
+- **payments**: Remind to change a standing order when the amount changes
+  ([#1990](https://github.com/christianlouis/DocuElevate/pull/1990),
+  [`4f445b9`](https://github.com/christianlouis/DocuElevate/commit/4f445b99d9685445c0b5f23d45cc00f374560b6e))
+
+
 ## v0.276.78 (2026-12-25)
 
 ### Bug Fixes
