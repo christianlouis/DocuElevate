@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.6 (2026-12-25)
+
+### Features
+
+- **files**: Turn pages of a scan by hand and process it again
+  ([#1999](https://github.com/christianlouis/DocuElevate/pull/1999),
+  [`7b6464d`](https://github.com/christianlouis/DocuElevate/commit/7b6464d3235ba1c2346b3886a1f30f202fa587d1))
+
+
 ## v0.277.5 (2026-12-25)
 
 ### Bug Fixes
