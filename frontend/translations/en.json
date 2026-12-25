@@ -6650,6 +6650,7 @@
   "decision_cards.matter.ai_yes": "The AI thinks: rather yes. {reason}",
   "decision_cards.matter.ai_no": "The AI thinks: rather no. {reason}",
   "decision_cards.matter.ai_unsure": "The AI is unsure. {reason}",
+  "decision_cards.matter.ai_split": "The AI is unsure: asked several times, it did not always say the same. For yes: {yes} For no: {no}",
   "next.start.ask.matter": "Do these letters belong together?",
   "matters.setting_ai": "Let the AI say whether two letters belong together when DocuElevate asks, with its reason",
   "matters.setting_backfill": "Allow linking older letters that share a number into matters from the command line",
