@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.78 (2026-12-25)
+
+### Bug Fixes
+
+- **worker**: Keep long jobs away from upload dispatch and original copies
+  ([#1988](https://github.com/christianlouis/DocuElevate/pull/1988),
+  [`c65bb73`](https://github.com/christianlouis/DocuElevate/commit/c65bb73c566c506da675ab656e58f87bf648e693))
+
+
 ## v0.276.77 (2026-12-25)
 
 ### Bug Fixes
