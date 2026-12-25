@@ -1,11 +1,13 @@
 """Adding the text layer to older scans and replacing the delivered copies."""
 
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 from click.testing import CliRunner
 from fpdf import FPDF
 from pypdf import PdfReader
@@ -420,3 +422,108 @@ def test_a_broken_document_does_not_end_the_run(db_session: Session, tmp_path: P
         assert tasks.add_text_layer.run(1, "alice", [2]) == "failed"
     queue.assert_called_once()
     assert backfill.report()["without_layer"] == [1]
+
+
+# --- what the destinations are asked ----------------------------------------------------------------------------
+
+
+def test_dropbox_is_asked_for_the_hash_at_the_delivery_path(
+    versions: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dropbox = pytest.importorskip("dropbox")
+    client = MagicMock()
+    monkeypatch.setattr(copies.cleanup.DropboxHandler, "_client", lambda _self: client)
+    client.files_get_metadata.return_value = dropbox.files.FileMetadata(content_hash="a" * 64)
+    assert copies._seen_dropbox({"folder": "Post/"}, {}, "a.pdf") == "a" * 64
+    client.files_get_metadata.assert_called_once_with("/Post/a.pdf")
+    gone = dropbox.files.GetMetadataError.path(dropbox.files.LookupError.not_found)
+    client.files_get_metadata.side_effect = dropbox.exceptions.ApiError("r", gone, "", "")
+    assert copies._seen_dropbox({}, {}, "a.pdf") is None
+    denied = dropbox.files.GetMetadataError.path(dropbox.files.LookupError.restricted_content)
+    client.files_get_metadata.side_effect = dropbox.exceptions.ApiError("r", denied, "", "")
+    with pytest.raises(dropbox.exceptions.ApiError):
+        copies._seen_dropbox({}, {}, "a.pdf")
+    # Dropbox hashes the hashes of 4 MiB blocks.
+    single = hashlib.sha256(hashlib.sha256(b"old scan").digest()).hexdigest()
+    assert copies._dropbox_hash(versions[0]) == single
+
+
+def test_s3_is_asked_for_the_size_of_the_delivered_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = MagicMock()
+    client.head_object.return_value = {"ContentLength": 8}
+    monkeypatch.setattr(copies.cleanup.S3Handler, "_client", lambda _self: client)
+    cfg = {"bucket": "b", "folder_prefix": "Post/2026"}
+    assert copies._seen_s3(cfg, {}, "a.pdf") == 8
+    client.head_object.assert_called_once_with(Bucket="b", Key="Post/2026/a.pdf")
+    client.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
+    assert copies._seen_s3(cfg, {}, "a.pdf") is None
+    client.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
+    with pytest.raises(ClientError):
+        copies._seen_s3(cfg, {}, "a.pdf")
+
+
+def test_onedrive_and_webdav_are_asked_at_the_delivery_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(copies.cleanup.OneDriveHandler, "_headers", lambda _self: {})
+    with patch.object(copies, "requests") as web:
+        web.get.return_value = MagicMock(status_code=200, json=lambda: {"size": 8})
+        assert copies._seen_onedrive({"folder_path": "Post/Ä b/"}, {}, "a b.pdf") == 8
+        assert "/root:/Post/%C3%84%20b/a%20b.pdf?" in web.get.call_args.args[0]
+        web.get.return_value = MagicMock(status_code=404)
+        assert copies._seen_onedrive({}, {}, "a.pdf") is None
+
+        body = b'<d:multistatus xmlns:d="DAV:"><d:getcontentlength>8</d:getcontentlength></d:multistatus>'
+        web.request.return_value = MagicMock(status_code=207, content=body)
+        cfg = {"url": "https://cloud.example/dav", "folder": "/Post"}
+        assert copies._seen_webdav(cfg, {}, "a.pdf") == 8
+        assert web.request.call_args.args == ("PROPFIND", "https://cloud.example/dav/Post/a.pdf")
+        web.request.return_value = MagicMock(status_code=404)
+        assert copies._seen_webdav(cfg, {}, "a.pdf") is None
+
+
+def test_sftp_is_asked_and_the_connection_closed() -> None:
+    ssh = MagicMock()
+    ssh.open_sftp.return_value.stat.return_value.st_size = 8
+    with patch("app.utils.sftp_client.connect_sftp", return_value=ssh):
+        assert copies._seen_sftp({"folder": "/Post/"}, {}, "a.pdf") == 8
+        ssh.open_sftp.return_value.stat.assert_called_once_with("/Post/a.pdf")
+        ssh.open_sftp.return_value.stat.side_effect = FileNotFoundError
+        assert copies._seen_sftp({}, {}, "a.pdf") is None
+    assert ssh.close.call_count == 2
+
+
+def test_notion_page_is_found_by_title_when_there_is_no_link(
+    versions: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, new = versions
+    queries: list[dict] = []
+
+    def _request(_self: object, method: str, path: str, **kwargs: object) -> MagicMock:
+        if method == "POST":
+            queries.append(kwargs["json"]["filter"])
+            return MagicMock(status_code=200, json=lambda: {"results": [{"id": "p1"}, {"id": "p2", "in_trash": True}]})
+        if path.startswith("/v1/blocks/"):
+            assert "p1" in path
+            return MagicMock(status_code=404)
+        return MagicMock(status_code=200, json=lambda: {"properties": {"Name": {"type": "title"}}})
+
+    monkeypatch.setattr(copies.cleanup.NotionHandler, "_request", _request)
+    with patch("app.tasks.upload_to_notion._resolve_data_source", return_value="s"):
+        result = copies.replace_copy("NOTION", {}, {}, old=old, new=new, ai_metadata='{"title": "Mietvertrag"}')
+    assert result == "missing"
+    assert [item["title"]["equals"] for item in queries] == ["Mietvertrag", "Mietvertrag.pdf"]
+    assert queries[0]["property"] == "Name"
+
+
+def test_notion_file_size_comes_from_the_download_header() -> None:
+    with patch.object(copies, "requests") as web:
+        web.get.return_value.__enter__.return_value.headers = {"Content-Length": "8"}
+        assert copies._notion_size({"file": {"file": {"url": "https://files.example/x"}}}) == 8
+    assert copies._notion_size({"file": {}}) is None
+
+
+def test_delivered_copy_task_obeys_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    with patch.object(backfill, "replace_at_destination", return_value="replaced") as replace:
+        assert tasks.replace_delivered_copy.run(1, 2) == "replaced"
+        monkeypatch.setattr(settings, "text_layer_backfill_enabled", False)
+        assert tasks.replace_delivered_copy.run(1, 2) == "disabled"
+    replace.assert_called_once_with(1, 2)
