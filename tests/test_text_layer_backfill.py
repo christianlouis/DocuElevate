@@ -8,6 +8,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from click.testing import CliRunner
 from fpdf import FPDF
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import database
@@ -26,6 +28,7 @@ from app.tasks import upload_to_user_integration as delivery
 from app.utils import delivered_copies as copies
 from app.utils import text_layer_backfill as backfill
 
+_has_text_layer = backfill.has_text_layer
 TEXT = "Mietvertrag ueber die Wohnung im Erdgeschoss"
 
 
@@ -40,6 +43,15 @@ def _pdf(path: Path, text: str = "") -> Path:
     return path
 
 
+def _read(path: str | Path) -> bool | None:
+    """Stand in for pdftotext, which the test runner does not have."""
+    try:
+        text = "".join(page.extract_text() for page in PdfReader(path).pages)
+    except PdfReadError:
+        return None
+    return len("".join(text.split())) >= backfill.MIN_TEXT
+
+
 def _embed(source: str, target: str, **_kwargs: object) -> bool:
     _pdf(Path(target), TEXT)
     return True
@@ -52,6 +64,7 @@ def _workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, db_session: Sessio
     monkeypatch.setattr(settings, "multi_user_enabled", True)
     monkeypatch.setattr(settings, "text_layer_backfill_enabled", True)
     monkeypatch.setattr(backfill, "embed_text_layer", MagicMock(side_effect=_embed))
+    monkeypatch.setattr(backfill, "has_text_layer", _read)
     db_session.add(TribeMembership(user_id="alice", tenant_id="t", tribe_id="alices", role="admin"))
     db_session.commit()
 
@@ -98,6 +111,18 @@ def _destination(db: Session, number: int, itype: str, *, owner: str = "alice", 
 def _step(db: Session, name: str, file_id: int = 1, status: str = "success") -> None:
     db.add(FileProcessingStep(file_id=file_id, step_name=name, status=status))
     db.commit()
+
+
+def test_text_is_found_with_pdftotext(tmp_path: Path) -> None:
+    result = MagicMock(returncode=0, stdout=TEXT.encode())
+    with patch.object(backfill.subprocess, "run", return_value=result) as run:
+        assert _has_text_layer(tmp_path / "a.pdf") is True
+        result.stdout = b" \f\n 12 "
+        assert _has_text_layer(tmp_path / "a.pdf") is False
+        result.returncode = 1
+        assert _has_text_layer(tmp_path / "a.pdf") is None
+        run.side_effect = FileNotFoundError
+        assert _has_text_layer(tmp_path / "a.pdf") is None
 
 
 def test_candidates_are_own_documents_with_text_only_in_the_database(db_session: Session, tmp_path: Path) -> None:
