@@ -45,6 +45,7 @@
         {% endfor %}
       </ul>
       {% endif %}
+      {% if card.kind == "matter" and card.reason %}<p class="decision-opinion">{{ card.reason }}</p>{% endif %}
 
       {% if card.rows %}
       <details class="decision-group"{% if card.ticked < card.rows|length %} open{% endif %}>
@@ -75,7 +76,7 @@
         </li>
         {% endfor %}
       </ul>
-      {% if card.reason %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
+      {% if card.reason and card.kind != "matter" %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
 
       {% if card.kind == "agent_question" %}
       <details class="decision-own">

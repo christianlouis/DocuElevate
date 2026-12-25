@@ -268,6 +268,16 @@ def test_whether_two_letters_belong_together_shows_both(client, db_session, inte
     assert "&lt;b&gt;bill&lt;/b&gt; <mark>R2502135</mark>." in html and "<b>bill</b>" not in html
 
 
+def test_what_the_ai_thinks_stands_above_the_answers(client, db_session):
+    _, _, item = _pair(db_session)
+    item.context = json.dumps({**ai.context_of(item), "ai": {"answer": "no", "reason": "Only <b>mentioned</b>."}})
+    db_session.commit()
+    html = _open(client)
+    opinion = "The AI thinks: rather no. Only &lt;b&gt;mentioned&lt;/b&gt;."
+    assert html.count(opinion) == 1 and html.index(opinion) < html.index('data-answer="matter_yes"')
+    assert html.index('data-answer="matter_yes"') < html.index("decision-best")  # the no is recommended
+
+
 @pytest.mark.security
 def test_a_letter_nobody_may_see_is_not_on_the_card(client, db_session):
     make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben"}, admin="anna")

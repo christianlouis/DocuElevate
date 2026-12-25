@@ -5,7 +5,6 @@ it or let a sender in. See ``frontend/static/js/decision-cards.js``. Similar que
 is sent at once, because all of them can be reopened afterwards.
 """
 
-import re
 from collections import Counter
 from typing import Any
 
@@ -38,14 +37,13 @@ from app.utils.attention_items import (
 from app.utils.decision_cards import group_card_details, sender_of
 from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, format_date, translate
+from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
 from app.views.start_tasks import MAIL_ADDRESS_PATH
 
 CARDS_AT_ONCE = 10
-#: How many characters of a letter are shown on each side of the number it shares with another one.
-PASSAGE_SIDE = 110
 
 LIST_PATHS = {
     KIND_REVIEW: "/attention/review",
@@ -80,23 +78,6 @@ def _card(entry: dict[str, Any], locale: str) -> dict[str, Any]:
     }
 
 
-def _passage(text: str, keys: list[str]) -> dict[str, str] | None:
-    """Return the words around the first of *keys* in *text*, so that it shows why the letter names that number."""
-    for key in keys:
-        # Keys are stored without the spaces and signs that a letter may print inside a number.
-        found = re.search(r"(?<!\w)" + r"[\W_]{0,3}".join(map(re.escape, key)) + r"(?!\w)", text, re.IGNORECASE)
-        if found is None:
-            continue
-        before = text[max(0, found.start() - PASSAGE_SIDE) : found.start()]
-        after = text[found.end() : found.end() + PASSAGE_SIDE]
-        if found.start() > PASSAGE_SIDE:
-            before = "… " + before.partition(" ")[2]
-        if found.end() + PASSAGE_SIDE < len(text):
-            after = after.rpartition(" ")[0] + " …"
-        return {"before": before, "number": found.group(), "after": after}
-    return None
-
-
 def _two_letters(db: Session, request: Request, item: AttentionItem, locale: str) -> list[dict[str, Any]]:
     """Return both letters of a question about a matter, the older one first, or nothing if one may not be seen."""
     context = context_of(item)
@@ -121,7 +102,7 @@ def _two_letters(db: Session, request: Request, item: AttentionItem, locale: str
                 "sender": sender_of(record),
                 "date": format_date(day, locale) if day else None,
                 "thumbnail": not is_sensitive(record),
-                "passage": _passage(" ".join(str(record.ocr_text or "").split()), keys),
+                "passage": passage(str(record.ocr_text or ""), keys),
             }
         )
     return letters

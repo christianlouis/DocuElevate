@@ -133,6 +133,7 @@ celery.conf.task_routes = {
     "app.tasks.receipt_reminders.send_receipt_reminders": {"queue": "upload_maintenance"},
     "app.tasks.archive_sort.run_archive_sort": {"queue": "upload_maintenance"},
     "app.tasks.projects.*": {"queue": "upload_maintenance"},
+    "app.tasks.matters.judge_matter_questions": {"queue": "upload_maintenance"},
     "app.tasks.agent_notes.*": {"queue": "upload_maintenance"},
     "app.tasks.attention_backfill.backfill_attention_items": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.build_tax_export": {"queue": "upload_maintenance"},

@@ -109,11 +109,19 @@ def generate_summary(record: Any, level: str, model_override: str | None = None)
 
 
 def ask_model(
-    record: Any, messages: list[dict[str, str]], level: str, model_override: str | None = None
+    record: Any,
+    messages: list[dict[str, str]],
+    level: str,
+    model_override: str | None = None,
+    *,
+    several: bool = False,
 ) -> tuple[str, str]:
-    """Send one small request about *record* and return ``(answer, model)``. The caller checks the AI switch."""
+    """Send one small request about *record* and return ``(answer, model)``. The caller checks the AI switch.
+
+    With *several* the request also holds the text of other documents, so it never uses the key that allows training.
+    """
     own = effective_ai_config(record.owner_id, tribe_id=record.tribe_id)
-    with ai_owner_scope(record.owner_id), ai_file_scope(record.id):
+    with ai_owner_scope(record.owner_id), ai_file_scope(None if several else record.id):
         if own:
             provider, model = build_user_provider(own), own["model"]
         else:

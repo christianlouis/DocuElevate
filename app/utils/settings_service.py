@@ -3085,6 +3085,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "matters_ai_enabled": {
+        "category": "Processing",
+        "description_key": "matters.setting_ai",
+        "description": "Let the AI say whether two letters belong together when DocuElevate asks, with its reason",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "project_ai_enabled": {
         "category": "Processing",
         "description_key": "projects.setting_ai",

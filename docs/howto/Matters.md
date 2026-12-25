@@ -48,6 +48,16 @@ nothing either: they quote the numbers of many other letters.
 The question shows both letters, the older one first, with the words around the number they share. Often that is enough
 to see whether they are about the same thing. A tap opens either letter.
 
+### What the AI thinks
+
+If your administrator switched on `MATTERS_AI_ENABLED`, the card also shows what the AI thinks: rather yes, rather no, or
+unsure, and why. When it is unsure, it says what is unclear and what you could check. Its answer is marked as recommended,
+but nothing happens until you choose. It appears within about ten minutes after the question.
+
+The AI reads the start of both letters and the words around the shared number. It is not asked when AI is off for you
+or for the source of one of the letters, when a letter has protection level E, or when you are asked to choose between
+several matters.
+
 At most five of these questions are open at a time. The others wait their turn.
 
 ## Your choice counts

@@ -48,6 +48,9 @@ START = "start"
 JOIN = "join"
 ASK = "ask"
 
+#: How many characters are shown on each side of the number that a letter shares with another one.
+PASSAGE_SIDE = 110
+
 _NUMBER = r"(?:nummern?|nrn?\.?|no\.?)"
 _LABELS: dict[str, tuple[str, ...]] = {
     INVOICE: (rf"rechnungs?[- ]?{_NUMBER}", rf"re\.?[- ]?{_NUMBER}", r"invoice (?:number|no\.?|id|#)"),
@@ -315,3 +318,21 @@ def may_hint(new: Letter, counterparty_key: str, last_day: date | None) -> bool:
 def is_quiet(last_day: date | None, today: date) -> bool:
     """Has nothing arrived for :data:`QUIET_DAYS`?"""
     return last_day is not None and (today - last_day).days >= QUIET_DAYS
+
+
+def passage(content: str, keys: Iterable[str], side: int = PASSAGE_SIDE) -> dict[str, str] | None:
+    """Return the words around the first of *keys* in a letter, so that they show why it names that number."""
+    flat = " ".join(content.split())
+    for key in keys:
+        # Keys are stored without the spaces and signs that a letter may print inside a number.
+        found = re.search(r"(?<!\w)" + r"[\W_]{0,3}".join(map(re.escape, key)) + r"(?!\w)", flat, re.IGNORECASE)
+        if found is None:
+            continue
+        before = flat[max(0, found.start() - side) : found.start()]
+        after = flat[found.end() : found.end() + side]
+        if found.start() > side:
+            before = "… " + before.partition(" ")[2]
+        if found.end() + side < len(flat):
+            after = after.rpartition(" ")[0] + " …"
+        return {"before": before, "number": found.group(), "after": after}
+    return None
