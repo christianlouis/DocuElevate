@@ -37,6 +37,7 @@ from app.utils.encryption import encrypt_value
 from app.utils.financial_accounts import number_key
 from app.utils.learned_identifiers import digest
 from app.utils.network import is_private_ip
+from app.utils.payment_kind import read_kind
 
 logger = logging.getLogger(__name__)
 
@@ -450,6 +451,13 @@ def _text(value: Any, limit: int) -> str | None:
     return " ".join(str(value or "").replace("\x00", "").split())[:limit] or None
 
 
+def _payment_kind(code: Any) -> str | None:
+    """Return how money left the account; banks fill the code, the sub-code, the description or none of them."""
+    if not isinstance(code, dict):
+        return None
+    return read_kind([code.get("code"), code.get("sub_code")], [code.get("description")])
+
+
 def read_transactions(rows: list[dict[str, Any]]) -> tuple[list[Line], int]:
     """Convert booked transactions into lines; also return how many could not be read."""
     lines, unreadable = [], 0
@@ -478,6 +486,7 @@ def read_transactions(rows: list[dict[str, Any]]) -> tuple[list[Line], int]:
                 counterparty=_text((row.get(side) or {}).get("name"), 300),
                 reference=_text(row.get("remittance_information"), 2000) or _text(row.get("note"), 2000),
                 counterparty_iban=iban or None,
+                payment_kind=_payment_kind(row.get("bank_transaction_code")) if direction == "DBIT" else None,
             )
         )
     return lines, unreadable

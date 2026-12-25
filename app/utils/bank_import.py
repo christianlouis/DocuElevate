@@ -24,6 +24,7 @@ from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
 from app.services.fints_client import Line, parse_mt940, read_lines
+from app.utils.payment_kind import DIRECT_DEBIT, read_kind
 
 FORMATS_FILE = Path(__file__).resolve().parent.parent / "data" / "bank_csv_formats.json"
 MAX_BYTES = 5 * 1024 * 1024
@@ -169,6 +170,13 @@ def _as_list(value: Any) -> list[str]:
     return [] if value is None else [value] if isinstance(value, str) else list(value)
 
 
+def _csv_kind(name: str, creditor: str, amount: int) -> str | None:
+    if amount >= 0:
+        return None
+    # Only a direct debit names the creditor who collects it.
+    return read_kind(names=[name]) or (DIRECT_DEBIT if creditor else None)
+
+
 def _read_table(layout: dict[str, Any], rows: list[list[str]], number: int, result: ReadFile) -> None:
     index = _index(rows[number])
     body = [row for row in rows[number + 1 :] if any(row)]
@@ -214,6 +222,7 @@ def _read_table(layout: dict[str, Any], rows: list[list[str]], number: int, resu
                 counterparty=_clean(names, 300),
                 reference=_clean([cell(row, name) for name in _as_list(layout.get("reference"))], 2000),
                 counterparty_iban=_iban(cell(row, layout.get("iban"))),
+                payment_kind=_csv_kind(cell(row, layout.get("kind")), cell(row, layout.get("creditor")), amount),
             )
         )
 
@@ -286,6 +295,16 @@ def _value(element: Any, *paths: str) -> str | None:
     return None
 
 
+def _camt_kind(entry: Any, detail: Any) -> str | None:
+    """Return how money left the account, from the ISO code, the bank's own code or the text of the booking."""
+    codes = [
+        _value(place, f"BkTxCd/{path}")
+        for place in (entry, detail)
+        for path in ("Domn/Fmly/SubFmlyCd", "Domn/Fmly/Cd", "Prtry/Cd")
+    ]
+    return read_kind(codes, [_value(entry, "AddtlNtryInf")])
+
+
 def _camt_line(entry: Any) -> Line | None:
     amount = cents(_value(entry, "Amt"), False)
     direction = _value(entry, "CdtDbtInd")
@@ -316,6 +335,7 @@ def _camt_line(entry: Any) -> Line | None:
         counterparty=_clean([counterparty], 300),
         reference=_clean(texts, 2000) or _clean([_value(entry, "AddtlNtryInf")], 2000),
         counterparty_iban=_iban(iban),
+        payment_kind=_camt_kind(entry, detail) if direction == "DBIT" else None,
     )
 
 

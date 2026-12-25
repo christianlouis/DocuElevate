@@ -106,7 +106,7 @@ def _chunks(ids: Iterable[int]) -> Iterable[list[int]]:
     return (ordered[i : i + _CHUNK] for i in range(0, len(ordered), _CHUNK))
 
 
-def _reference_numbers(value: Any) -> list[str]:
+def reference_numbers(value: Any) -> list[str]:
     """Split "GS-91; Bezug: RE-4711" into its numbers; one pattern for the whole text would never be found."""
     parts = re.split(r"[;,\n]", str(value or ""))
     return [number for part in parts if (number := part.rsplit(":", 1)[-1].strip())]
@@ -171,7 +171,7 @@ def _receipts(
                     keys.add(digest("account", iban))
             names = [metadata.get("correspondent"), metadata.get("absender"), *(f.payee for f in facts[file_id])]
             numbers = [
-                *_reference_numbers(metadata.get("reference_number")),
+                *reference_numbers(metadata.get("reference_number")),
                 *(f.payment_reference for f in facts[file_id]),
             ]
             dues = [cast(dt.date, f.due_date) for f in facts[file_id] if f.due_date]

@@ -60,6 +60,18 @@
               <div><dt class="text-gray-500">{{ _("contracts.renews_on") }}</dt><dd x-text="date(contract.renews_on) || '–'"></dd></div>
               <div><dt class="text-gray-500">{{ _("contracts.cancel_by") }}</dt><dd x-text="date(contract.cancel_by) || '–'"></dd></div>
             </dl>
+            <label class="mt-3 block text-sm" x-show="contract.status === 'active' || contract.status === 'suggested'">
+              <span class="text-gray-500">{{ _("contracts.payment_kind") }}</span>
+              <select class="ml-1 rounded border border-gray-300 px-2 py-1 text-gray-900" :disabled="busy"
+                      :aria-describedby="'payment-hint-' + contract.id"
+                      @change="save(contract, {payment_kind: $event.target.value || null})">
+                <option value="" :selected="!contract.payment_kind">{{ _("contracts.payment_unknown") }}</option>
+                {% for kind in ("standing_order", "transfer", "direct_debit") %}
+                <option value="{{ kind }}" :selected="contract.payment_kind === '{{ kind }}'">{{ _("payment_change." ~ kind) }}</option>
+                {% endfor %}
+              </select>
+              <span class="mt-1 block text-xs text-gray-500" :id="'payment-hint-' + contract.id">{{ _("contracts.payment_hint") }}</span>
+            </label>
             <p class="mt-2 text-xs text-gray-500" x-show="contract.price_history.length">
               <template x-for="(old, index) in contract.price_history" :key="index">
                 <span x-text="historyText(old)"></span>

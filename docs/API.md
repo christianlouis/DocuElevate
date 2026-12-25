@@ -2143,7 +2143,7 @@ person edited keep their values.
 | Method and path | Purpose |
 |---|---|
 | `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `dismissed`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. `one_off` marks a suggestion that looks like a ticket or voucher, `same_as` names the contract a row probably repeats. |
-| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
+| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. `payment_kind` (`standing_order`, `transfer`, `direct_debit` or null) says how you pay; see [reminders for standing orders](howto/StandingOrders.md). A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
 | `POST /api/contracts/dismiss` | Body `{"ids": [n, …]}`: take suggestions that are no contracts off the list. `PATCH` with `status: suggested` puts one back. |
 | `POST /api/contracts/{id}/merge` | Body `{"other_id": n}`: move the other contract's documents and price history into this one. |
 
@@ -4621,7 +4621,8 @@ See [howto/EnableBanking.md](howto/EnableBanking.md).
 Only the account's owner; everybody else gets `404`.
 
 - `GET /api/financial-accounts/{id}/lines?month=YYYY-MM` returns `account`, `months`, `month` and `lines` (with
-  `source`: `fints`, `csv`, `camt`, `mt940`, `pdf`, and `file_id` of the statement document).
+  `source`: `fints`, `csv`, `camt`, `mt940`, `pdf`, `file_id` of the statement document, and `payment_kind`:
+  `standing_order`, `transfer`, `direct_debit` or null when the bank does not say how the money left).
 - `POST /api/financial-accounts/{id}/import` (multipart: `file` up to 5 MB, `apply`, optional `mapping` as JSON) reads
   a CSV, CAMT.053 or MT940 export. Without `apply=true` it only answers `preview` with `lines`, `new`, `pending`,
   `unreadable`, `first`, `last` and a `sample`. An unknown CSV answers `needs_mapping` with `columns`; send it again

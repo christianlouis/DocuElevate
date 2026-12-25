@@ -36,6 +36,7 @@ from fints.segments.base import FinTS3Segment
 from fints.segments.statement import HKEKA3, HKEKA4, HKEKA5
 
 from app.utils.network import is_private_ip
+from app.utils.payment_kind import DIRECT_DEBIT, read_kind
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +472,8 @@ class Line:
     counterparty: str | None = None
     reference: str | None = None
     counterparty_iban: str | None = None
+    #: standing_order, transfer or direct_debit for money that went out, if the bank says so.
+    payment_kind: str | None = None
 
 
 @dataclass
@@ -515,6 +518,14 @@ def _counterparty_iban(data: dict[str, Any]) -> str | None:
     return None
 
 
+def _payment_kind(data: dict[str, Any]) -> str | None:
+    """Return how money left the account, from the booking code and the booking text (MT940 or CAMT)."""
+    codes = [data.get("transaction_code"), *(v for k, v in data.items() if str(k).startswith("BankTransactionCode"))]
+    kind = read_kind(codes, [_clean(data.get("posting_text"), 200), data.get("AdditionalEntryInformation")])
+    # Only a direct debit names the creditor who collects it.
+    return kind or (DIRECT_DEBIT if data.get("applicant_creditor_id") else None)
+
+
 def _as_date(value: Any) -> date | None:
     return date(value.year, value.month, value.day) if isinstance(value, date) else None
 
@@ -545,6 +556,7 @@ def read_lines(result: Any) -> Lines:
                 or _clean(data.get("transaction_details"), 2000)
                 or _clean(data.get("posting_text"), 2000),
                 counterparty_iban=_counterparty_iban(data),
+                payment_kind=_payment_kind(data) if amount < 0 else None,
             )
         )
     return lines

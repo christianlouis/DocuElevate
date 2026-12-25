@@ -12,7 +12,7 @@ from alembic.operations import Operations
 from app.models import BankConnection, BankLine
 
 NEW_COLUMNS = {"bank_connection_id", "lines_fetched_until"}
-# Added by migrations 141, 142 and 149.
+# Added by migrations 141, 142, 149 and 174.
 LATER_COLUMNS = {
     "counterparty_key",
     "no_receipt_needed",
@@ -20,6 +20,7 @@ LATER_COLUMNS = {
     "pin_encrypted",
     "offers_statements",
     "consent_until",
+    "payment_kind",
 }
 
 

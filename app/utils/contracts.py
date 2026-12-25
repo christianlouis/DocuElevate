@@ -83,6 +83,27 @@ def _provider(metadata: dict[str, Any]) -> str | None:
     return None
 
 
+def _next_price_day(db: Session, contract: Contract, fact: DocumentFact) -> dt.date | None:
+    """Return the first day after *fact* on which another letter of the contract names a price, if there is one."""
+    if fact.due_date is None:
+        return None
+    row = (
+        db.query(DocumentFact.due_date)
+        .join(ContractDocument, ContractDocument.file_id == DocumentFact.file_id)
+        .filter(
+            ContractDocument.contract_id == contract.id,
+            DocumentFact.file_id != fact.file_id,
+            DocumentFact.kind == "price_change",
+            DocumentFact.status != "dismissed",
+            DocumentFact.amount_cents.isnot(None),
+            DocumentFact.due_date > fact.due_date,
+        )
+        .order_by(DocumentFact.due_date)
+        .first()
+    )
+    return row[0] if row else None
+
+
 def _apply_facts(db: Session, contract: Contract, record: FileRecord, facts: list[DocumentFact]) -> None:
     """Take dates and a new price from the facts of one document; keep the old price in the history."""
     if contract.source == "user" and contract.status != "suggested":
@@ -94,6 +115,21 @@ def _apply_facts(db: Session, contract: Contract, record: FileRecord, facts: lis
         elif fact.kind == "contract_end" and fact.due_date:
             contract.renews_on = fact.due_date
         elif fact.kind == "price_change" and fact.amount_cents is not None:
+            later = _next_price_day(db, contract, fact)
+            if later is not None:
+                # An older letter that arrives after a newer one is history, not the price of today.
+                if contract.price_cents != fact.amount_cents:
+                    db.add(
+                        ContractPrice(
+                            contract_id=contract.id,
+                            price_cents=fact.amount_cents,
+                            currency=fact.currency or contract.currency,
+                            period=contract.period,
+                            valid_until=later - dt.timedelta(days=1),
+                            file_id=record.id,
+                        )
+                    )
+                continue
             if contract.price_cents is not None and contract.price_cents != fact.amount_cents:
                 until = fact.due_date - dt.timedelta(days=1) if fact.due_date else None
                 db.add(
@@ -236,7 +272,17 @@ def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
     db.query(ContractPrice).filter(ContractPrice.contract_id == other.id).update(
         {ContractPrice.contract_id: keep.id}, synchronize_session=False
     )
-    for field in ("price_cents", "currency", "period", "start_date", "renews_on", "cancel_by", "reference", "kind"):
+    for field in (
+        "price_cents",
+        "currency",
+        "period",
+        "payment_kind",
+        "start_date",
+        "renews_on",
+        "cancel_by",
+        "reference",
+        "kind",
+    ):
         if getattr(keep, field) is None and getattr(other, field) is not None:
             setattr(keep, field, getattr(other, field))
     db.delete(other)
@@ -306,6 +352,7 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         "price_cents": contract.price_cents,
         "currency": contract.currency,
         "period": contract.period,
+        "payment_kind": contract.payment_kind,
         "monthly_cents": round(monthly) if monthly is not None else None,
         "start_date": contract.start_date.isoformat() if contract.start_date else None,
         "renews_on": contract.renews_on.isoformat() if contract.renews_on else None,
