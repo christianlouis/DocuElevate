@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.83 (2026-12-25)
+
+### Features
+
+- **payments**: Close reminders of invoices whose payment was linked earlier
+  ([#1994](https://github.com/christianlouis/DocuElevate/pull/1994),
+  [`5cf32ef`](https://github.com/christianlouis/DocuElevate/commit/5cf32efc674f08b697c8a91d97c0359159e28c04))
+
+
 ## v0.276.82 (2026-12-25)
 
 ### Bug Fixes
