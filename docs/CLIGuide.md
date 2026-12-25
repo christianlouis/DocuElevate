@@ -331,6 +331,20 @@ docuelevate matters-link --owner ACCOUNT --days 90 --apply   # links them; needs
 
 The result lists the counts and each matter with its letters. It can be repeated: letters already in a matter stay there.
 
+### `payments-close` — Close reminders of invoices that were paid earlier
+
+Closes the payment reminders of one account's invoices whose payment was linked before links did that themselves. The
+[rule](howto/PaymentsAndReceipts.md#paid-invoices-are-done-by-themselves) is the one for new links, and it uses no AI. Run
+it on a host with the application's database settings; the API token must belong to the account.
+
+```bash
+docuelevate payments-close --owner ACCOUNT           # shows what would happen, changes nothing
+docuelevate payments-close --owner ACCOUNT --apply   # closes them; needs PAID_INVOICES_BACKFILL_ENABLED=true
+```
+
+The result lists the documents with the day of the payment, without amounts and names. It can be repeated: a reminder
+that somebody opened again stays open and is counted under `reopened`.
+
 ### `emergency-login` — Sign in as admin while single sign-on is unreachable
 
 Admins who sign in through single sign-on have no password in DocuElevate. When that service is down, or in a restored

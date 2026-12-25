@@ -8,8 +8,10 @@ import zipfile
 from datetime import date, datetime, timezone
 from itertools import count
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from click.testing import CliRunner
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -31,6 +33,7 @@ from app.services import adviser_package
 from app.services import payment_matching as pm
 from app.tasks.payment_matching import match_payments
 from app.utils.attention_items import answer_question, produce_fact_due
+from app.utils.document_facts import replace_ai_facts
 from app.utils.document_transfer import transfer
 from app.utils.encryption import encrypt_value
 from app.utils.learned_identifiers import digest
@@ -691,3 +694,98 @@ class TestPaidInvoices:
         db_session.commit()
         db_session.expire_all()
         assert (due[0].owner_id, due[0].status, due[0].paid_on) == ("bob", "done", None)
+
+
+@pytest.fixture
+def earlier(db_session: Session, tine, due):
+    """The payment of the hoster was linked before links closed reminders."""
+    line, record = tine["iban"], tine["hosting"]
+    db_session.add(PaymentLink(owner_id="alice", line_id=line.id, file_id=record.id, status="linked", rule="iban"))
+    db_session.commit()
+    return due
+
+
+@pytest.mark.unit
+class TestLinkedEarlier:
+    """The run over payments that were linked before links closed reminders (#1970)."""
+
+    def test_a_trial_run_changes_nothing(self, db_session: Session, tine, earlier):
+        fact, item = earlier
+        found = pm.close_linked_earlier(db_session, "alice", apply=False)
+        assert not db_session.dirty and not db_session.new
+        assert (found["dry_run"], found["links"], found["closed"], found["reopened"]) == (True, 1, 1, 0)
+        assert found["documents"] == [
+            {"file_id": tine["hosting"].id, "line_id": tine["iban"].id, "paid_on": "2026-04-02"}
+        ]
+        assert (fact.status, fact.paid_on, item.state) == ("open", None, "open")
+
+    def test_a_second_run_closes_nothing_more(self, db_session: Session, tine, earlier):
+        fact, item = earlier
+        assert pm.close_linked_earlier(db_session, "alice", apply=True)["closed"] == 1
+        assert (fact.status, fact.paid_on, fact.paid_line_id) == ("done", date(2026, 4, 2), tine["iban"].id)
+        assert (item.state, item.answered_via) == ("answered", "payment")
+        closed_at = fact.resolved_at
+        assert pm.close_linked_earlier(db_session, "alice", apply=True)["closed"] == 0
+        assert fact.resolved_at == closed_at
+        pm.undo(db_session, tine["iban"])
+        assert (fact.status, item.state) == ("open", "open")
+
+    @pytest.mark.parametrize("first", ["payment", "person"])
+    def test_what_a_person_opened_again_stays_open(
+        self, client: TestClient, db_session: Session, tine, earlier, monkeypatch, first
+    ):
+        fact, _ = earlier
+        _login(monkeypatch, "alice")
+        if first == "payment":
+            pm.close_linked_earlier(db_session, "alice", apply=True)
+            db_session.commit()
+        else:
+            client.patch(f"/api/facts/{fact.id}", json={"status": "done"})
+        client.patch(f"/api/facts/{fact.id}", json={"status": "open"})
+        # Reading the document again replaces the fact and must not forget it.
+        again = {name: getattr(fact, name) for name in ("kind", "due_date", "amount_cents", "currency", "label")}
+        replace_ai_facts(db_session, tine["hosting"], [{**again, "iban": None}], today=date(2026, 4, 3))
+        db_session.expire_all()
+        found = pm.close_linked_earlier(db_session, "alice", apply=True)
+        assert (found["closed"], found["reopened"]) == (0, 1)
+        assert db_session.query(DocumentFact).filter_by(file_id=tine["hosting"].id).one().status == "open"
+
+    def test_only_links_that_hold_and_only_own_ones(self, db_session: Session, tine, earlier):
+        link = db_session.query(PaymentLink).one()
+        assert pm.close_linked_earlier(db_session, "bob", apply=True)["links"] == 0
+        for status in ("suggested", "rejected"):
+            link.status = status
+            db_session.flush()
+            assert pm.close_linked_earlier(db_session, "alice", apply=True)["links"] == 0
+        link.status, tine["hosting"].owner_id = "linked", "bob"
+        db_session.flush()
+        assert pm.close_linked_earlier(db_session, "alice", apply=True)["links"] == 0
+        assert earlier[0].status == "open"
+
+    def test_an_invoice_paid_twice_counts_once(self, db_session: Session, tine, earlier):
+        twice = _line(db_session, tine["shop"], "2026-04-20", -4990, "Hoster", "nochmal")
+        db_session.add(
+            PaymentLink(
+                owner_id="alice", line_id=twice.id, file_id=tine["hosting"].id, status="linked", rule="user"
+            )
+        )  # fmt: skip
+        db_session.flush()
+        trial = pm.close_linked_earlier(db_session, "alice", apply=False)
+        assert (trial["links"], trial["closed"]) == (2, 1)
+        assert pm.close_linked_earlier(db_session, "alice", apply=True)["documents"] == trial["documents"]
+        assert earlier[0].paid_on == date(2026, 4, 2)
+
+    def test_the_command_needs_the_switch_and_the_own_token(self, db_session: Session, earlier, monkeypatch):
+        from app.cli import cli
+
+        fact, _ = earlier
+        call = ["payments-close", "--owner", "alice"]
+        monkeypatch.setattr("app.utils.user_scope.get_current_owner_id", lambda _request: "alice")
+        with patch("app.cli._get_token", return_value="t"), patch("app.database.SessionLocal", lambda: db_session):
+            assert json.loads(CliRunner().invoke(cli, call).output)["closed"] == 1
+            assert CliRunner().invoke(cli, [*call, "--apply"]).exit_code != 0
+            assert CliRunner().invoke(cli, ["payments-close", "--owner", "bob"]).exit_code != 0
+            assert db_session.get(DocumentFact, fact.id).status == "open"
+            monkeypatch.setattr(settings, "paid_invoices_backfill_enabled", True)
+            assert json.loads(CliRunner().invoke(cli, [*call, "--apply"]).output)["closed"] == 1
+        assert db_session.get(DocumentFact, fact.id).status == "done"

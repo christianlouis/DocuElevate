@@ -218,22 +218,27 @@ def _live_links(db: Session, owner: str) -> Query:
     )
 
 
-def _close_fact(db: Session, line: BankLine, file_id: int) -> bool:
-    """Mark the payment of a document done because *line* paid it, and close its question (#1939).
+def _payment_of(db: Session, line: BankLine, file_id: int) -> DocumentFact | None:
+    """Return the open payment of a document that *line* paid (#1939).
 
     Only money that left the account counts, with the same amount and currency.  A document that names several
-    payments stays open, also when only one of them is still open: nobody knows which instalment this was.
-    Returns whether it closed one.
+    payments has none, also when only one of them is still open: nobody knows which instalment this was.
     """
     fact = only_payment(db, file_id)
     if fact is None or fact.amount_cents is None or int(fact.amount_cents) != -int(line.amount_cents):
-        return False
+        return None
     if str(fact.currency or "EUR") != str(line.currency):
-        return False
+        return None
     payments = db.query(DocumentFact.id).filter(
         DocumentFact.file_id == file_id, DocumentFact.kind == "payment_due", DocumentFact.status != "dismissed"
     )
-    if payments.count() != 1:
+    return fact if payments.count() == 1 else None
+
+
+def _close_fact(db: Session, line: BankLine, file_id: int) -> bool:
+    """Mark the payment of a document done because *line* paid it, and close its question; says whether it did."""
+    fact = _payment_of(db, line, file_id)
+    if fact is None:
         return False
     fact.status = "done"  # first: a change of the status clears the two columns below
     fact.resolved_at = dt.datetime.now(dt.timezone.utc)
@@ -350,6 +355,53 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
     db.flush()
     _close_facts(db, [(by_id[line_id], paid_file) for line_id, paid_file in paid])
     return counts
+
+
+def close_linked_earlier(db: Session, owner: str, *, apply: bool) -> dict[str, Any]:
+    """Close the payment reminders of invoices whose payment was linked before links did that themselves (#1970).
+
+    The rule is the one for new links.  A reminder that somebody opened again stays open, so this can run as often
+    as you like.  Without *apply* nothing changes.  With it the caller commits.
+
+    Args:
+        db: Database session.
+        owner: Whose links and documents.
+        apply: Close the reminders instead of only listing them.
+
+    Returns:
+        How many links were looked at, how many reminders stay open because somebody opened them again, and the
+        documents whose reminder is (or would be) closed, without amounts and names.
+    """
+    links = (
+        _live_links(db, owner)
+        .join(BankLine, BankLine.id == PaymentLink.line_id)
+        .filter(PaymentLink.status == LINKED, BankLine.owner_id == owner)
+        .with_entities(BankLine, PaymentLink.file_id)
+        .order_by(BankLine.booking_date, BankLine.id, PaymentLink.file_id)
+        .all()
+    )
+    pairs: dict[int, BankLine] = {}
+    reopened: set[int] = set()
+    for line, file_id in links:
+        fact = None if file_id in pairs else _payment_of(db, line, int(file_id))
+        if fact is None:
+            continue
+        if fact.reopened_at is not None:
+            reopened.add(int(file_id))
+        else:
+            pairs[int(file_id)] = line
+    if apply:
+        _close_facts(db, [(line, file_id) for file_id, line in pairs.items()])
+    return {
+        "dry_run": not apply,
+        "links": len(links),
+        "reopened": len(reopened),
+        "closed": len(pairs),
+        "documents": [
+            {"file_id": file_id, "line_id": int(line.id), "paid_on": cast(dt.date, line.booking_date).isoformat()}
+            for file_id, line in pairs.items()
+        ],
+    }
 
 
 # --- What the person decides ---------------------------------------------------------------------------------------

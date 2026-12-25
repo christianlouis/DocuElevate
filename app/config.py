@@ -1141,6 +1141,13 @@ class Settings(BaseSettings):
             "Reads stored text only and uses no AI. The trial run without --apply always works."
         ),
     )
+    paid_invoices_backfill_enabled: bool = Field(
+        default=False,
+        description=(
+            "Allow `docuelevate payments-close --apply` to close the payment reminders of invoices whose payment was "
+            "linked before links did that themselves (#1970). Uses no AI. The trial run without --apply always works."
+        ),
+    )
     matters_ai_enabled: bool = Field(
         default=False,
         description=(
