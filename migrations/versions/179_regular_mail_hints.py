@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "179_regular_mail_hints"
-down_revision = "176_earlier_corrections"
+down_revision = "177_feature_usage"
 branch_labels = None
 depends_on = None
 

@@ -153,6 +153,29 @@ The page counts documents you can see, including duplicates. Counts can take up 
 On PostgreSQL versions before 16, the page looks for a filename in the stored text. Malformed or nested
 metadata can give an incorrect document date on those versions.
 
+#### Which features are used
+
+The table at the end of the page shows for each feature when a person last used it, how many accounts used it,
+and an assessment. It helps you decide what to switch off. Nothing is switched off by itself.
+
+| **Assessment** | **Meaning** |
+|---|---|
+| Could be switched off | Offered for at least 90 days and not used in that time. |
+| In use | Used in the last 90 days, or set up once and still at work, such as a webhook. |
+| Too early to say | Offered for less than 90 days. |
+| Stays on | Protects your documents or the sign-in, such as backups and the trash. |
+| Switched off | Its switch is off on this installation. |
+
+- Only actions of people count. What the AI or an automatic run creates does not.
+- Most dates come from data that exists anyway. Deleted entries do not show, so check a feature by hand
+  before you switch it off.
+- Seven features leave no data of their own: search, questions to the archive, similar documents, duplicates,
+  translation on request, GraphQL and the calendar feed. For these DocuElevate counts the uses per month and
+  notes the last day. It stores no account, no search text and no document, so the column for accounts stays empty.
+- The numbers stay on your server.
+
+The switches are described under [Optional features](ConfigurationGuide.md#optional-features).
+
 ### Work lists
 
 On **Start**, open **Check documents** (or go to `/attention/delivery`) to see your newest 500 affected documents,

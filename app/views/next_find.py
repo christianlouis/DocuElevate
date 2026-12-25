@@ -9,6 +9,7 @@ from fastapi import Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.utils.feature_usage import record_use
 from app.utils.letter_search import PAGE_SIZE, find_letters, period
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import get_current_owner_id
@@ -23,6 +24,8 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
     owner_id = get_current_owner_id(request)
     people = tribe_people(db, owner_id)
     search = " ".join(request.query_params.get("search", "").split())
+    if search and "page" not in request.query_params:
+        record_use("search")
     # Only people of the user's own Tribes can be chosen; anybody else in the address is ignored.
     wanted = request.query_params.get("person")
     person = next((one for one in people if one.user_id and one.user_id == wanted), None)

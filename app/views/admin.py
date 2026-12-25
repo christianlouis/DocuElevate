@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_admin_user
 from app.utils.document_statistics import document_statistics
+from app.utils.feature_usage import feature_overview
 from app.utils.tribe_usage import SORT_KEYS, monthly_overview
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 
@@ -48,9 +49,10 @@ async def admin_statistics(
         return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
 
     stats = await run_in_threadpool(document_statistics, db, request)
+    features = await run_in_threadpool(feature_overview, db)
     return templates.TemplateResponse(
         "admin/statistics.html",
-        {"request": request, "stats": stats},
+        {"request": request, "stats": stats, "features": features},
         headers={"Cache-Control": "private, no-store"},
     )
 

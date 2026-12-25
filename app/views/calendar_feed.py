@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.utils.calendar_feed import build_ics, owner_for_token
+from app.utils.feature_usage import record_use
 from app.utils.features import require_feature
 from app.utils.log_masking import install_access_log_filter
 from app.views.base import APIRouter, require_login, templates
@@ -49,6 +50,7 @@ def calendar_feed(token: str, request: Request, db: Session = Depends(get_db)) -
     owner = owner_for_token(db, token)
     if owner is None:
         return Response(status_code=404)
+    record_use("calendar_feed")
     base = (settings.public_base_url or str(request.base_url)).rstrip("/")
     body = build_ics(db, owner, base)
     return Response(

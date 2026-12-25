@@ -19,6 +19,7 @@ import httpx
 from app.config import settings
 from app.database import SessionLocal
 from app.models import InAppNotification, UserNotificationPreference, UserNotificationTarget
+from app.utils.features import feature_enabled
 from app.utils.network import is_private_ip
 
 logger = logging.getLogger(__name__)
@@ -212,6 +213,7 @@ def dispatch_user_notification(
     # 2. Honor event-specific opt-ins even when automatic success notifications are off.
     send_push = default_notify
     send_in_app = False
+    own_channels = feature_enabled("notification_channels")
     db = SessionLocal()
     try:
         prefs = (
@@ -230,7 +232,7 @@ def dispatch_user_notification(
                 send_in_app = not default_notify
             if pref.channel_type == "push" and pref.target_id is None:
                 send_push = True
-            if not pref.target_id:
+            if not pref.target_id or not own_channels:
                 continue
             target = db.get(UserNotificationTarget, pref.target_id)
             if not target or not target.is_active:

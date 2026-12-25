@@ -46,4 +46,36 @@
     </tbody>
   </table>
 {% endcall %}
+
+{% call ui.card(title=_("admin.feature_usage.title"), extra_class="mt-6", attrs={"id": "feature-usage"}) %}
+  <p class="mb-4 text-sm text-gray-600">
+    {{ _("admin.feature_usage.hint") }}
+    {{ _("admin.feature_usage.rule") }}
+    {{ _("admin.feature_usage.accounts_hint") }}
+  </p>
+  {% set tones = {"candidate": "warning", "used": "success", "early": "info"} %}
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-sm text-gray-700">
+    <caption class="sr-only">{{ _("admin.feature_usage.title") }}</caption>
+    <thead class="bg-gray-50 text-gray-900">
+      <tr>
+        <th scope="col" class="px-2 py-3">{{ _("admin.feature_usage.feature") }}</th>
+        <th scope="col" class="px-2 py-3">{{ _("admin.feature_usage.last_used") }}</th>
+        <th scope="col" class="px-2 py-3 text-right">{{ _("admin.feature_usage.accounts") }}</th>
+        <th scope="col" class="px-2 py-3">{{ _("admin.feature_usage.status") }}</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for row in features %}
+      <tr data-feature="{{ row.key }}" data-status="{{ row.status }}">
+        <th scope="row" class="px-2 py-2 font-medium">{{ _("admin.feature_usage.name." ~ row.key) }}</th>
+        <td class="px-2 py-2 tabular-nums">{{ format_date_l10n(row.last_used) if row.last_used else _("admin.feature_usage.never") }}</td>
+        <td class="px-2 py-2 text-right tabular-nums">{{ format_number_l10n(row.accounts) if row.accounts is not none else "" }}</td>
+        <td class="px-2 py-2">{{ ui.badge(_("admin.feature_usage.status." ~ row.status), tone=tones.get(row.status, "neutral")) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endcall %}
 {% endblock %}

@@ -3449,6 +3449,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "feature_notification_channels": {
+        "category": "Feature Flags",
+        "description": (
+            "Let people add their own mail servers and webhooks for notifications. While it is off, stored ones are "
+            "kept but not used; single mails about deadlines and receipts need them. Inbox, push and the daily mail "
+            "are not affected. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "feature_graphql": {
         "category": "Feature Flags",
         "description": (
