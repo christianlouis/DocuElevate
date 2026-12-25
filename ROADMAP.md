@@ -217,11 +217,11 @@ Epic: #1930. Open: 1 ready, 1 needs concept.
 
 ### Vorgänge
 
-Epic: #1934. Open: 1 ready.
+Epic: #1934. Open: 1 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1970 | Close reminders of invoices whose payment was linked earlier | ready | low |
+| #1970 | Close reminders of invoices whose payment was linked earlier | in progress | low |
 
 ### Vollständig
 
@@ -266,12 +266,12 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 2 in progress.
+Open: 1 in progress, 1 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1829 | Shorten the loss window for files from a day to minutes | in progress | high |
 | #1826 | Leave database dumps and temporary files out of the file backup | in progress | medium |
+| #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
 
 ### Kontext für Agenten
 
@@ -296,14 +296,6 @@ Epic: #1603. Open: 2 in progress.
 |---|---|---|---|
 | #1593 | Give a login to a Tribe member who exists only as a profile | in progress | high |
 | #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | in progress | medium |
-
-### Ohne Login
-
-Epic: #1591. Open: 1 blocked.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 
 ### Mobile
 
