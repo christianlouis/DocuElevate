@@ -784,6 +784,7 @@ def _rag_messages(
         "For questions about the present, go by the newest document. A contract in an older document may have ended, and "
         "general terms count only for the company that wrote them: name company and date, and when the sources show "
         "several contracts, say which is which. "
+        "When the exact answer is missing, still name the newest document about the subject and what it does show. "
         "Start with the answer itself, keep it short, and write plain text without Markdown. "
         f"Today is {date.today().isoformat()}. Answer in the user's language. "
         "In German address the user with 'du', never with 'Sie'."

@@ -110,6 +110,14 @@ class TestPlan:
     def test_without_json_the_words_are_searched(self, answer):
         assert read_plan(answer, FALLBACK) == FALLBACK
 
+    @pytest.mark.parametrize("named", [{"subject": "car insurance"}, {"sender": "HUK"}])
+    def test_deadline_of_one_contract_is_searched_in_the_documents(self, named):
+        """The list of all deadlines hid the contract that was meant."""
+        answer = {"kind": DEADLINES, "queries": ["Kfz"], "date_from": "2027-01-01", **named}
+        assert read_plan(json.dumps(answer), FALLBACK) == QuestionPlan(LOOKUP, ("Kfz",))
+        for general in (None, " "):
+            assert read_plan(json.dumps({"kind": DEADLINES, "subject": general}), FALLBACK).kind == DEADLINES
+
     def test_what_makes_no_sense_is_left_out(self):
         answer = {"kind": "delete", "queries": "x", "sender": 3, "date_from": "soon", "min_amount": True}
         assert read_plan(json.dumps(answer), FALLBACK) == FALLBACK
@@ -242,6 +250,20 @@ class TestDeadlines:
         sent = json.dumps(archive.prompts)
         assert not [file_id for file_id in (secret, bens, foreign) if f"Fact of {file_id}" in sent]
         assert archive.used("zoe") == [foreign]
+
+    def test_found_contract_comes_with_its_deadline(self, archive, db_session):
+        contract = letter(db_session, "Kfz")
+        other = letter(db_session, "Hausrat")
+        fact(db_session, contract, date(2027, 11, 30), "Last day to cancel")
+        fact(db_session, contract, date(2027, 1, 1), "Already done", status="done")
+        fact(db_session, other, date(2027, 1, 3), "Something else")
+        archive.plan = {"kind": DEADLINES, "queries": ["Kfz"], "subject": "car insurance"}
+        archive.finds = [contract]
+        archive.ask()
+        prompt = archive.prompts[-1][-1]["content"]
+        assert "2027-11-30, Last day to cancel" in prompt
+        assert "Already done" not in prompt
+        assert "Something else" not in prompt
 
     def test_nothing_known_searches_the_texts_and_says_so(self, archive, db_session):
         only = letter(db_session, "Letter", day="2025-03-03")
