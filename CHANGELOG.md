@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.5 (2026-12-25)
+
+### Bug Fixes
+
+- **ocr**: Put the recognized text into scanned PDFs again
+  ([#2000](https://github.com/christianlouis/DocuElevate/pull/2000),
+  [`5a96254`](https://github.com/christianlouis/DocuElevate/commit/5a962541ac5f4517e691273d10f34a1c8e624a06))
+
+
 ## v0.277.4 (2026-12-25)
 
 ### Features
