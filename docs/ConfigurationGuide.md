@@ -255,7 +255,8 @@ hard links. The encrypted original remains available until successful finalizati
 ### Guessing an unknown PDF password (UPPPDF)
 
 When the account does not know a locked PDF's password, DocuElevate can try to guess it with
-[UPPPDF](https://github.com/abozaralizadeh/UPPPDF) (MIT): a list of common passwords and, optionally,
+[UPPPDF](https://github.com/abozaralizadeh/UPPPDF) (MIT, vendored in `app/vendor/upppdf.py` and driven
+by pikepdf, so no extra PDF libraries are pulled in): a list of common passwords and, optionally,
 `pdfcrack` brute force. This never breaks strong (AES-256) encryption. It is **off by default** and
 only ever runs against a document the account owns, one document at a time, from the document's own
 page. The whole attempt runs in an isolated child process whose entire process group is killed when

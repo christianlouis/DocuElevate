@@ -2,9 +2,7 @@
 parent runner, and the owner-only, off-by-default API action."""
 
 import os
-import sys
 import time
-import types
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -24,7 +22,8 @@ from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE
 from app.utils.pdf_unlock import PdfNotEncryptedError, guess_for_request
 from app.utils.tribe_scope import ensure_document_scope
 
-SECRET = "secret"  # Test PDFs only.
+SECRET = "secret"  # Test PDFs only. Not in UPPPDF's common-password list.
+COMMON = "password"  # In UPPPDF's common-password list.
 
 
 def _pdf(path: Path, password: str | None = SECRET) -> None:
@@ -34,37 +33,7 @@ def _pdf(path: Path, password: str | None = SECRET) -> None:
         pdf.save(path, encryption=encryption)
 
 
-def _fake_upppdf(password: str | None) -> types.ModuleType:
-    """A stand-in for the real package: decrypt with `password`, else report failure."""
-
-    class FakeUnlocker:
-        pdfcrack_available = True
-
-        def __init__(self, input_dir: str, output_dir: str) -> None:
-            pass
-
-        def unlock_with_known_passwords(self, pdf_path: Path, output_path: Path):
-            if password is None:
-                return False, None
-            with pikepdf.open(pdf_path, password=password) as pdf:
-                pdf.save(output_path)
-            return True, password
-
-        def unlock_with_pdfcrack(self, pdf_path: Path, output_path: Path):
-            return False, None
-
-    module = types.ModuleType("upppdf")
-    module.PDFUnlocker = FakeUnlocker
-    return module
-
-
-@pytest.fixture
-def fake_upppdf(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    password = getattr(request, "param", SECRET)
-    monkeypatch.setitem(sys.modules, "upppdf", _fake_upppdf(password))
-
-
-def test_worker_rejects_unencrypted(tmp_path: Path, fake_upppdf: None) -> None:
+def test_worker_rejects_unencrypted(tmp_path: Path) -> None:
     source, target = tmp_path / "plain.pdf", tmp_path / "out.pdf"
     _pdf(source, password=None)
     origin = os.getcwd()
@@ -73,18 +42,18 @@ def test_worker_rejects_unencrypted(tmp_path: Path, fake_upppdf: None) -> None:
     assert os.getcwd() == origin  # The worker restores its working directory.
 
 
-def test_worker_unlocks_with_common_password(tmp_path: Path, fake_upppdf: None) -> None:
+def test_worker_unlocks_with_common_password(tmp_path: Path) -> None:
+    # Exercises the real vendored UPPPDF against a weak, common password.
     source, target = tmp_path / "locked.pdf", tmp_path / "out.pdf"
-    _pdf(source)
+    _pdf(source, password=COMMON)
     assert worker._guess(str(source), str(target), False) == worker.EXIT_OK
     with pikepdf.open(target) as pdf:
         assert not pdf.is_encrypted and len(pdf.pages) == 1
 
 
-@pytest.mark.parametrize("fake_upppdf", [None], indirect=True)
-def test_worker_no_match(tmp_path: Path, fake_upppdf: None) -> None:
+def test_worker_no_match(tmp_path: Path) -> None:
     source, target = tmp_path / "locked.pdf", tmp_path / "out.pdf"
-    _pdf(source)
+    _pdf(source, password=SECRET)  # Not in the common-password list.
     assert worker._guess(str(source), str(target), False) == worker.EXIT_NO_MATCH
     assert not target.exists()
 

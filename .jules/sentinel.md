@@ -635,7 +635,8 @@ ends in `finish_local_login`, which keeps the second step. Mail links use `PUBLI
 ## 2026-12-25 - Guessing an unknown PDF password with UPPPDF (abozaralizadeh/UPPPDF)
 **Vulnerability (design risk):** A password-guessing and brute-force path can be pointed at other people's
 documents, can leak a discovered password into a log or a stray file, and can block the processing workers
-if it runs unbounded (the December capacity incidents).
+if it runs unbounded (the December capacity incidents). The UPPPDF PyPI package also depends on the
+abandoned, vulnerable PyPDF2 (PYSEC-2026-1835) that this project deliberately left for pypdf.
 **Learning:** A new unlock method must obey the same rails as the hardened saved-password path: owner-only,
 isolated, bounded, and silent about secrets.
 **Prevention:** `PDF_PASSWORD_GUESS_ENABLED` is off by default; `PDF_PASSWORD_BRUTEFORCE_ENABLED` gates pdfcrack.
@@ -644,5 +645,6 @@ Guessing is owner-only (`_unlock_once` owner check), single-document only (rejec
 and stderr muted and UPPPDF's password-memory file confined to a temp dir that is deleted. The parent
 (`guess_for_request` in `app/utils/pdf_unlock.py`) starts the child in its own session and kills the whole process
 group at `PDF_PASSWORD_GUESS_BUDGET_SECONDS`, so pdfcrack cannot outlive the budget. The unlocked copy is verified
-unencrypted and published with the existing atomic, no-overwrite path. No discovered password is stored. Tests in
-`tests/test_pdf_guess.py`.
+unencrypted and published with the existing atomic, no-overwrite path. No discovered password is stored. UPPPDF is
+vendored (`app/vendor/upppdf.py`, MIT) and driven by pikepdf alone, so PyPDF2 and PyMuPDF are never installed
+(pip-audit stays green). Tests in `tests/test_pdf_guess.py`.

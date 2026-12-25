@@ -39,7 +39,12 @@ def _guess(source: str, target: str, bruteforce: bool) -> int:
     except Exception:
         return EXIT_ERROR
 
-    from upppdf import PDFUnlocker
+    # UPPPDF is vendored (app/vendor/upppdf.py); import it without pulling in the
+    # rest of the application, so this child stays isolated under `python -I`.
+    repo_root = str(Path(__file__).resolve().parents[2])
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from app.vendor.upppdf import PDFUnlocker
 
     origin = os.getcwd()
     with tempfile.TemporaryDirectory() as workdir:
