@@ -1115,8 +1115,9 @@ class Settings(BaseSettings):
     metadata_learn_from_corrections: bool = Field(
         default=False,
         description=(
-            "Remember a user's corrections of AI metadata (title, sender, type, tags, date) and show the most recent "
-            "ones for the same sender to the AI as examples when a later document of that user mentions that sender. "
+            "Show a user's most recent corrections of AI metadata (title, sender, type, tags, date) for the same "
+            "sender to the AI as examples when a later document of that user mentions that sender. Corrections are "
+            "stored and counted for the user either way (#1932). "
             "Off by default because it changes what the AI is asked (#1709)."
         ),
     )

@@ -61,14 +61,17 @@ def test_corrections_are_recorded_per_field(client: TestClient, db_session: Sess
     assert db_session.query(MetadataCorrection).count() == 1
 
 
-def test_nothing_is_recorded_while_switched_off(client: TestClient, db_session: Session, monkeypatch, tmp_path):
+def test_switched_off_corrections_are_stored_but_never_reach_the_prompt(
+    client: TestClient, db_session: Session, monkeypatch, tmp_path
+):
     monkeypatch.setattr(settings, "metadata_learn_from_corrections", False)
     monkeypatch.setattr(settings, "workdir", str(tmp_path))
     record = _doc(db_session, "alice", AI)
     _as(monkeypatch, "alice")
     client.patch(f"/api/files/{record.id}/metadata", json={"title": "Stromrechnung"})
-    assert db_session.query(MetadataCorrection).count() == 0
+    assert [(c.owner_id, c.field) for c in db_session.query(MetadataCorrection)] == [("alice", "title")]
     assert metadata_learning.examples_for(db_session, "alice", "Stadtwerke München") == []
+    assert metadata_learning.prompt_section_for_file_id(record.id, "Stadtwerke München") == ""
 
 
 def test_prompt_only_gets_the_same_owners_corrections_for_that_sender(db_session: Session, learning):

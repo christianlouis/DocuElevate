@@ -19,6 +19,7 @@ PAGES = (
     "/account/privacy",
     "/account/notifications",
     "/account/places",
+    "/account/accuracy",
     "/account/devices",
     "/account/api-tokens",
     "/setup/overview",

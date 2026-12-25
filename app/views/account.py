@@ -146,6 +146,21 @@ async def places_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("account/places.html", {"request": request, **await run_in_threadpool(_context)})
 
 
+@router.get("/account/accuracy", include_in_schema=False)
+@require_login
+def accuracy_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Render how many of the person's own documents needed no correction, per month and field (#1932)."""
+    from app.utils.correction_statistics import correction_statistics
+    from app.utils.i18n import detect_language, format_month
+
+    locale = detect_language(request)
+    stats = correction_statistics(db, request)
+    for row in stats["months"]:
+        row["label"] = format_month(row["year"], row["month"], locale)
+    context = {"request": request, "stats": stats}
+    return templates.TemplateResponse("account/accuracy.html", context, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/account/notifications", include_in_schema=False)
 @require_login
 def notifications_page(request: Request) -> HTMLResponse:

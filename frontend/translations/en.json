@@ -7389,5 +7389,22 @@
   "payment_change.direct_debit": "direct debit",
   "contracts.payment_kind": "How you pay",
   "contracts.payment_unknown": "From your transactions",
-  "contracts.payment_hint": "With a standing order or transfer, DocuElevate reminds you two weeks before the amount changes."
+  "contracts.payment_hint": "With a standing order or transfer, DocuElevate reminds you two weeks before the amount changes.",
+  "account.nav.accuracy": "How often the AI is right",
+  "accuracy.intro": "How many of your documents needed no correction from you in the last 12 months.",
+  "accuracy.none_read": "The AI has not read any of your documents in the last 12 months.",
+  "accuracy.none_corrected": "Read by the AI: {read}. You have not corrected any of these documents yet, so there is no hit rate either. It only means something once you correct mistakes when you see them.",
+  "accuracy.headline": "You corrected nothing on {share} % of your documents.",
+  "accuracy.detail": "Read by the AI: {read}. Corrected: {corrected}.",
+  "accuracy.not_proof": "A document you did not correct is not proof that everything on it was right. You may not have looked at it yet.",
+  "accuracy.most": "You corrected this field most often: {field}.",
+  "accuracy.by_month": "By month",
+  "accuracy.month": "Arrived in",
+  "accuracy.read": "Read by AI",
+  "accuracy.corrected": "Corrected",
+  "accuracy.untouched": "Without correction",
+  "accuracy.by_field": "Corrected fields",
+  "accuracy.field": "Field",
+  "accuracy.documents": "Documents",
+  "accuracy.field.bereich": "Topic"
 }
