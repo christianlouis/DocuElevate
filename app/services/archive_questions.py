@@ -19,7 +19,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 from mcp.server.mcpserver.exceptions import ToolError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import DocumentFact, FileRecord
@@ -112,10 +112,13 @@ _PLAN_PROMPT = (
     "Do not answer it. Return one JSON object only with these keys:\n"
     'kind: "analysis" when the answer needs counting, adding up, comparing or a trend over many documents; '
     '"deadlines" when the user asks in general what is due, to be paid or to be done in a period, not about one named '
-    'letter, contract or sender; "list" when the user wants to see the documents that fit; otherwise "lookup".\n'
+    'letter, contract, insurance, company or subject (when can I cancel my insurance: "lookup"); "list" when the user wants to see the documents that fit; otherwise "lookup".\n'
     "queries: 1 to 3 short full-text queries of one to four words each. Use only words that stand in the documents, "
     "such as names, subjects and document types, in the language the documents are probably written in; add a second "
-    "query with a synonym or the other language when it helps. No filler words, no periods, no amounts.\n"
+    "query with a synonym or the other language when it helps. For one contract or subject the first query names only the thing itself in the words official letters use (Kfz-Versicherung for Autoversicherung), not what "
+    "is asked about it. No filler words, no periods, no amounts.\n"
+    'subject: the contract, company or thing the question is about, such as "car insurance"; null when it asks about '
+    "everything.\n"
     "sender: name of the sender, only when the question asks for post from that sender, else null.\n"
     "date_from, date_to: YYYY-MM-DD, only when the question limits when the document was written, or for "
     '"deadlines" when things are due, else null.\n'
@@ -147,9 +150,15 @@ def read_plan(answer: str, fallback: QuestionPlan) -> QuestionPlan:
         return fallback
     raw = data.get("queries")
     words = [" ".join(text.split())[:120] for text in raw if isinstance(text, str)] if isinstance(raw, list) else []
-    sender = data.get("sender")
+    sender, subject = data.get("sender"), data.get("subject")
     first, last = _day(data.get("date_from")), _day(data.get("date_to"))
     low, high = _amount(data.get("min_amount")), _amount(data.get("max_amount"))
+    if data.get("kind") == DEADLINES and any(isinstance(name, str) and name.strip() for name in (sender, subject)):
+        # The list of all deadlines would hide the one contract that is meant. Its period says when something is due,
+        # not when the document was written, so it is no filter for the search.
+        return QuestionPlan(
+            LOOKUP, tuple(dict.fromkeys(text for text in words if text))[:_MAX_QUERIES] or fallback.queries
+        )
     return QuestionPlan(
         kind=data["kind"] if data.get("kind") in (LOOKUP, LIST, ANALYSIS, DEADLINES) else fallback.kind,
         queries=tuple(dict.fromkeys(text for text in words if text))[:_MAX_QUERIES] or fallback.queries,
@@ -267,21 +276,36 @@ def _deadline_line(fact: DocumentFact) -> str:
     return ", ".join(str(part) for part in (fact.due_date, fact.label, fact.payee, amount) if part)
 
 
+def _open_facts(caller: Caller) -> Query:
+    """Return the open deadlines with a day, from the user's own documents, soonest first."""
+    from app.utils.upcoming import facts_query
+
+    facts = facts_query(caller.db, caller.request, caller.owner_id or None).filter(DocumentFact.due_date.isnot(None))
+    return facts.order_by(DocumentFact.due_date, DocumentFact.id)
+
+
+def _add_deadlines(caller: Caller, results: list[dict[str, Any]]) -> None:
+    """Add what is known to be due to the found documents, such as the last day to cancel a contract."""
+    if not results:
+        return
+    by_id = {result["document_id"]: result for result in results}
+    for fact, _record in _open_facts(caller).filter(DocumentFact.file_id.in_(by_id)):
+        by_id[fact.file_id].setdefault("deadlines", []).append(_deadline_line(fact))
+
+
 def _deadlines(caller: Caller, plan: QuestionPlan, query: str) -> Evidence | None:
     """Return the documents with an open deadline in the period, soonest first; None when there is none.
 
     Without a period everything from today on counts.
     """
-    from app.utils.upcoming import facts_query
-
-    facts = facts_query(caller.db, caller.request, caller.owner_id or None).filter(DocumentFact.due_date.isnot(None))
+    facts = _open_facts(caller)
     first = plan.date_from or (None if plan.date_to else date.today())
     if first:
         facts = facts.filter(DocumentFact.due_date >= first)
     if plan.date_to:
         facts = facts.filter(DocumentFact.due_date <= plan.date_to)
     lines: dict[int, list[str]] = {}
-    for fact, _record in facts.order_by(DocumentFact.due_date, DocumentFact.id):
+    for fact, _record in facts:
         lines.setdefault(fact.file_id, []).append(_deadline_line(fact))
     allowed = visible_documents(caller, list(lines)) if lines else {}
     ids = [file_id for file_id in lines if file_id in allowed and allowed[file_id].content_allowed]
@@ -349,6 +373,7 @@ def find_evidence(
         ranks[file_id] += _NEWNESS_WEIGHT / (_RANK_CONSTANT + rank)
     ids = sorted(ranks, key=lambda file_id: (-ranks[file_id], -file_id))
     results = _results(caller, ids, passages, query, "keyword")[:limit]
+    _add_deadlines(caller, results)
     return Evidence(results, len(results), "focused_answer")
 
 
