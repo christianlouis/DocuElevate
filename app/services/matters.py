@@ -26,6 +26,7 @@ from app.models import (
     DocumentFact,
     DocumentReference,
     FileRecord,
+    LetterDraft,
     Matter,
     MatterDocument,
     SentLetter,
@@ -136,7 +137,9 @@ def _retire_stack(db: Session, stack_id: int) -> None:
 
 
 def direction_of(db: Session, file_id: int) -> str:
-    """Return ``out`` for a letter that was posted from DocuElevate, else ``in``."""
+    """Return ``out`` for a letter that was written here (#1943) or posted from DocuElevate, else ``in``."""
+    if db.query(LetterDraft.id).filter(LetterDraft.filed_file_id == file_id).first() is not None:
+        return "out"
     sent = db.query(SentLetter.id).filter(
         SentLetter.file_id == file_id, SentLetter.is_test.is_(False), SentLetter.status.in_(_SENT_STATES)
     )

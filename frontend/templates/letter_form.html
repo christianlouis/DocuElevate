@@ -15,7 +15,7 @@
     <div class="mt-4">{{ ui.button(_("letters.connect"), href="/account/letters") }}</div>
   {% endcall %}
   {% else %}
-  <div x-data="letterForm({{ file.id }})" x-cloak>
+  <div x-data="letterForm({{ file.id }})" data-recipient="{{ (written_to or {}) | tojson | forceescape }}" x-cloak>
     <div x-ref="messages" data-error="{{ _('letters.failed') }}" data-lost="{{ _('letters.lost') }}" data-sheets="{{ _('letters.sheets') }}"
          data-send="{{ _('letters.send_for') if live else _('letters.send_test') }}">
       <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700" x-cloak></p>

@@ -1,0 +1,30 @@
+{# Own letters (#1943): what to write about one letter, or all letters that were begun. reply.js starts a draft. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("reply.write") if letter else _("reply.drafts") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings">
+  {% if letter %}<a class="back" href="/files/{{ letter.id }}">{{ ui.icon("back", 18) }}{{ title }}</a>{% endif %}
+  <h1>{{ _("reply.write") if letter else _("reply.drafts") }}</h1>
+  {% if letter %}
+  <p>{{ _("reply.nothing_sent") }}</p>
+  <section>
+    <h2>{{ _("reply.what") }}</h2>
+    {% for kind in kinds %}
+    <button type="button" class="row line choice" data-write="{{ kind }}" data-file="{{ letter.id }}">{{ ui.info(_("reply.kind_" ~ kind), _("reply.kind_" ~ kind ~ "_text" ~ ("_ai" if kind == "reply" and can_write else ""))) }}{{ ui.icon("right") }}</button>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if drafts %}
+  <section>
+    {% if letter %}<h2>{{ _("reply.begun") }}</h2>{% endif %}
+    {% for one in drafts %}
+    <a class="row line" href="/reply-drafts/{{ one.id }}">{{ ui.info((one.word or _("reply.kind_" ~ one.kind)) ~ (" · " ~ one.to if one.to else ""), _("reply.changed_on", date=format_date_l10n(one.day))) }}{{ ui.icon("right") }}</a>
+    {% endfor %}
+  </section>
+  {% elif not letter %}
+  <div class="sumup"><strong>{{ _("reply.no_drafts") }}</strong><span>{{ _("reply.no_drafts_text") }}</span></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

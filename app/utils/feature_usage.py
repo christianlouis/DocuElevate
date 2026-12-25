@@ -162,6 +162,7 @@ FEATURES: tuple[Feature, ...] = (
             ),
         ),
     ),
+    Feature("own_letters", _day(12, 25), (Trace(m.LetterDraft.updated_at, m.LetterDraft.owner_id),)),
     Feature(
         "tribes",
         _day(3),

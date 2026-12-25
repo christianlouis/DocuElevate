@@ -62,6 +62,7 @@ nav:
       - Choose What Goes to a Destination: howto/DestinationRules.md
       - Send Documents to Any Service (Webhook): howto/OutgoingWebhook.md
       - Send a Document as a Printed Letter: howto/SendLetters.md
+      - Write a Cancellation, an Objection or a Reply: howto/WriteLetters.md
       - Collect Everything About a House in a Project: howto/Projects.md
       - Keep the Letters of One Matter Together: howto/Matters.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md

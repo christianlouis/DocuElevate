@@ -31,7 +31,8 @@
   {% if next_offset %}<p><a class="outline" href="?status=done&amp;offset={{ next_offset }}">{{ _("next.matters.more") }}</a></p>{% endif %}
   <p class="other">
     {% if done %}<a class="back" href="/matters">{{ ui.icon("left") }}{{ _("next.matters.see_open") }}</a>
-    {% else %}<a class="textbtn" href="/matters?status=done">{{ _("next.matters.done_title") }}{{ ui.icon("right", 18) }}</a>{% endif %}
+    {% else %}<a class="textbtn" href="/matters?status=done">{{ _("next.matters.done_title") }}{{ ui.icon("right", 18) }}</a>
+    <a class="textbtn" href="/reply-drafts">{{ _("reply.drafts") }}{{ ui.icon("right", 18) }}</a>{% endif %}
   </p>
 </div>
 {% endblock %}

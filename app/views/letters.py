@@ -10,6 +10,7 @@ from app.api.letters import own_document
 from app.database import get_db
 from app.services.letters import account_of
 from app.services.matters import WAIT_DAYS
+from app.services.reply_drafts import recipient_for_letter
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, require_login, templates
 
@@ -28,7 +29,8 @@ def letters_page(request: Request) -> HTMLResponse:
 def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_db)) -> HTMLResponse:
     """Render the form that sends one document as a letter."""
     record = own_document(request, db, file_id)
-    account = account_of(db, get_current_owner_id(request) or "default")
+    owner = get_current_owner_id(request) or "default"
+    account = account_of(db, owner)
     today = date.today()
     context = {
         "request": request,
@@ -36,6 +38,8 @@ def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_d
         "title": record.document_title or record.original_filename,
         "connected": account is not None,
         "live": bool(account and account.live),
+        # A letter written here has the address in the right place already.
+        "written_to": recipient_for_letter(db, owner, file_id),
         "today": today.isoformat(),
         "wait_until": (today + timedelta(days=WAIT_DAYS)).isoformat(),
     }

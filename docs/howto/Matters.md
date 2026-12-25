@@ -108,6 +108,8 @@ channels you chose for dates and payments. The matter is then open again; a new 
   the reply and choose **Link with another letter**.
 - A document you sent and that is in no matter yet starts one of its own.
 
+- **Write a reply** starts [a letter of your own](WriteLetters.md); once filed, it is in the same matter.
+
 ## Who sees a matter
 
 A matter belongs to the person who owns its letters. Other people in your Tribe see it only if they may see **every**

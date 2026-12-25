@@ -12,11 +12,26 @@
 <div class="max-w-3xl" x-data="letterAccount()" x-cloak>
   {{ ui.page_header(_("account.nav.letters"), subtitle=_("letters.intro"), icon="fas fa-envelope") }}
   <div x-ref="messages" data-error="{{ _('letters.failed') }}" data-saved="{{ _('letters.saved') }}"
-       data-removed="{{ _('letters.disconnected') }}" data-cancelled="{{ _('letters.cancelled') }}"
+       data-removed="{{ _('letters.disconnected') }}" data-cancelled="{{ _('letters.cancelled') }}" data-own="{{ _('reply.own_saved') }}"
        data-pages="{{ _('letters.pages') }}" data-credit="{{ _('letters.credit') }}">
     <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
     <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
   </div>
+
+  {% call ui.card(_("reply.own_title"), extra_class="mb-6") %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("reply.own_text") }}</p>
+    <form class="mt-4 grid gap-4 sm:grid-cols-2" id="own-address" @submit.prevent="saveOwn()">
+      <label class="{{ label }}">{{ _("letters.name") }}
+        <input type="text" required maxlength="80" autocomplete="name" class="{{ field }}" x-model="own.name" :disabled="busy" /></label>
+      <label class="{{ label }}">{{ _("letters.street") }}
+        <input type="text" required maxlength="80" autocomplete="street-address" class="{{ field }}" x-model="own.street" :disabled="busy" /></label>
+      <label class="{{ label }}">{{ _("letters.zip") }}
+        <input type="text" required pattern="\d{5}" inputmode="numeric" autocomplete="postal-code" class="{{ field }}" x-model="own.zip" :disabled="busy" /></label>
+      <label class="{{ label }}">{{ _("letters.city") }}
+        <input type="text" required maxlength="80" autocomplete="address-level2" class="{{ field }}" x-model="own.city" :disabled="busy" /></label>
+      <div class="sm:col-span-2">{{ ui.button(_("common.save"), type="submit", attrs={":disabled": "busy"}) }}</div>
+    </form>
+  {% endcall %}
 
   {% call ui.card(_("letters.account")) %}
     <p class="mt-1 text-sm text-gray-600">{{ _("letters.account_text") }}

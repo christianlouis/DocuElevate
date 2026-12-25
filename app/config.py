@@ -1156,6 +1156,13 @@ class Settings(BaseSettings):
             "Up to three small calls per question; the person still decides."
         ),
     )
+    reply_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI write the text of a free reply from the letter and the person's notes, after a click (#1943). "
+            "One call per click at the default quality level. Cancellations and objections never use AI."
+        ),
+    )
     project_ai_enabled: bool = Field(
         default=False,
         description=(

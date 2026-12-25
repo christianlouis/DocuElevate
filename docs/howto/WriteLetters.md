@@ -1,0 +1,74 @@
+# Write a Cancellation, an Objection or a Reply
+
+DocuElevate fills in a cancellation, an objection or a reply from your contract or the letter you received. You check it,
+change what you like and file it as a PDF. **Nothing is sent in this step.** The letters are in German. Cancellations and
+objections use a fixed text without AI.
+
+DocuElevate does not judge whether a cancellation or an objection makes sense, and it does not work out deadlines. When
+much depends on it, get legal advice.
+
+The pages have the look of the [new interface](NewInterface.md) and open from the classic interface too. They are missing
+only where the operator has switched the new interface off.
+
+## Enter your address once
+
+Open **Account > Send letters** and fill in **Your address**. If you use LetterXpress, your sender address there is
+taken over. You can also enter it in the first letter you write.
+
+## Start a letter
+
+| Where | What you can write |
+|---|---|
+| **Contracts > Write a cancellation** | A cancellation of this contract |
+| A letter you received **> Write a reply** | A cancellation, an objection to an official notice, or a free reply |
+| The page of a [matter](Matters.md) **> Write a reply** | The same, for the newest letter you received there |
+
+You find letters you began under **Matters > Letters you began**. Only you can see a draft, also within your Tribe.
+
+## Check it
+
+On the left you see the letter, on the right every detail with the place it comes from. Follow the link to compare it
+with the original. The pencil changes a detail; **Change the text** lets you edit every sentence.
+
+- **Yellow gaps** are details DocuElevate did not find for certain. It never makes one up. An address counts only when
+  the name of the sender stands with it. The letter can be filed once no gap is left.
+- An address you enter is remembered for the next letter to the same place.
+- **Cancellation:** the letter names the end your contract has on record, and otherwise the next possible date. When the
+  last day to cancel is over, the end is left out. With fewer than seven days left you see a warning, because a letter
+  may arrive too late.
+- The sentence that withdraws a direct debit mandate can be deleted. It is missing when you pay by standing order or
+  transfer.
+- **Objection:** the page quotes what the notice says about objecting. Tax offices call it "Einspruch", most others
+  "Widerspruch"; you can switch. The letter says that reasons will follow. Remember to send them.
+
+## Let the AI write a reply
+
+A **free reply** starts with address, number and date filled in and an empty text. Write the text yourself, or choose
+**Write with AI**, note down what it should say and start it. The button is there when your administrator switched on
+`REPLY_AI_ENABLED` and AI is allowed for this letter; letters of [protection level E](ProtectionLevels.md) are never read.
+
+- The AI gets the letter and your notes. Your name and address are taken out first, as far as they are known.
+- It should say what your notes say and nothing more. Read the text before you file it.
+- What it does not know becomes a yellow gap. A date or number that is neither in the letter nor in your notes is listed,
+  so that you check it.
+- The text before it is kept: **Change the text > Bring back the previous text**.
+
+## File it
+
+**File as a PDF** makes the letter a document of its own, in the same matter as the letter it answers. Whoever may see
+that letter also sees yours. It can no longer be changed then. A contract stays open and shows when you wrote the
+cancellation; set it to **Ended** once it is confirmed.
+
+## Send it yourself
+
+The page says how the letter should arrive:
+
+| Kind | What usually works |
+|---|---|
+| Most consumer contracts | [Printed letter through LetterXpress](SendLetters.md), or the PDF in an e-mail. Many providers have a cancellation button on their website |
+| Objection to a tax office | LetterXpress or the PDF |
+| Other authorities, and a flat or a job | Print it, sign it by hand and post it yourself |
+| A free reply | A letter or an e-mail, unless your signature matters |
+| Not clear | Sign it by hand, to be safe |
+
+LetterXpress prints no handwritten signature. Afterwards choose **Wait for a reply** to be reminded when none arrives.
