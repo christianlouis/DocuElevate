@@ -1,7 +1,10 @@
 # Vendored from UPPPDF 1.0.9 (https://github.com/abozaralizadeh/UPPPDF), MIT License.
 # See UPPPDF_LICENSE. Only the password-guessing methods are used, via
 # app/utils/pdf_guess_worker.py; PyPDF2 and PyMuPDF imports stay optional, so no
-# vulnerable PyPDF2 dependency is pulled in. Kept verbatim; do not edit by hand.
+# vulnerable PyPDF2 dependency is pulled in.
+# Modified from upstream only to redact discovered passwords from its print()
+# output (upstream echoes them in clear text); replaced the password values with
+# a "[redacted]" placeholder. No logic changed. Do not otherwise edit by hand.
 #!/usr/bin/env python3
 """
 PDF Unlocker Script v1.0.0
@@ -91,7 +94,7 @@ class PasswordMemory:
         pdf_hash = self.get_pdf_hash(pdf_path)
         self.passwords[pdf_hash] = password
         self._save_memory()
-        print(f"    - 💾 Password '{password}' remembered for future use")
+        print(f"    - 💾 Password [redacted] remembered for future use")
     
     def get_all_passwords(self) -> List[str]:
         """Get all remembered passwords."""
@@ -211,7 +214,7 @@ class PDFUnlocker:
         if not remembered_password:
             return False, None
         
-        print(f"    - 🔑 Trying remembered password: '{remembered_password}'")
+        print(f"    - 🔑 Trying remembered password: [redacted]")
         
         try:
             if PIKEPDF_AVAILABLE:
@@ -257,9 +260,9 @@ class PDFUnlocker:
         print(f"    - 🔑 Trying known passwords...")
         
         for password in known_passwords:
-            print(f"    -   Trying: '{password}'")
+            print(f"    -   Trying: [redacted]")
             if self.unlock_with_password(pdf_path, output_path, password):
-                print(f"    - ✅ Successfully unlocked with known password: '{password}'")
+                print(f"    - ✅ Successfully unlocked with known password: [redacted]")
                 # Remember the password
                 self.password_memory.remember_password(pdf_path, password)
                 return True, password
@@ -296,7 +299,7 @@ class PDFUnlocker:
                     password_line = [line for line in output.split('\n') if "found user-password:" in line]
                     if password_line:
                         password = password_line[0].split("'")[1]  # Extract password between quotes
-                        print(f"    - 🎯 pdfcrack found password: '{password}'")
+                        print(f"    - 🎯 pdfcrack found password: [redacted]")
                         
                         # Try to unlock with found password
                         if self.unlock_with_password(pdf_path, output_path, password):
@@ -352,7 +355,7 @@ class PDFUnlocker:
                         writer.write(output_file)
                     return True
         except Exception as e:
-            print(f"    - Password '{password}' failed: {str(e)}")
+            print(f"    - Password [redacted] failed: {str(e)}")
         
         return False
     
@@ -602,7 +605,7 @@ class PDFUnlocker:
         # 1. Try remembered passwords first
         success, password = self.unlock_with_remembered_password(pdf_path, output_path)
         if success:
-            print(f"    - ✅ Successfully unlocked with remembered password: '{password}'")
+            print(f"    - ✅ Successfully unlocked with remembered password: [redacted]")
             is_valid, verify_message = self.verify_unlocked_pdf(output_path)
             if is_valid:
                 print(f"  - ✅ Successfully unlocked and verified: {output_path.name}")
@@ -616,7 +619,7 @@ class PDFUnlocker:
         # 2. Try known passwords
         success, password = self.unlock_with_known_passwords(pdf_path, output_path)
         if success:
-            print(f"    - ✅ Successfully unlocked with common password: '{password}'")
+            print(f"    - ✅ Successfully unlocked with common password: [redacted]")
             is_valid, verify_message = self.verify_unlocked_pdf(output_path)
             if is_valid:
                 print(f"  - ✅ Successfully unlocked and verified: {output_path.name}")
@@ -652,7 +655,7 @@ class PDFUnlocker:
         if self.pdfcrack_available:
             success, password = self.unlock_with_pdfcrack(pdf_path, output_path)
             if success:
-                print(f"    - ✅ Successfully unlocked with pdfcrack: '{password}'")
+                print(f"    - ✅ Successfully unlocked with pdfcrack: [redacted]")
                 is_valid, verify_message = self.verify_unlocked_pdf(output_path)
                 if is_valid:
                     print(f"  - ✅ Successfully unlocked and verified: {output_path.name}")
@@ -697,7 +700,7 @@ class PDFUnlocker:
         # 1. Try remembered passwords first
         success, password = self.unlock_with_remembered_password(pdf_path, output_path)
         if success:
-            print(f"    - ✅ Successfully unlocked with remembered password: '{password}'")
+            print(f"    - ✅ Successfully unlocked with remembered password: [redacted]")
             is_valid, verify_message = self.verify_unlocked_pdf(output_path)
             if is_valid:
                 print(f"  - ✅ Successfully unlocked and verified: {output_filename}")
@@ -711,7 +714,7 @@ class PDFUnlocker:
         # 2. Try known passwords
         success, password = self.unlock_with_known_passwords(pdf_path, output_path)
         if success:
-            print(f"    - ✅ Successfully unlocked with known password: '{password}'")
+            print(f"    - ✅ Successfully unlocked with known password: [redacted]")
             is_valid, verify_message = self.verify_unlocked_pdf(output_path)
             if is_valid:
                 print(f"  - ✅ Successfully unlocked and verified: {output_filename}")
@@ -764,7 +767,7 @@ class PDFUnlocker:
         # 4. Try pdfcrack last (slowest method)
         success, password = self.unlock_with_pdfcrack(pdf_path, output_path)
         if success:
-            print(f"    - ✅ Successfully unlocked with pdfcrack password: '{password}'")
+            print(f"    - ✅ Successfully unlocked with pdfcrack password: [redacted]")
             is_valid, verify_message = self.verify_unlocked_pdf(output_path)
             if is_valid:
                 print(f"  - ✅ Successfully unlocked and verified: {output_filename}")
@@ -801,7 +804,7 @@ class PDFUnlocker:
         if tools.get('pdfcrack'):
             remembered_passwords = self.password_memory.get_all_passwords()
             if remembered_passwords:
-                print(f"Remembered passwords: {', '.join(remembered_passwords)}")
+                print(f"Remembered passwords: [redacted]")
         
         print("-" * 50)
         
@@ -835,7 +838,7 @@ class PDFUnlocker:
         """Show all remembered passwords."""
         passwords = self.password_memory.get_all_passwords()
         if passwords:
-            print(f"💾 Remembered passwords: {', '.join(passwords)}")
+            print(f"💾 Remembered passwords: [redacted]")
         else:
             print("💾 No passwords remembered yet")
 

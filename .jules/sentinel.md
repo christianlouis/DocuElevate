@@ -648,3 +648,10 @@ group at `PDF_PASSWORD_GUESS_BUDGET_SECONDS`, so pdfcrack cannot outlive the bud
 unencrypted and published with the existing atomic, no-overwrite path. No discovered password is stored. UPPPDF is
 vendored (`app/vendor/upppdf.py`, MIT) and driven by pikepdf alone, so PyPDF2 and PyMuPDF are never installed
 (pip-audit stays green). Tests in `tests/test_pdf_guess.py`.
+
+**Update 2026-12-25 (CodeQL):** CodeQL flagged 14 high "Clear-text logging of sensitive information" alerts
+in the vendored `app/vendor/upppdf.py` (ruff/mypy excludes do not stop CodeQL analysing the source).
+Upstream UPPPDF `print()`s every discovered/tried password in clear text. Our worker already mutes stdout/stderr
+at runtime, but the source-level flow is real and against the "never log passwords" rule, so the password values
+were redacted in the vendored copy (replaced with a `[redacted]` placeholder; no logic changed, recorded in the
+file's provenance header). This removes the finding at its source rather than suppressing it.
