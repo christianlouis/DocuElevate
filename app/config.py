@@ -1146,7 +1146,7 @@ class Settings(BaseSettings):
         default=False,
         description=(
             "Let the AI say whether two letters belong together when DocuElevate has to ask, with its reason (#1936). "
-            "One small call per question; the person still decides."
+            "Up to three small calls per question; the person still decides."
         ),
     )
     project_ai_enabled: bool = Field(
