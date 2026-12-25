@@ -21,6 +21,7 @@ from app.models import FileRecord
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.agent_access import token_withholds_content
 from app.utils.ai_consent import ai_enabled_for_owner
+from app.utils.feature_usage import record_use
 from app.utils.hybrid_search import keyword_only_reason, ranked_search
 from app.utils.meilisearch_client import search_documents
 from app.utils.token_scopes import is_limited_token
@@ -114,6 +115,9 @@ def search_api(
     ```
     """
     logger.info(f"Search request: q={q!r}, mime_type={mime_type}, page={page}, per_page={per_page}")
+
+    if page == 1:
+        record_use("search")
 
     # Meilisearch is a shared external index.  Never rely on the database
     # checks performed by the file-detail endpoint to protect search results:

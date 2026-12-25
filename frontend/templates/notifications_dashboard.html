@@ -14,7 +14,7 @@
       Notifications
     </h1>
     <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">
-      Manage your notification inbox, targets, and event preferences.
+      Manage your notification inbox{% if feature_enabled("notification_channels") %}, targets,{% endif %} and event preferences.
     </p>
   </div>
 
@@ -190,6 +190,7 @@
     x-show="activeTab === 'settings'"
   >
 
+{% if feature_enabled("notification_channels") %}
     <!-- ── Notification Targets ──────────────────────────────────────────── -->
     <section aria-labelledby="targets-heading" class="mb-10">
       <div class="flex items-center justify-between mb-4">
@@ -294,6 +295,7 @@
       </template>
     </section>
 
+{% endif %}
     <!-- ── Event Preferences ─────────────────────────────────────────────── -->
     <section aria-labelledby="prefs-heading">
       <div class="flex items-center justify-between mb-4">
@@ -318,6 +320,7 @@
         </button>
       </div>
 
+{% if feature_enabled("notification_channels") %}
       <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700" aria-label="Notification event preferences">
@@ -403,6 +406,7 @@
         </div>
       </div>
 
+{% endif %}
       <fieldset class="mt-6 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         <legend class="px-1 text-sm font-semibold text-gray-900 dark:text-white">{{ _("reminders.prefs_title") }}</legend>
         <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">{{ _("reminders.prefs_hint") }}</p>
@@ -720,7 +724,7 @@ function notificationsDashboard() {
     toast: { visible: false, message: '', type: 'success' },
 
     async init() {
-      await Promise.all([this.loadInbox(), this.loadTargets(), this.loadPreferences()]);
+      await Promise.all([this.loadInbox(), {% if feature_enabled("notification_channels") %}this.loadTargets(), {% endif %}this.loadPreferences()]);
     },
 
     // ── Inbox ────────────────────────────────────────────────────────────

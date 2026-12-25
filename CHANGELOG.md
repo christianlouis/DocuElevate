@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.2 (2026-12-25)
+
+### Features
+
+- **admin**: Show which features are used and propose what to switch off
+  ([#1996](https://github.com/christianlouis/DocuElevate/pull/1996),
+  [`7b7a199`](https://github.com/christianlouis/DocuElevate/commit/7b7a199f6d2ee36737575953439b128a7ade2f07))
+
+
 ## v0.277.1 (2026-12-25)
 
 ### Features

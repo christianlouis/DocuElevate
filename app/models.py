@@ -317,6 +317,20 @@ class TribeUsageDaily(Base):
     unpriced = Column(Integer, nullable=False, default=0, server_default="0")
 
 
+class FeatureUsage(Base):
+    """How often a feature that leaves no other trace was used, one row per feature and month (#1933).
+
+    Numbers only: no account, no search text, no document. See app/utils/feature_usage.py.
+    """
+
+    __tablename__ = "feature_usage"
+
+    feature = Column(String(40), primary_key=True)
+    month = Column(String(7), primary_key=True)  # YYYY-MM
+    uses = Column(Integer, nullable=False, default=0, server_default="0")
+    last_used_on = Column(Date, nullable=False)
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 

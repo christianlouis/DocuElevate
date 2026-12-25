@@ -32,6 +32,7 @@ from app.models import (
     TaxItem,
 )
 from app.services.payment_matching import overview
+from app.utils.features import feature_enabled
 from app.utils.financial_accounts import statement_source
 from app.utils.paperless_fields import document_date
 from app.utils.upcoming import _correspondent
@@ -384,6 +385,8 @@ def _email_targets(db: Session, owner_id: str) -> list[dict[str, Any]]:
     from app.utils.user_notification import EVENT_RECEIPT_SESSION
 
     configs: list[dict[str, Any]] = []
+    if not feature_enabled("notification_channels"):
+        return configs
     for target in (
         db.query(UserNotificationTarget)
         .filter(

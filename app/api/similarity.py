@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models import FileRecord
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_training import ai_file_scope
+from app.utils.feature_usage import record_use
 from app.utils.similarity import embedding_signature, signature_matches_condition, signature_stale_condition
 from app.utils.user_scope import apply_owner_filter
 
@@ -417,6 +418,9 @@ def get_similarity_pairs(
     }
     ```
     """
+    if page == 1:
+        record_use("similar")
+
     from app.utils.similarity import cosine_similarity
 
     # Load all files that have embeddings (columns only for efficiency)

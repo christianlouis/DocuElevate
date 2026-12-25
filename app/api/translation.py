@@ -19,6 +19,7 @@ from app.models import FileRecord
 from app.utils.ai_consent import ai_enabled_for_file, ai_owner_scope, require_ai_for_request
 from app.utils.ai_provider import get_ai_provider
 from app.utils.ai_training import ai_file_scope
+from app.utils.feature_usage import record_use
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ def translate_on_the_fly(
             detail="AI processing is turned off for this document.",
         )
 
+    record_use("translate")
     source_text = record.ocr_text
     if not source_text:
         raise HTTPException(
