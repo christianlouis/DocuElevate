@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.75 (2026-12-25)
+
+### Bug Fixes
+
+- **matters**: Ignore the numbers that account statements quote
+  ([#1982](https://github.com/christianlouis/DocuElevate/pull/1982),
+  [`bb010e3`](https://github.com/christianlouis/DocuElevate/commit/bb010e3ce3f6ed630aef7e16a69f68a0050277a0))
+
+
 ## v0.276.74 (2026-12-25)
 
 ### Bug Fixes
