@@ -58,6 +58,29 @@ A matter is open until you set it to done, or until nothing has arrived for 90 d
 date or payment. You can open it again at any time, and a new letter opens it by itself. If you are waiting for a reply,
 set it to **waiting** with a date; it then stays as it is.
 
+A matter is also done when a bank statement shows the last open payment. Undoing that payment opens it again.
+
+## When a payment reminder arrives
+
+The page of the matter then says what the reminder is about: every invoice with its amount, and whether it was paid.
+
+| It says | What that means |
+|---|---|
+| Paid, or marked as paid | Your bank statement shows the payment, or you marked it as paid yourself |
+| No payment found | Your statements reach beyond the date of the invoice and show no payment. The newest entry is named |
+| A payment may belong to it | A payment looks similar. Check it under **Payments** |
+| Not known | There are no bank statements, or they end before the date of the invoice |
+
+If the reminder asks for more than the invoices, the difference is shown, for example a fee. DocuElevate does not judge
+whether the claim is lawful. Only you see this part, not the other people in your Tribe.
+
+Each amount appears **once** in the list of coming payments, in reminders and in your calendar: the reminder takes the
+place of the invoice, or the invoice stays when the reminder names no date. When the invoice was paid before the
+reminder was written, neither appears.
+
+DocuElevate recognises a reminder by its type or the start of its title. It leaves out the difference when a letter
+names several amounts.
+
 ## When a reply does not arrive
 
 Choose **Wait for a reply** on the page of a matter, or right after you sent a document as a letter. If no letter has

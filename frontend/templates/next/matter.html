@@ -29,6 +29,18 @@
     {% elif letters %}
     <div class="sumup"><strong>{{ _("next.matters.nothing_open") }}</strong><span>{{ _("next.matters.nothing_open_text") }}</span></div>
     {% endif %}
+    {% if claim %}
+    <section class="claim">
+      <h2>{{ _("next.matters.claim") }}</h2>
+      <p><a href="/files/{{ claim.reminder.id }}">{{ claim.reminder.title }}</a></p>
+      {% for one in claim.invoices %}
+      <p data-invoice="{{ one.id }}" data-paid="{{ one.state }}"><a href="/files/{{ one.id }}"><strong>{{ one.title }}</strong></a>
+        <span>{{ [one.amount, one.text] | select | join(" · ") }}</span></p>
+      {% else %}<p>{{ _("next.matters.claim_none") }}</p>
+      {% endfor %}
+      {% if claim.extra %}<p>{{ claim.extra }}</p>{% endif %}
+    </section>
+    {% endif %}
     {% if own %}
     <div class="acts todo">
       {% if matter.state == "done" %}
@@ -53,7 +65,7 @@
           <a href="/files/{{ one.id }}"><strong>{{ one.title }}</strong></a>
           <span>{{ [format_date_l10n(one.day) if one.day else "", _("next.matters.to" if one.out else "next.matters.from", name=one.with) if one.with else ""] | select | join(" · ") }}</span>
           {% for fact in one.facts %}
-          <span class="{{ 'bad' if fact.late else 'step' if fact.open else 'over' }}">{{ [fact.label, fact.amount, due(fact) if fact.open else _("upcoming.paid_on", date=format_date_l10n(fact.paid)) if fact.paid else _("next.matters.fact_done")] | select | join(" · ") }}</span>
+          <span class="{{ 'bad' if fact.late else 'step' if fact.open and not fact.replaced else 'over' }}">{{ [fact.label, fact.amount, due(fact) if fact.open else _("upcoming.paid_on", date=format_date_l10n(fact.paid)) if fact.paid else _("next.matters.fact_done")] | select | join(" · ") }}</span>
           {% endfor %}
         </div>
         {% if own %}<button type="button" class="round" data-move aria-label="{{ _('next.matters.move_label', title=one.title) }}" title="{{ _('next.matters.move') }}">{{ ui.icon("out", 19) }}</button>{% endif %}

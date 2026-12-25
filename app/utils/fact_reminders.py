@@ -110,11 +110,14 @@ def collect(db: Session, today: dt.date, *, again: bool = False) -> dict[str, li
         .order_by(DocumentFact.due_date, DocumentFact.id)
         .all()
     )
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db) if rows else frozenset()
     off_cache: dict[str, set[str]] = {}
     grouped: dict[str, list[Reminder]] = {}
     for fact, record in rows:
         kind = _kind_for(fact.due_date, today)
-        if kind is None or (not again and getattr(fact, _COLUMN[kind]) is not None):
+        if kind is None or fact.id in replaced or (not again and getattr(fact, _COLUMN[kind]) is not None):
             continue
         if kind == "7d" and fact.confidence is not None and fact.confidence < MIN_CONFIDENCE_FOR_LEAD:
             continue

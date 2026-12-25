@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.models import DocumentFact, FileRecord, Matter, MatterDocument
 from app.services import matters as service
+from app.services.payment_reminders import claims_of, describe, describe_extra, replaced_payments
 from app.utils.attention_items import document_name
 from app.utils.i18n import detect_language
 from app.utils.money import shown_money
@@ -65,13 +66,24 @@ def _numbers(reason: str | None) -> list[str]:
     return [str(number) for number in numbers] if isinstance(numbers, list) else []
 
 
-def _facts(db: Session, file_ids: Iterable[int], language: str, today: dt.date, own: bool) -> dict[int, list[dict]]:
-    """Return what each letter asks for, the soonest first. When a payment left the bank account only the owner sees."""
+def _facts(
+    db: Session,
+    file_ids: Iterable[int],
+    language: str,
+    today: dt.date,
+    own: bool,
+    replaced: frozenset[int] | None = None,
+) -> dict[int, list[dict]]:
+    """Return what each letter asks for, the soonest first. When a payment left the bank account only the owner sees.
+
+    *replaced* are payments that another letter asks for again; they are no next step.
+    """
     rows = (
         db.query(DocumentFact)
         .filter(DocumentFact.file_id.in_(list(file_ids)), DocumentFact.status.in_(("open", "done")))
         .order_by(DocumentFact.due_date.is_(None), DocumentFact.due_date, DocumentFact.id)
     )
+    replaced = replaced or frozenset()
     found: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for fact in rows:
         is_open = fact.status == "open"
@@ -82,7 +94,8 @@ def _facts(db: Session, file_ids: Iterable[int], language: str, today: dt.date, 
                 "amount": shown_money(int(fact.amount_cents), str(fact.currency or "EUR"), language) if money else "",
                 "due": fact.due_date,
                 "open": is_open,
-                "late": bool(is_open and fact.due_date and fact.due_date < today),
+                "replaced": fact.id in replaced,
+                "late": bool(is_open and fact.id not in replaced and fact.due_date and fact.due_date < today),
                 "paid": fact.paid_on if own else None,
             }
         )
@@ -92,7 +105,7 @@ def _facts(db: Session, file_ids: Iterable[int], language: str, today: dt.date, 
 def _next_step(letters: list[dict[str, Any]], facts: dict[int, list[dict[str, Any]]]) -> dict[str, Any] | None:
     """Return the earliest thing that is still open, one without a date only when nothing has a date."""
     steps = [{**fact, "letter": letter["id"]} for letter in letters for fact in facts.get(letter["id"], ())]
-    steps = [step for step in steps if step["open"]]
+    steps = [step for step in steps if step["open"] and not step["replaced"]]
     return min(steps, key=lambda step: step["due"] or dt.date.max, default=None)
 
 
@@ -110,8 +123,10 @@ def _list_context(request: Request, db: Session, done: bool, offset: int) -> dic
         rows, more = rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
     else:
         rows = query.filter(Matter.state != service.DONE).all()
-    letters = _letters(db, request, [int(row.id) for row in rows])
-    facts = _facts(db, [one["id"] for group in letters.values() for one in group], language, today, own=False)
+    ids = [int(row.id) for row in rows]
+    letters = _letters(db, request, ids)
+    replaced = frozenset() if done else replaced_payments(db, matter_ids=ids)
+    facts = _facts(db, [one["id"] for group in letters.values() for one in group], language, today, False, replaced)
     shown = []
     for matter in rows:
         own_letters = letters.get(int(matter.id), [])
@@ -166,11 +181,34 @@ def _others(db: Session, request: Request, matter: Matter) -> list[dict[str, Any
     ]
 
 
+def _claim(db: Session, matter: Matter, language: str) -> dict[str, Any] | None:
+    """Return what the newest payment reminder of a matter is about: its invoices, their payment and what was added."""
+    claims = claims_of(db, int(matter.id), str(matter.owner_id) if matter.owner_id else None)
+    if not claims:
+        return None
+    claim = claims[-1]
+    return {
+        "reminder": claim.letter,
+        "extra": describe_extra(claim, language),
+        "invoices": [
+            {
+                "id": one.letter.id,
+                "title": one.letter.title,
+                "amount": shown_money(one.letter.cents, one.letter.currency, language) if one.letter.cents else "",
+                "state": one.state,
+                "text": describe(one, claim.statement_day, language),
+            }
+            for one in claim.invoices
+        ],
+    }
+
+
 def _context(request: Request, db: Session, matter: Matter) -> dict[str, Any]:
     language, today = detect_language(request), dt.date.today()
     own = service.is_own(request, matter.owner_id)
     letters = _letters(db, request, [int(matter.id)]).get(int(matter.id), [])
-    facts = _facts(db, [one["id"] for one in letters], language, today, own)
+    replaced = replaced_payments(db, matter_ids=[int(matter.id)])
+    facts = _facts(db, [one["id"] for one in letters], language, today, own, replaced)
     numbers = [number for letter in letters for number in letter["numbers"]]
     return {
         "matter": matter,
@@ -178,6 +216,7 @@ def _context(request: Request, db: Session, matter: Matter) -> dict[str, Any]:
         "letters": [{**one, "facts": facts.get(one["id"], [])} for one in letters],
         "numbers": list(dict.fromkeys(numbers)),
         "step": _next_step(letters, facts),
+        "claim": _claim(db, matter, language) if own else None,
         "others": _others(db, request, matter) if own else [],
         "today": today,
         "wait_until": today + dt.timedelta(days=service.WAIT_DAYS),

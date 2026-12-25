@@ -218,27 +218,40 @@ def _live_links(db: Session, owner: str) -> Query:
     )
 
 
-def _close_fact(db: Session, line: BankLine, file_id: int) -> None:
+def _close_fact(db: Session, line: BankLine, file_id: int) -> bool:
     """Mark the payment of a document done because *line* paid it, and close its question (#1939).
 
     Only money that left the account counts, with the same amount and currency.  A document that names several
     payments stays open, also when only one of them is still open: nobody knows which instalment this was.
+    Returns whether it closed one.
     """
     fact = only_payment(db, file_id)
     if fact is None or fact.amount_cents is None or int(fact.amount_cents) != -int(line.amount_cents):
-        return
+        return False
     if str(fact.currency or "EUR") != str(line.currency):
-        return
+        return False
     payments = db.query(DocumentFact.id).filter(
         DocumentFact.file_id == file_id, DocumentFact.kind == "payment_due", DocumentFact.status != "dismissed"
     )
     if payments.count() != 1:
-        return
+        return False
     fact.status = "done"  # first: a change of the status clears the two columns below
     fact.resolved_at = dt.datetime.now(dt.timezone.utc)
     fact.paid_on, fact.paid_line_id = line.booking_date, line.id
     close_for_file(db, KIND_FACT_DUE, file_id, channel=CHANNEL, match={"fact_id": fact.id})
     invalidate_upcoming_counts(cast("str | None", fact.owner_id))
+    return True
+
+
+def _close_facts(db: Session, pairs: Iterable[tuple[BankLine, int]]) -> None:
+    """Close the payments of documents and the letters' matters in which nothing else is open (#1940)."""
+    from app.services.payment_reminders import close_paid
+
+    closed = [file_id for line, file_id in pairs if _close_fact(db, line, file_id)]
+    db.flush()
+    if closed:
+        close_paid(db, closed)
+        db.flush()
 
 
 def _open_facts(db: Session, line: BankLine, file_ids: Iterable[int]) -> None:
@@ -246,10 +259,15 @@ def _open_facts(db: Session, line: BankLine, file_ids: Iterable[int]) -> None:
     facts = db.query(DocumentFact).filter(
         DocumentFact.file_id.in_(set(file_ids)), DocumentFact.paid_line_id == line.id, DocumentFact.status == "done"
     )
-    for fact in facts.all():
+    from app.services.payment_reminders import reopen_unpaid
+
+    opened = facts.all()
+    for fact in opened:
         fact.status, fact.resolved_at = "open", None
         reopen_fact_due(db, fact, CHANNEL)
         invalidate_upcoming_counts(cast("str | None", fact.owner_id))
+    if opened:
+        reopen_unpaid(db, [int(fact.file_id) for fact in opened])
 
 
 def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
@@ -330,9 +348,7 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
         if found.certain:
             paid.append((found.payment_id, found.receipt_id))
     db.flush()
-    for line_id, paid_file in paid:
-        _close_fact(db, by_id[line_id], paid_file)
-    db.flush()
+    _close_facts(db, [(by_id[line_id], paid_file) for line_id, paid_file in paid])
     return counts
 
 
@@ -368,21 +384,18 @@ def link(db: Session, line: BankLine, file_ids: list[int]) -> None:
         db.add(row)
     line.no_receipt_needed = False
     db.flush()
-    for file_id in sorted(wanted):
-        _close_fact(db, line, file_id)
-    db.flush()
+    _close_facts(db, [(line, file_id) for file_id in sorted(wanted)])
 
 
 def accept(db: Session, line: BankLine) -> int:
     """Say yes to everything suggested for a line; returns how many documents that were."""
     rows = _live_links(db, str(line.owner_id)).filter(PaymentLink.line_id == line.id, PaymentLink.status == SUGGESTED)
-    changed = 0
-    for row in rows.all():
+    accepted = rows.all()
+    for row in accepted:
         row.status = LINKED
-        _close_fact(db, line, int(row.file_id))
-        changed += 1
     db.flush()
-    return changed
+    _close_facts(db, [(line, int(row.file_id)) for row in accepted])
+    return len(accepted)
 
 
 def undo(db: Session, line: BankLine, file_id: int | None = None) -> int:

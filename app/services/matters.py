@@ -646,13 +646,16 @@ def close_quiet(db: Session, today: dt.date | None = None) -> int:
     matters = {int(matter.id): matter for matter in db.query(Matter).filter(Matter.state == OPEN)}
     if not matters:
         return 0
+    from app.services.payment_reminders import replaced_payments
+
+    replaced = replaced_payments(db, matter_ids=matters)
     busy = {
         int(matter_id)
-        for (matter_id,) in db.query(MatterDocument.matter_id)
+        for matter_id, fact_id in db.query(MatterDocument.matter_id, DocumentFact.id)
         .join(FileRecord, FileRecord.id == MatterDocument.file_id)
         .join(DocumentFact, DocumentFact.file_id == FileRecord.id)
         .filter(MatterDocument.status == LINKED, DocumentFact.status == "open")
-        .distinct()
+        if fact_id not in replaced
     }
     closed = 0
     for matter_id, day in last_days(db, matters).items():
