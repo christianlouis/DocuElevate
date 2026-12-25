@@ -139,6 +139,10 @@ Continue with processing pipeline
 New processed file may get -0001 suffix
 ```
 
+When a person turned pages of the document (`files.page_turns`, see [Turn pages](howto/TurnPages.md)), every run turns the
+working copy that way. The original is never changed. If the suggested name is still the same, the new processed file then
+replaces the old one instead of getting a suffix, so storage places that keep one file per name do not get a second copy.
+
 ## Metadata JSON Structure
 
 Each processed PDF has a companion JSON file with the same base name:

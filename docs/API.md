@@ -1066,6 +1066,25 @@ An editor can reprocess a document using its current quality level by omitting t
 - `400` for a missing source, unknown level, downgrade or jump
 - `409` when AI processing is disabled for this document
 
+**GET** `/api/files/{file_id}/page-turns`
+
+Returns the number of pages that can be turned: `{"file_id": 123, "pages": 3}`.
+
+**POST** `/api/files/{file_id}/page-turns`
+
+Turns pages by hand and runs the whole processing again. Owner and editors only. The keys are page numbers starting at 1, the values clockwise angles (90, 180 or 270) relative to the page as the thumbnail shows it now. Pages you leave out stay as they are. The original file is not changed.
+
+```json
+{"turns": {"1": 90, "3": 180}}
+```
+
+**Response** (`202`): `{"status": "queued", "file_id": 123, "task_id": "..."}`
+
+**Error Responses**:
+- `404`: File not found, or you may not edit it
+- `409`: The document is being processed, has no usable or a password-protected file, has more than 100 pages, or changed in the meantime
+- `503`: The processing could not be started; nothing was changed
+
 **POST** `/api/files/{file_id}/reprocess-with-cloud-ocr`
 
 Reprocess a specific file with forced Cloud OCR, regardless of embedded text quality. This is useful for documents with low-quality embedded text or when higher quality OCR is needed.

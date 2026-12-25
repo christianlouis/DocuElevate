@@ -505,6 +505,10 @@ class FileRecord(Base):
     processed_pdfa_path = Column(String, nullable=True)  # PDF/A copy of the processed file
     scan_archive_path = Column(String, nullable=True)  # Validated PDF/A-2u scan, never sent to destinations
 
+    # Clockwise angle per page a person chose, relative to the original, as a JSON list (app.utils.page_turns).
+    # NULL = nobody turned a page, the automatic orientation decides.
+    page_turns = Column(Text, nullable=True)
+
     # Pre-computed text embedding vector stored as JSON array of floats
     embedding = Column(Text, nullable=True)
     # Provider and model that made ``embedding`` ("api:<model>" or "local:<model>@<rev>");

@@ -58,6 +58,7 @@ nav:
       - Scan Apps and WebDAV: howto/ScanApps.md
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
+      - Turn Pages of a Scan: howto/TurnPages.md
       - Carve-out (copies per person): howto/CarveOut.md
       - Choose What Goes to a Destination: howto/DestinationRules.md
       - Send Documents to Any Service (Webhook): howto/OutgoingWebhook.md

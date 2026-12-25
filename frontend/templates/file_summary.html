@@ -11,6 +11,8 @@
   <script src="/static/js/protection-level.js"></script>
   <script src="/static/js/file-projects.js"></script>
   {% if can_edit %}
+  <link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">
+  <script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
   {% if current_user_role == "owner" %}
@@ -178,6 +180,10 @@
         {% endif %}
         {{ ui.button(_("file_summary.edit"), variant="secondary", icon="fas fa-pen",
                      attrs={"@click": "editing = true", ":disabled": "busy || editing"}) }}
+        {% if processed_file_exists or (original_file_exists and file.mime_type == "application/pdf") %}
+          {{ ui.button(_("turn_pages.button"), variant="secondary", icon="fas fa-rotate-right",
+                       attrs={"data-turn-pages": "", ":disabled": "busy"}) }}
+        {% endif %}
       {% endif %}
       {% if processed_file_exists %}
         {{ ui.button(_("file_summary.download_processed"), variant="secondary", icon="fas fa-download",
@@ -408,6 +414,7 @@
       </dl>
     {% endcall %}
   </div>
+  {% if can_edit %}{% include "components/turn_pages.html" %}{% endif %}
   {% endif %}
 </div>
 {% endblock %}

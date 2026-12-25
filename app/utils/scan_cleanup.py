@@ -91,13 +91,19 @@ def _crop_scans(path: Path, scans: list[int], pages: int, deadline: float) -> li
 
 
 def clean_scan(
-    input_pdf: str, output_pdf: str, *, language: str, embedded_pages: list[str] | None = None
+    input_pdf: str,
+    output_pdf: str,
+    *,
+    language: str,
+    embedded_pages: list[str] | None = None,
+    auto_rotate: bool = True,
 ) -> dict[str, Any]:
     """Clean image-only pages atomically. Page indices are zero-based, like Azure's.
 
     Pass an empty embedded_pages list for Tesseract with searchable output.
     It receives the recognized text separately from the safe log fields.
     Otherwise recognition remains disabled.
+    Without auto_rotate the pages are only straightened and cropped.
     Failures raise ScanCleanupSkipped and leave both paths untouched.
     """
     started = time.monotonic()
@@ -120,6 +126,7 @@ def clean_scan(
             cropped: list[int] = []
             if scans:
                 timeout = math.ceil(remaining_time(deadline))
+                options = {} if auto_rotate else {"auto_rotate": False}
                 if embedded_pages is not None:
                     embedded = embed_text_layer(
                         str(source),
@@ -128,6 +135,7 @@ def clean_scan(
                         scan_pages=scans,
                         timeout=timeout,
                         rotated_pages=rotated,
+                        **options,
                     )
                     if not embedded:
                         raise ScanCleanupSkipped("unavailable", pages)
@@ -140,7 +148,7 @@ def clean_scan(
                         embedded_pages.extend([page.extract_text() or "" for page in recognized.pages])
                 else:
                     rotated = run_scan_ocrmypdf(
-                        str(source), str(candidate), language=language, scan_pages=scans, timeout=timeout
+                        str(source), str(candidate), language=language, scan_pages=scans, timeout=timeout, **options
                     )
                 cropped = _crop_scans(candidate, scans, pages, deadline)
             elif source != target:

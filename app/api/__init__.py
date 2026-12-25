@@ -65,6 +65,7 @@ from app.api.onboarding_home import router as onboarding_home_router
 from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
 from app.api.outgoing_webhooks import router as outgoing_webhooks_router
+from app.api.page_turns import router as page_turns_router
 from app.api.paperless_imports import router as paperless_imports_router
 from app.api.pass_on import router as pass_on_router
 from app.api.payments import router as payments_router  # Payments and their receipts (#1606)
@@ -193,6 +194,7 @@ router.include_router(scheduled_jobs_router)
 router.include_router(protection_backfill_router)
 router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
+router.include_router(page_turns_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
 router.include_router(matters_router)
