@@ -202,6 +202,30 @@ def test_copies_and_letters_without_a_person_stay_out(db_session: Session) -> No
 
 
 @pytest.mark.integration
+def test_a_stack_that_was_split_makes_way_for_its_letters(db_session: Session) -> None:
+    earlier = TODAY - dt.timedelta(days=9)
+    letter = _letter(db_session, "Aktenzeichen: UKE-2026-4711", sender="Uniklinik", day=earlier)
+    stack = _letter(db_session, "Unterlagen. Uniklinik, Aktenzeichen: UKE-2026-4711", sender="Marienkrankenhaus")
+    question = _question(db_session)
+    assert question.file_id == stack.id
+    part = _letter(db_session, "Aktenzeichen: UKE-2026-4711", sender="Uniklinik", split_parent_id=stack.id)
+    db_session.refresh(question)
+    assert question.state == "obsolete"
+    assert _matter_id(db_session, part) == _matter_id(db_session, letter) is not None
+    assert not matters.takes_part(db_session, stack)
+    assert matters.attach(db_session, stack).do == "none"  # also when the stack is processed again
+    later = _letter(db_session, "Aktenzeichen: UKE-2026-4711", sender="Marienkrankenhaus")
+    assert _matter_id(db_session, later) is None and _matter_id(db_session, stack) is None
+
+
+def test_a_linked_stack_leaves_the_matter_when_its_letters_arrive(db_session: Session) -> None:
+    invoice, stack = _invoice(db_session), _reminder(db_session)
+    assert _matter_id(db_session, stack) is not None
+    part = _reminder(db_session, split_parent_id=stack.id, day=TODAY - dt.timedelta(days=1))
+    assert _matter_id(db_session, stack) is None
+    assert _matter_id(db_session, part) == _matter_id(db_session, invoice) is not None
+
+
 def test_a_letter_is_in_one_matter_at_most(db_session: Session) -> None:
     invoice = _invoice(db_session)
     _reminder(db_session)

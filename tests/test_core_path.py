@@ -195,7 +195,8 @@ def test_every_way_back_from_every_page(client, db_session, tribe, monkeypatch, 
     assert NEW_PAGE in page()
     assert NEW_PAGE not in page("?ui=classic")
     assert NEW_PAGE not in page("cookie")
-    assert NEW_PAGE not in page(interface="classic")
+    # Matters have no classic version, so they open in the new look for everybody.
+    assert (NEW_PAGE in page(interface="classic")) == (path == "/matters")
     with (
         patch("app.views.base.original_template_response", side_effect=_only_classic),
         patch("app.views.base.count_fallback") as count,

@@ -38,6 +38,7 @@ the same sender may fit, DocuElevate names it there.
 | The same number, but more than 270 days apart | You are asked, because authorities use file numbers again |
 | An order number | It joins a matter that exists, but never starts one |
 | The same letter scanned twice | Nothing, it is a copy |
+| A stack that was split into its letters | Only the letters count, not the stack |
 
 Customer, contract, insurance and tax numbers link nothing. They stay the same for years, so every bill of a provider
 would end up in the same matter. The number of a contract that DocuElevate knows does not count either.

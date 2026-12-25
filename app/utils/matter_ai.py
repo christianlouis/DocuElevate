@@ -46,6 +46,12 @@ no: at least one of them is about something else and only mentions the number, f
 minutes or a statement, or the number means something different in each letter.
 unsure: the letters do not say enough, or they contradict each other.
 
+Compare the senders first. Two companies, hospitals or authorities each give out their own numbers, so the same number \
+from two different senders is a coincidence and the answer is no, unless one letter names the other sender or clearly \
+continues the other letter, such as a debt collector for a shop or an insurer for a repair. Name both senders in the \
+reason when they differ. A file may hold the pages of two letters that were scanned together; if so, \
+say which part carries the number.
+
 Answer with JSON only: {{"answer": "yes" | "no" | "unsure", "reason": "..."}}
 The reason has one or two short sentences in {language}, for a reader without expert knowledge. Say what each letter is \
 about and what decides it. Call them the older and the newer letter. When unsure, say exactly what is unclear and what \

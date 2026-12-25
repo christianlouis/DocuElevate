@@ -169,7 +169,7 @@ def find_letters_to_link(
     letters = []
     for file_id in found:
         record = records.get(file_id)
-        if record is None or not service.is_own(request, record.owner_id) or not service.takes_part(record):
+        if record is None or not service.is_own(request, record.owner_id) or not service.takes_part(db, record):
             continue
         day = service.letter_day(record)
         matter = service.linked_matter(db, file_id)
@@ -246,7 +246,7 @@ def place_letter(request: Request, file_id: int, body: PlaceBody, db: DbSession)
 def wait_for_reply(request: Request, file_id: int, body: WaitBody, db: DbSession) -> dict[str, Any]:
     """Wait for the reply to a letter. DocuElevate reminds its owner once if none arrives by that day."""
     record = _own_letter(db, request, file_id)
-    if not service.takes_part(record) or body.until < dt.date.today():
+    if not service.takes_part(db, record) or body.until < dt.date.today():
         raise HTTPException(status_code=422, detail="Choose a day from today on, and a letter that is not a copy")
     service.lock_owner(db, record.owner_id)
     service.wait_for_reply(db, record, body.until)
