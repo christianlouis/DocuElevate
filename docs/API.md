@@ -2089,7 +2089,7 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 
 ## Projects
 
-A project collects the documents about a house, a renovation or another matter of one person. See
+A project collects the documents about a house, a renovation or another long-running topic of one person. See
 [Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use` (both are the
 properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
 
@@ -2116,6 +2116,7 @@ A matter links the letters that belong together, such as an invoice and its remi
 | Method and path | Purpose |
 |---|---|
 | `GET /api/matters?state=open` | The matters the caller may see (`open`, `waiting`, `done` or `all`), each with its `letters` (`file_id`, `title`, `date`, `direction` `in` or `out`, `source` `rule` or `user`) |
+| `GET /api/matters/letters?search=` | Up to 10 own letters that match, newest first, to put into a matter, each with the `matter` it is in now |
 | `GET /api/matters/{id}` | One matter |
 | `PATCH /api/matters/{id}` | `title`, or `state`: `done`, `open`, or `waiting` together with `waiting_until` (a date) |
 | `GET /api/files/{id}/matter` | The `matter` of a letter, or a `hint` at a recent one of the same sender without a shared number |

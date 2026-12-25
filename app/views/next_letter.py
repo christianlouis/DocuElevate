@@ -25,6 +25,7 @@ from app.utils.ui_interface import NEXT, resolve_interface
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
 from app.views.base import render_next_page
 from app.views.next_ask import ASK_PATH
+from app.views.next_matters import matter_of_letter
 
 
 def _day(value: Any) -> date | None:
@@ -165,6 +166,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "place": _place(db, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,
         "question": _question(db, request, record, owner_id),
+        "matter": matter_of_letter(db, request, record),
         "ask_path": ASK_PATH,
         "state": state,
         "paid_on": paid.paid_on if paid else None,

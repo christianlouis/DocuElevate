@@ -2,7 +2,8 @@
    correction and then takes the parts marked with data-fresh from the new page. #}
 {% extends "next/_layout.html" %}
 {% block title %}{{ fields.title.shown }}{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (person and not person.is_self) or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
 {% if value or can_edit %}
@@ -41,6 +42,11 @@
         {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown, short=True), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
         {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown, short=True), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
         {% if can_edit %}{{ line("place", _("next.letter.place"), ([place.topic] + (place.copies | map(attribute="label") | list)) | select | join(" · "), _("next.letter.only_here"), {"data-stored": place.topic}) }}{% endif %}
+        {% if matter.current %}
+        <a class="field" href="/matters/{{ matter.current.id }}"><span>{{ _("next.matters.of_letter") }}</span><b>{{ matter.current.title }}</b>{{ ui.icon("right", 16) }}</a>
+        {% elif matter.can_place %}
+        <button type="button" class="field" data-open="letters"><span>{{ _("next.matters.of_letter") }}</span><b class="blank">{{ _("next.matters.choose") }}</b>{{ ui.icon("join", 16) }}</button>
+        {% endif %}
         {% if copies.takers %}
         <button type="button" class="field" data-field="copy">
           <span>{{ _("next.letter.copied") }}</span><b{% if not copies.having %} class="blank"{% endif %}>{% for one in copies.having %}{{ ui.person(one) }} {% else %}{{ _("next.letter.pass_on") }}{% endfor %}</b>
@@ -111,6 +117,16 @@
 </div>
 {% endcall %}
 {% endif %}
+{% if matter.can_place %}
+{% call ui.dialog("letters", _("next.matters.choose")) %}
+{% if matter.hint %}
+<p>{{ _("next.matters.hint", title=matter.hint.title) }}</p>
+<p><button type="button" class="outline" data-matter="{{ matter.hint.id }}">{{ _("next.matters.hint_yes") }}</button></p>
+{% endif %}
+<p>{{ _("next.matters.choose_text") }}</p>
+{% include "next/_letter_picker.html" %}
+{% endcall %}
+{% endif %}
 {% if copies.takers %}
 {% call ui.dialog("copy", _("next.letter.pass_on_who"), "passon") %}
 <div id="copy-body" data-fresh>
@@ -149,4 +165,5 @@
 {% endcall %}
 {% endif %}
 {% endblock %}
-{% block js %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}

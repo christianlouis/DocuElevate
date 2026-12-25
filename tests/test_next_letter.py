@@ -92,6 +92,7 @@ class TestWhoSeesWhat:
             "Pay by": "01/15/2026",
             "Letter date": "01/07/2026",
             "Filed in": "Only in DocuElevate",
+            "Matter": "Link with another letter",
             "Copy for": "Pass on",
         }
         assert html.count("data-field=") == 8  # everything and the title can be corrected

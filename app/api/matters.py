@@ -9,18 +9,25 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session, defer
 
 from app.auth import require_login
+from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, Matter, MatterDocument
 from app.services import matters as service
 from app.utils.attention_items import document_name
-from app.utils.user_scope import apply_owner_filter
+from app.utils.letter_search import find_letters
+from app.utils.protection import metadata_of
+from app.utils.tribe_people import tribe_people
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 router = APIRouter(tags=["matters"])
+
+#: How many letters a search for one to link returns.
+MAX_FOUND = 10
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -138,6 +145,38 @@ def list_matters(
         query = query.filter(Matter.state == state)
     rows = query.order_by(Matter.updated_at.desc(), Matter.id.desc()).all()
     return {"matters": [_to_dict(db, request, matter) for matter in rows]}
+
+
+@router.get("/matters/letters")
+@require_login
+def find_letters_to_link(
+    request: Request, db: DbSession, search: Annotated[str, Query(max_length=200)] = ""
+) -> dict[str, Any]:
+    """Find own letters that can be put into a matter, newest first, each with the matter it is in now."""
+    people = tribe_people(db, get_current_owner_id(request))
+    me = people[0] if settings.multi_user_enabled and people[0].user_id else None
+    found = [one.file_id for one in find_letters(db, request, people, " ".join(search.split()), me).letters]
+    query = db.query(FileRecord).options(defer(FileRecord.ocr_text)).filter(FileRecord.id.in_(found))
+    records = {int(record.id): record for record in apply_owner_filter(query, request)}
+    letters = []
+    for file_id in found:
+        record = records.get(file_id)
+        if record is None or not service.is_own(request, record.owner_id) or not service.takes_part(record):
+            continue
+        day = service.letter_day(record)
+        matter = service.linked_matter(db, file_id)
+        letters.append(
+            {
+                "file_id": file_id,
+                "title": document_name(record),
+                "counterparty": service.counterparty_of(metadata_of(record), service.direction_of(db, file_id)),
+                "date": day.isoformat() if day else None,
+                "matter": {"id": matter.id, "title": matter.title} if matter else None,
+            }
+        )
+        if len(letters) == MAX_FOUND:
+            break
+    return {"letters": letters}
 
 
 @router.get("/matters/{matter_id}")

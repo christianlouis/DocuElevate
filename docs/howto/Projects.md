@@ -1,7 +1,9 @@
-# Collect a house or another matter in a project
+# Collect everything about a house in a project
 
-A project brings together everything about one matter: a rented flat, a renovation, a homeowners' association. A
-document can belong to several projects. It stays where it is filed and keeps its owner.
+A project brings together everything about one long-running topic: a rented flat, a renovation, a homeowners'
+association. A document can belong to several projects. It stays where it is filed and keeps its owner.
+
+For letters about one thing that ends, such as an invoice and its reminders, there are [matters](Matters.md).
 
 Open **Sources and destinations → Projects** (`/projects`).
 

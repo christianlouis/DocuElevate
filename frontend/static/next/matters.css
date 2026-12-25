@@ -1,0 +1,31 @@
+/* Matters in the new interface (#1937); on top of settings.css, and the letter search also on the page of a letter. */
+.row .step { color: var(--ink); }
+.other { margin-top: 28px; }
+.rename { min-height: 44px; font: inherit; letter-spacing: inherit; overflow-wrap: anywhere; }
+.rename svg { display: inline-block; margin-left: 10px; color: var(--muted); vertical-align: baseline; }
+#matter-state { margin-top: 10px; }
+a.sumup { color: inherit; text-decoration: none; }
+.sumup .bad { color: var(--danger); font-weight: 650; }
+.sumup strong { overflow-wrap: anywhere; }
+.todo { margin-top: 16px; }
+.shared { margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+.timeline { margin: 14px 0 18px; padding: 0; list-style: none; }
+.timeline li { position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 0 0 22px; }
+.timeline li:not(:last-child)::before { content: ""; position: absolute; top: 40px; bottom: 0; left: 19px; width: 2px; background: var(--line); }
+.mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sky); color: var(--link); }
+.mark.out { background: var(--yellow); color: var(--on-yellow); }
+.timeline .info { gap: 2px; }
+.timeline .info a { display: flex; align-items: center; min-height: 44px; min-width: 44px; color: inherit; text-decoration: none; }
+.timeline .info .step { color: var(--ink); font-weight: 600; }
+.timeline .info .bad { font-weight: 600; }
+.timeline .round { color: var(--muted); }
+.timeline .coming { padding-left: 54px; opacity: .6; overflow-wrap: anywhere; }
+#move h3 { margin: 22px 0 4px; font-size: 16px; }
+.picker .choice, #move .choice, #merge .choice { width: 100%; padding: 8px 0; text-align: left; }
+#move .choice > svg, #merge .choice > svg { color: var(--muted); }
+.picker [data-pick-list] { min-height: 120px; margin-top: 10px; }
+.picker [data-pick-none] { margin: 0; }
+
+@media (hover: hover) {
+  .timeline .info a:hover strong, .rename:hover, :is(.picker, #move, #merge) .choice:hover strong { color: var(--link); }
+}

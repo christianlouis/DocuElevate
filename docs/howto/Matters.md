@@ -4,8 +4,28 @@ An invoice, the reminder and the letter of the collection agency belong together
 DocuElevate links such letters into a **matter** when they share a number. This happens as letters arrive, without AI.
 Your documents stay where they are filed; a matter only remembers which letters belong together.
 
-There is no page for matters yet. For now they show up in questions and decision cards, and through the
-[API](../API.md#matters).
+## The page of a matter
+
+Matters have pages in the [new interface](NewInterface.md) only. In the classic interface they show up in questions and
+decision cards, and everywhere through the [API](../API.md#matters).
+
+Open your account menu and choose **Matters**, or follow the line **Matter** on the page of a letter. The list shows
+what is open, with the next date on top, and what waits for a reply. Matters that are done have a list of their own.
+
+The page of a matter shows all its letters in order, received and sent, with their amounts and dates. **Next step** is
+the earliest payment or date that is still open. There you can:
+
+- **Change the name:** tap the title.
+- **Add a letter:** search for it by title, sender or amount.
+- **Move a letter or take it out:** the arrow next to the letter.
+- **Merge with another matter:** its letters move into the matter you are looking at, which keeps its name.
+- **Wait for a reply** until a day, set it to **Done**, or **Open again**.
+
+Every step can be undone for ten seconds. After that a merge cannot be taken apart in one step; you would move the
+letters one by one.
+
+**To start a matter yourself,** open one of the letters and choose **Link with another letter**. If a recent matter of
+the same sender may fit, DocuElevate names it there.
 
 ## When letters are linked
 

@@ -225,6 +225,21 @@
     }
   });
 
+  // ── The matter: the page of the matter shows the result, and there the letter can be taken out again ──
+  async function putTogether(body) {
+    try {
+      const result = await window.ui.api(`/api/files/${file}/matter`, { method: 'PUT', body });
+      location.assign(`/matters/${Number(result.matter.id)}`);
+    } catch {
+      window.ui.notice(document.body.dataset.error);
+    }
+  }
+  document.addEventListener('letterpicked', (event) => putTogether({ with_file_id: event.detail.file_id }));
+  document.querySelector('[data-matter]')?.addEventListener('click', (event) => {
+    document.getElementById('letters').close();
+    putTogether({ matter_id: Number(event.target.closest('[data-matter]').dataset.matter) });
+  });
+
   document.addEventListener('click', (event) => {
     const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-refile], [data-copy], [data-file-copy]');
     if (!control) return;

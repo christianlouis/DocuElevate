@@ -40,6 +40,7 @@ from app.views.invite import router as invite_router  # Tribe invitation page (#
 from app.views.letters import router as letters_router  # Printed letters
 from app.views.license_routes import router as license_router  # Add the license router
 from app.views.login_steps import router as login_steps_router  # Second step and passkey sign-in (#1710)
+from app.views.matters import router as matters_router  # Matters (#1937)
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
 from app.views.next_components import router as next_components_router  # Parts of the new interface (#1750)
@@ -86,6 +87,7 @@ router.include_router(admin_users_router)  # Admin user management
 router.include_router(admin_tribes_router)  # Admin shared Tribes
 router.include_router(branding_router)  # Own look of the instance and of Tribes (#1442)
 router.include_router(tribe_manage_router)  # Management page for Tribe admins
+router.include_router(matters_router)  # /matters and /matters/<id> (#1937)
 router.include_router(mcp_connect_router)  # /oauth/consent and /account/assistants (#1560)
 router.include_router(api_tokens_router)  # API token management
 router.include_router(shared_links_router)  # Shared links management

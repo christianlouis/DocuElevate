@@ -1,0 +1,36 @@
+{# Matters (#1937): the open ones and those that wait for a reply, or the ones that are done. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.matters.done_title") if done else _("next.matters.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings">
+  <h1>{{ _("next.matters.done_title") if done else _("next.matters.title") }}</h1>
+  {% if not done %}<p>{{ _("next.matters.text") }}</p>{% endif %}
+  {% for state, matters in groups %}
+  <section>
+    {% if not done %}<h2>{{ _("next.matters." ~ state) }}</h2>{% endif %}
+    {% for one in matters %}
+    {% set letters = _("next.matters.one_letter") if one.count == 1 else _("next.matters.many_letters", count=one.count) %}
+    <a class="row line" href="/matters/{{ one.id }}">
+      <span class="info"><strong>{{ one.title }}</strong>
+        <span>{{ [letters, _("next.matters.last", date=format_date_l10n(one.last)) if one.last else ""] | select | join(", ") }}</span>
+        {% if one.step %}<span class="{{ 'bad' if one.step.late else 'step' }}">{{ [one.step.label, one.step.amount, _("next.matters.late" if one.step.late else "next.matters.by", date=format_date_l10n(one.step.due)) if one.step.due else ""] | select | join(" · ") }}</span>
+        {% elif one.until %}<span class="step">{{ _("next.matters.by", date=format_date_l10n(one.until)) }}</span>{% endif %}</span>
+      {{ ui.icon("right") }}
+    </a>
+    {% endfor %}
+  </section>
+  {% else %}
+  <div class="sumup">
+    <strong>{{ _("next.matters.none_done") if done else _("next.matters.none") }}</strong>
+    {% if not done %}<span>{{ _("next.matters.none_text") }}</span>{% endif %}
+  </div>
+  {% endfor %}
+  {% if next_offset %}<p><a class="outline" href="?status=done&amp;offset={{ next_offset }}">{{ _("next.matters.more") }}</a></p>{% endif %}
+  <p class="other">
+    {% if done %}<a class="back" href="/matters">{{ ui.icon("left") }}{{ _("next.matters.see_open") }}</a>
+    {% else %}<a class="textbtn" href="/matters?status=done">{{ _("next.matters.done_title") }}{{ ui.icon("right", 18) }}</a>{% endif %}
+  </p>
+</div>
+{% endblock %}
