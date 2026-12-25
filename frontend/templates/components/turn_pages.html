@@ -1,0 +1,38 @@
+{# Turn the pages of a scan and process the document again. The same dialog in both interfaces, so it brings its
+   own styles (turn-pages.css) and script (turn-pages.js). A button with data-turn-pages opens it. Context: file. #}
+{% macro arrow(left) -%}
+<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"{% if left %} class="mirrored"{% endif %}><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v5h-5"/></svg>
+{%- endmacro %}
+<dialog id="turn-pages" class="turn-pages" aria-labelledby="turn-pages-title" data-file="{{ file.id }}"
+        data-failed="{{ _('turn_pages.failed') }}" data-late="{{ _('turn_pages.late') }}"
+        data-page="{{ _('turn_pages.page') }}" data-no-picture="{{ _('turn_pages.no_picture') }}">
+  <div class="turn-head">
+    <h2 id="turn-pages-title">{{ _("turn_pages.title") }}</h2>
+    <button type="button" class="turn-icon" data-turn-close aria-label="{{ _('common.close') }}">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div data-turn-choose>
+    <p>{{ _("turn_pages.intro") }}</p>
+    <div class="turn-all" data-turn-all hidden>
+      <span>{{ _("turn_pages.all") }}</span>
+      <button type="button" class="turn-icon" data-angle="270" aria-label="{{ _('turn_pages.all_left') }}">{{ arrow(true) }}</button>
+      <button type="button" class="turn-icon" data-angle="90" aria-label="{{ _('turn_pages.all_right') }}">{{ arrow(false) }}</button>
+    </div>
+    <ol class="turn-list" data-turn-list></ol>
+    <p class="turn-hint">{{ _("turn_pages.hint") }}</p>
+  </div>
+  <p data-turn-running tabindex="-1" hidden>{{ _("turn_pages.running") }}</p>
+  <p class="turn-error" role="alert" data-turn-error></p>
+  <button type="button" class="turn-save" data-turn-save disabled>{{ _("turn_pages.save") }}</button>
+  <template>
+    <li>
+      <div class="turn-frame"><img alt="" loading="lazy"></div>
+      <div class="turn-tools">
+        <button type="button" class="turn-icon" data-angle="270" aria-label="{{ _('turn_pages.left') }}">{{ arrow(true) }}</button>
+        <span data-turn-label></span>
+        <button type="button" class="turn-icon" data-angle="90" aria-label="{{ _('turn_pages.right') }}">{{ arrow(false) }}</button>
+      </div>
+    </li>
+  </template>
+</dialog>

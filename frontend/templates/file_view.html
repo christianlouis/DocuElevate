@@ -8,6 +8,8 @@
   <script src="/static/js/protection-level.js"></script>
   <script src="/static/js/file-projects.js"></script>
   <script src="/static/js/emergency-document.js"></script>
+  <link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">
+  <script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
@@ -418,6 +420,13 @@
         <div class="doc-card-title"><i class="fas fa-file-code" aria-hidden="true" style="color:#059669;margin-right:0.4rem;"></i>Preview</div>
         {% else %}
         <div class="doc-card-title"><i class="fas fa-file-pdf" aria-hidden="true" style="color:#ef4444;margin-right:0.4rem;"></i>Preview</div>
+        {% endif %}
+
+        {% if current_user_role in ["owner", "editor"] and (processed_file_exists or (original_file_exists and file.mime_type == "application/pdf")) %}
+        <button type="button" class="action-btn btn-secondary" style="margin-bottom:0.75rem;" data-turn-pages>
+          <i class="fas fa-rotate-right" aria-hidden="true"></i> {{ _("turn_pages.button") }}
+        </button>
+        {% include "components/turn_pages.html" %}
         {% endif %}
 
         {% if has_preview %}

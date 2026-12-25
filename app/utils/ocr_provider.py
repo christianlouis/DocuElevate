@@ -234,6 +234,7 @@ def run_scan_ocrmypdf(
     scan_pages: list[int],
     timeout: float,
     recognize: bool = False,
+    auto_rotate: bool = True,
 ) -> list[int]:
     """Run OCRmyPDF's bounded geometry pass and report actual zero-based turns."""
     executable = shutil.which("ocrmypdf")
@@ -244,9 +245,7 @@ def run_scan_ocrmypdf(
         "--skip-text",
         "--pages",
         ",".join(str(index + 1) for index in scan_pages),
-        "--rotate-pages",
-        "--rotate-pages-threshold",
-        "8",
+        *(("--rotate-pages", "--rotate-pages-threshold", "8") if auto_rotate else ()),
         "--deskew",
         "--output-type",
         "pdf",
@@ -282,6 +281,7 @@ def embed_text_layer(
     scan_pages: list[int] | None = None,
     timeout: float | None = None,
     rotated_pages: list[int] | None = None,
+    auto_rotate: bool = True,
 ) -> bool:
     """Embed a searchable text layer into a PDF using ``ocrmypdf``.
 
@@ -305,6 +305,7 @@ def embed_text_layer(
         timeout: Maximum run time for OCRmyPDF in seconds. Defaults to 10 seconds
             per page, at least 10 and at most 30 minutes.
         rotated_pages: Optional output list for turns made in a combined pass.
+        auto_rotate: Let the combined pass turn pages that seem to lie on their side.
 
     Returns:
         ``True`` when a searchable PDF was written successfully, ``False``
@@ -326,7 +327,13 @@ def embed_text_layer(
         # The clean-up caller owns its temporary output and deadline. Propagate
         # failures so it can continue with the original and normal provider.
         turned = run_scan_ocrmypdf(
-            input_pdf_path, output_pdf_path, language=language, scan_pages=scan_pages, timeout=timeout, recognize=True
+            input_pdf_path,
+            output_pdf_path,
+            language=language,
+            scan_pages=scan_pages,
+            timeout=timeout,
+            recognize=True,
+            **({} if auto_rotate else {"auto_rotate": False}),
         )
         if rotated_pages is not None:
             rotated_pages.extend(turned)

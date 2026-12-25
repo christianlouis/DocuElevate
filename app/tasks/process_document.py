@@ -45,6 +45,7 @@ from app.utils import (
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
 from app.utils.i18n import translate
+from app.utils.page_turns import apply_turns, stored_turns
 from app.utils.pdf_repair import decode_base64_pdf, repair_pdf
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
@@ -67,7 +68,7 @@ from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.relink_files import archive_original
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
 from app.utils.step_manager import close_old_conversion_failure, initialize_file_steps
-from app.utils.text_quality import check_text_quality, detect_pdf_text_source
+from app.utils.text_quality import TextSource, check_text_quality, detect_pdf_text_source
 from app.utils.text_repair import completed_repair_source
 from app.utils.tribe_usage import book_document, count_pages
 from app.utils.workflow_plan import snapshot_workflow_plan, workflow_stage_keys
@@ -645,6 +646,28 @@ def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     return {**scope, **inherited}
 
 
+def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> bool:
+    """Turn the working copy the way a person chose. A PDF that cannot be turned is processed as it is.
+
+    Returns ``True`` when a useless text layer was removed.
+    """
+    try:
+        dropped = apply_turns(pdf_path, turns)
+    except Exception as exc:
+        logger.warning("[%s] Could not turn the pages of file %s (%s)", task_id, file_id, type(exc).__name__)
+        log_task_progress(task_id, "turn_pages", "skipped", translate("turn_pages.log_skipped"), file_id=file_id)
+        return False
+    log_task_progress(
+        task_id,
+        "turn_pages",
+        "success",
+        translate("turn_pages.log_done"),
+        file_id=file_id,
+        detail=json.dumps({"turns": turns}),
+    )
+    return dropped
+
+
 def _starts_like_pdf(path: str) -> bool:
     """Tell from the content whether a file is a PDF, for names that hide it such as ``=?utf-8?Q?Offer.pdf?=``."""
     try:
@@ -794,6 +817,7 @@ def process_document(
     # Acquire DB session in the task
     # Profile OCR overrides resolved inside DB session.
     ocr_language: str | None = None
+    page_turns: list[int] | None = None
     with SessionLocal() as db:
         source_integration_id = _trusted_source_integration_id(db, task_id, owner_id, source_integration_id)
         # When file_id is provided, we are reprocessing an existing file.
@@ -813,12 +837,14 @@ def process_document(
                 file_id=file_id,
             )
             new_record = existing_record
+            page_turns = stored_turns(new_record)
             # A normal rerun gets a fresh working copy of the proven repaired PDF.
             # Explicit OCR, index-only work and replacement inputs keep their own source.
             if not index_only and not force_cloud_ocr and original_local_file == new_record.original_file_path:
                 repaired = completed_repair_source(new_record, db)
                 if repaired:
                     original_local_file = repaired
+                    page_turns = None  # the repaired copy was made from pages that are turned already
                     mime_type = "application/pdf"
         elif (earlier := _record_of_earlier_attempt(db, self.request)) is not None:
             if earlier.is_duplicate:
@@ -1157,6 +1183,10 @@ def process_document(
 
     if is_pdf:  # everything else comes back here as a PDF
         book_document(file_id, count_pages(new_local_path))
+        if page_turns is not None:
+            # Text a scanner read from pages lying on their side is of no use.
+            force_cloud_ocr = force_cloud_ocr or detect_pdf_text_source(new_local_path) == TextSource.OCR_PREVIOUS
+            force_cloud_ocr = _turn_pages(task_id, file_id, new_local_path, page_turns) or force_cloud_ocr
 
     quality = quality_kwargs(self, quality_level)
 

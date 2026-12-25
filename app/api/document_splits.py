@@ -9,6 +9,7 @@ asks for it, and the scan itself stays as it is.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -608,7 +609,14 @@ async def page_thumbnail(
     db.close()
     if not path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF not found")
+    # Turning a page (app.api.page_turns) changes its picture under the same address, so a browser asks again after a
+    # minute and gets a short answer while nothing changed.
+    headers = {"Cache-Control": "private, max-age=60"}
+    if cache_path := _thumbnail_cache_path(file_id, path, page, width):
+        headers["ETag"] = f'"{hashlib.sha256(f"{path}|{cache_path}".encode()).hexdigest()[:32]}"'
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     image = await run_in_threadpool(_cached_thumbnail, file_id, path, page, width)
     if image is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
-    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    return Response(content=image, media_type="image/png", headers=headers)

@@ -1,0 +1,52 @@
+/* Turn the pages of a scan (components/turn_pages.html), the same in both interfaces. Plain CSS, no build step. The
+   colours come from the interface around the dialog, as in decision-cards.css. */
+.turn-pages {
+  --d-surface: var(--surface, #fff);
+  --d-ink: var(--ink, var(--color-gray-900, #111827));
+  --d-muted: var(--muted, var(--color-gray-600, #4b5563));
+  --d-line: var(--line, var(--color-gray-200, #e5e7eb));
+  --d-tint: var(--pale, var(--color-blue-50, #eff6ff));
+  --d-link: var(--link, var(--color-blue-700, #1d4ed8));
+  --d-fill: var(--blue, var(--color-blue-600, #2563eb));
+  --d-danger: var(--danger, #a3271c);
+  box-sizing: border-box;
+  width: calc(100% - 24px);
+  max-width: 860px;
+  max-height: 92dvh;
+  margin: auto;
+  padding: 20px 24px 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--d-surface);
+  color: var(--d-ink);
+  overscroll-behavior: contain;
+}
+html.dark .turn-pages {
+  --d-surface: var(--surface, var(--dk-surface, #1f2937));
+  --d-ink: var(--ink, var(--dk-text-strong, #f9fafb));
+  --d-muted: var(--muted, var(--dk-text-soft, #d1d5db));
+  --d-line: var(--line, var(--dk-surface-3, #4b5563));
+  --d-tint: var(--pale, var(--dk-primary-tint, #1e3a5f));
+  --d-link: var(--link, var(--dk-primary-text, #93c5fd));
+  --d-danger: var(--danger, #ffb4a8);
+}
+.turn-pages::backdrop { background: #0b24478c; }
+.turn-pages [hidden] { display: none !important; }
+.turn-pages p { margin: 0 0 16px; color: var(--d-muted); font-size: 16px; line-height: 1.45; }
+.turn-pages :is(button, p):focus-visible { outline: 3px solid var(--d-link); outline-offset: 2px; }
+.turn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.turn-head h2 { margin: 0; color: var(--d-ink); font-size: 23px; font-weight: 700; line-height: 1.25; }
+.turn-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--d-tint); color: var(--d-link); cursor: pointer; }
+.turn-icon .mirrored { transform: scaleX(-1); }
+.turn-all { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: var(--d-ink); font-weight: 600; }
+.turn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 18px; margin: 0 0 18px; padding: 0; list-style: none; }
+.turn-list.single { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.turn-frame { display: flex; align-items: center; justify-content: center; overflow: hidden; aspect-ratio: 1; padding: 6px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-tint); color: var(--d-muted); font-size: 14px; text-align: center; }
+.turn-frame img { display: block; max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 5px #0003; transition: transform .2s ease; }
+.turn-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: var(--d-ink); font-size: 15px; }
+.turn-pages .turn-hint { font-size: 14px; }
+.turn-pages .turn-error { color: var(--d-danger); }
+.turn-pages .turn-error:empty { display: none; }
+.turn-save { width: 100%; min-height: 48px; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--d-fill); color: #fff; font-size: 16px; font-weight: 650; text-align: center; cursor: pointer; }
+.turn-save:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .turn-frame img { transition: none; } }

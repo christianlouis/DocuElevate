@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 import uuid
@@ -22,6 +23,7 @@ from app.utils import get_unique_filepath_with_counter, log_task_progress, remov
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
+from app.utils.page_turns import stored_turns
 from app.utils.text_repair import (
     _source_version,
     bind_repaired_output,
@@ -130,6 +132,29 @@ def _claim_processed_path(final_dir: str, suggested_filename: str, task_id: str 
             logger.warning("[%s] Could not reserve %s (%s); using it unreserved", task_id, candidate, exc)
             return candidate
     return candidate
+
+
+def _own_processed_path(final_dir: str, suggested_filename: str, file_id: int | None) -> str | None:
+    """Return the present processed path of a document with turned pages when its name stays the same.
+
+    The turned version then replaces the old one, here and in every storage that keeps one file per name. With a new
+    counter in the name both would lie next to each other.
+    """
+    if file_id is None:
+        return None
+    with SessionLocal() as db:
+        record = db.query(FileRecord).filter_by(id=file_id).first()
+        if stored_turns(record) is None or not record.processed_file_path:
+            return None
+        directory, name = os.path.split(record.processed_file_path)
+        if os.path.realpath(directory) != os.path.realpath(final_dir) or not os.path.isfile(record.processed_file_path):
+            return None
+        if not re.fullmatch(re.escape(suggested_filename) + r"(-\d{4})?\.pdf", name):
+            return None
+        shared = db.query(FileRecord.id).filter(
+            FileRecord.processed_file_path == record.processed_file_path, FileRecord.id != file_id
+        )
+        return None if shared.first() else os.path.join(final_dir, name)
 
 
 def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str) -> str | None:
@@ -381,7 +406,9 @@ def embed_metadata_into_pdf(
         final_dir = os.path.join(settings.workdir, PROCESSED_SUBDIR)
         os.makedirs(final_dir, exist_ok=True)
         # Get a unique filepath in case of collisions using -0001, -0002 suffix format
-        final_file_path = _claim_processed_path(final_dir, suggested_filename, task_id)
+        final_file_path = _own_processed_path(final_dir, suggested_filename, file_id) or _claim_processed_path(
+            final_dir, suggested_filename, task_id
+        )
 
         logger.info(f"[{task_id}] Moving file to: {final_file_path}")
         log_task_progress(

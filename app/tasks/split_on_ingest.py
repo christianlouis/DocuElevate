@@ -45,6 +45,7 @@ from app.utils.attention_items import produce_split, safe_produce
 from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
+from app.utils.page_turns import stored_turns
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
 from app.utils.split_edit import ranges_of
@@ -162,11 +163,14 @@ def _manual_source(record: FileRecord, page_count: int | None) -> str | None:
     """Return the PDF to cut for a split a person asked for.
 
     The immutable original is best, but only when it has the pages the person saw; otherwise the PDF the
-    page images came from is used.
+    page images came from is used. That one also comes first when a person turned pages of the scan.
     """
     from app.utils.pdf_security import open_pdf_reader
 
-    for path in (record.original_file_path, source_pdf_path(record)):
+    paths = [record.original_file_path, source_pdf_path(record)]
+    if stored_turns(record) is not None:
+        paths.reverse()
+    for path in paths:
         if not path or not os.path.exists(path):
             continue
         try:

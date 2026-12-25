@@ -18,6 +18,7 @@ from app.utils.file_metadata import stored_metadata
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 from app.utils.ocr_provider import get_ocr_providers
+from app.utils.page_turns import stored_turns
 from app.utils.processing_budget import ProcessingBudget
 from app.utils.scan_cleanup import ScanCleanupSkipped, clean_scan
 from app.utils.user_scope import has_file_role
@@ -97,7 +98,11 @@ def clean_scan_pages(
             if [p.name for p in providers] == ["tesseract"]:
                 embedded_pages = []
         lang = language if language and language != "auto" else settings.tesseract_language or "eng"
-        result = clean_scan(str(path), str(path), language=lang, embedded_pages=embedded_pages)
+        # Pages a person turned stay the way they are.
+        with SessionLocal() as db:
+            by_hand = stored_turns(db.get(FileRecord, file_id)) is not None
+        options = {"auto_rotate": False} if by_hand else {}
+        result = clean_scan(str(path), str(path), language=lang, embedded_pages=embedded_pages, **options)
         if not result["deskewed"]:
             reason = "text_layer"
     except ScanCleanupSkipped as exc:
