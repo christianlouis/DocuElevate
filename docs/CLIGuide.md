@@ -319,6 +319,36 @@ record is listed under `not_queued` and stays linked. Reprocess it from the file
 Relinked documents were delivered when they were uploaded, so automatic processing does not deliver them again and
 sends no completion message, no review push and no webhook. This also applies when you reprocess them later.
 
+### `text-layer` — Add the recognized text to older scans
+
+Scans that were processed while `OCR_EMBED_TEXT_LAYER` was off have their text in DocuElevate only. This command puts it
+into the processed PDF and replaces the copies that were already delivered. It uses local text recognition and no AI. Run
+it on a host with the application's database settings and work directory.
+
+```bash
+docuelevate text-layer --owner ACCOUNT --limit 100                   # lists the documents, changes nothing
+docuelevate text-layer --owner ACCOUNT --limit 20 --apply            # needs TEXT_LAYER_BACKFILL_ENABLED=true
+docuelevate text-layer --owner ACCOUNT --results                     # counts per destination, and what was not replaced
+docuelevate text-layer --owner ACCOUNT --stop                        # ends the run after the current documents
+docuelevate text-layer --owner ACCOUNT --file-id 42 --apply --take-back   # puts the PDF without the layer back
+```
+
+Start with a small `--limit` and look at some documents at their destinations. The original never changes. The PDF without
+the layer is kept in `<workdir>/text-layer/<file id>/`, so plan for that space. Delete the folder when you no longer need the
+way back. The command can be repeated: finished documents are left out.
+
+A delivered copy is replaced under the same name in the same place, and only where the destination still holds exactly the
+file DocuElevate delivered. A copy that was moved, renamed, edited or deleted there is left alone. No second copy is created.
+
+| Result | Meaning |
+|---|---|
+| `replaced` | Dropbox, Google Drive, OneDrive, Nextcloud, WebDAV, SFTP, S3 or Notion now has the file with the text. |
+| `missing` | There is no file with this name in the folder of the destination. |
+| `changed` | The file there is not the one DocuElevate delivered. |
+| `too_large` | Notion got a smaller copy or parts at the time, or the new file is above its limit. |
+| `own_text` | Paperless reads scans itself and already has its own searchable version. |
+| `not_possible` | Mail, webhooks and other destinations that cannot replace a file. Nothing is sent again. |
+
 ### `matters-link` — Link older letters that share a number
 
 Links the letters of one account that are dated in the last days into [matters](howto/Matters.md). It uses no AI. Run it on

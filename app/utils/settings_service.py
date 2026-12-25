@@ -1217,6 +1217,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "text_layer_backfill_enabled": {
+        "category": "OCR Engines",
+        "description": (
+            "Allow the command docuelevate text-layer to add the recognized text to scans processed without it, "
+            "and to replace the copies already delivered. The trial run always works."
+        ),
+        "description_key": "scan_cleanup.setting_text_layer_backfill",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "ocr_merge_strategy": {
         "category": "OCR Engines",
         "description": (

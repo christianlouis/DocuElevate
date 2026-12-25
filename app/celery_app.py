@@ -84,6 +84,8 @@ celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {
     "app.tasks.repair_text.repair_backlog_document": {"queue": "text_repair_backlog"},
     "app.tasks.clean_scan_pages.clean_scan_pages": {"queue": "document_processor"},
+    "app.tasks.text_layer_backfill.add_text_layer": {"queue": "document_processor"},
+    "app.tasks.text_layer_backfill.replace_delivered_copy": {"queue": settings.celery_upload_queue},
     "app.tasks.imap_tasks.pull_all_inboxes": {"queue": "imap_polling"},
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
     "app.tasks.knowledge_research.run_knowledge_research": {"queue": LONG_JOB_QUEUE},

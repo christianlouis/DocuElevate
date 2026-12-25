@@ -119,6 +119,7 @@
   "scan_cleanup.setting_enabled": "Vor der Texterkennung Seiten ohne Textebene begradigen, ihre Ausrichtung korrigieren und Scanränder entfernen.",
   "scan_cleanup.setting_max_pages": "Bei mehr Seiten wird die Scanbereinigung übersprungen (Standardwert 40).",
   "scan_cleanup.setting_embedding": "Der erkannte Text kommt in gescannte PDFs. So kannst du ihn in jeder Kopie durchsuchen und markieren. Ist das aus, findest du den Text nur in DocuElevate. Schalte es nur aus, wenn der Worker zu wenig Arbeitsspeicher hat.",
+  "scan_cleanup.setting_text_layer_backfill": "Erlaubt dem Befehl docuelevate text-layer, den erkannten Text nachträglich in Scans einzufügen, die ohne ihn verarbeitet wurden, und die schon ausgelieferten Kopien zu ersetzen. Der Probelauf geht immer.",
   "scan_cleanup.embedding_skipped": "Die Scanbereinigung wurde übersprungen. Du kannst in DocuElevate weiterhin nach dem erkannten Text suchen.",
   "scan_cleanup.started": "Seitenausrichtung und Scanränder werden geprüft.",
   "scan_cleanup.success": "Die gescannten Seiten wurden bereinigt.",

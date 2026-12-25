@@ -119,6 +119,7 @@
   "scan_cleanup.setting_enabled": "Straighten and orient image-only pages and trim scanner borders before OCR.",
   "scan_cleanup.setting_max_pages": "Skip scan clean-up for documents above this page count (default 40).",
   "scan_cleanup.setting_embedding": "Put the recognized text into scanned PDFs, so you can search and select it in every copy. When this is off, only DocuElevate can search the text. Turn it off only when the worker is short of memory.",
+  "scan_cleanup.setting_text_layer_backfill": "Allow the command docuelevate text-layer to add the recognized text to scans processed without it, and to replace the copies already delivered. The trial run always works.",
   "scan_cleanup.embedding_skipped": "Scan clean-up was skipped. OCR text remains searchable in DocuElevate.",
   "scan_cleanup.started": "Checking page orientation and scanner borders.",
   "scan_cleanup.success": "Scan clean-up complete.",
