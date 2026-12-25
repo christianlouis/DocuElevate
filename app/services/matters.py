@@ -16,8 +16,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import func, select, text
-from sqlalchemy.orm import Query, Session, load_only
+from sqlalchemy import exists, func, select, text
+from sqlalchemy.orm import Query, Session, aliased, load_only
 
 from app.config import settings
 from app.models import (
@@ -108,11 +108,31 @@ def lock_owner(db: Session, owner_id: str | None) -> None:
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"matters:{owner_id or ''}"})
 
 
-def takes_part(record: FileRecord) -> bool:
-    """Whether a document may be in a matter: no copy, not replaced, not in the trash, and its person is known."""
-    return not (
-        record.is_duplicate or record.superseded_by_id or record.deleted_at is not None or record.assignment_pending
+def _has_parts() -> Any:
+    """Whether a document is a stack that was split: its letters are documents of their own (#1355)."""
+    part = aliased(FileRecord)
+    return exists().where(part.split_parent_id == FileRecord.id)
+
+
+def takes_part(db: Session, record: FileRecord) -> bool:
+    """Whether a document may be in a matter.
+
+    Not a copy, a replaced document, one in the trash, one whose person is not known, or a stack that was split.
+    """
+    if record.is_duplicate or record.superseded_by_id or record.deleted_at is not None or record.assignment_pending:
+        return False
+    return db.query(FileRecord.id).filter(FileRecord.id == record.id, _has_parts()).first() is None
+
+
+def _retire_stack(db: Session, stack_id: int) -> None:
+    """Take a stack out of the matters once its letters are documents of their own; a person's choice stays."""
+    db.query(DocumentReference).filter(
+        DocumentReference.file_id == stack_id, func.coalesce(DocumentReference.state, "") != REF_REFUSED
+    ).delete(synchronize_session="fetch")
+    db.query(MatterDocument).filter(MatterDocument.file_id == stack_id, MatterDocument.source == BY_RULE).delete(
+        synchronize_session="fetch"
     )
+    _withdraw_question(db, stack_id)
 
 
 def direction_of(db: Session, file_id: int) -> str:
@@ -232,6 +252,7 @@ def _earlier_letters(db: Session, record: FileRecord, keys: Iterable[str]) -> li
             FileRecord.is_duplicate.is_(False),
             FileRecord.superseded_by_id.is_(None),
             FileRecord.assignment_pending.is_(False),
+            ~_has_parts(),
         )
         .all()
     )
@@ -292,10 +313,12 @@ def attach(
         content: Its text when it is not stored with it yet.
         lock: ``False`` for a trial run, which must not hold up new letters.
     """
-    if not takes_part(record):
+    if not takes_part(db, record):
         return Outcome(NONE)
     if lock:
         lock_owner(db, record.owner_id)
+    if record.split_parent_id:
+        _retire_stack(db, int(record.split_parent_id))
     metadata = metadata_of(record) if metadata is None else metadata
     content = str(record.ocr_text or "") if content is None else content
     direction = direction_of(db, int(record.id))
@@ -719,7 +742,7 @@ def hint_for(db: Session, record: FileRecord) -> Matter | None:
         counterparty=counterparty_of(metadata_of(record), direction_of(db, int(record.id))),
         day=letter_day(record),
     )
-    if not letter.counterparty_key or not takes_part(record):
+    if not letter.counterparty_key or not takes_part(db, record):
         return None
     refused = db.query(MatterDocument.matter_id).filter(MatterDocument.file_id == record.id)
     matters = {

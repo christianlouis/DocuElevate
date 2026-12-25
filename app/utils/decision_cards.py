@@ -3,7 +3,8 @@
 The questions, their answers and the permission check stay in :mod:`app.utils.attention_items`; this only adds words for
 a signed-in person. A recommendation always comes with its reason and is only made where something on record supports
 it: a missing detail, a name on the letter, why a storage refused it, a suspicious sender or the word of the assistant
-that asked. Nothing here uses AI, and nothing is ever answered without the person.
+that asked. For two letters that may belong together it can be the opinion of the AI, which is named as such (see
+:mod:`app.utils.matter_ai`). Nothing here calls the AI, and nothing is ever answered without the person.
 """
 
 from __future__ import annotations
@@ -259,7 +260,7 @@ def _emergency(db: Session, item: AttentionItem, record: FileRecord | None, loca
 
 
 def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
-    """A letter that may belong to an earlier one (#1936). No recommendation: the rules were not certain."""
+    """A letter that may belong to an earlier one (#1936). The rules were not certain; the AI may have an opinion."""
     card = CardDetails(consequences={key: _say(f"matter.{key}", locale) for key in ("matter_yes", "matter_no")})
     context = context_of(item)
     for number, matter_id in enumerate(context.get("matters") or [], start=1):
@@ -280,6 +281,10 @@ def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale:
             if numbers.count()
             else None,
         )
+        opinion = (context.get("ai") or {}) if other.owner_id == item.owner_id else {}
+        if (answer := opinion.get("answer")) in ("yes", "no", "unsure"):
+            card.reason = _say(f"matter.ai_{answer}", locale, reason=opinion["reason"])
+            card.recommended = f"matter_{answer}" if answer != "unsure" else None
     return card
 
 

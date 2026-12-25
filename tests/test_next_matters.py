@@ -201,11 +201,30 @@ def test_the_search_finds_only_own_letters(client, db_session, tribe):
     assert found[0]["counterparty"] == "Muster GmbH" and found[0]["date"] == TODAY.isoformat()
 
 
-def test_the_classic_interface_shows_the_list_of_letters(client, db_session, tribe):
+def test_matters_open_from_the_classic_interface(client, db_session, tribe):
     matter = _matter(db_session, "Bill 471", _letter(db_session, "A"))
     with signed_in(client, "anna", interface="classic"):
-        for path in ("/matters", f"/matters/{matter}", "/matters/999"):
+        for path in ("/matters", f"/matters/{matter}"):
             answer = client.get(path, follow_redirects=False)
+            assert answer.status_code == 200 and "Bill 471" in answer.text
+        assert client.get("/matters/999", follow_redirects=False).status_code == 404
+        # The rest of the app stays classic, and its account menu leads there.
+        classic = client.get("/files").text
+        assert "/static/next/app.css" not in classic and 'href="/matters"' in classic
+
+
+@pytest.mark.parametrize("way", ["off", "rescue", "one request"])
+def test_the_ways_back_to_the_classic_interface_still_win(client, db_session, tribe, monkeypatch, way):
+    matter = _matter(db_session, "Bill 471", _letter(db_session, "A"))
+    with signed_in(client, "anna"):
+        if way == "off":
+            monkeypatch.setattr("app.utils.ui_interface.interface_mode", lambda: "off")
+            monkeypatch.setattr("app.views.main_nav.interface_mode", lambda: "off")
+        cookies = {"ui_interface": "classic"} if way == "rescue" else {}
+        client.cookies.update(cookies)
+        query = "?ui=classic" if way == "one request" else ""
+        for path in ("/matters", f"/matters/{matter}", "/matters/999"):
+            answer = client.get(path + query, follow_redirects=False)
             assert (answer.status_code, answer.headers["location"]) == (302, "/files?ui=classic")
 
 

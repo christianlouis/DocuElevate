@@ -100,6 +100,7 @@ celery.conf.task_routes = {
     "app.tasks.demo_cleanup.wipe_demo": {"queue": LONG_JOB_QUEUE},
     "app.tasks.emergency_folder.advance_emergency_folders": {"queue": LONG_JOB_QUEUE},
     "app.tasks.letters.refresh_letters": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.matters.judge_matter_questions": {"queue": LONG_JOB_QUEUE},
     "app.tasks.paperless_import.run_paperless_import": {"queue": LONG_JOB_QUEUE},
     "app.tasks.projects.*": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_export.build_tax_export": {"queue": LONG_JOB_QUEUE},

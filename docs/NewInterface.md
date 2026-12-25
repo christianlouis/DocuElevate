@@ -59,6 +59,9 @@ with the other tests in CI.
   `frontend/static/next/`: `frame.css` has the tokens (every colour), header, menu and dialogs, `app.css` everything else.
   `window.ui` offers `api()`, `notice()` and `open()` from `frame.js`, and from `app.js` `view()` for the large view and
   `picture()`, which loads the picture of a page when it comes into view, three at a time.
+- **Pages without a classic version:** the route calls `show_new_page(request)` (`app/utils/ui_interface.py`) first, and
+  the page opens in the new interface for accounts that chose the classic one too. `off`, `/classic` and `?ui=classic`
+  still win. The matters pages work this way.
 - **Classic pages in the new frame:** `_render_framed()` in `app/views/base.py` renders a classic template with
   `ui_frame`; `base.html` then uses `next/_header.html`, `next/_account.html` and the theme `next` from
   `frontend/static/next/classic.css`. Next to Tailwind, `frame.css` may only name classes, never plain elements. A page

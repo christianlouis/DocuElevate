@@ -9,6 +9,7 @@ from app.config import settings
 from app.models import (
     AttentionItem,
     DocumentFact,
+    DocumentReference,
     DocumentReviewItem,
     DocumentSplitProposal,
     FileProcessingStep,
@@ -228,6 +229,73 @@ def test_cards_belong_to_the_person_and_to_the_tribe(client, db_session):
         assert "data-item=" not in html and "SECRET-TITLE" not in html and "WHOSE-TITLE" not in html
 
 
+def _pair(db, protection="A", **other) -> tuple[int, int, AttentionItem]:
+    """Two letters that name the same number, and the question whether they belong together."""
+    filler = "Many words about the house. " * 12
+    old = make_letter(
+        db,
+        "anna",
+        "Audit papers",
+        ai_metadata=json.dumps({"absender": "Muster GmbH"}),
+        ocr_text=filler + "The heating bill R 2502-135 was charged twice. " + filler,
+        **{"protection_level": protection, **other},
+    )
+    new = make_letter(
+        db, "anna", "Invitation", ai_metadata=json.dumps({"absender": "Verwaltung"}), protection_level="A",
+        ocr_text="Paid back: <b>bill</b> R2502135.",
+    )  # fmt: skip
+    for letter, day in ((old, date(2025, 12, 13)), (new, date(2026, 11, 27))):
+        db.add(
+            DocumentReference(
+                file_id=letter, owner_id="anna", kind="invoice", value="R2502135", value_key="R2502135", letter_date=day
+            )
+        )
+    context = {"rule": "long_gap", "keys": ["R2502135"], "other": old, "matters": []}
+    item = ai.produce_matter(db, db.get(FileRecord, new), context)
+    db.commit()
+    return old, new, item
+
+
+@pytest.mark.parametrize("interface", ["next", "classic"])
+def test_whether_two_letters_belong_together_shows_both(client, db_session, interface):
+    old, new, _ = _pair(db_session)
+    html = _open(client, interface=interface)
+    assert "Do these two letters belong together?" in html
+    for letter in (old, new):
+        assert f'href="/files/{letter}"' in html and f"/api/files/{letter}/pages/1/thumbnail" in html
+    assert html.index("Audit papers") < html.index("Invitation")  # the older letter first
+    assert "The heating bill <mark>R 2502-135</mark> was charged twice." in html
+    assert "&lt;b&gt;bill&lt;/b&gt; <mark>R2502135</mark>." in html and "<b>bill</b>" not in html
+
+
+def test_what_the_ai_thinks_stands_above_the_answers(client, db_session):
+    _, _, item = _pair(db_session)
+    item.context = json.dumps({**ai.context_of(item), "ai": {"answer": "no", "reason": "Only <b>mentioned</b>."}})
+    db_session.commit()
+    html = _open(client)
+    opinion = "The AI thinks: rather no. Only &lt;b&gt;mentioned&lt;/b&gt;."
+    assert html.count(opinion) == 1 and html.index(opinion) < html.index('data-answer="matter_yes"')
+    assert html.index('data-answer="matter_yes"') < html.index("decision-best")  # the no is recommended
+
+
+@pytest.mark.security
+def test_a_letter_nobody_may_see_is_not_on_the_card(client, db_session):
+    make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben"}, admin="anna")
+    old, new, item = _pair(db_session, protection="E")
+    html = _open(client)  # no picture of a sensitive letter, as on every card; its owner may read why it is asked
+    assert "Audit papers" in html and "charged twice" in html and f"/files/{old}/pages/1" not in html
+    db_session.get(FileRecord, old).owner_id = "ben"
+    db_session.get(FileRecord, old).is_private = True
+    db_session.commit()
+    html = _open(client)
+    assert (
+        "decision-letters" not in html
+        and "charged twice" not in html
+        and f"/files/{old}" not in html
+        and f'href="/files/{new}"' in html
+    )
+
+
 # -- in the browser ------------------------------------------------------------
 
 
@@ -326,6 +394,7 @@ def test_a_failed_answer_opens_the_card_again(visit, db_session, status, again):
 def test_cards_fit_and_can_be_tapped(client, browser, db_session, interface, width):
     _review(db_session, "Donaudampfschifffahrtsgesellschaftskapitänsversicherungsbestätigung", details={})
     _question(db_session)
+    _pair(db_session)
     with signed_in(client, "anna", "de", interface), live_app(client) as address:
         page = browser.new_context(viewport={"width": width, "height": 800}).new_page()
         page.goto(address + CARDS)

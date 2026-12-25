@@ -1141,6 +1141,13 @@ class Settings(BaseSettings):
             "Reads stored text only and uses no AI. The trial run without --apply always works."
         ),
     )
+    matters_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI say whether two letters belong together when DocuElevate has to ask, with its reason (#1936). "
+            "One small call per question; the person still decides."
+        ),
+    )
     project_ai_enabled: bool = Field(
         default=False,
         description=(

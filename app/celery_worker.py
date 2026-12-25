@@ -67,7 +67,7 @@ from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.inbound_mail import process_inbound_mail, sweep_inbound_mails, sync_mail_copies  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
 from app.tasks.letters import refresh_letters  # noqa: F401
-from app.tasks.matters import tend_matters  # noqa: F401
+from app.tasks.matters import judge_matter_questions, tend_matters  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 from app.tasks.original_copy import copy_new_originals  # noqa: F401
 
@@ -258,6 +258,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.matters.tend_matters",
         "schedule": crontab(minute="5", hour="4"),
         "options": {"expires": 3600},
+    },
+    # Does nothing unless MATTERS_AI_ENABLED is on
+    "judge-matter-questions": {
+        "task": "app.tasks.matters.judge_matter_questions",
+        "schedule": crontab(minute="*/10"),
+        "options": {"expires": 540},
     },
     # Notes for a second brain (#1775): only destinations with notes on, only what changed
     "write-agent-notes": {

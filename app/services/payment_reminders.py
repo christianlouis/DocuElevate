@@ -82,6 +82,8 @@ class Invoice:
     state: str = UNKNOWN
     day: dt.date | None = None
     by_bank: bool = False
+    #: The first entry in the bank statements when it is later than the invoice, so that a payment may be missing.
+    gap_until: dt.date | None = None
 
 
 @dataclass
@@ -178,7 +180,11 @@ def claims_of(db: Session, matter_id: int, owner_id: str | None) -> list[Claim]:
     if not claims:
         return []
     owner = owner_id or ""
-    newest = db.query(func.max(BankLine.booking_date)).filter(BankLine.owner_id == owner).scalar()
+    oldest, newest = (
+        db.query(func.min(BankLine.booking_date), func.max(BankLine.booking_date))
+        .filter(BankLine.owner_id == owner)
+        .one()
+    )
     ids = {one.letter.id for claim in claims for one in [*claim.invoices, claim]}
     payments: dict[int, list[tuple[PaymentLink, BankLine]]] = defaultdict(list)
     for link, line in (
@@ -196,11 +202,16 @@ def claims_of(db: Session, matter_id: int, owner_id: str | None) -> list[Claim]:
     for claim in claims:
         claim.statement_day = newest
         for invoice in claim.invoices:
-            _judge(invoice, payments[invoice.letter.id], newest)
+            _judge(invoice, payments[invoice.letter.id], oldest, newest)
     return claims
 
 
-def _judge(invoice: Invoice, payments: list[tuple[PaymentLink, BankLine]], newest: dt.date | None) -> None:
+def _judge(
+    invoice: Invoice,
+    payments: list[tuple[PaymentLink, BankLine]],
+    oldest: dt.date | None,
+    newest: dt.date | None,
+) -> None:
     letter = invoice.letter
     if letter.facts and not letter.is_open:
         invoice.state, invoice.day = PAID, letter.paid_on
@@ -214,8 +225,11 @@ def _judge(invoice: Invoice, payments: list[tuple[PaymentLink, BankLine]], newes
             return
     if payments:
         invoice.state = CHECK
-    elif newest is not None and letter.day is not None and newest > letter.day:
-        invoice.state = UNPAID
+    elif oldest is not None and newest is not None and letter.day is not None and newest > letter.day:
+        if oldest <= letter.day:
+            invoice.state = UNPAID
+        else:  # it may have been paid before the first entry
+            invoice.gap_until = oldest
 
 
 def _replaced(claim: Claim) -> set[int]:
@@ -280,6 +294,8 @@ def describe(invoice: Invoice, statement_day: dt.date | None, locale: str | None
     if invoice.state == PAID and invoice.day is not None:
         key = "upcoming.paid_on" if invoice.by_bank else "matters.invoice_marked_on"
         return translate(key, locale, date=format_date(invoice.day, locale or "en"))
+    if invoice.state == UNKNOWN and invoice.gap_until is not None:
+        return translate("matters.invoice_unknown_before", locale, date=format_date(invoice.gap_until, locale or "en"))
     if invoice.state == UNKNOWN and statement_day is not None:
         return translate("matters.invoice_unknown_since", locale, date=format_date(statement_day, locale or "en"))
     day = format_date(statement_day, locale or "en") if statement_day else ""

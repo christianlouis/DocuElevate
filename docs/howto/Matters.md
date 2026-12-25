@@ -6,8 +6,9 @@ Your documents stay where they are filed; a matter only remembers which letters 
 
 ## The page of a matter
 
-Matters have pages in the [new interface](NewInterface.md) only. In the classic interface they show up in questions and
-decision cards, and everywhere through the [API](../API.md#matters).
+The pages of matters have the look of the [new interface](NewInterface.md). They open from the classic interface too; the
+rest of the app stays as you chose it. Where the operator has switched the new interface off, matters show up in questions
+and decision cards only, and everywhere through the [API](../API.md#matters).
 
 Open your account menu and choose **Matters**, or follow the line **Matter** on the page of a letter. The list shows
 what is open, with the next date on top, and what waits for a reply. Matters that are done have a list of their own.
@@ -37,12 +38,26 @@ the same sender may fit, DocuElevate names it there.
 | The same number, but more than 270 days apart | You are asked, because authorities use file numbers again |
 | An order number | It joins a matter that exists, but never starts one |
 | The same letter scanned twice | Nothing, it is a copy |
+| A stack that was split into its letters | Only the letters count, not the stack |
 
 Customer, contract, insurance and tax numbers link nothing. They stay the same for years, so every bill of a provider
 would end up in the same matter. The number of a contract that DocuElevate knows does not count either.
 
 Account statements, credit card statements and statements of a homeowners' association (Hausgeldabrechnung) link
 nothing either: they quote the numbers of many other letters.
+
+The question shows both letters, the older one first, with the words around the number they share. Often that is enough
+to see whether they are about the same thing. A tap opens either letter.
+
+### What the AI thinks
+
+If your administrator switched on `MATTERS_AI_ENABLED`, the card also shows what the AI thinks: rather yes, rather no, or
+unsure, and why. When it is unsure, it says what is unclear and what you could check. Its answer is marked as recommended,
+but nothing happens until you choose. It appears within about ten minutes after the question.
+
+The AI reads the start of both letters and the words around the shared number. It is not asked when AI is off for you
+or for the source of one of the letters, when a letter has protection level E, or when you are asked to choose between
+several matters.
 
 At most five of these questions are open at a time. The others wait their turn.
 
@@ -67,9 +82,9 @@ The page of the matter then says what the reminder is about: every invoice with 
 | It says | What that means |
 |---|---|
 | Paid, or marked as paid | Your bank statement shows the payment, or you marked it as paid yourself |
-| No payment found | Your statements reach beyond the date of the invoice and show no payment. The newest entry is named |
+| No payment found | Your statements cover the time from the date of the invoice on and show no payment. The newest entry is named |
 | A payment may belong to it | A payment looks similar. Check it under **Payments** |
-| Not known | There are no bank statements, or they end before the date of the invoice |
+| Not known | There are no bank statements, they end before the date of the invoice, or they begin after it |
 
 If the reminder asks for more than the invoices, the difference is shown, for example a fee. DocuElevate does not judge
 whether the claim is lawful. Only you see this part, not the other people in your Tribe.

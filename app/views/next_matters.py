@@ -230,7 +230,7 @@ def matter_page(request: Request, db: Session, matter: Matter) -> Response | Non
 
 def matter_of_letter(db: Session, request: Request, record: FileRecord) -> dict[str, Any]:
     """Return what the page of a letter says about its matter: ``current``, a ``hint``, and whether it may be placed."""
-    own = service.is_own(request, record.owner_id) and service.takes_part(record)
+    own = service.is_own(request, record.owner_id) and service.takes_part(db, record)
     linked = service.linked_matter(db, int(record.id))
     current = find(db, request, int(linked.id)) if linked else None
     near = service.hint_for(db, record) if own and linked is None else None

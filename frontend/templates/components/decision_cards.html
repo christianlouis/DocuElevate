@@ -24,12 +24,28 @@
           <h2 id="{{ id }}" tabindex="-1">{{ card.question }}</h2>
           {% if card.background %}<p class="decision-known">{{ card.background }}</p>{% endif %}
           {% if card.still_open_since %}<p class="decision-note">{{ _("decision_cards.back_again") }}</p>{% endif %}
-          {% if card.look %}<a class="decision-link" href="{{ card.look }}">{{ _("decision_cards.look") }}</a>{% endif %}
+          {% if card.look and not card.letters %}<a class="decision-link" href="{{ card.look }}">{{ _("decision_cards.look") }}</a>{% endif %}
         </div>
-        {% if card.thumbnail and card.look %}
+        {% if card.thumbnail and card.look and not card.letters %}
         <a class="decision-page" href="{{ card.look }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
         {% endif %}
       </div>
+
+      {% if card.letters %}
+      <ul class="decision-letters">
+        {% for letter in card.letters %}
+        <li>
+          {% if letter.thumbnail %}<a class="decision-page" href="/files/{{ letter.id }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ letter.id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>{% endif %}
+          <div class="decision-words">
+            <a class="decision-link" href="/files/{{ letter.id }}">{{ letter.title }}</a>
+            <p class="decision-note">{{ [letter.sender, letter.date] | select | join(" · ") }}</p>
+            {% if letter.passage %}<p class="decision-passage">{{ letter.passage.before }}<mark>{{ letter.passage.number }}</mark>{{ letter.passage.after }}</p>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if card.kind == "matter" and card.reason %}<p class="decision-opinion">{{ card.reason }}</p>{% endif %}
 
       {% if card.rows %}
       <details class="decision-group"{% if card.ticked < card.rows|length %} open{% endif %}>
@@ -60,7 +76,7 @@
         </li>
         {% endfor %}
       </ul>
-      {% if card.reason %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
+      {% if card.reason and card.kind != "matter" %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
 
       {% if card.kind == "agent_question" %}
       <details class="decision-own">

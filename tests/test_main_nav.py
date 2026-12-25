@@ -79,6 +79,12 @@ def test_account_menu_has_exactly_account_and_sign_out():
 
 
 @pytest.mark.unit
+def test_account_menu_shows_matters_while_the_new_interface_is_available(monkeypatch):
+    monkeypatch.setattr("app.views.main_nav.interface_mode", lambda: "optional")
+    assert [item["key"] for item in build_account_nav()] == ["matters", "account", "sign_out"]
+
+
+@pytest.mark.unit
 def test_setup_hub_does_not_take_the_path_of_the_setup_wizard():
     """``/setup`` stays the first-run wizard; the hub must not shadow it."""
     assert SETUP_HOME_PATH != "/setup"
