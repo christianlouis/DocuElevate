@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.15 (2026-12-26)
+
+### Bug Fixes
+
+- Count what is due now and show each task once
+  ([#2014](https://github.com/christianlouis/DocuElevate/pull/2014),
+  [`008c22c`](https://github.com/christianlouis/DocuElevate/commit/008c22c0e7cadda4fac7454683d451df541aac41))
+
+
 ## v0.277.14 (2026-12-26)
 
 ### Features
