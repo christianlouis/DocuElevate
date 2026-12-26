@@ -12,6 +12,7 @@ from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, Fil
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.file_queries import metadata_text
 from app.utils.pass_on import REASON_ADDRESSEE
+from app.utils.split_edit import SPLIT_STATUSES
 from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
 
@@ -41,6 +42,13 @@ class Compartment:
     letters: list[Letter] = field(default_factory=list)
 
 
+def was_split() -> ColumnElement[bool]:
+    """Match scans that were split into letters, whether or not the whole scan is kept as well."""
+    return exists().where(
+        DocumentSplitProposal.file_id == FileRecord.id, DocumentSplitProposal.status.in_(SPLIT_STATUSES)
+    )
+
+
 def is_new(db: Session, now: datetime | None = None) -> ColumnElement[bool]:
     """Match letters that arrived in the last days, without old papers that were only scanned or imported now.
 
@@ -62,15 +70,18 @@ def is_new(db: Session, now: datetime | None = None) -> ColumnElement[bool]:
 def letters(query: Query, request: Request) -> Query:
     """Limit a ``FileRecord`` query to letters the user may see, in the Tribe they chose to work in.
 
-    Left out: duplicates, replaced versions and scans that were split into letters.
+    Left out: duplicates, replaced versions and scans that were split into letters, unless the person keeps the whole
+    scan as well.
     """
-    was_split = exists().where(
-        DocumentSplitProposal.file_id == FileRecord.id, DocumentSplitProposal.status.in_(("applying", "applied"))
+    only_its_letters = exists().where(
+        DocumentSplitProposal.file_id == FileRecord.id,
+        DocumentSplitProposal.status.in_(SPLIT_STATUSES),
+        DocumentSplitProposal.keep_whole.is_(False),
     )
     return apply_tribe_view(apply_owner_filter(query, request), request).filter(
         FileRecord.is_duplicate.is_(False),
         FileRecord.superseded_by_id.is_(None),
-        ~was_split,
+        ~only_its_letters,
     )
 
 

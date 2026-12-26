@@ -43,6 +43,9 @@
         {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown, short=True), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
         {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown, short=True), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
         {% if can_edit %}{{ line("place", _("next.letter.place"), ([place.topic] + (place.copies | map(attribute="label") | list)) | select | join(" · "), _("next.letter.only_here"), {"data-stored": place.topic}) }}{% endif %}
+        {% if scan %}
+        <a class="field" href="/files/splits?scan={{ scan.id }}"><span>{{ _("next.letter.scan_letters") if scan.whole else _("next.letter.scan") }}</span><b>{{ _("next.stack.letters_many", count=scan.letters) if scan.whole else scan.title }}</b>{{ ui.icon("right", 16) }}</a>
+        {% endif %}
         {% if matter.current %}
         <a class="field" href="/matters/{{ matter.current.id }}"><span>{{ _("next.matters.of_letter") }}</span><b>{{ matter.current.title }}</b>{{ ui.icon("right", 16) }}</a>
         {% elif matter.can_place %}

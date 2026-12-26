@@ -30,7 +30,7 @@ BATCH = 20
 SHOWN_STATUSES = (*OPEN_STATUSES, *SPLIT_STATUSES, "single")
 
 
-def _open_stacks(db: Session, request: Request, user_id: str | None) -> Iterator[int]:
+def _open_stacks(db: Session, request: Request, user_id: str | None, older_than: int | None = None) -> Iterator[int]:
     """Yield the ids of the scans this user may decide about, newest first, without loading all of them."""
     admin_tribes = _admin_tribes(db, user_id)
     query = (
@@ -38,6 +38,8 @@ def _open_stacks(db: Session, request: Request, user_id: str | None) -> Iterator
         .join(DocumentSplitProposal, FileRecord.id == DocumentSplitProposal.file_id)
         .filter(DocumentSplitProposal.status.in_(OPEN_STATUSES), DocumentSplitProposal.review.is_(None))
     )
+    if older_than is not None:
+        query = query.filter(FileRecord.id < older_than)
     query = apply_owner_filter(query, request).order_by(FileRecord.id.desc())
     offset = 0
     while batch := query.offset(offset).limit(BATCH).all():
@@ -53,7 +55,6 @@ def _wanted_scan(request: Request) -> int | None:
 def _context(db: Session, request: Request) -> dict[str, Any]:
     user_id = get_current_owner_id(request)
     people = tribe_people(db, user_id)
-    stacks = _open_stacks(db, request, user_id)
     scan = _wanted_scan(request)
     if scan is not None:
         try:
@@ -62,10 +63,13 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
         except HTTPException:  # not theirs, or gone: show the newest open stack instead, and say nothing about it
             scan = None
     if scan is None:
-        scan = next(stacks, None)
-    following = next((other for other in stacks if other != scan), None)
+        scan = next(_open_stacks(db, request, user_id), None)
     if scan is None:
         return {"me": people[0], "stack": None}
+    # One after the other, and from the oldest back to the newest, so that a skipped stack comes round again.
+    following = next(_open_stacks(db, request, user_id, older_than=scan), None)
+    if following is None:
+        following = next((other for other in _open_stacks(db, request, user_id) if other != scan), None)
 
     row, record, _ = _reviewable(db, request, scan)
     # Until the scan is split, its letters belong to the owner of the scan; the shared intake has none yet.

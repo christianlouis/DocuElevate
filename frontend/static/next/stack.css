@@ -8,6 +8,9 @@
 .legend span { gap: 6px; }
 .legend svg { color: var(--link); }
 .stackdo { display: flex; flex: none; align-items: center; gap: 22px; }
+.keepwhole { width: fit-content; margin-top: 8px; font-size: 17px; }
+.keepwhole input { order: 0; margin: 0; padding: 0; }
+.keepwhole small { display: block; color: var(--muted); font-size: 15px; font-weight: 450; }
 .board { flex: 1; padding: clamp(26px, 4.4vh, 44px) var(--side) 40px; background: var(--sky); }
 .letters { --pw: 92px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: clamp(20px, 3.4vh, 34px) 0; max-width: 1184px; margin: auto; padding: 0; list-style: none; }
 .letter { display: flex; align-items: flex-start; max-width: 100%; }
@@ -47,12 +50,19 @@
   .stackhead { flex-direction: column; align-items: stretch; gap: 0; padding: 18px var(--side) 14px; }
   .stackhead h1 { font-size: 29px; }
   .stackhead p:not(:empty) { font-size: 16px; }
-  .stackdo { position: fixed; z-index: 3; right: 0; bottom: var(--bottom); left: 0; gap: 8px; justify-content: flex-end; padding: 10px var(--side); background: var(--bg); box-shadow: 0 -4px 16px rgb(var(--shade) / .1); }
-  .stackdo .primary { flex: 1; padding: 8px 12px; }
-  .stackdo .textbtn { font-size: 15px; }
-  .board { padding: 22px 14px 110px; }
+  .stackdo { position: fixed; z-index: 3; right: 0; bottom: var(--bottom); left: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 0 12px; justify-content: space-between; padding: 10px var(--side); background: var(--bg); box-shadow: 0 -4px 16px rgb(var(--shade) / .1); }
+  .stackdo .primary { grid-column: 1 / -1; padding: 8px 12px; }
+  .stackdo .textbtn { gap: 5px; font-size: 15px; }
+  #stack-skip { grid-column: 3; }
+  .board { padding: 22px 14px 160px; }
+  .caption { min-width: 100%; }
+  .caption .tag { padding: 2px 8px; font-size: 13px; }
   .letters { --pw: 74px; }
   .folder { padding: 9px; border-radius: calc(14px * var(--round, 1)); }
   .glue { width: 44px; height: calc(var(--pw) * 1.414 + 18px); }
-  #notice { bottom: calc(var(--bottom) + 82px); }
+  #notice { bottom: calc(var(--bottom) + 130px); }
+}
+
+@media (max-width: 420px) {
+  .stackdo .textbtn svg { display: none; } /* three choices side by side need the room */
 }

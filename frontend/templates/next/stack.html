@@ -19,10 +19,13 @@
         <span>{{ ui.icon("cut", 18) }}{{ _("next.stack.cuts") }}</span>
         <span>{{ ui.icon("join", 18) }}{{ _("next.stack.joins") }}</span>
       </p>
+      <label class="choice keepwhole" id="stack-whole" hidden><input type="checkbox" id="stack-keep" aria-describedby="stack-keep-hint"><span>{{ _("next.stack.keep_whole") }}<small id="stack-keep-hint">{{ _("next.stack.keep_whole_hint") }}</small></span></label>
+      <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden>{{ _("next.stack.open_whole") }}{{ ui.icon("right", 18) }}</a>
     </div>
     <div class="stackdo">
       <button type="button" class="textbtn" id="stack-undo" hidden>{{ ui.icon("undo", 19) }}{{ _("next.undo") }}</button>
       <button type="button" class="textbtn" id="stack-single" hidden>{{ _("next.stack.one_letter") }}</button>
+      {% if stack.has_next %}<a class="textbtn" id="stack-skip" href="{{ stack.next }}" hidden>{{ _("next.stack.skip") }}{{ ui.icon("right", 18) }}</a>{% endif %}
       <button type="button" class="primary" id="stack-done" hidden>{{ _("next.stack.done") }}</button>
       <a class="primary" id="stack-next" href="{{ stack.next }}" hidden>{{ _("next.stack.next") if stack.has_next else _("next.stack.home") }}</a>
     </div>
@@ -48,10 +51,11 @@
     "oneLetter": _("next.stack.one_letter"), "done": _("next.stack.done"),
     "recalculating": _("splits.recalc_running"), "applyFailed": _("splits.apply_failed"),
     "applying": _("next.stack.applying"), "applyingText": _("next.stack.applying_text"),
-    "appliedText": _("next.stack.applied_text"),
+    "appliedText": _("next.stack.applied_text"), "appliedWhole": _("next.stack.applied_whole"),
+    "keptWhole": _("next.stack.kept_whole"), "notKept": _("next.stack.not_kept"),
     "staysOne": _("next.stack.stays_one"), "staysOneText": _("next.stack.stays_one_text"),
     "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
-    "confirm": _("splits.apply_confirm"),
+    "confirm": _("splits.apply_confirm"), "confirmWhole": _("next.stack.confirm_whole"),
     "whoFor": _("next.stack.who_for"), "nowFor": _("next.stack.now_for"),
     "forOne": _("next.stack.for_one"), "forMany": _("next.stack.for_many"),
   },

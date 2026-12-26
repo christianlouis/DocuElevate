@@ -3,10 +3,11 @@
 from datetime import date, datetime, timezone
 from typing import Any
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
 from app.services.matters import direction_of
@@ -20,6 +21,7 @@ from app.utils.i18n import detect_language
 from app.utils.letter_questions import incomplete_letters, letters_without_person
 from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
+from app.utils.split_edit import is_split
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.ui_interface import NEXT, resolve_interface
@@ -133,6 +135,19 @@ def _instant(value: str) -> datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _scan(db: Session, request: Request, record: FileRecord) -> dict[str, Any] | None:
+    """Return the stack scan this letter was cut from, or the letters this scan became, for those who may open it."""
+    whole = record.split_parent_id is None
+    if whole and not is_split(db, int(record.id)):
+        return None
+    try:
+        row, scan, _ = _reviewable(db, request, int(record.id if whole else record.split_parent_id))
+    except HTTPException:  # the scan is gone, or somebody else's
+        return None
+    title = str(scan.document_title or scan.original_filename or "")
+    return {"id": int(scan.id), "whole": whole, "title": title, "letters": int(row.part_count or 0)}
+
+
 def _question(db: Session, request: Request, record: FileRecord, owner_id: str | None) -> str:
     """Return the open question about this letter that the user can answer: ``who``, ``page`` or nothing."""
     if record.assignment_pending:
@@ -176,6 +191,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "place": _place(db, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,
         "question": _question(db, request, record, owner_id),
+        "scan": _scan(db, request, record),
         "matter": matter_of_letter(db, request, record),
         "ask_path": ASK_PATH,
         "state": state,

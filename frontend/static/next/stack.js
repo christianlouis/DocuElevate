@@ -176,7 +176,7 @@
     });
     let words = [heading, ''];
     if (stack.status === 'applying') words = [text.applying, text.applyingText];
-    else if (stack.status === 'applied') words = [heading, text.appliedText];
+    else if (stack.status === 'applied') words = [heading, stack.keep_whole ? text.appliedWhole : text.appliedText];
     else if (stack.recalculating) words = [heading, text.recalculating];
     else if (stack.review === 'wrong') words = [text.staysOne, text.staysOneText];
     else if (stack.review === 'correct') words = [text.noted, text.notedText];
@@ -189,6 +189,10 @@
     show('stack-single', editable && parts > 1);
     show('stack-done', editable);
     ['stack-done', 'stack-single'].forEach((id) => { document.getElementById(id).disabled = asking; });
+    if (document.getElementById('stack-skip')) show('stack-skip', editable);
+    show('stack-whole', stack.can_keep_whole && (isSplit() || (editable && parts > 1)));
+    show('stack-open', stack.status === 'applied' && stack.keep_whole);
+    document.getElementById('stack-keep').checked = stack.keep_whole;
     show('stack-next', !editable && !stack.recalculating);
     document.getElementById('stack-done').textContent = parts > 1 ? text.done : text.oneLetter;
   }
@@ -314,6 +318,14 @@
     if (document.getElementById('stack-undo').hidden) title.focus();
   }
 
+  /** The box shows the new state at once; it falls back when the choice cannot be stored. */
+  async function keepWhole() {
+    const keeps = document.getElementById('stack-keep').checked;
+    const stored = await send('POST', '/keep-whole', { keep: keeps });
+    drawHead();
+    if (stored) window.ui.notice(keeps ? text.keptWhole : text.notKept);
+  }
+
   async function judge(review) {
     // Kept as one letter, it goes to somebody else only when all of its parts would.
     const ids = stack.parts.map(idsOf);
@@ -327,7 +339,7 @@
     if (stack.parts.length < 2) judge('wrong');
     else if (!stack.can_apply) judge('correct');
     else {
-      document.getElementById('confirm-text').textContent = fill(text.confirm, { n: stack.parts.length });
+      document.getElementById('confirm-text').textContent = fill(stack.keep_whole ? text.confirmWhole : text.confirm, { n: stack.parts.length });
       const counts = whom.people.map((person) => [person, stack.parts.filter((part) => idsOf(part).includes(person.id)).length])
         .filter(([, letters]) => letters);
       document.getElementById('confirm-people').replaceChildren(...counts.map(([person, letters]) => (
@@ -415,6 +427,7 @@
   });
   document.getElementById('stack-undo').addEventListener('click', undo);
   document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));
+  document.getElementById('stack-keep').addEventListener('change', keepWhole);
   document.getElementById('stack-done').addEventListener('click', done);
   document.getElementById('confirm-yes').addEventListener('click', apply);
 

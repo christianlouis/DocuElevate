@@ -22,7 +22,13 @@ Every person has a compartment with the newest letters. Below it are the open qu
 
 Choose **New post** and drop files anywhere on the page, or take a photo on the phone. When a scan holds several letters,
 you see how they were separated. The scissors cut, the link joins, and **That's right** separates them. The scan itself
-is kept.
+is kept, but only its letters appear in your post.
+
+Tick **Also keep it as one folder** when the letters belong together, such as the papers of a rental contract. You then
+have both: every letter by itself, and the whole scan as one document. You can change this after the separation too:
+open one of the letters and tap **From the folder**.
+
+**Skip** shows the next stack without a decision. The skipped one stays open and comes round again after the last.
 
 ![A scan of five pages that was separated into three letters](../images/new-interface-stack.webp)
 

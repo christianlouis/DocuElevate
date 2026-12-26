@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.16 (2026-12-26)
+
+### Features
+
+- **split**: Keep the whole scan next to its letters and skip a stack
+  ([#2013](https://github.com/christianlouis/DocuElevate/pull/2013),
+  [`337c12c`](https://github.com/christianlouis/DocuElevate/commit/337c12c1112a9860548c3713abe61c251acd3e08))
+
+
 ## v0.277.15 (2026-12-26)
 
 ### Bug Fixes

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from app.config import settings
-from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord
+from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, UserProfile
 from app.utils.stack_letters import missing_pages
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
@@ -268,6 +268,107 @@ class TestChanging:
 
 
 @pytest.mark.integration
+class TestKeepWhole:
+    def keep(self, client, scan, keep=True):
+        return client.post(f"/api/document-splits/{scan}/keep-whole", json={"keep": keep})
+
+    def kept(self, db, scan) -> bool:
+        db.expire_all()
+        return db.query(DocumentSplitProposal).filter_by(file_id=scan).one().keep_whole
+
+    def test_both_the_scan_and_its_letters_are_found(self, client, db_session, tribe):
+        scan = make_stack(db_session, [(0, 0), (1, 1)], 2, title="rental-folder", status="applied", ai_metadata="{}")
+        letter = make_letter(db_session, "anna", "rental-letter", "sonntag", split_parent_id=scan)
+        with signed_in(client, "anna"), patch("app.tasks.process_document.process_document.delay") as read:
+            assert "rental-folder" not in client.get("/files").text
+            assert self.keep(client, scan).json()["keep_whole"] is True
+            page = client.get("/files").text
+            assert "rental-folder" in page
+            assert "rental-letter" in page
+            assert f"/api/files/{scan}/" in client.get("/").text  # the start page shows its first page
+            assert f'href="/files/splits?scan={scan}"' in client.get(f"/files/{letter}").text
+            assert f'href="/files/splits?scan={scan}"' in client.get(f"/files/{scan}").text
+            assert self.keep(client, scan, keep=False).status_code == 200
+            assert "rental-folder" not in client.get("/files").text
+        read.assert_not_called()  # it was read before it was split
+
+    def test_a_scan_split_on_intake_is_read_once(self, client, db_session, tribe, tmp_path):
+        path = tmp_path / "scan.pdf"
+        path.write_bytes(b"%PDF-1.4")
+        scan = make_stack(db_session, [(0, 0), (1, 1)], 2, status="applied", original_file_path=str(path))
+        with signed_in(client, "anna"), patch("app.tasks.process_document.process_document.delay") as read:
+            read.side_effect = OSError("broker away")
+            assert self.keep(client, scan).status_code == 503
+            assert self.kept(db_session, scan) is False
+            read.reset_mock(side_effect=True)
+            assert self.keep(client, scan).status_code == 200
+            assert self.keep(client, scan).status_code == 200
+        read.assert_called_once()
+        assert read.call_args.args[0] == str(path)
+        assert read.call_args.kwargs["file_id"] == scan
+        assert read.call_args.kwargs["split_checked"] is True
+        assert read.call_args.kwargs["owner_id"] == "anna"
+
+    def test_only_owner_and_editors(self, client, db_session, tribe):
+        scan = make_stack(db_session, [(0, 0), (1, 1)], 2)
+        for user in ("ben", "carol", "zoe"):  # member, Tribe admin, somebody of another Tribe
+            with signed_in(client, user):
+                assert self.keep(client, scan).status_code in (403, 404), user
+        inbox = make_stack(db_session, [(0, 0), (1, 1)], 2, title="inbox", tribe_intake=True)
+        checking = make_stack(db_session, [(0, 0), (1, 1)], 2, title="checking", status="checking")
+        with signed_in(client, "anna"):
+            assert self.keep(client, inbox).status_code == 403
+            assert self.keep(client, checking).status_code == 409
+        assert not any(self.kept(db_session, one) for one in (scan, inbox, checking))
+
+    def test_choose_it_before_the_split(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 3)], 4)
+        with signed_in(client, "anna"), patch("app.tasks.split_on_ingest.split_incoming_document.delay"):
+            page = show(client, browser, scan)
+            page.locator("#stack-keep").check()
+            page.locator("#notice", has_text="folder is kept").wait_for()
+            assert self.kept(db_session, scan) is True
+            page.locator("#stack-done").click()
+            assert "one folder" in page.locator("#confirm-text").inner_text()
+            page.locator("#confirm-yes").click()
+            page.locator("h1", has_text="being separated").wait_for()
+            assert page.locator("#stack-keep").is_checked()
+            assert page.problems == []
+        assert self.kept(db_session, scan) is True
+
+    def test_failed_choice_is_taken_back(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 3)], 4)
+        with signed_in(client, "anna"):
+            page = show(client, browser, scan)
+            page.route("**/keep-whole", lambda route: route.fulfill(status=500, body="{}"))
+            page.locator("#stack-keep").click()
+            page.locator("#notice", has_text="did not work").wait_for()
+            assert not page.locator("#stack-keep").is_checked()
+
+
+@pytest.mark.integration
+class TestSkip:
+    def test_every_open_stack_comes_round_without_a_decision(self, client, db_session, tribe, browser):
+        scans = [make_stack(db_session, [(0, 0), (1, 1)], 2, title=f"scan-{n}") for n in range(3)]
+        before = [stored(db_session, scan) for scan in scans]
+        seen, scan = [], scans[-1]
+        with signed_in(client, "anna"):
+            for _ in range(4):
+                seen.append(scan)
+                page = show(client, browser, scan)
+                skip = page.locator("#stack-skip")
+                assert skip.is_visible()
+                scan = int(skip.get_attribute("href").rpartition("=")[2])
+        assert seen == [scans[2], scans[1], scans[0], scans[2]]
+        assert [stored(db_session, one) for one in scans] == before
+
+    def test_nothing_to_skip_to(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 0), (1, 1)], 2)
+        with signed_in(client, "anna"):
+            assert show(client, browser, scan).locator("#stack-skip").count() == 0
+
+
+@pytest.mark.integration
 class TestUse:
     def test_keyboard_and_labels(self, client, db_session, tribe, browser):
         scan = make_stack(db_session, [(0, 2), (3, 3)], 4)
@@ -299,6 +400,21 @@ class TestUse:
         small = """[...document.querySelectorAll('#stack button, #stack a')].map((one) => one.getBoundingClientRect())
             .filter((box) => box.width && (box.width < 44 || box.height < 44)).length"""
         assert page.evaluate(small) == 0
+
+    @pytest.mark.parametrize("width", [360, 390, 430])
+    def test_long_names_stay_inside_the_phone(self, client, db_session, tribe, browser, width):
+        """Single pages side by side with a name in three lines pushed the page sideways."""
+        make_stack(db_session, [(0, 0), (1, 1)], 2, title="next")
+        scan = make_stack(db_session, [(n, n) for n in range(7)], 7)
+        profile = db_session.query(UserProfile).filter_by(user_id="anna").one()
+        profile.display_name = "Christiane Sonntag-Mustermann"
+        db_session.commit()
+        with signed_in(client, "anna", "de"):
+            page = show(client, browser, scan, viewport={"width": width, "height": 800})
+        beyond = """[...document.querySelectorAll('#stack *')].filter((one) =>
+            one.getBoundingClientRect().right > innerWidth + 0.5).length"""
+        assert page.evaluate(beyond) == 0
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
 
     def test_large_stack_loads_only_what_is_near(self, client, db_session, tribe, browser):
         scan = make_stack(db_session, [(n, n + 1) for n in range(0, 200, 2)], 200)

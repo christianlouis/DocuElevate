@@ -196,6 +196,21 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
     return added
 
 
+def retire_scan_facts(db: Session, file_id: int) -> int:
+    """Dismiss the open dates and payments read from a scan that was split: its letters bring the same ones again.
+
+    What a person entered or changed stays. The caller commits.
+    """
+    return (
+        db.query(DocumentFact)
+        .filter(DocumentFact.file_id == file_id, DocumentFact.source == "ai", DocumentFact.status == "open")
+        .update(
+            {DocumentFact.status: "dismissed", DocumentFact.resolved_at: dt.datetime.now(dt.timezone.utc)},
+            synchronize_session=False,
+        )
+    )
+
+
 def only_payment(db: Session, file_id: int) -> DocumentFact | None:
     """Return the open payment of a document when there is exactly one, so that nobody has to guess which is meant."""
     facts = db.query(DocumentFact).filter_by(file_id=file_id, kind="payment_due", status="open").limit(2).all()
