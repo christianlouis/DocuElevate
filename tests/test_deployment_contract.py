@@ -35,8 +35,9 @@ def test_release_automation_builds_the_finalized_release_commit():
     # PyYAML 1.1 parses the unquoted GitHub Actions key `on` as boolean True.
     ci_triggers = ci_workflow.get("on", ci_workflow.get(True, {}))
     assert "workflow_dispatch" in ci_triggers
-    assert ci_workflow["jobs"]["build"]["if"] == (
-        "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')"
+    assert (
+        "(github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))"
+        in " ".join(ci_workflow["jobs"]["build"]["if"].split())
     )
     assert "update-k8s-manifest" not in ci_workflow["jobs"]
     assert "k8s-cluster-state" not in ci_text

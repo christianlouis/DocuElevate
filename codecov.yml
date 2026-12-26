@@ -9,6 +9,12 @@
 #    (Settings → Secrets and variables → Actions → New repository secret)
 # 5. Push to trigger CI — Codecov will begin reporting coverage
 
+# ── Wait for all parts ─────────────────────────────────────────────────────
+# CI runs the tests on four machines and each uploads its share of the coverage.
+codecov:
+  notify:
+    after_n_builds: 4
+
 # ── Coverage thresholds ────────────────────────────────────────────────────
 coverage:
   # Minimum acceptable overall project coverage
@@ -45,6 +51,7 @@ coverage:
 # ── Pull-request comments ─────────────────────────────────────────────────
 comment:
   # Post a coverage summary comment on every PR
+  after_n_builds: 4
   layout: "condensed_header, condensed_files, condensed_footer"
   behavior: default          # update the existing comment instead of posting a new one
   require_changes: false     # always post, even if coverage hasn't changed

@@ -21,6 +21,26 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # The merge commit and the release commit usually hold exactly the code that the pull
+  # request was tested with. Then the tests and mypy do not run again (scripts/ci_tested_tree.py).
+  already-tested:
+    name: Look for an Earlier Test Run
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+      fingerprint: ${{ steps.look.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_tested_tree.py
+
   # ══════════════════════════════════════════════════════════════════════════
   # Stage 1: Static Analysis (Fast Fail Gates)
   # ══════════════════════════════════════════════════════════════════════════
@@ -95,7 +115,8 @@ jobs:
   mypy:
     name: Mypy Type Check
     runs-on: ubuntu-latest
-    needs: [lint]
+    needs: [lint, already-tested]
+    if: needs.already-tested.outputs.tested != 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -158,9 +179,16 @@ jobs:
         run: npx --no-install expo export --platform ios --platform android --no-bytecode
 
   run-tests:
-    name: Execute All Tests (Quick + Integration)
+    name: Execute All Tests (Quick + Integration) ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    needs: [lint]
+    needs: [lint, already-tested]
+    if: needs.already-tested.outputs.tested != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Four machines, each with every fourth test (tests/sharding.py). When you change the
+        # number, change it in TEST_SHARD, in the job name and in codecov.yml too.
+        shard: [1, 2, 3, 4]
     services:
       redis:
         image: redis:7
@@ -198,6 +226,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Verify IMAP pipeline database contract
+        if: matrix.shard == 1
         env:
           IMAP_PIPELINE_TEST_DATABASE_URL: postgresql://docuelevate_test:docuelevate_test@127.0.0.1:5432/docuelevate_test
         run: >
@@ -207,6 +236,7 @@ jobs:
 
       - name: Run Tests
         env:
+          TEST_SHARD: ${{ matrix.shard }}/4
           IMAP_PIPELINE_TEST_DATABASE_URL: postgresql://docuelevate_test:docuelevate_test@127.0.0.1:5432/docuelevate_test
         # -n auto: one pytest-xdist worker per vCPU (4 on ubuntu-latest).
         run: >
@@ -217,6 +247,7 @@ jobs:
           -m "not e2e"
 
       - name: Run browser upload queue tests
+        if: matrix.shard == 1
         run: |
           node --test frontend/static/js/upload-*.test.js
           node --test tests/test_dom_text_runtime.cjs
@@ -230,6 +261,20 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: true
 
+  # Skipped by itself when a check failed or when the tests did not run.
+  mark-tested:
+    name: Remember the Tested Code
+    runs-on: ubuntu-latest
+    needs: [already-tested, lint, run-tests, mypy, dependency-scan, html-lint, migration-chain, terraform-validate]
+    steps:
+      - run: echo "${GITHUB_SHA}" > tested-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree-${{ needs.already-tested.outputs.fingerprint }}
+          path: tested-commit.txt
+          retention-days: 7
+          overwrite: true
+
   # ══════════════════════════════════════════════════════════════════════════
   # Stage 3: Build & Push (Quality Gate)
   # ══════════════════════════════════════════════════════════════════════════
@@ -237,8 +282,13 @@ jobs:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
     # The mobile app ships separately (GitHub Actions + fastlane); its checks must not block the server image.
-    needs: [run-tests, mypy, dependency-scan, html-lint, migration-chain, terraform-validate]
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [already-tested, lint, run-tests, mypy, dependency-scan, html-lint, migration-chain, terraform-validate]
+    # run-tests and mypy may only be missing when the same code has passed them before.
+    if: >-
+      !cancelled() && !failure()
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+      && (needs.already-tested.outputs.tested == 'true'
+      || (needs.run-tests.result == 'success' && needs.mypy.result == 'success'))
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
