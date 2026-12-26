@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.10 (2026-12-26)
+
+### Features
+
+- **pdf**: Retry saved passwords on all locked PDFs from the password page
+  ([#2004](https://github.com/christianlouis/DocuElevate/pull/2004),
+  [`2c4ec2c`](https://github.com/christianlouis/DocuElevate/commit/2c4ec2cb55621a1798bc3b6ff7bf3fce3063d331))
+
+
 ## v0.277.9 (2026-12-26)
 
 ### Bug Fixes
