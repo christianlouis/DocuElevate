@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.8 (2026-12-26)
+
+### Features
+
+- **pdf**: Guess an unknown password for a locked PDF with UPPPDF
+  ([#2002](https://github.com/christianlouis/DocuElevate/pull/2002),
+  [`917b117`](https://github.com/christianlouis/DocuElevate/commit/917b11750a20f499950c0105b858d2b4cb9db8ad))
+
+
 ## v0.277.7 (2026-12-25)
 
 ### Features
