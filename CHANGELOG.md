@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.20 (2026-12-26)
+
+### Bug Fixes
+
+- **ui**: Show the folder logo in the new interface again
+  ([#2019](https://github.com/christianlouis/DocuElevate/pull/2019),
+  [`617659f`](https://github.com/christianlouis/DocuElevate/commit/617659fd7d70d93a55d8d5c2d9b26ff09e311fba))
+
+
 ## v0.277.19 (2026-12-26)
 
 ### Bug Fixes
