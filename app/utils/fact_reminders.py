@@ -99,7 +99,7 @@ def collect(db: Session, today: dt.date, *, again: bool = False) -> dict[str, li
     With *again* those that went out already are included: the daily mail (#1587) lists them as well.
     """
     window = [today + dt.timedelta(days=offset) for offset in (7, 1, 0, -1)]
-    rows = (
+    query = (
         db.query(DocumentFact, FileRecord)
         .join(FileRecord, DocumentFact.file_id == FileRecord.id)
         .filter(
@@ -108,17 +108,22 @@ def collect(db: Session, today: dt.date, *, again: bool = False) -> dict[str, li
             DocumentFact.owner_id.isnot(None),
             DocumentFact.owner_id == FileRecord.owner_id,
         )
-        .order_by(DocumentFact.due_date, DocumentFact.id)
-        .all()
     )
+    rows = query.order_by(DocumentFact.due_date, DocumentFact.id).all()
     from app.services.payment_reminders import replaced_payments
+    from app.services.same_tasks import group, load
 
     replaced = replaced_payments(db) if rows else frozenset()
+    facts = {fact.id: fact for fact, _ in rows}
+    same = group(load(db, query.filter(DocumentFact.id.notin_(replaced)))) if rows else []
+    first = {some[0].id: [facts[one.id] for one in some] for some in same}
     off_cache: dict[str, set[str]] = {}
     grouped: dict[str, list[Reminder]] = {}
     for fact, record in rows:
         kind = _kind_for(fact.due_date, today)
-        if kind is None or fact.id in replaced or (not again and getattr(fact, _COLUMN[kind]) is not None):
+        if kind is None or fact.id not in first:
+            continue  # a payment reminder or another letter stands for it
+        if not again and any(getattr(one, _COLUMN[kind]) is not None for one in first[fact.id]):
             continue
         if kind == "7d" and fact.confidence is not None and fact.confidence < MIN_CONFIDENCE_FOR_LEAD:
             continue

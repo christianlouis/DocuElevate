@@ -79,9 +79,16 @@ your letters are filed. If a storage takes nothing, a yellow strip says why and 
 
 ## See what is coming up
 
-Tap your name and choose **What is coming up**. Overdue payments and dates are at the top. **Pay** shows a code for your
-banking app; DocuElevate never pays by itself. Tap **Paid** or **Done** when it is settled. Under **What is done** you
-can open it again.
+Tap your name and choose **What is coming up**. At the top is what is due now: everything overdue and the next 7 days.
+The card **Due now** on the start page counts exactly these two lists. The rest is folded, with its number next to it:
+this month, later, without a date, and **Good to know**. That last list holds dates on which you have nothing to do, such
+as the end of a contract or a new price.
+
+When several letters name the same payment or date, you see it once. **In 3 letters** shows which ones. Your answer
+counts for all of them.
+
+**Pay** shows a code for your banking app; DocuElevate never pays by itself. Tap **Paid** or **Done** when it is settled.
+Under **What is done** you can open it again.
 
 ## Get the tax year together
 

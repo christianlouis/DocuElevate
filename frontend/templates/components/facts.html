@@ -17,6 +17,9 @@
       <p class="text-xs text-gray-600">
         <a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + fact.document.id" x-text="fact.document.title"></a>
         <span x-show="fact.document.correspondent" x-text="' · ' + fact.document.correspondent"></span>
+        <template x-for="letter in fact.also_in || []" :key="letter.id">
+          <span> · <a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + letter.id" x-text="letter.title"></a></span>
+        </template>
       </p>
       {% endif %}
     </div>

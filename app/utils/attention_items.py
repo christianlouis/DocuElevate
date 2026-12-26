@@ -81,7 +81,6 @@ DISMISS = "dismiss"
 MAX_ANSWER_TEXT = 1000
 MAX_QUESTION = 300
 MAX_CANDIDATES = 3
-FACT_DUE_DAYS = 7
 SNOOZE_DAYS = 3
 #: "Remind me later" (#1635): every question takes these answers besides its own; they postpone and never close it.
 LATER_DAYS = {"later_1d": 1, "later_3d": 3, "later_7d": 7}
@@ -610,36 +609,54 @@ def produce_matter(db: Session, record: FileRecord, context: dict[str, Any]) -> 
 
 
 def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bool = True) -> int:
-    """Open an item for every open fact due within the next week. Idempotent; commits. Returns the count.
+    """Open an item for every task due within the next week. Idempotent; commits. Returns the count.
+
+    The same task in several letters is asked about once, and what is only good to know (the end of a contract, a new
+    price) not at all: "Done?" is no question about it.
 
     Without *announce* webhooks hear nothing about them.
     """
     today = today or dt.date.today()
-    rows = (
+    from app.services.payment_reminders import replaced_payments
+    from app.services.same_tasks import repeated
+    from app.utils.upcoming import DUE_SOON_DAYS, INFO_KINDS
+
+    replaced = replaced_payments(db)
+    open_facts = (
         db.query(DocumentFact, FileRecord)
         .join(FileRecord, FileRecord.id == DocumentFact.file_id)
-        .filter(
-            DocumentFact.status == "open",
-            DocumentFact.due_date.isnot(None),
-            DocumentFact.due_date >= today,
-            DocumentFact.due_date <= today + dt.timedelta(days=FACT_DUE_DAYS),
+        .filter(DocumentFact.status == "open", FileRecord.deleted_at.is_(None))
+    )
+    asked = db.query(AttentionItem).filter(AttentionItem.kind == KIND_FACT_DUE, AttentionItem.state == STATE_OPEN).all()
+    days = {item.due_at.date() for item in asked if item.due_at}
+    last = today + dt.timedelta(days=DUE_SOON_DAYS)
+    dated = open_facts.filter(
+        DocumentFact.id.notin_(replaced),
+        DocumentFact.due_date.isnot(None),
+        DocumentFact.due_date >= min([today, *days]),
+        DocumentFact.due_date <= max([last, *days]),
+    )
+    silent = replaced | repeated(db, dated)
+    rows = (
+        dated.filter(
+            DocumentFact.due_date >= today, DocumentFact.due_date <= last, DocumentFact.kind.notin_(INFO_KINDS)
         )
         .order_by(DocumentFact.due_date.asc(), DocumentFact.id.asc())
         .all()
     )
-    from app.services.payment_reminders import replaced_payments
-
-    replaced = replaced_payments(db)
-    if replaced:
-        for item in db.query(AttentionItem).filter(
-            AttentionItem.kind == KIND_FACT_DUE, AttentionItem.state == STATE_OPEN
-        ):
-            if context_of(item).get("fact_id") in replaced:
-                item.state, item.answered_at = STATE_OBSOLETE, _now()
+    kinds = dict(
+        db.query(DocumentFact.id, DocumentFact.kind)
+        .filter(DocumentFact.id.in_([context_of(item).get("fact_id") for item in asked]))
+        .all()
+    )
+    for item in asked:
+        fact_id = context_of(item).get("fact_id")
+        if fact_id in silent or kinds.get(fact_id) in INFO_KINDS:
+            item.state, item.answered_at = STATE_OBSOLETE, _now()
     seen: set[tuple[int, str | None]] = set()
     for fact, record in rows:
-        if fact.id in replaced:
-            continue  # a payment reminder asks for the same amount
+        if fact.id in silent:
+            continue
         key = (int(record.id), fact.owner_id or record.owner_id)
         if key in seen:
             continue  # one item per document and owner: the soonest date
@@ -974,6 +991,7 @@ def _act_delivery(db: Session, item: AttentionItem, key: str, actor: str | None,
 
 def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
     """``done`` marks the fact done; ``remind_3d`` hides the item for three days."""
+    from app.services import same_tasks
     from app.utils.upcoming import invalidate_upcoming_counts
 
     if key == "remind_3d":
@@ -982,8 +1000,10 @@ def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, cha
     if fact is None or fact.file_id != item.file_id:
         raise NotFound(item.id)
     if fact.status != "done":
+        others = same_tasks.twins(db, fact) if same_tasks.may_change_twins(fact, actor) else []
         fact.status = "done"
         fact.resolved_at = _now()
+        same_tasks.follow(db, fact, others, actor, channel)
     invalidate_upcoming_counts(fact.owner_id)
     return {}
 
@@ -1149,14 +1169,17 @@ def _undo_split(db: Session, item: AttentionItem) -> bool:
 
 
 def _undo_fact(db: Session, item: AttentionItem) -> bool:
-    """Open a date again that was marked done."""
+    """Open a date again that was marked done, in every letter that was closed with it."""
+    from app.services import same_tasks
     from app.utils.upcoming import invalidate_upcoming_counts
 
     fact = db.get(DocumentFact, context_of(item).get("fact_id"))
     if fact is None or fact.file_id != item.file_id or fact.status != "done":
         return False
+    others = same_tasks.twins(db, fact)
     fact.status = "open"
     fact.resolved_at = None
+    same_tasks.follow(db, fact, others, None, "web")
     invalidate_upcoming_counts(fact.owner_id)
     return True
 

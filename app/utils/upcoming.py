@@ -4,21 +4,26 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections import Counter
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import func
-from sqlalchemy.orm import Query, Session
+from sqlalchemy.orm import Query, Session, defer
 
 from app.config import settings
 from app.models import DocumentFact, FileRecord
+from app.services.same_tasks import Task, correspondent_of, group, load
 from app.utils.cache import cache_delete, cache_get, cache_set
 from app.utils.document_facts import STATUSES, fact_to_dict
 from app.utils.start_page import own_files
 
-# The start page tile counts open facts due within this many days, plus everything overdue.
-TILE_WINDOW_DAYS = 14
-GROUP_ORDER = ("overdue", "this_week", "this_month", "later", "undated")
+#: "Due now" is everything overdue and what is due within this many days: the first two groups of the page, the card
+#: on the start page and the questions in the app all count the same.
+DUE_SOON_DAYS = 7
+GROUP_ORDER = ("overdue", "this_week", "this_month", "later", "undated", "info")
+DUE_NOW = GROUP_ORDER[:2]
+#: Good to know, but nothing to do: a contract that ends by itself is never overdue.
+INFO_KINDS = frozenset({"contract_end", "price_change"})
 MAX_PAGE_SIZE = 200
 
 
@@ -32,57 +37,83 @@ def invalidate_upcoming_counts(owner_id: str | None) -> None:
     cache_delete(_key(owner_id))
 
 
-def facts_query(db: Session, request: Request, owner_id: str | None, status: str = "open") -> Query:
-    """Facts of the owner's own documents with the given status, joined to their document.
-
-    A payment that a later reminder asks for again is left out of the open ones, so its amount appears once (#1940).
-    """
-    query = own_files(
-        db.query(DocumentFact, FileRecord).join(FileRecord, DocumentFact.file_id == FileRecord.id), request, owner_id
-    )
-    query = query.filter(DocumentFact.status == status)
-    return without_replaced(db, query, owner_id) if status == "open" else query
+def _own_facts(db: Session, request: Request, owner_id: str | None, status: str) -> Query:
+    query = db.query(DocumentFact, FileRecord).join(FileRecord, DocumentFact.file_id == FileRecord.id)
+    return own_files(query, request, owner_id).filter(DocumentFact.status == status)
 
 
-def without_replaced(db: Session, query: Query, owner_id: str | None) -> Query:
-    """Leave out the owner's open payments that another entry stands for."""
+def _replaced(db: Session, owner_id: str | None) -> set[int]:
+    """Return the owner's open payments that a later reminder asks for again, so their amount appears once (#1940)."""
     from app.services.payment_reminders import replaced_payments
 
-    replaced = replaced_payments(db, owner_id=owner_id if settings.multi_user_enabled else None)
+    return set(replaced_payments(db, owner_id=owner_id if settings.multi_user_enabled else None))
+
+
+def facts_query(db: Session, request: Request, owner_id: str | None) -> Query:
+    """Open facts of the owner's own documents, joined to their document, without replaced payments."""
+    query, replaced = _own_facts(db, request, owner_id, "open"), _replaced(db, owner_id)
     return query.filter(DocumentFact.id.notin_(replaced)) if replaced else query
 
 
-def group_for(due: dt.date | None, today: dt.date) -> str:
-    """Name the group a fact belongs to: overdue, this week, this month, later or without date."""
+def group_for(due: dt.date | None, today: dt.date, kind: str | None = None) -> str:
+    """Name the group a fact belongs to: overdue, this week, this month, later, without date or only good to know."""
+    if kind in INFO_KINDS or (kind == "appointment" and due is not None and due < today):
+        return "info"
     if due is None:
         return "undated"
     if due < today:
         return "overdue"
-    if due <= today + dt.timedelta(days=7):
+    if due <= today + dt.timedelta(days=DUE_SOON_DAYS):
         return "this_week"
     if (due.year, due.month) == (today.year, today.month):
         return "this_month"
     return "later"
 
 
-def _item(fact: DocumentFact, record: FileRecord, today: dt.date) -> dict[str, Any]:
+def tasks_of(
+    db: Session,
+    request: Request,
+    owner_id: str | None,
+    status: str = "open",
+    until: dt.date | None = None,
+    today: dt.date | None = None,
+) -> list[tuple[str, list[Task]]]:
+    """Return every task once, as its group and the facts that name it, in the order of the page.
+
+    Whether something is overdue or only good to know matters while it is open; the others are sorted by date alone.
+    """
+    today = today or dt.date.today()
+    query = _own_facts(db, request, owner_id, status)
+    if until is not None:
+        query = query.filter(DocumentFact.due_date.isnot(None), DocumentFact.due_date <= until)
+    found = load(db, query)
+    if found and status == "open":  # most visits to the start page end here, with nothing due
+        replaced = _replaced(db, owner_id)
+        found = [one for one in found if one.id not in replaced]
+    tasks = [
+        (group_for(facts[0].due, today, facts[0].kind if status == "open" else None), facts) for facts in group(found)
+    ]
+    return sorted(tasks, key=lambda one: (GROUP_ORDER.index(one[0]), one[1][0].due or dt.date.max, one[1][0].id))
+
+
+def _item(fact: DocumentFact, record: FileRecord, group_name: str, also_in: list[dict[str, Any]]) -> dict[str, Any]:
     data = fact_to_dict(fact)
-    data["group"] = group_for(fact.due_date, today)
+    data["group"] = group_name
     data["document"] = {
         "id": record.id,
-        "title": record.document_title or record.original_filename or f"#{record.id}",
+        "title": _title(record),
         "correspondent": _correspondent(record),
     }
+    data["also_in"] = also_in
     return data
 
 
+def _title(record: Any) -> str:
+    return record.document_title or record.original_filename or f"#{record.id}"
+
+
 def _correspondent(record: FileRecord) -> str | None:
-    try:
-        meta = json.loads(record.ai_metadata or "{}")
-    except (TypeError, ValueError):
-        return None
-    value = meta.get("correspondent") if isinstance(meta, dict) else None
-    return value if isinstance(value, str) and value.strip().lower() != "unknown" else None
+    return correspondent_of(record.ai_metadata)
 
 
 def upcoming_list(
@@ -95,47 +126,58 @@ def upcoming_list(
     offset: int = 0,
     today: dt.date | None = None,
 ) -> dict[str, Any]:
-    """Return one page of facts, soonest first (undated last), with the total and the groups of this page.
+    """Return one page of tasks, soonest first (undated and good to know last), and the groups of this page.
+
+    A task that several letters name is one item; ``also_in`` lists the other letters. ``total`` counts all tasks, and
+    the ``count`` of a group counts all of its tasks, also those on other pages.
 
     ``until`` keeps facts due on or before that date, and always keeps overdue ones; undated facts are kept
     only without ``until``.
     """
     today = today or dt.date.today()
     status = status if status in STATUSES else "open"
-    query = facts_query(db, request, owner_id, status)
-    if until is not None:
-        query = query.filter(DocumentFact.due_date.isnot(None), DocumentFact.due_date <= until)
-    total = query.with_entities(func.count(DocumentFact.id)).scalar() or 0
-    limit = max(1, min(limit, MAX_PAGE_SIZE))
-    rows = (
-        query.order_by(DocumentFact.due_date.is_(None), DocumentFact.due_date, DocumentFact.id)
-        .offset(max(0, offset))
-        .limit(limit)
-        .all()
-    )
-    items = [_item(fact, record, today) for fact, record in rows]
+    tasks = tasks_of(db, request, owner_id, status, until, today)
+    counts = Counter(name for name, _ in tasks)
+    offset = max(0, offset)
+    page = tasks[offset : offset + max(1, min(limit, MAX_PAGE_SIZE))]
+    facts = {
+        fact.id: (fact, record)
+        for fact, record in db.query(DocumentFact, FileRecord)
+        .join(FileRecord, DocumentFact.file_id == FileRecord.id)
+        .options(defer(FileRecord.ocr_text))
+        .filter(DocumentFact.id.in_([some[0].id for _, some in page]))
+    }
+    others = {one.file_id for _, some in page for one in some[1:]}
+    letters = db.query(FileRecord.id, FileRecord.document_title, FileRecord.original_filename)
+    titles = {row.id: _title(row) for row in letters.filter(FileRecord.id.in_(others))} if others else {}
+    items = [
+        _item(*facts[some[0].id], name, [{"id": one.file_id, "title": titles[one.file_id]} for one in some[1:]])
+        for name, some in page
+    ]
     groups = [
-        {"key": name, "items": [item for item in items if item["group"] == name]}
+        {"key": name, "count": counts[name], "items": [item for item in items if item["group"] == name]}
         for name in GROUP_ORDER
         if any(item["group"] == name for item in items)
     ]
-    return {"total": int(total), "items": items, "groups": groups}
+    return {"total": len(tasks), "items": items, "groups": groups}
+
+
+def due_now(db: Session, request: Request, owner_id: str | None, today: dt.date | None = None) -> dict[str, Any]:
+    """Return how many tasks are ``overdue`` and due ``this_week``, and the letter (``file_id``) of the first."""
+    today = today or dt.date.today()
+    horizon = today + dt.timedelta(days=DUE_SOON_DAYS)
+    tasks = [one for one in tasks_of(db, request, owner_id, until=horizon, today=today) if one[0] in DUE_NOW]
+    counts = Counter(name for name, _ in tasks)
+    return {**{name: counts[name] for name in DUE_NOW}, "file_id": tasks[0][1][0].file_id if tasks else None}
 
 
 def upcoming_count(db: Session, request: Request, owner_id: str | None, today: dt.date | None = None) -> int:
-    """Count open facts that are overdue or due within ``TILE_WINDOW_DAYS``: the number on the start page tile."""
+    """Count the tasks that are due now: the number on the start page tile."""
     key = _key(owner_id)
     cached = cache_get(key)
     if cached is not None and today is None:
         return int(cached)
-    today = today or dt.date.today()
-    horizon = today + dt.timedelta(days=TILE_WINDOW_DAYS)
-    files = own_files(db.query(DocumentFact).join(FileRecord, DocumentFact.file_id == FileRecord.id), request, owner_id)
-    query = files.filter(
-        DocumentFact.status == "open", DocumentFact.due_date.isnot(None), DocumentFact.due_date <= horizon
-    ).with_entities(func.count(DocumentFact.id))
-    count = int(query.scalar() or 0)
-    if count:  # most visits to the start page need no second look
-        count = int(without_replaced(db, query, owner_id).scalar() or 0)
+    due = due_now(db, request, owner_id, today)
+    count = sum(due[name] for name in DUE_NOW)
     cache_set(key, count, ttl=30)
     return count

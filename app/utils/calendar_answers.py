@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import CalendarFeedToken, DocumentFact, FileRecord, UserProfile
 from app.services.account_deletion import deletion_blocked
+from app.services.same_tasks import follow, twins
 from app.utils.answer_links import CHANNEL, UNDO_HOURS
 
 logger = logging.getLogger(__name__)
@@ -86,10 +87,11 @@ def mark_done(db: Session, token: str) -> tuple[str, DocumentFact, FileRecord] |
     if found is None:
         return None
     owner_id, fact, _record = found
+    others, now = twins(db, fact), dt.datetime.now(dt.timezone.utc)
     claimed = (
         db.query(DocumentFact)
         .filter(DocumentFact.id == fact.id, DocumentFact.status == "open")
-        .update({"status": "done", "resolved_at": dt.datetime.now(dt.timezone.utc)}, synchronize_session=False)
+        .update({"status": "done", "resolved_at": now}, synchronize_session=False)
     )
     if claimed != 1:
         db.rollback()
@@ -97,6 +99,8 @@ def mark_done(db: Session, token: str) -> tuple[str, DocumentFact, FileRecord] |
     close_for_file(
         db, KIND_FACT_DUE, int(fact.file_id), actor=owner_id, channel=CHANNEL, match={"fact_id": int(fact.id)}
     )
+    db.refresh(fact)
+    follow(db, fact, others, owner_id, CHANNEL)
     db.commit()
     db.refresh(fact)
     invalidate_upcoming_counts(fact.owner_id)
@@ -120,8 +124,10 @@ def undo(db: Session, token: str) -> tuple[str, DocumentFact, FileRecord] | None
     resolved = fact.resolved_at if fact.resolved_at.tzinfo else fact.resolved_at.replace(tzinfo=dt.timezone.utc)
     if resolved <= dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=UNDO_HOURS):
         return None
+    others = twins(db, fact)
     fact.status = "open"
     fact.resolved_at = None
+    follow(db, fact, others, found[0], CHANNEL)
     db.commit()
     invalidate_upcoming_counts(fact.owner_id)
     return found
