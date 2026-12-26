@@ -118,7 +118,8 @@
   });
   window.addEventListener('pagehide', () => { if (waiting) send(waiting, true); });
 
-  function give(receiver) {
+  /** Show the person at once, and send *step* when the time to take it back is over. */
+  function change(receiver, message, step) {
     document.getElementById('person').close();
     const shown = document.getElementById('letter-person');
     const before = [...shown.childNodes];
@@ -133,12 +134,16 @@
     name.textContent = receiver.name;
     person.append(avatar, name);
     shown.replaceChildren(person);
-    later(fill(text.giving, { name: receiver.name }), {
-      path: '/api/files/owner-transfer',
-      body: { file_ids: [file], user_id: receiver.id, tribe_id: receiver.tribe, visibility: receiver.visibility },
+    later(message, {
+      ...step,
       back: () => document.getElementById('letter-person')?.replaceChildren(...before),
     });
   }
+
+  const give = (receiver) => change(receiver, fill(text.giving, { name: receiver.name }), {
+    path: '/api/files/owner-transfer',
+    body: { file_ids: [file], user_id: receiver.id, tribe_id: receiver.tribe, visibility: receiver.visibility },
+  });
 
   /** Give a person in the Tribe access to the letter, or take it back. Both are done at once and can be undone. */
   async function pass(button) {
@@ -241,10 +246,11 @@
   });
 
   document.addEventListener('click', (event) => {
-    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-refile], [data-copy], [data-file-copy]');
+    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-bring-back], [data-refile], [data-copy], [data-file-copy]');
     if (!control) return;
     if ('leaf' in control.dataset) leaf(Number(control.dataset.leaf));
     else if ('receiver' in control.dataset) give(receivers[Number(control.dataset.receiver)]);
+    else if ('bringBack' in control.dataset) change(control.dataset, text.bringing, { path: `/api/files/${file}/bring-back` });
     else if ('copy' in control.dataset) pass(control);
     else if ('fileCopy' in control.dataset) {
       control.closest('dialog').close();

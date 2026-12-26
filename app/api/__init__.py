@@ -67,6 +67,7 @@ from app.api.openai import router as openai_router
 from app.api.outgoing_webhooks import router as outgoing_webhooks_router
 from app.api.page_turns import router as page_turns_router
 from app.api.paperless_imports import router as paperless_imports_router
+from app.api.pass_on import letter_router
 from app.api.pass_on import router as pass_on_router
 from app.api.payments import router as payments_router  # Payments and their receipts (#1606)
 from app.api.pdf_passwords import router as pdf_passwords_router
@@ -235,4 +236,5 @@ router.include_router(payments_router)
 router.include_router(letters_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
+router.include_router(letter_router)
 router.include_router(pass_on_router, dependencies=[Depends(require_feature("sharing"))])

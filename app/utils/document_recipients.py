@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership
+from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.protection import LEVEL_E
 from app.utils.user_scope import has_file_role
 
@@ -113,7 +114,7 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
     count. The owner's privacy wins: a private document goes only to recipients
     of sheets the owner printed themselves, unless it came in through the shared
     intake of that Tribe (then the sheet or a Tribe admin decided who gets it), or the
-    owner confirmed the recipient in their carve-out.
+    owner confirmed the recipient in their carve-out or while splitting a scan.
     While a Tribe intake document waits in the inbox, the Tribe admins get it.
     """
     from app.utils.tribe_inbox import is_tribe_intake, pending_admins
@@ -129,7 +130,8 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
         if row.user_id == record.owner_id or not _is_member(db, row.tribe_id, row.user_id):
             continue
         # A carve-out copy (#1145) was confirmed by the owner, who runs the carve-out on their own documents.
-        if row.reason == "carveout":
+        # The same goes for the person a letter is addressed to, which the owner confirmed on the split page.
+        if row.reason in ("carveout", REASON_ADDRESSEE):
             recipients.append(str(row.user_id))
             continue
         if record.is_private and not (is_tribe_intake(record) and row.tribe_id == record.tribe_id):

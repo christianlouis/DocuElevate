@@ -5,7 +5,7 @@
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">
     {% if can_edit %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
-{% set multi = receivers or copies.having or copies.takers or (person and not person.is_self) or file.assignment_pending %}
+{% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
 {% if value or can_edit %}
 {% if can_edit %}<button type="button" class="field" data-field="{{ key }}" {{ more | xmlattr }}>{% else %}<div class="field">{% endif %}
@@ -35,9 +35,9 @@
       <div class="fields">
         {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
         {% if multi %}
-        {% if receivers %}<button type="button" class="field" data-field="person">{% else %}<div class="field">{% endif %}
-          <span>{{ _("next.letter.person") }}</span><b id="letter-person">{% if person %}{{ ui.person(person) }}{% else %}{{ _("next.letter.nobody") }}{% endif %}</b>
-        {% if receivers %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% else %}</div>{% endif %}
+        {% if receivers or can_bring_back %}<button type="button" class="field" data-field="person">{% else %}<div class="field">{% endif %}
+          <span>{{ _("next.letter.person") }}</span><b id="letter-person">{% for person in persons %}{{ ui.person(person) }} {% else %}{{ _("next.letter.nobody") }}{% endfor %}</b>
+        {% if receivers or can_bring_back %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% else %}</div>{% endif %}
         {% endif %}
         {{ line("amount", _("next.letter.amount"), fields.amount.shown, more={"data-edit": fields.amount.edit, "data-stored": fields.amount.stored}) }}
         {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown, short=True), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
@@ -81,7 +81,7 @@
     "amountHint": _("next.letter.amount_hint"), "wrongAmount": _("next.letter.wrong_amount"),
     "wrong": _("next.letter.wrong"), "saved": _("next.letter.saved"),
     "giving": _("next.letter.giving"), "refiling": _("next.letter.refiling"), "noFile": _("next.letter.no_file"),
-    "given": _("next.letter.given"), "takenBack": _("next.letter.taken_back"),
+    "bringing": _("next.letter.bringing"), "given": _("next.letter.given"), "takenBack": _("next.letter.taken_back"),
     "filing": _("next.letter.filing_other"), "noStorage": _("next.letter.no_storage_other"),
   },
 } | tojson }}</script>
@@ -161,9 +161,17 @@
 </div>
 {% endcall %}
 {% endif %}
-{% if receivers %}
+{% if receivers or can_bring_back %}
 {% call ui.dialog("person", _("next.ask.who")) %}
-<p>{{ _("next.letter.person_text") }}</p>
+<div id="person-back" data-fresh>
+  {% if can_bring_back %}
+  <p>{{ _("next.letter.addressed_text") }}</p>
+  <button type="button" class="outline" data-bring-back data-name="{{ me.name }}" data-color="{{ me.color }}">{{ _("next.letter.bring_back") }}</button>
+  <p class="hint">{{ _("next.letter.bring_back_hint") }}</p>
+  {% if receivers %}<h3>{{ _("next.letter.give_away") }}</h3>{% endif %}
+  {% endif %}
+</div>
+{% if receivers %}<p>{{ _("next.letter.person_text") }}</p>{% endif %}
 <div>
   {% for one in receivers %}
   <button type="button" class="choice" data-receiver="{{ loop.index0 }}"><span class="avatar" data-color="{{ one.color }}" aria-hidden="true">{{ one.name[:1] | upper }}</span>{{ ui.info(one.name, _("next.letter.only_theirs") if one.visibility == "private" else "") }}{{ ui.icon("right", 18) }}</button>

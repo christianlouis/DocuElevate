@@ -1372,6 +1372,12 @@ Proposals with status `proposed` or `needs_review`, newest file first. `review` 
 
 Store a verdict: `{"review": "correct" | "wrong" | "later" | null}` (`null` resets it). Returns `403` when the user may see but not judge the document.
 
+With `wrong`, `people` (user ids, only from the owner of the scan) says whom the scan is for as one letter: it lies with them, they can read it and get a delivery copy. Name the owner too when it is for both. `null` takes that access back; a delivered copy stays.
+
+**GET** `/api/document-splits/{file_id}/people`
+
+Whom the pages of a scan that is not split yet name. Returns `people` (`id`, `name`, `color`; the owner first, then everyone the owner may address a letter to) and `pages`, one list per page with places in `people`. Reads the text layer, uses no AI and changes nothing. Both lists are empty for everybody but the owner and for scans of a shared intake.
+
 **GET** `/api/document-splits/{file_id}/letters`
 
 The letters a split scan became. Same rights as a verdict. Returns `status` and `letters`, each with `part` (its place in `parts`, from 0), `file_id`, `title` (empty until the letter has been read), `people` (`name` and `color`; only people in your own Tribes), `waiting` (still needs a person), `missing` (number of missing pages), `missing_page` (its number, when exactly one is known to be missing) and `path`. Letters you may not see are left out.
@@ -1390,7 +1396,11 @@ Ask for a new division: `{"hint": "fewer" | "more" | null}`. Same rights as a ve
 
 **POST** `/api/document-splits/{file_id}/apply`
 
-Split the scan now into the given `parts` (same body as `PUT …/parts`, two or more). Only the owner or an editor may do this, not a Tribe admin who is neither. Each part becomes a new document of the owner with `split_parent_id` set to the scan, and is processed and delivered like any new document. The scan and copies already delivered stay as they are; shares and extra recipients of the scan are not copied. Parts of a private scan are private. Returns `202` with status `applying`; a second call returns `409`. When the PDF cannot be read, the proposal returns to the list with `apply_failed`.
+Split the scan now into the given `parts` (same body as `PUT …/parts`, two or more). A part can also have `people`: user ids of members of the owner's Tribe whom the letter is addressed to. It lies with them, they can read it and get a delivery copy, and the owner stays the owner and can open it. Name the owner too when a letter is for both. Only the owner may send `people` (`403`); somebody outside the Tribe gives `422`. Only the owner or an editor may do this, not a Tribe admin who is neither. Each part becomes a new document of the owner with `split_parent_id` set to the scan, and is processed and delivered like any new document. The scan and copies already delivered stay as they are; shares and extra recipients of the scan are not copied. Parts of a private scan are private. Returns `202` with status `applying`; a second call returns `409`. When the PDF cannot be read, the proposal returns to the list with `apply_failed`.
+
+**POST** `/api/files/{file_id}/bring-back`
+
+Take back a letter that is addressed to somebody else. Only for the owner (`403`). Ends the access of everyone it was addressed to; files already in their storage stay. Returns `taken_from`, the number of people. The setting `address_to_tribe` of a source, which addresses new letters on its own, does not touch the letter again.
 
 **GET** `/api/files/{file_id}/pages/{page}/thumbnail?width=200`
 

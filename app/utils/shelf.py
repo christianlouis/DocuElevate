@@ -5,12 +5,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import ColumnElement, case, exists, func, literal
+from sqlalchemy import ColumnElement, and_, case, exists, func, literal
 from sqlalchemy.orm import Query, Session
 
-from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, FileShare
+from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, FileShare, TribeMembership
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.file_queries import metadata_text
+from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.split_edit import SPLIT_STATUSES
 from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
@@ -89,13 +90,34 @@ def filed_letters(query: Query, request: Request) -> Query:
     return letters(query, request).filter(FileRecord.assignment_pending.is_(False))
 
 
+def lies_elsewhere() -> ColumnElement[bool]:
+    """Match letters that lie with the person they are addressed to and not with their owner (#1142).
+
+    Somebody who has left the Tribe does not count, so the letter is back with its owner then.
+    """
+    to_somebody = exists().where(
+        DocumentRecipient.file_id == FileRecord.id,
+        DocumentRecipient.reason == REASON_ADDRESSEE,
+        DocumentRecipient.user_id != FileRecord.owner_id,
+        TribeMembership.tribe_id == DocumentRecipient.tribe_id,
+        TribeMembership.user_id == DocumentRecipient.user_id,
+    )
+    to_owner = exists().where(
+        DocumentRecipient.file_id == FileRecord.id,
+        DocumentRecipient.reason == REASON_ADDRESSEE,
+        DocumentRecipient.user_id == FileRecord.owner_id,
+    )
+    return and_(to_somebody, ~to_owner)
+
+
 def build_shelf(
     db: Session, request: Request, people: list[Person], per_person: int = 3, now: datetime | None = None
 ) -> list[Compartment]:
     """Return one compartment per person, in the order of *people*. One query.
 
-    A letter lies with its owner, with everyone it was passed on to and with everyone it was also delivered to. The compartments only ever hold
-    letters the signed-in user may see, so somebody's private letters are neither shown nor counted.
+    A letter lies with its owner, with everyone it was passed on to and with everyone it was also delivered to. One
+    that is addressed to somebody else lies with them only. The compartments only ever hold letters the signed-in user
+    may see, so somebody's private letters are neither shown nor counted.
     """
     shelf = {person.user_id: Compartment(person) for person in people}
     columns: tuple[Any, ...] = (
@@ -110,7 +132,7 @@ def build_shelf(
         ids = [person.user_id for person in people]
         tribes = {tribe for person in people for tribe in person.tribe_ids}
         owned = filed_letters(db.query(*columns, FileRecord.owner_id.label("person")), request).filter(
-            FileRecord.owner_id.in_(ids)
+            FileRecord.owner_id.in_(ids), ~lies_elsewhere()
         )
         received = (
             filed_letters(db.query(*columns, DocumentRecipient.user_id.label("person")), request)

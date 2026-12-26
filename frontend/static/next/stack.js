@@ -13,6 +13,11 @@
   const sheets = new Map(); // page number -> its button, kept so that a picture is loaded once
   const history = []; // earlier divisions, newest last
   let busy = false;
+  // Whom the letters are for: the people to choose from (the owner of the scan first), what the pages say, and what
+  // the person chose here, by the first page of a letter.
+  let whom = { people: [], pages: [] };
+  let asking = false;
+  const chosen = new Map();
 
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
   const count = (n, one, many) => (n === 1 ? one : fill(many, { count: n }));
@@ -43,6 +48,22 @@
     gap(stack.page_count || 0);
     return result;
   }
+
+  // ── Whom a letter is for ───────────────────────────────────────────────
+  const mayChoose = () => canEdit() && whom.people.length > 1;
+
+  /** Places in whom.people: chosen here, else named on the first page that names somebody, else the only person named
+   *  anywhere in the scan (enclosures carry no address), else the owner. */
+  function placesOf({ start, end }) {
+    if (chosen.has(start)) return [chosen.get(start)];
+    const named = whom.pages.slice(start - 1, end).find((page) => page.length);
+    if (named) return named;
+    const all = [...new Set(whom.pages.flat())];
+    return all.length === 1 ? all : [0];
+  }
+
+  /** The ids the server gets. The owner is named too, so that nothing addresses their letter to somebody else later. */
+  const idsOf = (part) => (whom.people.length ? placesOf(part).map((place) => whom.people[place].id) : []);
 
   // ── Drawing ────────────────────────────────────────────────────────────
   function sheet(page) {
@@ -86,8 +107,20 @@
     box.append(make('b', '', letter?.title || fill(text.letter, { n: segment.index + 1 })));
     box.append(make('small', '', isSplit() && !letter?.title ? text.reading : range(segment)));
     const tags = make('span', 'tags');
-    const people = letter ? letter.people : [stack.person].filter(Boolean);
-    people.forEach((person) => tags.append(tag(person.name, person.color)));
+    let people = letter ? letter.people : [stack.person].filter(Boolean);
+    if (!letter && whom.people.length > 1) people = placesOf(segment).map((place) => whom.people[place]);
+    const names = people.map((person) => tag(person.name, person.color));
+    if (!letter && asking) people = []; // the pages are being read: rather nobody for a moment than the wrong person
+    else if (!letter && mayChoose()) {
+      const pick = make('button', 'pick');
+      pick.type = 'button';
+      pick.dataset.whom = segment.start;
+      pick.setAttribute('aria-label', fill(text.whoFor, {
+        n: segment.index + 1, name: people.map((person) => person.name).join(', '),
+      }));
+      pick.append(...names, document.getElementById('icon-pen').content.cloneNode(true));
+      tags.append(pick);
+    } else tags.append(...names);
     if (letter ? letter.waiting : stack.nobody) tags.append(tag(text.nobody));
     if (letter?.missing_page) tags.append(tag(fill(text.missingPage, { n: letter.missing_page })));
     else if (letter?.missing) tags.append(tag(count(letter.missing, text.missingOne, text.missingMany)));
@@ -155,6 +188,7 @@
     show('stack-undo', isJudged() || (editable && history.length > 0));
     show('stack-single', editable && parts > 1);
     show('stack-done', editable);
+    ['stack-done', 'stack-single'].forEach((id) => { document.getElementById(id).disabled = asking; });
     if (document.getElementById('stack-skip')) show('stack-skip', editable);
     show('stack-whole', stack.can_keep_whole && (isSplit() || (editable && parts > 1)));
     show('stack-open', stack.status === 'applied' && stack.keep_whole);
@@ -293,7 +327,10 @@
   }
 
   async function judge(review) {
-    if (!await send('POST', '/review', { review })) return;
+    // Kept as one letter, it goes to somebody else only when all of its parts would.
+    const ids = stack.parts.map(idsOf);
+    const same = ids.every((one) => one.join() === ids[0].join());
+    if (!await send('POST', '/review', review === 'wrong' && same ? { review, people: ids[0] } : { review })) return;
     draw();
     title.focus();
   }
@@ -303,17 +340,58 @@
     else if (!stack.can_apply) judge('correct');
     else {
       document.getElementById('confirm-text').textContent = fill(stack.keep_whole ? text.confirmWhole : text.confirm, { n: stack.parts.length });
+      const counts = whom.people.map((person) => [person, stack.parts.filter((part) => idsOf(part).includes(person.id)).length])
+        .filter(([, letters]) => letters);
+      document.getElementById('confirm-people').replaceChildren(...counts.map(([person, letters]) => (
+        make('li', '', fill(letters === 1 ? text.forOne : text.forMany, { name: person.name, count: letters })))));
+      const others = counts.some(([person]) => person !== whom.people[0]);
+      show('confirm-people', others);
+      show('confirm-hint', others);
       window.ui.open('confirm');
     }
   }
 
   async function apply() {
     document.getElementById('confirm').close();
-    if (!await send('POST', '/apply', { parts: stack.parts })) return;
+    if (!await send('POST', '/apply', { parts: stack.parts.map((part) => ({ ...part, people: idsOf(part) })) })) return;
     history.length = 0;
     draw();
     title.focus();
     watch();
+  }
+
+  /** Ask whom the pages name. Without an answer the page works as before. */
+  async function readPeople() {
+    if (!canEdit() || stack.nobody || !stack.can_apply) return;
+    asking = true;
+    draw();
+    try {
+      whom = await window.ui.api(`${base}/people`);
+    } catch { /* no suggestion */ }
+    asking = false;
+    draw();
+  }
+
+  function choose(start) {
+    const current = placesOf(stack.parts.find((part) => part.start === start));
+    document.getElementById('whom-people').replaceChildren(...whom.people.map((person, place) => {
+      const button = make('button', 'choice');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(current.includes(place)));
+      const avatar = make('span', 'avatar', person.name.slice(0, 1).toUpperCase());
+      avatar.dataset.color = person.color;
+      avatar.setAttribute('aria-hidden', 'true');
+      button.append(avatar, make('span', '', person.name));
+      button.addEventListener('click', () => {
+        chosen.set(start, place);
+        document.getElementById('whom').close();
+        draw();
+        focus(`[data-whom="${start}"]`);
+        window.ui.notice(fill(text.nowFor, { name: person.name }));
+      });
+      return button;
+    }));
+    window.ui.open('whom');
   }
 
   /** Ask again, ever more slowly, until the worker is done and every letter has been read. */
@@ -342,6 +420,7 @@
     if (!button) return;
     if (button.dataset.view) window.ui.view(stack.file_id, Number(button.dataset.view), stack.page_count);
     else if (busy) return;
+    else if (button.dataset.whom) choose(Number(button.dataset.whom));
     else if (button.dataset.cut) cut(Number(button.dataset.cut));
     else if (button.dataset.join) join(Number(button.dataset.join));
     else if (button.dataset.keep) keep(Number(button.dataset.keep));
@@ -355,4 +434,5 @@
   draw();
   unfold();
   watch();
+  readPeople();
 })();

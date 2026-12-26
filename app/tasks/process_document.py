@@ -707,6 +707,7 @@ def process_document(
     recipient_sheet_id: str | None = None,
     source_filehash: str | None = None,
     filing_tribe_id: str | None = None,
+    addressee_ids: list[str] | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -730,6 +731,8 @@ def process_document(
         recipient_sheet_id: Separator sheet in front of this part of a stack scan. When the sheet
                     was printed for a person in the owner's Tribe, that person becomes a recipient
                     and gets a delivery copy (#1487).
+        addressee_ids: Members of the owner's Tribe whom this part of a stack scan is addressed to, as the
+                    owner confirmed it. They can read the document and get a delivery copy.
         source_filehash: SHA-256 of the file the user sent, when *original_local_file* is a PDF
                     converted from it. Used to recognise the same file when it is sent again.
         filing_tribe_id: Tribe the person uploaded the file to. The document moves there after its
@@ -977,6 +980,11 @@ def process_document(
                 db.commit()
                 # A sheet can hand a Tribe inbox document to a person: follow the new owner.
                 owner_id = new_record.owner_id
+            if addressee_ids:
+                from app.utils.pass_on import address_to
+
+                address_to(db, new_record, addressee_ids)
+                db.commit()
             logger.info(f"[{task_id}] File record created with ID: {new_record.id}")
             log_task_progress(
                 task_id,

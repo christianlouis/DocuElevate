@@ -14,7 +14,7 @@ from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
 from app.utils.money import parse_money, plain_money
-from app.utils.shelf import is_new, letters
+from app.utils.shelf import is_new, letters, lies_elsewhere
 from app.utils.tribe_people import Person
 from app.utils.user_scope import get_current_owner_id
 
@@ -83,7 +83,8 @@ def lies_with(people: list[Person]) -> ColumnElement[bool]:
         FileRecord.is_private.is_(False),
         exists().where(FileShare.file_id == FileRecord.id, FileShare.shared_with_user_id.in_(ids)),
     )
-    return and_(FileRecord.assignment_pending.is_(False), or_(FileRecord.owner_id.in_(ids), received, passed_on))
+    own = and_(FileRecord.owner_id.in_(ids), ~lies_elsewhere())
+    return and_(FileRecord.assignment_pending.is_(False), or_(own, received, passed_on))
 
 
 def _lies_with_several(people: list[Person], person: Person | None) -> ColumnElement[bool]:
@@ -92,7 +93,10 @@ def _lies_with_several(people: list[Person], person: Person | None) -> ColumnEle
     if person is not None:
         others = [one for one in known if one.user_id != person.user_id]
         return lies_with(others) if others else false()
-    pairs = [and_(FileRecord.owner_id == one.user_id, lies_with([o for o in known if o != one])) for one in known]
+    pairs = [
+        and_(FileRecord.owner_id == one.user_id, ~lies_elsewhere(), lies_with([o for o in known if o != one]))
+        for one in known
+    ]
     return or_(*pairs) if len(known) > 1 else false()
 
 
@@ -101,6 +105,8 @@ def _holders(db: Session, rows: list[FileRecord], people: list[Person]) -> dict[
     ids = [one.user_id for one in people if one.user_id]
     tribes = {tribe for one in people for tribe in one.tribe_ids}
     found = {int(row.id): {str(row.owner_id)} for row in rows if not row.assignment_pending}
+    for (file_id,) in db.query(FileRecord.id).filter(FileRecord.id.in_(list(found)), lies_elsewhere()):
+        found[int(file_id)].clear()
     received = db.query(DocumentRecipient.file_id, DocumentRecipient.user_id).filter(
         DocumentRecipient.file_id.in_(found),
         DocumentRecipient.user_id.in_(ids),

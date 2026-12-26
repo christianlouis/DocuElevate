@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -40,6 +41,7 @@ from app.models import (
 )
 from app.services.matters import follow_owner
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
+from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.processing_logs import delete_password_logs
 
 logger = logging.getLogger(__name__)
@@ -162,9 +164,10 @@ def transfer(
         {SharedLink.is_active: False, SharedLink.revoked_at: datetime.now(timezone.utc)}, synchronize_session=False
     )
     db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(file_ids)).delete(synchronize_session=False)
-    # The new owner no longer needs a recipient copy entry.
+    # The new owner no longer needs a recipient copy entry, and whom the old owner said the letter is for is over.
     db.query(DocumentRecipient).filter(
-        DocumentRecipient.file_id.in_(file_ids), DocumentRecipient.user_id == target_id
+        DocumentRecipient.file_id.in_(file_ids),
+        or_(DocumentRecipient.user_id == target_id, DocumentRecipient.reason == REASON_ADDRESSEE),
     ).delete(synchronize_session=False)
     delete_password_logs(db, file_ids)
     return result
