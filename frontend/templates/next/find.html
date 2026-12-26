@@ -19,17 +19,27 @@
       {% endfor %}
     </fieldset>
     {% endif %}
+    <div id="shows">
+    {% if shows %}
+    <fieldset class="filters which">
+      <legend class="sr-only">{{ _("next.find.which") }}</legend>
+      {% for one in [""] + shows %}
+      <label class="filter"><input type="radio" name="show" value="{{ one }}"{% if one == show %} checked{% endif %}><span>{{ _("next.find.show_" ~ (one or "all")) }} <small>{{ format_number_l10n(result.counts[one or "all"]) }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    </div>
     <noscript><button type="submit" class="primary">{{ _("common.search") }}</button></noscript>
   </form>
   <div id="results">
     <p class="count" role="status">
-      {%- if not result.total %}{{ _("next.find.none") if search or person else _("next.find.empty") }}
+      {%- if not result.total %}{{ _("next.find.none") if search or person or show else _("next.find.empty") }}
       {%- elif result.total == 1 %}{{ _("next.find.one") }}
       {%- else %}{{ _("next.find.many", count=format_number_l10n(result.total)) }}{% endif -%}
     </p>
     {% if not result.total %}
     <p>
-      {%- if search or person %}<a class="textbtn" href="/files" data-reset>{{ _("next.find.reset") }}</a>
+      {%- if search or person or show %}<a class="textbtn" href="/files" data-reset>{{ _("next.find.reset") }}</a>
       {%- else %}<a class="primary" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>{% endif -%}
     </p>
     {% endif %}
@@ -42,11 +52,15 @@
         {{ ui.info(row.title, row.sender) }}
         <span class="trail">
           {% if row.waiting %}<span class="tag">{{ _("next.stack.nobody") }}</span>
-          {% elif row.person and people %}{{ ui.person(row.person) }}{% endif %}
+          {% elif row.people | length > 1 %}<span class="holders" title="{{ row.people | map(attribute='name') | join(', ') }}">
+            {%- for one in row.people %}{{ ui.avatar(one.name, one.color) }}{% endfor -%}
+            <span class="sr-only">{{ row.people | map(attribute="name") | join(", ") }}</span></span>
+          {% elif row.people and people %}{{ ui.person(row.people[0]) }}{% endif %}
           <span>{{ format_date_l10n(row.arrived, short=True) }}</span>
         </span>
         {{ ui.icon("right", 18) }}
       </a>
+      {% if row.question %}<a class="todo" href="{{ row.question.path }}">{{ ui.icon("question", 16) }}{{ _("next.start.ask." ~ row.question.kind) }}<span class="sr-only">: {{ row.title }}</span></a>{% endif %}
       {% endfor %}
     </section>
     {% endfor %}

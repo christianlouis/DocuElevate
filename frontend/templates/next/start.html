@@ -26,7 +26,7 @@
     {% for compartment in shelf %}
     {% set person = compartment.person %}
     <li>
-      <a class="cell" data-color="{{ person.color }}" href="/files{% if person.user_id %}?person={{ person.user_id | urlencode }}{% endif %}"
+      <a class="cell" data-color="{{ person.color }}" href="/files{% if person.user_id %}?person={{ person.user_id | urlencode }}{% if compartment.new %}&amp;show=new{% endif %}{% elif compartment.new %}?show=new{% endif %}"
          aria-label="{{ _('next.start.open_compartment', name=person.name) }}, {{ news(compartment.new) if compartment.total else _('next.start.compartment_empty') }}">
         {% for letter in compartment.letters %}
         {{ ui.paper(letter.file_id, class="slip new" if letter.is_new else "slip", style="--at:%d;--of:%d;--turn:%ddeg" | format(loop.index0, loop.length, [-4, 3, -2][loop.index0 % 3])) }}

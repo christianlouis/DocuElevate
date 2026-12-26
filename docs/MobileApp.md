@@ -437,6 +437,10 @@ its previous screens. It follows the same switch as the web: `UI_INTERFACE_MODE`
 3. **Remotely:** `UI_INTERFACE_MODE=off` brings every app back to the previous screens the next time it is opened. No
    app release is needed.
 
+Tapping a compartment lists its letters. *New*, *To settle*, *Shared* and *All* limit the list; a compartment with new
+letters opens with *New*. Circles with initials show who else has a letter, and a yellow button below it leads to its open
+question. The buttons and circles need a server of the same version or newer; without them the list is as before.
+
 An answer on the question screen is sent after ten seconds, with the next answer, or when you leave the screen or the
 app, so it can be undone until then (`src/utils/pendingAnswer.ts`). Search, upload, profile and the details of a letter
 are the previous screens. Inviting people and changing storages opens the web page.

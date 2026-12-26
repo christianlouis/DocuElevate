@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from app.config import settings
-from app.models import DocumentFact, DocumentRecipient, DocumentSplitProposal
+from app.models import AttentionItem, DocumentFact, DocumentRecipient, DocumentSplitProposal
 from app.utils.money import parse_money, plain_money
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
@@ -129,6 +129,28 @@ class TestWhatIsFound:
             assert found(client, person="anna") == ["Für beide", "Annas Brief"]
             assert "Ohne Person" in found(client)
 
+    def test_shared_letters_new_ones_and_open_questions(self, client, db_session, tribe):
+        old = datetime.now(timezone.utc) - timedelta(days=30)
+        both = letter(db_session, "Für beide", created_at=old)
+        letter(db_session, "Bens Brief", owner="ben")
+        db_session.add(DocumentRecipient(file_id=both, user_id="ben", tribe_id="sonntag", reason="tribe"))
+        gap = letter(db_session, "Lücke", page_completeness="incomplete", page_completeness_detail="{}")
+        question = AttentionItem(
+            kind="review", owner_id="anna", file_id=both, answerable_by='"owner"', options="[]", question="?"
+        )
+        db_session.add(question)
+        db_session.commit()
+        with signed_in(client, "anna"):
+            assert found(client, show="shared") == ["Für beide"]
+            assert found(client, show="shared", person="ben") == ["Für beide"]
+            assert found(client, show="new") == ["Lücke", "Bens Brief"]
+            assert found(client, show="nonsense") == ["Lücke", "Bens Brief", "Für beide"]
+            html = client.get("/files", params={"show": "open"}).text
+            assert titles(html) == ["Lücke", "Für beide"] and gap
+            assert f'href="/attention/cards?first={question.id}"' in html
+            assert 'href="/attention/ask?kind=page"' in html
+            assert 'title="Anna Sonntag, Ben Sonntag"' in html
+
     def test_scans_that_became_letters_and_doubles_are_left_out(self, client, db_session, tribe):
         stack = letter(db_session, "Stapel")
         db_session.add(DocumentSplitProposal(file_id=stack, status="applied", detector_version=1))
@@ -207,7 +229,24 @@ class TestInTheBrowser:
             page.wait_for_url("https://app.test/files")
             page.get_by_text("2 letters").wait_for()
             assert rows.count() == 2
-            assert page.get_by_role("radio", name="All").is_checked()
+            assert page.get_by_role("radio", name="All", exact=True).is_checked()
+            assert not page.problems
+
+    def test_limits_keep_their_numbers_right(self, client, db_session, tribe, browser):
+        both = letter(db_session, "Für beide")
+        letter(db_session, "Bens Brief", owner="ben")
+        db_session.add(DocumentRecipient(file_id=both, user_id="ben", tribe_id="sonntag", reason="tribe"))
+        db_session.commit()
+        with signed_in(client, "anna"):
+            page = show(client, browser)
+            rows = page.locator("#results .entry strong")
+            page.get_by_role("radio", name="New 2").check()
+            page.get_by_role("radio", name="Anna Sonntag").check()
+            page.get_by_role("radio", name="New 1").wait_for()
+            assert rows.all_inner_texts() == ["Für beide"]
+            page.get_by_role("radio", name="Shared 1").check()
+            page.wait_for_url("**/files?person=anna&show=shared")
+            assert page.locator(".holders .avatar").count() == 2
             assert not page.problems
 
     @pytest.mark.parametrize("width", [320, 390, 768, 1280])

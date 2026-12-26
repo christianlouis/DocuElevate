@@ -78,7 +78,9 @@ function TribeScreen() {
             <Pressable
               key={person.id}
               style={[styles.cell, { backgroundColor: inside }]}
-              onPress={() => router.push({ pathname: "/(tabs)/letters", params: { person: person.id ?? "" } })}
+              onPress={() =>
+                router.push({ pathname: "/(tabs)/letters", params: { person: person.id ?? "", at: String(Date.now()) } })
+              }
               accessibilityRole="button"
               accessibilityLabel={label.filter(Boolean).join(", ")}
             >
