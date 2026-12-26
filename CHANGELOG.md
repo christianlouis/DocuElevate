@@ -12,6 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Continuous Integration
+
+- Test the same code once and split the tests over four machines
+  ([#2006](https://github.com/christianlouis/DocuElevate/pull/2006),
+  [`06a7c85`](https://github.com/christianlouis/DocuElevate/commit/06a7c85fdef4b596ba04b28fb5308d104f6631da))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`479a728`](https://github.com/christianlouis/DocuElevate/commit/479a728805c0263d40ecd3467cba727586b4a94c))
+
+### Testing
+
+- **pdf**: Retry of saved passwords covers PDFs outside the originals folder
+  ([#2005](https://github.com/christianlouis/DocuElevate/pull/2005),
+  [`b5a59ba`](https://github.com/christianlouis/DocuElevate/commit/b5a59ba0171d8b549fe5e5fb33207de2762b9749))
+
+
+## Unreleased
+
 ### Testing
 
 - **pdf**: Retry of saved passwords covers PDFs outside the originals folder
