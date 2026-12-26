@@ -181,19 +181,37 @@ def test_the_page_shows_one_card_for_the_group(client, db_session, interface):
         assert html.count("data-group ") == 1 and html.count("data-item=") == 1 and "3 open questions" in html
         assert "Is the information for these 2 documents from Stadt &amp; Werke right?" in html
         assert "&lt;b&gt;First&lt;/b&gt;" in html and "<b>First</b>" not in html
-        assert html.index("data-group ") < html.index("data-item=")  # what settles the most comes first
+        assert html.index("data-item=") < html.index(
+            "data-group "
+        )  # the newest letter comes first, not the largest group
         # The one without a date is not ticked, and the card says why.
         assert "ticked: 1 of 2" in html and "No date was found" in html
         alone = client.get(f"{CARDS}?first={second}").text
     assert f'data-item="{second}"' in alone and "data-group " not in alone
 
 
-def test_a_date_that_is_due_comes_before_a_large_group(db_session):
-    from app.views.decisions import _by_weight
+def test_what_is_due_and_matters_come_before_the_letters():
+    from app.views.decisions import _by_urgency
 
-    soon = AttentionItem(id=1, due_at=datetime.now(timezone.utc) + timedelta(days=1))
+    now = datetime.now(timezone.utc)
+    soon, later = (AttentionItem(id=i, due_at=now + timedelta(days=i)) for i in (1, 6))
     pair, single, tapped = [AttentionItem(id=2), AttentionItem(id=3)], [AttentionItem(id=4)], [AttentionItem(id=5)]
-    assert _by_weight([single, pair, [soon], tapped], 5) == [tapped, [soon], pair, single]
+    matter = AttentionItem(id=7, kind=ai.KIND_MATTER)
+    cards = _by_urgency([single, pair, [matter], [later], [soon], tapped], 5)
+    assert cards == [tapped, [soon], [later], [matter], single, pair]
+
+
+def test_the_newest_letter_comes_first_however_often_a_question_came_back(client, db_session):
+    now = datetime.now(timezone.utc)
+    newest, oldest, middle = (_review(db_session, f"Letter {i}", sender=f"Sender {i}") for i in range(3))
+    for item_id, days in ((newest, 0), (oldest, 30), (middle, 7)):
+        item = db_session.get(AttentionItem, item_id)
+        db_session.get(FileRecord, item.file_id).created_at = now - timedelta(days=days)
+        item.resurface_count = int(item_id == oldest)
+    db_session.commit()
+    with signed_in(client, "anna"):
+        html = client.get(CARDS).text
+    assert sorted((newest, middle, oldest), key=lambda i: html.index(f'data-item="{i}"')) == [newest, middle, oldest]
 
 
 @pytest.fixture(scope="module")

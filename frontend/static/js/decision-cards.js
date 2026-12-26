@@ -15,9 +15,20 @@
   const part = (card, name) => card.querySelector(`.decision-${name}`);
   let left = Number(texts.total);
 
-  function count(step) {
+  const number = (value) => value.toLocaleString(texts.locale);
+
+  /** Say how much is left: in all, of this kind, and of the cards on this page. */
+  function count(step, kind) {
     left += step;
-    by('decisions-left').textContent = left > 1 ? texts.left.replace('{count}', left) : left === 1 ? texts.leftOne : '';
+    by('decisions-left').textContent = left > 1 ? texts.left.replace('{count}', number(left)) : left === 1 ? texts.leftOne : '';
+    page.querySelectorAll('[data-count]').forEach((place) => {
+      if (place.dataset.count !== 'all' && place.dataset.count !== kind) return;
+      place.dataset.open = Number(place.dataset.open) + step;
+      place.textContent = number(Number(place.dataset.open));
+    });
+    const done = page.querySelectorAll('.decision.is-settled').length;
+    by('decisions-bar').value = done;
+    by('decisions-answered').textContent = texts.answered.replace('{done}', done).replace('{count}', page.querySelectorAll('.decision').length);
     const open = page.querySelector('.decision:not(.is-settled)');
     by('decisions-more').hidden = Boolean(open) || left < 1;
     by('decisions-none').hidden = Boolean(open) || left > 0;
@@ -28,7 +39,7 @@
     card.classList.toggle('is-settled', settled);
     part(card, 'open').hidden = settled;
     part(card, 'done').hidden = !settled;
-    count(settled ? -size : size);
+    count(settled ? -size : size, card.dataset.kind);
   }
 
   function request(path, body, keepalive) {
@@ -148,7 +159,7 @@
       // Scans are split after a moment; from then on there is nothing to take back.
       clearTimeout(card.undoEnds);
       if (answer.undo_seconds) card.undoEnds = setTimeout(() => { undo.hidden = true; }, answer.undo_seconds * 1000);
-      count(answer.failed.length);
+      count(answer.failed.length, card.dataset.kind);
     });
     if (worked) return;
     settle(card, false, ids.length);
