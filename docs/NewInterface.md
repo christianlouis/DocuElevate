@@ -86,7 +86,10 @@ with the other tests in CI.
 ## Start page
 
 One compartment per person holds the newest letters. A letter lies with its owner and with everyone it was also delivered
-to, and counts as new for seven days. A letter that is addressed to somebody else lies with that person only. You only see letters you may open, so private letters of others are neither shown
+to, and counts as new for seven days. A letter that is addressed to somebody else lies with that person only. A letter
+whose own date is more than 90 days ago was only scanned or imported now, so it is not counted as new (`is_new()` in
+`app/utils/shelf.py`; needs PostgreSQL 16 or SQLite). A compartment with new letters opens the list limited to them. You
+only see letters you may open, so private letters of others are neither shown
 nor counted. Below are the open questions, one card per kind.
 
 ## Stack page
@@ -171,6 +174,10 @@ setup. Files that still have to be chosen again after an interruption are listed
   were split into letters are left out. Before PostgreSQL 16 only the full-text index knows the sender.
 - **Person:** a person's letters are their own, those also delivered to them and those addressed to them, as on the start
   page.
+- **Which letters:** *New*, *To settle* (you are asked something about them) and *Shared* (they lie with several people)
+  limit the list, `?show=new`, `open` or `shared`. Each button says how many there are, and one without letters is left out.
+- **Who has it:** a letter that lies with several people shows the initial of each in their colour. Only people of your
+  own Tribes appear. An open question stands below its letter and leads to the answer.
 - **Classic list:** any other filter in the address (`status`, `tags`, dates, sorting …) opens the classic list, and so
   does the link at the end of the page. Working on several letters at once, saved searches and the trash are there.
 

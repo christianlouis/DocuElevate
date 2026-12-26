@@ -35,13 +35,13 @@ def compartments(client, user: str) -> dict[str, int]:
     return {str(one.person.user_id): one.total for one in seen[-1]}
 
 
-def found(client, user: str, query: str = "") -> list[tuple[int, str]]:
-    """Return the letters *user* finds, each with the person it is shown with."""
+def found(client, user: str, query: str = "") -> list[tuple[int, list[str]]]:
+    """Return the letters *user* finds, each with the people it lies with."""
     seen = []
     with signed_in(client, user), patch("app.views.next_find.find_letters") as find:
         find.side_effect = lambda *args, **kwargs: seen.append(find_letters(*args, **kwargs)) or seen[-1]
         assert client.get(f"/files{query}").status_code == 200
-    return [(one.file_id, one.person.user_id) for one in seen[-1].letters]
+    return [(one.file_id, [person.user_id for person in one.people]) for one in seen[-1].letters]
 
 
 @pytest.mark.integration
@@ -56,9 +56,14 @@ class TestWhereItLies:
 
     def test_search_names_the_addressee(self, client, db_session, tribe):  # noqa: F811
         letter = addressed(db_session, "julia")
-        assert found(client, "chris") == [(letter.id, "julia")]
-        assert found(client, "chris", "?search=julia") == [(letter.id, "julia")]
+        assert found(client, "chris") == [(letter.id, ["julia"])]
+        assert found(client, "chris", "?search=julia") == [(letter.id, ["julia"])]
         assert found(client, "chris", "?search=chris") == []
+        assert found(client, "chris", "?show=shared") == []  # it lies with one person, although two can open it
+
+    def test_letter_for_both_is_shared(self, client, db_session, tribe):  # noqa: F811
+        letter = addressed(db_session, "chris", "julia")
+        assert found(client, "chris", "?show=shared") == [(letter.id, ["chris", "julia"])]
 
     def test_back_with_the_owner_when_the_person_leaves(self, client, db_session, tribe):  # noqa: F811
         addressed(db_session, "julia")
