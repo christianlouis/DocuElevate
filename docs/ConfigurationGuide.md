@@ -252,6 +252,33 @@ a first check without editing the saved passwords. If the file is too large, the
 stays in **Password-protected PDFs** for manual unlocking. The original directory must support
 hard links. The encrypted original remains available until successful finalization.
 
+### Guessing an unknown PDF password (UPPPDF)
+
+When the account does not know a locked PDF's password, DocuElevate can try to guess it with
+[UPPPDF](https://github.com/abozaralizadeh/UPPPDF) (MIT, vendored in `app/vendor/upppdf.py` and driven
+by pikepdf, so no extra PDF libraries are pulled in): a list of common passwords and, optionally,
+`pdfcrack` brute force. This never breaks strong (AES-256) encryption. It is **off by default** and
+only ever runs against a document the account owns, one document at a time, from the document's own
+page. The whole attempt runs in an isolated child process whose entire process group is killed when
+the budget elapses, so a guess never outlives its time limit or blocks document processing.
+
+| Variable | What it controls | Default |
+|---|---|---|
+| `PDF_PASSWORD_GUESS_ENABLED` | Offer the **Guess the password** action for a locked PDF the account owns. | `false` |
+| `PDF_PASSWORD_BRUTEFORCE_ENABLED` | Also try `pdfcrack` brute force during a guess. Needs the `pdfcrack` tool. | `false` |
+| `PDF_PASSWORD_GUESS_MAX_MB` | Skip guessing above this size, in units of 1,048,576 bytes. | `25` |
+| `PDF_PASSWORD_GUESS_BUDGET_SECONDS` | Hard time limit per guess. The attempt is killed when it elapses. | `60` |
+
+The full Docker image ships `qpdf` and `pdfcrack` for this. Keep the budget small so brute force
+stays short; raise it only when you accept the extra compute per locked PDF. Restart the API and
+processing workers after a change to the size or budget.
+
+To try a whole backlog of locked PDFs at once, run the CLI in a worker pod:
+`docuelevate --token <de_…> pdf-guess-batch --owner <account>`. It works only on that account's own
+documents, one at a time, waits out a busy processing queue, and stops at `--total-seconds` (default
+900). It is a dry run that only lists the candidate file IDs unless you add `--apply`; add
+`--bruteforce` to include `pdfcrack`. A found password is never printed or stored.
+
 ### File Upload Size Limits
 
 **Security Feature**: Control file upload sizes to prevent resource exhaustion attacks. See [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md#5-file-upload-size-limits) for security details.

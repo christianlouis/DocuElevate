@@ -631,3 +631,27 @@ confirmation, or switched off by the operator.
 new people. `_switched_off` in `app/api/local_auth.py` tells the two meanings apart. A confirmation link works once and
 ends in `finish_local_login`, which keeps the second step. Mail links use `PUBLIC_BASE_URL` first. Tests in
 `tests/test_trial_signup.py`.
+
+## 2026-12-25 - Guessing an unknown PDF password with UPPPDF (abozaralizadeh/UPPPDF)
+**Vulnerability (design risk):** A password-guessing and brute-force path can be pointed at other people's
+documents, can leak a discovered password into a log or a stray file, and can block the processing workers
+if it runs unbounded (the December capacity incidents). The UPPPDF PyPI package also depends on the
+abandoned, vulnerable PyPDF2 (PYSEC-2026-1835) that this project deliberately left for pypdf.
+**Learning:** A new unlock method must obey the same rails as the hardened saved-password path: owner-only,
+isolated, bounded, and silent about secrets.
+**Prevention:** `PDF_PASSWORD_GUESS_ENABLED` is off by default; `PDF_PASSWORD_BRUTEFORCE_ENABLED` gates pdfcrack.
+Guessing is owner-only (`_unlock_once` owner check), single-document only (rejected in `unlock-batch`), size-capped
+(`PDF_PASSWORD_GUESS_MAX_MB`) and runs in a fresh `python -I` child (`app/utils/pdf_guess_worker.py`) with stdout
+and stderr muted and UPPPDF's password-memory file confined to a temp dir that is deleted. The parent
+(`guess_for_request` in `app/utils/pdf_unlock.py`) starts the child in its own session and kills the whole process
+group at `PDF_PASSWORD_GUESS_BUDGET_SECONDS`, so pdfcrack cannot outlive the budget. The unlocked copy is verified
+unencrypted and published with the existing atomic, no-overwrite path. No discovered password is stored. UPPPDF is
+vendored (`app/vendor/upppdf.py`, MIT) and driven by pikepdf alone, so PyPDF2 and PyMuPDF are never installed
+(pip-audit stays green). Tests in `tests/test_pdf_guess.py`.
+
+**Update 2026-12-25 (CodeQL):** CodeQL flagged 14 high "Clear-text logging of sensitive information" alerts
+in the vendored `app/vendor/upppdf.py` (ruff/mypy excludes do not stop CodeQL analysing the source).
+Upstream UPPPDF `print()`s every discovered/tried password in clear text. Our worker already mutes stdout/stderr
+at runtime, but the source-level flow is real and against the "never log passwords" rule, so the password values
+were redacted in the vendored copy (replaced with a `[redacted]` placeholder; no logic changed, recorded in the
+file's provenance header). This removes the finding at its source rather than suppressing it.

@@ -5,9 +5,10 @@
 #   ghostscript     – required by ocrmypdf for PDF/PS operations
 #   poppler-utils   – provides pdfinfo/pdftoppm used by pdf2image
 #   wget            – used by ocr_language_manager to download tessdata files
+#   qpdf, pdfcrack  – used by UPPPDF to guess an unknown password for a locked PDF (off by default)
 # unpaper is left out on purpose: only `ocrmypdf --clean` needs it, which the app
 # never uses, and it pulls in about 120 MB of video libraries.
-ARG OCR_PACKAGES="tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra fonts-dejavu-core ghostscript poppler-utils wget"
+ARG OCR_PACKAGES="tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra fonts-dejavu-core ghostscript poppler-utils wget qpdf pdfcrack"
 
 # ── Stage 1: Python dependency builder ──────────────────────────────────────
 # Use the same slim variant as the runtime to keep Python versions in sync.

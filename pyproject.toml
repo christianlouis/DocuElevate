@@ -114,6 +114,8 @@ upload_to_repository = false
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+# Vendored third-party code (kept verbatim); not our style or security surface to lint.
+extend-exclude = ["app/vendor"]
 
 [tool.ruff.lint]
 # Enable Pyflakes (`F`), pycodestyle (`E`, `W`), isort (`I`), bandit (`S`), flake8-bugbear (`B`), and pylint (`PL`)
@@ -170,6 +172,8 @@ markers = [
 # mypy configuration
 [tool.mypy]
 python_version = "3.11"
+# Vendored third-party code (app/vendor) is kept verbatim and not type-checked.
+exclude = ["^app/vendor/"]
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = false
@@ -217,6 +221,7 @@ omit = [
     "*/__pycache__/*",
     "*/venv/*",
     "*/env/*",
+    "app/vendor/*",
 ]
 
 [tool.coverage.report]

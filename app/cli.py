@@ -1028,6 +1028,194 @@ def rescan_report_command(ctx: click.Context, owner: str, limit: int | None) -> 
     _output(report, "json")
 
 
+@cli.command("pdf-guess-batch")
+@click.option("--owner", required=True, help="Account whose own locked PDFs should be tried.")
+@click.option("--limit", type=click.IntRange(min=1), help="Try at most this many documents.")
+@click.option(
+    "--per-file-seconds",
+    type=click.FloatRange(min=1),
+    help="Hard time budget per document (default: PDF_PASSWORD_GUESS_BUDGET_SECONDS).",
+)
+@click.option(
+    "--total-seconds",
+    type=click.FloatRange(min=1),
+    default=900.0,
+    show_default=True,
+    help="Hard overall time budget for the whole run.",
+)
+@click.option("--bruteforce", is_flag=True, help="Also run pdfcrack after the common-password list.")
+@click.option(
+    "--apply",
+    "apply_changes",
+    is_flag=True,
+    help="Actually unlock. Without it the run only lists the candidates and changes nothing.",
+)
+@click.pass_context
+def pdf_guess_batch_command(
+    ctx: click.Context,
+    owner: str,
+    limit: int | None,
+    per_file_seconds: float | None,
+    total_seconds: float,
+    bruteforce: bool,
+    apply_changes: bool,
+) -> None:
+    """Guess unknown passwords for an account's own locked PDFs (UPPPDF), one document at a time.
+
+    Runs only against the given account's own documents, tries the common-password list (and
+    pdfcrack with --bruteforce), waits out a busy processing queue, and stops at the overall
+    budget so the workers keep running. A found password is never printed or stored. The run
+    is a dry run (lists the candidate file IDs) unless --apply is given.
+    """
+    import tempfile
+    import time
+    from pathlib import Path
+
+    from fastapi import Request
+
+    from app.api.queue import read_queue_depths
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.models import FileRecord, ProcessingLog
+    from app.utils import pdf_unlock
+    from app.utils.pdf_password_worker import PdfNotEncryptedError
+    from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
+    from app.utils.pdf_unlock import UNLOCKED_SUFFIX, guess_for_request, unlocked_target
+    from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+
+    per_file = per_file_seconds if per_file_seconds is not None else settings.pdf_password_guess_budget_seconds
+    original_root = Path(settings.workdir).resolve() / "original"
+    run_deadline = time.monotonic() + total_seconds
+    checked = unlocked = timed_out = skipped = 0
+    stopped_early = False
+
+    def busy() -> bool:
+        queues = read_queue_depths()["queues"]
+        depths = [d for q, d in queues.items() if q.split("\x06")[0] == "document_processor"]
+        return not depths or None in depths or sum(depths) > 20
+
+    last_id = 0
+    done = False
+    while not done and (limit is None or checked < limit):
+        if time.monotonic() >= run_deadline:
+            stopped_early = True
+            break
+        with SessionLocal() as db:
+            rows = (
+                apply_owner_filter(
+                    db.query(FileRecord.id, FileRecord.original_file_path).join(
+                        ProcessingLog, ProcessingLog.file_id == FileRecord.id
+                    ),
+                    request,
+                )
+                .filter(
+                    FileRecord.owner_id == owner,
+                    FileRecord.id > last_id,
+                    FileRecord.original_file_path.isnot(None),
+                    ProcessingLog.detail == ENCRYPTED_PDF_ERROR_CODE,
+                )
+                .order_by(FileRecord.id)
+                .distinct()
+                .limit(50)
+                .all()
+            )
+        if not rows:
+            break
+        for file_id, original_path in rows:
+            last_id = file_id
+            if limit is not None and checked >= limit:
+                done = True
+                break
+            if time.monotonic() >= run_deadline:
+                stopped_early = done = True
+                break
+            source = Path(original_path)
+            if (
+                original_path.endswith(UNLOCKED_SUFFIX)
+                or source.parent.resolve() != original_root
+                or not source.is_file()
+                or source.stat().st_size > settings.pdf_password_guess_max_mb * 1024 * 1024
+            ):
+                skipped += 1
+                continue
+            target = unlocked_target(source)
+            if target.exists():
+                skipped += 1
+                continue
+            checked += 1
+            click.echo(str(file_id))
+            if not apply_changes:
+                continue
+            while busy():
+                if time.monotonic() >= run_deadline:
+                    break
+                time.sleep(10)
+            if time.monotonic() >= run_deadline:
+                stopped_early = done = True
+                break
+            deadline = min(run_deadline, time.monotonic() + per_file)
+            with tempfile.TemporaryDirectory(dir=target.parent) as archive:
+                staged = Path(archive) / "original.pdf"
+                try:
+                    found = guess_for_request(source, staged, bruteforce=bruteforce, deadline=deadline)
+                except PdfNotEncryptedError:
+                    skipped += 1
+                    continue
+                except TimeoutError:
+                    timed_out += 1
+                    continue
+                except Exception:
+                    # Never echo parser or child diagnostics; they can carry secrets.
+                    skipped += 1
+                    continue
+                if not found:
+                    continue
+                with SessionLocal() as db:
+                    record = (
+                        db.query(FileRecord)
+                        .filter_by(id=file_id, owner_id=owner)
+                        .populate_existing()
+                        .with_for_update(nowait=True)
+                        .one_or_none()
+                    )
+                    if (
+                        not record
+                        or not has_file_role(record, owner, db, minimum_role="owner")
+                        or record.original_file_path != original_path
+                        or target.exists()
+                    ):
+                        skipped += 1
+                        continue
+                    try:
+                        pdf_unlock.publish_staged_unlock(
+                            db, record, staged, target, batch=True, continue_processing=True
+                        )
+                    except Exception:
+                        db.rollback()
+                        skipped += 1
+                        continue
+                    unlocked += 1
+
+    _output(
+        {
+            "owner": owner,
+            "checked": checked,
+            "unlocked": unlocked,
+            "timed_out": timed_out,
+            "skipped": skipped,
+            "stopped_early": stopped_early,
+            "dry_run": not apply_changes,
+            "bruteforce": bruteforce,
+        },
+        "json",
+    )
+
+
 @cli.group("facts")
 def facts_group() -> None:
     """Dates and payments found in documents (#1523)."""

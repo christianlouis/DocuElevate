@@ -45,14 +45,14 @@ function fileSummary(fileId, initialStatus) {
       }
     },
 
-    async unlock(trySaved = false) {
+    async unlock(trySaved = false, guess = false) {
       if (this.busy) return;
       const form = this.$refs.unlockForm;
       this.busy = true;
       this.failed = this.timedOut = false;
       this.unlockError = '';
       try {
-        const result = await submitPdfPassword(form, [fileId], false, trySaved);
+        const result = await submitPdfPassword(form, [fileId], false, trySaved, guess);
         this.unlockWarning = result.warning || '';
         this.queued = true;
         this.watch(result.task_id);

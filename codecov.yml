@@ -38,6 +38,7 @@ coverage:
     - "frontend/**"
     - "docs/**"
     - "scripts/**"
+    - "app/vendor/**"      # vendored third-party code (UPPPDF); excluded like ruff/mypy
     - "**/__pycache__/**"
     - "**/conftest.py"
 
