@@ -30,13 +30,21 @@
   {% endif %}
 
   {% for group in groups %}
-  <section class="due">
-    <h2{% if group.key == "overdue" and not done %} class="late"{% endif %}>{{ _("upcoming.group_" ~ group.key) }}</h2>
+  {% set folded = not done and group.key in ("this_month", "later", "undated", "info") %}
+  <section class="due" data-group="{{ group.key }}">
+    {% set head %}<h2{% if group.key == "overdue" and not done %} class="late"{% endif %}>{{ _("upcoming.group_" ~ group.key) }} <span data-count>{{ group.count }}</span></h2>{% endset %}
+    {% if folded %}<details class="fold"{% if offset %} open{% endif %}><summary>{{ head }}{{ ui.icon("right", 20) }}</summary>{% if group.key == "info" %}<p>{{ _("next.upcoming.info_text") }}</p>{% endif %}{% else %}{{ head }}{% endif %}
     <ul>
       {% for one in group["items"] %}
       <li class="line" data-fact="{{ one.id }}" data-label="{{ one.label }}">
         <a class="info" href="/files/{{ one.document.id }}"><strong>{{ one.label }}</strong>
           <span>{{ [format_date_l10n(one.day) if one.day else "", one.document.correspondent or one.document.title, _("upcoming.paid_on", date=format_date_l10n(one.paid)) if one.paid else ""] | select | join(" · ") }}</span></a>
+        {% if one.also_in %}
+        <details class="also"><summary>{{ _("next.upcoming.in_letters", count=one.also_in | length + 1) }}</summary>
+          <a href="/files/{{ one.document.id }}">{{ one.document.title }}</a>
+          {% for letter in one.also_in %}<a href="/files/{{ letter.id }}">{{ letter.title }}</a>{% endfor %}
+        </details>
+        {% endif %}
         {% if one.amount %}<b class="sum">{{ one.amount }}</b>{% endif %}
         <span class="acts">
           {% if done %}
@@ -51,6 +59,7 @@
       </li>
       {% endfor %}
     </ul>
+    {% if folded %}</details>{% endif %}
   </section>
   {% endfor %}
   <div class="sumup" id="nothing"{% if groups or regular.open %} hidden{% endif %}>

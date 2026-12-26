@@ -13,6 +13,7 @@
   "this_month": _("upcoming.group_this_month"),
   "later": _("upcoming.group_later"),
   "undated": _("upcoming.group_undated"),
+  "info": _("upcoming.group_info"),
 } %}
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="upcomingPage({{ (current_locale | default('en')) | tojson | forceescape }})">
   {% call ui.page_header(_("upcoming.title"), subtitle=_("upcoming.intro"), icon="fas fa-calendar-check") %}
@@ -68,7 +69,7 @@
   <template x-for="group in groups" :key="group.key">
     <section class="mb-6">
       <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"
-          x-text="({{ group_titles | tojson | forceescape }})[group.key]"></h2>
+          x-text="({{ group_titles | tojson | forceescape }})[group.key] + ' ' + group.count"></h2>
       <ul class="divide-y divide-gray-100 rounded-lg bg-white shadow">
         <template x-for="fact in group.items" :key="fact.id">
           {{ fact_row(show_document=True, can_edit=True) }}

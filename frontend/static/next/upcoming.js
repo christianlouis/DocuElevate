@@ -10,9 +10,11 @@
     const group = line.closest('section');
     const place = line.nextElementSibling;
     const next = place || line.previousElementSibling
-      || document.querySelector(`#due section:not([hidden]) li:not([data-fact="${line.dataset.fact}"])`);
+      || [...document.querySelectorAll('#due section:not([hidden]) li')].find((one) => one !== line && one.checkVisibility());
+    const count = group.querySelector('[data-count]');
     const list = line.parentElement;
     const show = (visible) => {
+      if (line.hidden === visible) count.textContent = Number(count.textContent) + (visible ? 1 : -1);
       line.hidden = !visible;
       group.hidden = !list.querySelector('li:not([hidden])');
       document.getElementById('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
