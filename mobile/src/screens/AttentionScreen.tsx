@@ -29,7 +29,7 @@ import AttentionFeed from "../components/AttentionFeed";
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
-import { badgeTotal, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
+import { badgeTotal, groupActions, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
 const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color?: string }[] = [
@@ -168,6 +168,46 @@ export default function AttentionScreen() {
     [run]
   );
 
+  /** Answer for every document of the group, then load the list again: it may hold more than was shown. */
+  const runAll = useCallback(
+    async (group: AttentionGroup, action: "resend" | "skip") => {
+      const step = group.destinationStep;
+      if (!step) return;
+      setBusy(`${group.key}:${action}`);
+      setActionError(null);
+      try {
+        const done = await (action === "resend"
+          ? api.redeliverFiles(group.fileIds, step)
+          : api.skipDeliveries(group.fileIds, step));
+        await Promise.all([loadList("delivery"), refresh()]);
+        const left = group.fileIds.length - done.length;
+        if (left > 0) setActionError(t("attention.bulk_partial", { count: String(left) }));
+      } catch (err: unknown) {
+        setActionError(userMessage(err, "attention.action_failed"));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [loadList, refresh]
+  );
+
+  const onGroupAction = useCallback(
+    (group: AttentionGroup, action: "resend" | "skip") => {
+      if (action === "resend") {
+        void runAll(group, action);
+        return;
+      }
+      const message = group.destination
+        ? t("attention.skip_all_message", { destination: group.destination })
+        : t("attention.skip_all_message_unnamed");
+      Alert.alert(t("attention.skip_all_title", { count: String(group.fileIds.length) }), message, [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("attention.skip_confirm"), style: "destructive", onPress: () => void runAll(group, action) },
+      ]);
+    },
+    [runAll]
+  );
+
   const submitUnlock = useCallback(async () => {
     if (!unlockTarget || !password) return;
     const id = `${unlockTarget.file.id}:unlock`;
@@ -211,11 +251,37 @@ export default function AttentionScreen() {
           </View>
         ) : null}
         {!loading && !error && groups.length === 0 ? <CalmEmpty /> : null}
+        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
         {groups.map((group) => (
           <View key={group.key} style={styles.card}>
             {group.destination ? <Text style={styles.destination}>{group.destination}</Text> : null}
             <Text style={styles.groupTitle}>{group.title}</Text>
             {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
+            {groupActions(group).length ? (
+              <View style={styles.actionRow}>
+                {groupActions(group).map((action) => {
+                  const running = busy === `${group.key}:${action}`;
+                  const label = t(`attention.action_${action}_all`, { count: String(group.fileIds.length) });
+                  return (
+                    <Pressable
+                      key={action}
+                      style={[styles.actionButton, action === "skip" && styles.actionSecondary, busy !== null && styles.pressed]}
+                      disabled={busy !== null}
+                      onPress={() => onGroupAction(group, action)}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy !== null, busy: running }}
+                      accessibilityLabel={group.destination ? `${label}: ${group.destination}` : label}
+                    >
+                      {running ? (
+                        <ActivityIndicator size="small" color={action === "skip" ? "#374151" : "#fff"} />
+                      ) : (
+                        <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>{label}</Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             {group.files.map((file) => (
               <View key={file.id} style={styles.fileBlock}>
                 <Pressable
@@ -229,6 +295,11 @@ export default function AttentionScreen() {
                   </Text>
                   <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
                 </Pressable>
+                {file.error ? (
+                  <Text style={styles.fileError} numberOfLines={3}>
+                    {file.error}
+                  </Text>
+                ) : null}
                 {group.actions.length ? (
                   <View style={styles.actionRow}>
                     {group.actions.map((action) => {
@@ -255,7 +326,6 @@ export default function AttentionScreen() {
             ))}
           </View>
         ))}
-        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
         {kind === "delivery" && groups.length > 0 ? (
           <Pressable
             style={styles.webLink}
@@ -428,6 +498,7 @@ const useStyles = themed(({ accent }) => ({
     alignItems: "center",
     minHeight: 44,
   },
+  fileError: { fontSize: 12, color: "#4b5563", lineHeight: 17, marginBottom: 8 },
   fileName: { flex: 1, fontSize: 14, color: accent },
   centerBlock: { alignItems: "center", paddingVertical: 32 },
   errorText: { color: "#374151", fontSize: 15, textAlign: "center", marginBottom: 16, lineHeight: 21 },
