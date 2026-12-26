@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.22 (2026-12-26)
+
+### Bug Fixes
+
+- **browser-extension**: Send PDFs a page builds itself and show notifications again
+  ([#2020](https://github.com/christianlouis/DocuElevate/pull/2020),
+  [`f5c9aec`](https://github.com/christianlouis/DocuElevate/commit/f5c9aecaa3f52fd945de9a45a3b1f0f190bafac6))
+
+
 ## v0.277.21 (2026-12-26)
 
 ### Bug Fixes
