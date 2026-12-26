@@ -8,6 +8,11 @@
 .legend span { gap: 6px; }
 .legend svg { color: var(--link); }
 .stackdo { display: flex; flex: none; align-items: center; gap: 22px; }
+.stackdo.said > :not(.saidline), .saidline:empty { display: none; }
+.saidline { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; font-size: 17px; font-weight: 650; }
+.mark { flex: none; box-sizing: border-box; width: 28px; height: 28px; border: 3px solid var(--edge); border-top-color: var(--link); border-radius: 50%; animation: turn .8s linear infinite; }
+.mark.stored { display: grid; place-items: center; border: 0; background: #1c7a43; color: #fff; font-size: 17px; animation: none; }
+@keyframes turn { to { transform: rotate(1turn); } }
 .keepwhole { width: fit-content; margin-top: 8px; font-size: 17px; }
 .keepwhole input { order: 0; margin: 0; padding: 0; }
 .keepwhole small { display: block; color: var(--muted); font-size: 15px; font-weight: 450; }
@@ -36,6 +41,15 @@
 .tag { max-width: 100%; overflow-wrap: anywhere; }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; min-width: 44px; min-height: 44px; text-align: left; }
 .pick svg { flex: none; color: var(--sky-text); }
+.viewcut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.popup .viewcut p { margin: 0; }
+.viewcut .outline { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.viewcut .outline svg { width: 20px; height: 20px; }
+.viewcut .outline[aria-disabled="true"] { opacity: .6; }
+.viewer:has(.viewcut:not([hidden])) { --rest: 240px; }
+.viewer:has(.viewcut:not([hidden])) .large { height: calc(90dvh - var(--rest)); }
+.viewer:has(.viewcut:not([hidden])) .large img { max-height: calc(90dvh - var(--rest)); }
+.viewcut .nothing { visibility: hidden; }
 #whom .choice { width: 100%; text-align: left; }
 #whom .choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
 #confirm-people { margin: 0 0 8px; padding-left: 20px; }
@@ -52,6 +66,9 @@
   .stackhead p:not(:empty) { font-size: 16px; }
   .stackdo { position: fixed; z-index: 3; right: 0; bottom: var(--bottom); left: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 0 12px; justify-content: space-between; padding: 10px var(--side); background: var(--bg); box-shadow: 0 -4px 16px rgb(var(--shade) / .1); }
   .stackdo .primary { grid-column: 1 / -1; padding: 8px 12px; }
+  .viewer:has(.viewcut:not([hidden])) { --rest: 262px; }
+  .viewcut { flex-direction: column; align-items: stretch; text-align: center; }
+  .saidline { grid-column: 1 / -1; }
   .stackdo .textbtn { gap: 5px; font-size: 15px; }
   #stack-skip { grid-column: 3; }
   .board { padding: 22px 14px 160px; }
@@ -65,4 +82,8 @@
 
 @media (max-width: 420px) {
   .stackdo .textbtn svg { display: none; } /* three choices side by side need the room */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark { animation: none; }
 }

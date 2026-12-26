@@ -6187,6 +6187,7 @@
   "next.stack.for_hint": "Du kannst die Briefe weiter öffnen und zurückholen. Hat die Person eine eigene Ablage, gehen sie auch dorthin. Eine Kopie dort lässt sich nicht zurückholen.",
   "next.stack.for_text": "Der Brief ist dann für diese Person. Du kannst ihn weiter öffnen.",
   "next.stack.skip": "Überspringen",
+  "next.stack.before": "Stapel davor: {what}",
   "next.stack.keep_whole": "Auch als Sammelmappe behalten",
   "next.stack.keep_whole_hint": "Der ganze Scan liegt dann zusätzlich als ein Dokument bei deiner Post.",
   "next.stack.open_whole": "Sammelmappe öffnen",

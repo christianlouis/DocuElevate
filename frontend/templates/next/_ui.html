@@ -84,7 +84,7 @@
 </dialog>
 {%- endmacro %}
 
-{# The large view that ui.view() opens. #}
+{# The large view that ui.view() opens. With {% call %}, what the caller adds stands below the page. #}
 {% macro viewer() -%}
 <dialog id="viewer" class="popup viewer" aria-labelledby="viewer-title" data-counter="{{ _('splits.viewer_page') }}">
   <div class="popuphead">
@@ -97,5 +97,6 @@
     <span role="status"></span>
     <button type="button" class="round" data-turn="1" aria-label="{{ _('splits.viewer_next') }}">{{ icon("right") }}</button>
   </div>
+  {% if caller %}{{ caller() }}{% endif %}
 </dialog>
 {%- endmacro %}

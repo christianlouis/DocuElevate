@@ -21,12 +21,16 @@ Every person has a compartment with the newest letters. Below it are the open qu
 ## Put it on the table
 
 Choose **New post** and drop files anywhere on the page, or take a photo on the phone. When a scan holds several letters,
-you see how they were separated. The scissors cut, the link joins, and **That's right** separates them. The scan itself
-is kept, but only its letters appear in your post.
+you see how they were separated. The scissors cut, the link joins, and **That's right** separates them. Tap a page
+to leaf through the scan: the button below the page cuts or joins right there. The scan itself is kept, but only its
+letters appear in your post.
 
 Tick **Also keep it as one folder** when the letters belong together, such as the papers of a rental contract. You then
 have both: every letter by itself, and the whole scan as one document. You can change this after the separation too:
 open one of the letters and tap **From the folder**.
+
+After **That's right** or **It is one letter** a check mark confirms your decision where the buttons were, and the next
+stack opens by itself. If you kept a stack as one letter by mistake, tap **Undo** there within ten seconds.
 
 **Skip** shows the next stack without a decision. The skipped one stays open and comes round again after the last.
 

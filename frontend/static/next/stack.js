@@ -11,6 +11,7 @@
   const base = `/api/document-splits/${encodeURIComponent(stack.file_id)}`;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const sheets = new Map(); // page number -> its button, kept so that a picture is loaded once
+  const DECIDED = 'stack-decided'; // the last decision, for the page of the next stack
   const history = []; // earlier divisions, newest last
   let busy = false;
   // Whom the letters are for: the people to choose from (the owner of the scan first), what the pages say, and what
@@ -168,6 +169,43 @@
     return item;
   }
 
+  // ── Cutting while leafing ──────────────────────────────────────────────
+  let leafed = 0; // the page in the large view
+  let said = ''; // what the last tap there did
+
+  /** Below the large page: which letter it lies in, and the one thing that can be done with it. */
+  function drawViewer() {
+    const segment = leafed && canEdit() ? segments().find((one) => one.start <= leafed && leafed <= one.end) : null;
+    show('view-tools', Boolean(segment) && stack.page_count > 1);
+    if (!segment) return;
+    const place = segment.gap ? text.dropped : `${fill(text.letter, { n: segment.index + 1 })} · ${range(segment)}`;
+    document.getElementById('view-letter').textContent = said ? `${said} ${place}` : place;
+    let [icon, label] = ['cut', fill(text.cut, { n: leafed })];
+    if (segment.gap) [icon, label] = ['', fill(text.keepPage, { n: leafed })];
+    else if (leafed === segment.start) [icon, label] = ['join', text.join];
+    const button = document.getElementById('view-cut');
+    button.replaceChildren(...(icon ? [document.getElementById(`icon-${icon}`).content.cloneNode(true)] : []), label);
+    // The first page has nothing before it. The place stays, so that the arrows do not jump.
+    button.classList.toggle('nothing', !segment.gap && segment.start === leafed && !segment.index);
+    button.setAttribute('aria-disabled', String(busy));
+  }
+
+  async function viewerTool() {
+    if (busy || !canEdit()) return;
+    const page = leafed;
+    const segment = segments().find((one) => one.start <= page && page <= one.end);
+    let step = [cut, page, text.wasCut];
+    if (segment.gap) step = [keep, page, text.wasKept];
+    else if (page === segment.start) step = [join, segment.index, text.wasJoined];
+    const [change, where, words] = step;
+    const changing = change(where);
+    drawViewer(); // the pages already moved; the button waits until that is stored
+    const stored = await changing;
+    // The strip with the message lies behind this view, so the words stand here too.
+    if (leafed === page) said = stored ? `✓ ${words}.` : document.body.dataset.error;
+    drawViewer();
+  }
+
   function drawHead() {
     const parts = stack.parts.length;
     const heading = fill(text.heading, {
@@ -195,6 +233,7 @@
     document.getElementById('stack-keep').checked = stack.keep_whole;
     show('stack-next', !editable && !stack.recalculating);
     document.getElementById('stack-done').textContent = parts > 1 ? text.done : text.oneLetter;
+    drawViewer();
   }
 
   function move(element, frames, options) {
@@ -279,14 +318,21 @@
   const focus = (selector) => (list.querySelector(selector) || title).focus();
   const copy = () => stack.parts.map((part) => ({ ...part }));
 
+  /** Say `words` once the change is stored. */
+  async function told(saving, words) {
+    const stored = await saving;
+    if (stored) window.ui.notice(words);
+    return stored;
+  }
+
   async function cut(page) {
     const parts = copy();
     const index = parts.findIndex((part) => part.start < page && page <= part.end);
-    if (index < 0) return;
+    if (index < 0) return false;
     parts.splice(index, 1, { start: parts[index].start, end: page - 1 }, { start: page, end: parts[index].end });
     const saving = saveParts(parts);
     focus(`[data-join="${index + 1}"]`);
-    if (await saving) window.ui.notice(text.wasCut);
+    return told(saving, text.wasCut);
   }
 
   async function join(index) {
@@ -295,14 +341,14 @@
     parts.splice(index - 1, 2, { start: parts[index - 1].start, end: parts[index].end });
     const saving = saveParts(parts);
     focus(`[data-cut="${page}"]`);
-    if (await saving) window.ui.notice(text.wasJoined);
+    return told(saving, text.wasJoined);
   }
 
   async function keep(page) {
     const parts = [...copy(), { start: page, end: page }].sort((a, b) => a.start - b.start);
     const saving = saveParts(parts);
     focus(`[data-view="${page}"]`);
-    if (await saving) window.ui.notice(text.wasKept);
+    return told(saving, text.wasKept);
   }
 
   async function undo() {
@@ -326,11 +372,60 @@
     if (stored) window.ui.notice(keeps ? text.keptWhole : text.notKept);
   }
 
+  /** Say in place of the buttons that a decision is on its way, or with `stored` that it has arrived. */
+  function tell(words, stored = false) {
+    const place = document.getElementById('stack-said');
+    place.parentElement.classList.toggle('said', Boolean(words));
+    const mark = make('span', stored ? 'mark stored' : 'mark', stored ? '✓' : '');
+    mark.setAttribute('aria-hidden', 'true');
+    place.replaceChildren(...(words ? [mark, make('span', '', words)] : []));
+  }
+
+  /** Store a decision, confirm it where the button was, and go on to the next stack.
+   *  Resolves to true when the page stays, because no other stack waits. */
+  async function decide(path, body, words, canUndo) {
+    if (busy) return false;
+    tell(text.saving);
+    if (!await send('POST', path, body)) {
+      tell('');
+      return false;
+    }
+    tell(words, true);
+    busy = true; // nothing else changes this stack while the confirmation is read
+    await new Promise((resolve) => { setTimeout(resolve, 900); });
+    if (stack.has_next) {
+      try {
+        sessionStorage.setItem(DECIDED, JSON.stringify({ scan: stack.file_id, words, canUndo }));
+      } catch { /* the next stack opens without the note */ }
+      location.assign(stack.next);
+      return false;
+    }
+    busy = false;
+    tell('');
+    return true;
+  }
+
+  /** On the next stack: what happened to the one before, and the way back to it. */
+  function recall() {
+    let last;
+    try {
+      last = JSON.parse(sessionStorage.getItem(DECIDED));
+      sessionStorage.removeItem(DECIDED);
+    } catch { return; }
+    if (!last || last.scan === stack.file_id) return;
+    const undoLast = async () => {
+      await window.ui.api(`/api/document-splits/${encodeURIComponent(last.scan)}/review`, { method: 'POST', body: { review: null } });
+      location.assign(`/files/splits?scan=${encodeURIComponent(last.scan)}`);
+    };
+    window.ui.notice(fill(text.before, { what: last.words }), last.canUndo ? { undo: undoLast } : {});
+  }
+
   async function judge(review) {
     // Kept as one letter, it goes to somebody else only when all of its parts would.
     const ids = stack.parts.map(idsOf);
     const same = ids.every((one) => one.join() === ids[0].join());
-    if (!await send('POST', '/review', review === 'wrong' && same ? { review, people: ids[0] } : { review })) return;
+    const body = review === 'wrong' && same ? { review, people: ids[0] } : { review };
+    if (!await decide('/review', body, review === 'wrong' ? text.staysOne : text.noted, true)) return;
     draw();
     title.focus();
   }
@@ -353,7 +448,8 @@
 
   async function apply() {
     document.getElementById('confirm').close();
-    if (!await send('POST', '/apply', { parts: stack.parts.map((part) => ({ ...part, people: idsOf(part) })) })) return;
+    const parts = stack.parts.map((part) => ({ ...part, people: idsOf(part) }));
+    if (!await decide('/apply', { parts }, text.applying, false)) return;
     history.length = 0;
     draw();
     title.focus();
@@ -425,13 +521,23 @@
     else if (button.dataset.join) join(Number(button.dataset.join));
     else if (button.dataset.keep) keep(Number(button.dataset.keep));
   });
+  document.getElementById('viewer').addEventListener('view', (event) => {
+    leafed = event.detail.page;
+    said = '';
+    drawViewer();
+  });
+  document.getElementById('view-cut').addEventListener('click', viewerTool);
   document.getElementById('stack-undo').addEventListener('click', undo);
   document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));
   document.getElementById('stack-keep').addEventListener('change', keepWhole);
   document.getElementById('stack-done').addEventListener('click', done);
   document.getElementById('confirm-yes').addEventListener('click', apply);
 
+  // "Back" may bring this page out of the browser's memory as it was when it was left.
+  window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
+
   draw();
+  recall();
   unfold();
   watch();
   readPeople();

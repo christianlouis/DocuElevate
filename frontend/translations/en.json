@@ -6189,6 +6189,7 @@
   "next.stack.for_hint": "You can still open the letters and bring them back. They also go to the person's own storage, if there is one. A copy there cannot be taken back.",
   "next.stack.for_text": "The letter is then for this person. You can still open it.",
   "next.stack.skip": "Skip",
+  "next.stack.before": "The stack before: {what}",
   "next.stack.keep_whole": "Also keep it as one folder",
   "next.stack.keep_whole_hint": "The whole scan then also lies with your post as one document.",
   "next.stack.open_whole": "Open the folder",
