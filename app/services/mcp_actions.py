@@ -225,6 +225,7 @@ def list_upcoming(
 
 def mark_deadline_done(deadline_id: Annotated[int, Field(ge=1)]) -> dict[str, Any]:
     """Mark a deadline or payment from list_upcoming as done, after the user told you so. They can reopen it."""
+    from app.services.same_tasks import follow, may_change_twins, twins
     from app.utils.upcoming import invalidate_upcoming_counts
 
     with open_caller("mark_deadline_done") as caller:
@@ -238,8 +239,10 @@ def mark_deadline_done(deadline_id: Annotated[int, Field(ge=1)]) -> dict[str, An
         ):
             raise ToolError("Deadline not found")
         if fact.status == "open":
+            others = twins(caller.db, fact) if may_change_twins(fact, caller.owner_id) else []
             fact.status = "done"
             fact.resolved_at = dt.datetime.now(dt.timezone.utc)
+            follow(caller.db, fact, others, caller.owner_id, "mcp")
             attention_items.close_for_file(
                 caller.db,
                 attention_items.KIND_FACT_DUE,

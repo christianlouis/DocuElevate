@@ -5,9 +5,10 @@ from typing import Any
 
 from fastapi import Request
 from fastapi.responses import Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models import AttentionItem, FileRecord, IntegrationDirection, UserIntegration
+from app.models import AttentionItem, FileRecord, InboundAddress, IntegrationDirection, UserIntegration
 from app.services.mail_copies import paused_query
 from app.services.payment_matching import open_suggestions
 from app.services.trial_journey import trial_of
@@ -24,10 +25,12 @@ from app.utils.attention_items import (
     visible_items,
 )
 from app.utils.features import feature_enabled, home_mode
+from app.utils.i18n import detect_language, translate
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
 from app.utils.shelf import build_shelf
 from app.utils.start_page import attention_counts, setup_checklist
 from app.utils.tribe_people import tribe_people
+from app.utils.upcoming import DUE_NOW, due_now
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
 from app.views.decisions import CARDS_PATH
@@ -98,6 +101,23 @@ def _question_cards(db: Session, items: list[AttentionItem], mobile_app: bool) -
     ]
 
 
+def _due_card(db: Session, request: Request, owner_id: str | None) -> dict[str, Any]:
+    """Return the card about payments and dates that are due now, with their number as ``count``.
+
+    Its text comes as the title, which apps in use show as it is.
+    """
+    due, language = due_now(db, request, owner_id), detect_language(request)
+    parts = [translate(f"next.start.due_{name}", language, count=due[name]) for name in DUE_NOW if due[name]]
+    return {
+        "key": KIND_FACT_DUE,
+        "path": "/upcoming",
+        "file_id": due["file_id"],
+        "title": " · ".join(parts),
+        "more": 0,
+        "count": sum(due[name] for name in DUE_NOW),
+    }
+
+
 def _open_work(
     db: Session, request: Request, owner_id: str | None, mobile_app: bool
 ) -> tuple[int, int, list[dict[str, Any]]]:
@@ -106,8 +126,16 @@ def _open_work(
     from app.services.bootstrap_admin import needs_own_admin_account
 
     items = visible_items(db, owner_id)
-    cards = _question_cards(db, items, mobile_app)
-    total = len(items)
+    due = None
+    if feature_enabled("tax_and_deadlines"):  # the card counts what the page behind it shows as due now
+        due = _due_card(db, request, owner_id)
+    questions = [item for item in items if item.kind != KIND_FACT_DUE] if due else items
+    cards = _question_cards(db, questions, mobile_app)
+    total = len(questions)
+    if due and due["count"]:
+        total += due.pop("count")
+        before = QUESTION_ORDER[: QUESTION_ORDER.index(KIND_FACT_DUE)]
+        cards.insert(sum(card["key"] in before for card in cards), due)
     if incomplete := incomplete_letters(db, request, owner_id):
         total += len(incomplete)
         cards.insert(
@@ -131,14 +159,16 @@ def _open_work(
     if owner_id:
         for year, count in open_suggestions(db, owner_id).items():  # one card per year (#1806)
             add("payments", count, f"{PAYMENTS_PATH}/{year}", str(year))
-        paused = db.query(UserIntegration.id).filter(
+        paused = db.query(func.count(UserIntegration.id)).filter(
             UserIntegration.owner_id == owner_id,
             UserIntegration.direction == IntegrationDirection.DESTINATION,
             UserIntegration.paused_at.isnot(None),
         )
-        add("paused", paused.count(), "/integrations")
+        copies = paused_query(db, owner_id).with_entities(func.count(InboundAddress.id))
+        paused_count, copies_count = db.query(paused.scalar_subquery(), copies.scalar_subquery()).one()
+        add("paused", paused_count, "/integrations")
         if not mobile_app:  # apps in use have no text for this card
-            add("mail_copies", paused_query(db, owner_id).count(), "/account/mail-address")
+            add("mail_copies", copies_count, "/account/mail-address")
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
     return total, len(items), cards

@@ -11,6 +11,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, DocumentFact, FileRecord
+from app.services.same_tasks import follow, may_change_twins, twins
 from app.tasks.fact_backfill import queue_fact_backfill
 from app.utils.agent_access import fact_for_token, require_content
 from app.utils.document_facts import KINDS, STATUSES, fact_to_dict, valid_iban
@@ -159,9 +160,15 @@ def create_fact(request: Request, file_id: int, body: FactBody, db: DbSession) -
 @router.patch("/facts/{fact_id}")
 @require_login
 def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -> dict[str, Any]:
-    """Edit a fact, or mark it done, dismissed or open again. Editing makes it the person's own fact."""
+    """Edit a fact, or mark it done, dismissed or open again. Editing makes it the person's own fact.
+
+    A new status also counts for the owner's other letters that name the same task.
+    """
     fact, record = _fact(request, db, fact_id)
+    actor, before = get_current_owner_id(request), fact.status
+    others = twins(db, fact) if body.status not in (None, before) and may_change_twins(fact, actor) else []
     _apply(fact, body)
+    follow(db, fact, others, actor, "web")
     if fact.status != "open":
         from app.utils.attention_items import KIND_FACT_DUE, close_for_file
 
@@ -169,7 +176,7 @@ def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -
             db,
             KIND_FACT_DUE,
             int(fact.file_id),
-            actor=get_current_owner_id(request),
+            actor=actor,
             channel="web",
             match={"fact_id": fact.id},
         )

@@ -48,3 +48,14 @@ button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
   .due li .info { flex-basis: 55%; }
   .due .acts { flex-basis: 100%; }
 }
+.due h2 [data-count] { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin-top: 20px; border-top: 1px solid var(--line); cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; }
+.fold > summary svg { color: var(--muted); }
+.fold[open] > summary svg { transform: rotate(90deg); }
+.fold > p { margin: 0 0 8px; color: var(--muted); }
+.also { flex-basis: 100%; order: 1; }
+.also summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); cursor: pointer; }
+.due .also a { display: flex; align-items: center; min-height: 44px; color: var(--link); overflow-wrap: anywhere; }
+.due li:has(.also) { flex-wrap: wrap; }

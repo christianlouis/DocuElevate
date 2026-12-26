@@ -2072,7 +2072,7 @@ A processed document can carry facts: things the reader must do or know by a dat
 |---|---|
 | `GET /api/files/{id}/facts` | List the facts of a document, sorted by due date. |
 | `POST /api/files/{id}/facts` | Add a fact by hand. Needs `kind` and `label`; `due_date` is required except for `payment_due`; an amount needs `currency`. |
-| `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. |
+| `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. When the document's owner sets the `status`, it also counts for the same payment or date in their other letters. |
 | `DELETE /api/facts/{id}` | Delete a fact that was created by hand. Facts from extraction can only be dismissed (`409`). |
 | `GET /api/facts/{id}/payment` | Payment values of a `payment_due` fact (`payee`, `iban`, `amount`, `currency`, `reference`) and an EPC QR code (`qr`, SVG data URI) for banking apps. Only for the document's owner, otherwise `404`. |
 

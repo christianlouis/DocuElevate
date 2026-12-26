@@ -124,13 +124,13 @@ def test_tile_count_equals_the_list_for_the_same_window(client: TestClient, db_s
 
     record = _file(db_session)
     _fact(db_session, record, TODAY - dt.timedelta(days=3))
-    _fact(db_session, record, TODAY + dt.timedelta(days=14))
-    _fact(db_session, record, TODAY + dt.timedelta(days=15))
+    _fact(db_session, record, TODAY + dt.timedelta(days=7))
+    _fact(db_session, record, TODAY + dt.timedelta(days=8))
     _fact(db_session, record, None)
     _fact(db_session, record, TODAY, status="done")
     request = Request({"type": "http", "headers": [], "session": {}})
     count = upcoming_count(db_session, request, "alice", today=TODAY)
-    listed = upcoming_list(db_session, request, "alice", until=TODAY + dt.timedelta(days=14), today=TODAY)
+    listed = upcoming_list(db_session, request, "alice", until=TODAY + dt.timedelta(days=7), today=TODAY)
     assert count == listed["total"] == 2
 
 

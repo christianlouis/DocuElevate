@@ -135,6 +135,7 @@ def _event(
 def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None = None) -> str:
     """Return the feed of the owner's open, dated facts on the owner's own documents."""
     from app.services.payment_reminders import replaced_payments
+    from app.services.same_tasks import repeated
 
     now = now or dt.datetime.now(dt.timezone.utc)
     stamp = f"{now:%Y%m%dT%H%M%SZ}"
@@ -149,6 +150,7 @@ def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None
         query = query.filter(DocumentFact.id.notin_(replaced))
     if settings.multi_user_enabled:
         query = query.filter(FileRecord.owner_id == owner_id)
+    query = query.filter(DocumentFact.id.notin_(repeated(db, query)))  # one entry per task, not per letter
     rows = query.order_by(DocumentFact.due_date, DocumentFact.id).limit(1000).all()
     lines = [
         "BEGIN:VCALENDAR",

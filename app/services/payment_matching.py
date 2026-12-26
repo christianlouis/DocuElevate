@@ -26,6 +26,7 @@ from app.models import (
     PaymentLink,
     TaxItem,
 )
+from app.services.same_tasks import follow, twins
 from app.utils.attention_items import KIND_FACT_DUE, close_for_file, reopen_fact_due
 from app.utils.document_facts import only_payment, valid_iban
 from app.utils.encryption import decrypt_value
@@ -240,9 +241,11 @@ def _close_fact(db: Session, line: BankLine, file_id: int) -> bool:
     fact = _payment_of(db, line, file_id)
     if fact is None:
         return False
+    others = twins(db, fact)
     fact.status = "done"  # first: a change of the status clears the two columns below
     fact.resolved_at = dt.datetime.now(dt.timezone.utc)
     fact.paid_on, fact.paid_line_id = line.booking_date, line.id
+    follow(db, fact, others, None, CHANNEL)
     close_for_file(db, KIND_FACT_DUE, file_id, channel=CHANNEL, match={"fact_id": fact.id})
     invalidate_upcoming_counts(cast("str | None", fact.owner_id))
     return True
@@ -266,13 +269,15 @@ def _open_facts(db: Session, line: BankLine, file_ids: Iterable[int]) -> None:
     )
     from app.services.payment_reminders import reopen_unpaid
 
-    opened = facts.all()
-    for fact in opened:
+    opened = {int(fact.id): fact for fact in facts}
+    for fact in list(opened.values()):  # and the other letters of the same task, which it closed as well
+        opened |= {int(one.id): one for one in twins(db, fact) if one.paid_line_id == line.id}
+    for fact in opened.values():
         fact.status, fact.resolved_at = "open", None
         reopen_fact_due(db, fact, CHANNEL)
         invalidate_upcoming_counts(cast("str | None", fact.owner_id))
     if opened:
-        reopen_unpaid(db, [int(fact.file_id) for fact in opened])
+        reopen_unpaid(db, [int(fact.file_id) for fact in opened.values()])
 
 
 def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
