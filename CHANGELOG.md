@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.17 (2026-12-26)
+
+### Bug Fixes
+
+- Say whom a scanned letter is for and let it lie with that person
+  ([#2015](https://github.com/christianlouis/DocuElevate/pull/2015),
+  [`caef868`](https://github.com/christianlouis/DocuElevate/commit/caef8686be70157414e98989e920d262538101bf))
+
+
 ## v0.277.16 (2026-12-26)
 
 ### Features
