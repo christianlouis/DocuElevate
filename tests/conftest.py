@@ -101,6 +101,7 @@ from app.models import (  # noqa: F401, E402
     WebhookConfig,
     WebhookDeliveryAttempt,
 )
+from tests.sharding import shard  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -547,6 +548,13 @@ def original_env() -> Dict[str, Optional[str]]:
 
 
 # Markers for categorizing tests
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(items):
+    """Keep only this machine's share of the tests when CI sets ``TEST_SHARD``."""
+    if spec := os.environ.get("TEST_SHARD"):
+        items[:] = shard(items, spec)
+
+
 def pytest_configure(config):
     """Configure custom pytest markers."""
     config.addinivalue_line("markers", "unit: Unit tests for individual functions/methods")

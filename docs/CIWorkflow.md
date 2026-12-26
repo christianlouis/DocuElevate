@@ -4,7 +4,7 @@ This document describes the CI/CD pipeline for DocuElevate, focusing on the **Ru
 
 ## Overview
 
-The CI workflow (`.github/workflows/tests.yaml`) runs automatically on every push and pull request. It is designed so that **each linter and the test suite run as independent jobs**, ensuring that a failure in one tool never blocks the results from another.
+The CI workflow (`.github/workflows/ci.yml`) runs automatically on every push and pull request. It is designed so that **each linter and the test suite run as independent jobs**, ensuring that a failure in one tool never blocks the results from another.
 
 ## Workflow Jobs
 
@@ -19,12 +19,22 @@ The CI workflow (`.github/workflows/tests.yaml`) runs automatically on every pus
 ### Pipeline Flow
 
 ```
-Stage 1 (parallel):  lint, html-lint, dependency-scan
+Stage 1 (parallel):  already-tested, lint, html-lint, migration-chain, terraform-validate, mobile-checks
                           │
-Stage 2 (parallel):  run-tests + mypy
+Stage 2 (parallel):  run-tests (4 machines) + mypy + dependency-scan
                           │
-Stage 3:             build  (only after all above pass)
+Stage 3:             mark-tested, build  (only after all above pass)
 ```
+
+### The same code is tested once
+
+A pull request is tested as "main plus the pull request". If main has not moved since, the merge commit holds the same code, and so does the release commit that only writes the version files. `scripts/ci_tested_tree.py` recognises this:
+
+- When all checks have passed, `mark-tested` stores an artifact named `tested-tree-<fingerprint>` for 7 days. The fingerprint covers all files except the ones that the release workflow writes.
+- On main, `already-tested` looks for that artifact. If it exists, `run-tests` and `mypy` are skipped and the image is built right away. The other checks still run.
+- If main has moved, the artifact is missing or the lookup fails, everything runs. Artifacts from forks do not count.
+
+Codecov gets no new report for a main commit whose tests were skipped.
 
 The pipeline follows a **fail-early** strategy: fast linters run first to catch regressions early, then the full test suite and type checks run in parallel.
 
@@ -33,7 +43,7 @@ The pipeline follows a **fail-early** strategy: fast linters run first to catch 
 ### All Tests (`run-tests`)
 
 - **Timeout:** 300 seconds (per test via `pytest-timeout`)
-- Runs all tests (unit, integration, and Docker-based) in a single step
+- Runs all tests (unit, integration, and Docker-based) on four machines. Each takes every fourth test (`TEST_SHARD=2/4`, see `tests/sharding.py`) and splits its share over its CPU cores with `pytest-xdist`
 - Excludes tests marked `e2e`
 - Uses Redis and RabbitMQ service containers
 - Docker daemon available for testcontainers (WebDAV, OAuth mock server, etc.)
