@@ -202,7 +202,7 @@
     }
   },
   "errorDownloadNotRefetchable": {
-    "message": "Diesen Download hat die Seite selbst erzeugt, er lässt sich nicht erneut laden. Lad die Datei bitte über die Upload-Seite von DocuElevate hoch."
+    "message": "Dieses PDF hat die Seite selbst erzeugt, und die Erweiterung kam nicht mehr daran. Lade die Seite neu und versuch es noch einmal, oder lade die Datei in DocuElevate hoch."
   },
   "sendPage": {
     "message": "Ganze Seite als PDF senden"
@@ -315,5 +315,24 @@
   },
   "notifyStatementTitle": {
     "message": "Auszug gesendet"
+  },
+  "notifyManySent": {
+    "message": "$COUNT$ PDFs gesendet",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyManyFailed": {
+    "message": "$COUNT$ PDFs wurden nicht gesendet: $ERROR$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
   }
 }

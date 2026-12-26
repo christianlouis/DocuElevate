@@ -63,7 +63,7 @@ function area(data) {
 }
 
 /** Load background.js into its own context; returns the parts a test needs. */
-function worker({ items, local = {}, stepValues = {}, uploadStatus = 200 }) {
+function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy = 0, blobs = null }) {
     const calls = [];
     const notes = [];
     let onDownload;
@@ -73,6 +73,7 @@ function worker({ items, local = {}, stepValues = {}, uploadStatus = 200 }) {
             local: area({ serverUrl: 'https://docs.example', apiToken: 'de_x', ...local }),
             session: area({ statementStep: { ...step, openedAt: Date.now() - 60_000, ...stepValues } }),
             sync: area({}),
+            onChanged: nothing,
         },
         downloads: {
             onChanged: { addListener: (fn) => { onDownload = fn; } },
@@ -81,21 +82,28 @@ function worker({ items, local = {}, stepValues = {}, uploadStatus = 200 }) {
         i18n: { getMessage: (key, subs = []) => [key, ...subs].join('|') },
         notifications: { create: (note) => notes.push(note) },
         permissions: { onAdded: nothing, contains: async () => true },
-        tabs: { onUpdated: nothing, onRemoved: nothing },
-        runtime: { onInstalled: nothing, onMessage: nothing },
+        tabs: { onUpdated: nothing, onRemoved: nothing, query: async () => (blobs ? [{ id: 5 }] : []) },
+        scripting: { executeScript: async ({ args }) => [{ result: blobs[args[0]] || '' }] },
+        runtime: { onInstalled: nothing, onStartup: nothing, onMessage: nothing, getURL: (file) => `chrome-extension://id/${file}` },
         contextMenus: { onClicked: nothing },
         commands: { onCommand: nothing },
     };
     const fetch = async (url, init = {}) => {
         calls.push({ url, method: init.method || 'GET', body: init.body, headers: init.headers });
         if (url.startsWith('https://docs.example/api/ui-upload')) {
+            if (busy > 0) {
+                busy -= 1;
+                return new Response('{}', { status: 429, headers: { 'Retry-After': '0.01' } });
+            }
             return new Response(JSON.stringify({ task_id: 't' }), { status: uploadStatus });
         }
         if (url.startsWith('https://docs.example/')) return new Response('{"state":"uploaded"}');
+        if (url.startsWith('data:')) return globalThis.fetch(url);
         return new Response(PDF);
     };
     const context = vm.createContext({
-        chrome, fetch, FormData, Blob, Response, URL, AbortController, TextEncoder, Uint8Array, crypto: webcrypto, console,
+        chrome, fetch, FormData, Blob, Response, URL, AbortController, TextEncoder, Uint8Array, crypto: webcrypto, console, clearTimeout, setInterval, clearInterval,
+        setTimeout: (run, ms, ...args) => setTimeout(run, Math.min(ms, 10), ...args), // no long waits in tests
     });
     context.self = context;
     const scripts = path.join(__dirname, '..', 'scripts');
@@ -163,6 +171,40 @@ test('without an open step a download is left alone', async () => {
     const w = worker({ items: [fresh()], stepValues: { state: 'sent' } });
     await w.finish(1);
     assert.equal(w.calls.length, 0);
+});
+
+// --- Many downloads at once, and PDFs the page built itself -------------------------------------
+
+const AUTO = { autoSend: true, autoDownloads: true, autoDomains: ['bank.example'] };
+const noStep = { state: 'sent' };
+const pageBlob = (n) => `data:application/pdf;base64,${Buffer.from(`%PDF-1.7 ${n}`).toString('base64')}`;
+
+test('many PDFs built by the page are all sent, with one notification whose icon has a full address', async () => {
+    const ids = [1, 2, 3, 4, 5];
+    const url = (id) => `blob:https://www.bank.example/${id}`;
+    const w = worker({
+        items: ids.map((id) => fresh({ id, finalUrl: url(id), referrer: '', filename: `C:\\Downloads\\INV_${id}.pdf` })),
+        blobs: Object.fromEntries(ids.map((id) => [url(id), pageBlob(id)])),
+        local: AUTO, stepValues: noStep, busy: 2,
+    });
+    await w.finish(...ids);
+    const names = w.toServer().map((c) => c.body.get('file').name);
+    assert.deepEqual([...new Set(names)], ids.map((id) => `INV_${id}.pdf`));
+    assert.equal(names.length, 7); // two were refused as too many and sent again
+    assert.equal(w.chrome.storage.local.data.sent.length, 5);
+    assert.deepEqual(w.notes.map((n) => [n.title, n.message]), [['notifyAutoSentTitle', 'notifyManySent|5']]);
+    assert.equal(w.notes[0].iconUrl, 'chrome-extension://id/icons/icon128.png');
+});
+
+test('a page-built PDF that is gone is reported by name in the history', async () => {
+    const w = worker({
+        items: [fresh({ finalUrl: 'blob:https://www.bank.example/1', referrer: '' })], local: AUTO, stepValues: noStep,
+    });
+    await w.finish(1);
+    assert.equal(w.toServer().length, 0);
+    const [entry] = w.chrome.storage.local.data.history;
+    assert.deepEqual([entry.filename, entry.error], ['Auszug.pdf', 'errorDownloadNotRefetchable']);
+    assert.equal(w.notes.length, 1);
 });
 
 test('the store text names every permission of the manifest, and no bank is in it', () => {

@@ -16,12 +16,13 @@ or let the extension send PDFs automatically for the sites you choose.
   - PDFs opened from your DocuElevate server (any port, any subdomain) are never sent back.
   - "Also send PDFs I download" covers PDFs that a site only offers as a download. Chrome asks
     once for the "downloads" permission. A download counts when its own address or the page it
-    came from is allowed. The extension fetches it again from that address; downloads a page
-    builds itself (blob:/data:) cannot be fetched and show up as failed in the history.
+    came from is allowed. The extension fetches it again from that address. PDFs a page
+    builds itself (`blob:`) are kept by a small script on the allowed sites for up to five minutes, so that a
+    download can be sent too. Many downloads at once are sent one after another, with one notification at the end.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
 - **Fetch statements**: the popup shows which bank statements of a month are missing in DocuElevate, one account at a
-  time, opens the bank's page and sends the PDF you download there, linked to that account. It never reads, fills in or
+  time, opens the bank's page and sends the PDF you download there, linked to that account. It never fills in or
   clicks anything on the bank's page.
 - **History**: the popup lists the last 50 sends with file name, web address, time and result.
 - **Send the whole page as PDF**: popup button (on pages that are not a PDF) or right-click →

@@ -202,7 +202,7 @@
     }
   },
   "errorDownloadNotRefetchable": {
-    "message": "This download was created by the page itself and cannot be fetched again. Send the file from DocuElevate's upload page instead."
+    "message": "The page created this PDF itself and the extension could no longer read it. Reload the page and try again, or upload the file in DocuElevate."
   },
   "sendPage": {
     "message": "Send whole page as PDF"
@@ -315,5 +315,24 @@
   },
   "notifyStatementTitle": {
     "message": "Statement sent"
+  },
+  "notifyManySent": {
+    "message": "$COUNT$ PDFs sent",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyManyFailed": {
+    "message": "$COUNT$ PDFs were not sent: $ERROR$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
   }
 }

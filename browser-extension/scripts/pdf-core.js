@@ -108,23 +108,29 @@
         return urlLooksLikePdf(item.finalUrl || item.url);
     }
 
+    /** The site a blob: URL belongs to: "blob:https://bank.example/uuid" -> "https://bank.example". Else ''. */
+    function blobOrigin(url) {
+        const match = /^blob:(https?:\/\/[^/]+)\//i.exec(String(url || ''));
+        return match ? match[1] : '';
+    }
+
     /**
      * Decide whether a finished download should be sent automatically. The download URL and the
      * page it came from (referrer) are both checked: either one on the own server or the exclusion
-     * list blocks it; either one allowed by the site rules sends it. Downloads that only existed in
-     * the page (blob:, data:) cannot be fetched again.
+     * list blocks it; either one allowed by the site rules sends it. A file the page built itself
+     * (blob:) counts as coming from that page's site.
      */
     function shouldAutoSendDownload(item, config) {
         const cfg = config || {};
         if (!cfg.autoDownloads) return { send: false, reason: 'downloads-off' };
         if (!downloadIsPdf(item)) return { send: false, reason: 'not-pdf' };
         const url = item.finalUrl || item.url || '';
-        const candidates = [url, item.referrer].filter(Boolean);
+        const candidates = [blobOrigin(url) || url, item.referrer].filter(Boolean);
         const decisions = candidates.map((u) => shouldAutoSend(u, cfg));
         const blocking = decisions.find((d) => d.reason === 'own-server' || d.reason === 'excluded');
         if (blocking) return { send: false, reason: blocking.reason };
         if (!decisions.some((d) => d.send)) return { send: false, reason: decisions[0] ? decisions[0].reason : 'bad-url' };
-        if (!/^https?:/i.test(url)) return { send: false, reason: 'not-refetchable' };
+        if (!/^(https?|blob|data):/i.test(url)) return { send: false, reason: 'not-refetchable' };
         return { send: true, reason: 'download' };
     }
 
@@ -201,6 +207,19 @@
         return out;
     }
 
+    /** Sites on which PDFs built by the page are kept for a download: { matches, excludeMatches }. */
+    function pageBlobSites(config) {
+        const cfg = config || {};
+        if (!cfg.autoSend || !cfg.autoDownloads || !cfg.serverUrl || !cfg.apiToken) {
+            return { matches: [], excludeMatches: [] };
+        }
+        const excluded = autoPatterns({ autoDomains: cfg.autoExcludedDomains });
+        return {
+            matches: autoPatterns(cfg),
+            excludeMatches: [originPattern(cfg.serverUrl), ...excluded].filter(Boolean),
+        };
+    }
+
     const api = {
         MAX_REMEMBERED,
         isPdfContentType,
@@ -221,6 +240,8 @@
         baseName,
         downloadIsPdf,
         shouldAutoSendDownload,
+        blobOrigin,
+        pageBlobSites,
     };
 
     if (typeof module !== 'undefined' && module.exports) {
