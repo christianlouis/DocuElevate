@@ -1,20 +1,34 @@
 {# Open questions as cards: one question, what is known, two to four answers with what each does, one of them maybe
    recommended with a reason. Used by both interfaces, so it brings its own styles (decision-cards.css) and script
    (decision-cards.js). A card with card.rows stands for many similar questions (#1931). Context: app/views/decisions.py. #}
-<div class="decisions" id="decisions" data-total="{{ total }}" data-left="{{ _('decision_cards.left') }}" data-left-one="{{ _('decision_cards.left_one') }}"
+<div class="decisions" id="decisions" data-total="{{ total }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.left') }}" data-left-one="{{ _('decision_cards.left_one') }}"
      data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
      data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}"
      data-ticked="{{ _('decision_cards.group.ticked') }}" data-sending="{{ _('decision_cards.group.sending') }}" data-not-ticked="{{ _('decision_cards.group.not_ticked') }}"
      data-still-open="{{ _('decision_cards.group.still_open') }}" data-stays-answered="{{ _('decision_cards.group.stays_answered') }}" data-undo-failed="{{ _('decision_cards.group.undo_failed') }}">
   <header class="decisions-head">
     <h1 tabindex="-1">{{ _("decision_cards.title") }}</h1>
-    <p id="decisions-left" role="status">{% if total == 1 %}{{ _("decision_cards.left_one") }}{% elif total %}{{ _("decision_cards.left", count=total) }}{% endif %}</p>
+    {% if total > 1 and not kind %}<p>{{ _("decision_cards.order") }}</p>{% endif %}
     {% if list_path and cards %}<a class="decision-link" href="{{ list_path }}">{{ _("decision_cards.as_list") }}</a>{% endif %}
   </header>
+  {% if kinds|length > 1 %}
+  <nav class="decisions-kinds" aria-label="{{ _('decision_cards.kinds') }}">
+    <a href="{{ cards_path }}"{% if not kind %} aria-current="page"{% endif %}>{{ _("decision_cards.kind.all") }} <span data-count="all" data-open="{{ everything }}">{{ number(everything) }}</span></a>
+    {% for one in kinds %}
+    <a href="{{ cards_path }}?kind={{ one.kind }}"{% if kind == one.kind %} aria-current="page"{% endif %}>{{ one.label }} <span data-count="{{ one.kind }}" data-open="{{ one.count }}">{{ number(one.count) }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {# Stays in sight while the cards scroll, so that nobody loses track of how much is left. #}
+  <div class="decisions-progress"{% if not cards %} hidden{% endif %}>
+    <p id="decisions-left" role="status">{% if total == 1 %}{{ _("decision_cards.left_one") }}{% elif total %}{{ _("decision_cards.left", count=number(total)) }}{% endif %}</p>
+    <p id="decisions-answered">{{ _("decision_cards.answered", done=0, count=cards|length) }}</p>
+    <progress id="decisions-bar" max="{{ cards|length or 1 }}" value="0" aria-labelledby="decisions-answered"></progress>
+  </div>
 
   {% for card in cards %}
   {% set id = "decision-" ~ card.id %}
-  <article class="decision" {% if card.rows %}data-group{% else %}data-item="{{ card.id }}"{% endif %} aria-labelledby="{{ id }}">
+  <article class="decision" data-kind="{{ card.kind }}" {% if card.rows %}data-group{% else %}data-item="{{ card.id }}"{% endif %} aria-labelledby="{{ id }}">
     <div class="decision-open">
       <div class="decision-top">
         <div class="decision-words">

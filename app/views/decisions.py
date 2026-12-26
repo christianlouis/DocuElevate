@@ -6,13 +6,14 @@ is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
+from datetime import timezone
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy.orm import Session, defer
 
 from app.models import AttentionItem, DocumentReference, FileRecord
-from app.utils.attention_feed import feed_entry, in_order
+from app.utils.attention_feed import feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
@@ -36,7 +37,7 @@ from app.utils.attention_items import (
 )
 from app.utils.decision_cards import group_card_details, sender_of
 from app.utils.features import feature_enabled
-from app.utils.i18n import detect_language, format_date, translate
+from app.utils.i18n import detect_language, format_date, format_number, translate
 from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
@@ -156,9 +157,44 @@ def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[st
     }
 
 
-def _by_weight(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
-    """Sort the cards: the question *first*, then what is due soon, then those that settle the most at once."""
-    return sorted(groups, key=lambda g: (g[0].id != first, g[0].due_at is None, -len(g) if g[0].due_at is None else 0))
+def _newest_letter_first(db: Session, items: list[AttentionItem]) -> list[AttentionItem]:
+    """Sort *items* by when their letter arrived, the newest first; a question without a letter counts from its own day."""
+    ids = {int(item.file_id) for item in items if item.file_id}
+    rows = db.query(FileRecord.id, FileRecord.created_at).filter(FileRecord.id.in_(ids)).all() if ids else []
+    arrived = {int(row.id): row.created_at for row in rows}
+
+    def when(item: AttentionItem) -> float:
+        moment = arrived.get(int(item.file_id or 0)) or item.created_at
+        if moment is None:
+            return 0.0
+        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
+
+    return sorted(items, key=lambda item: (when(item), int(item.id)), reverse=True)
+
+
+def _by_urgency(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
+    """Sort the cards: the question *first*, what is due by its date, matters, then the rest in the order it came in.
+
+    Only a few questions about matters are open at once and the others wait for them, so they do not queue up behind
+    the letters.
+    """
+
+    def urgency(group: list[AttentionItem]) -> tuple[bool, bool, float, bool]:
+        item = group[0]
+        due = item.due_at
+        moment = (due if due.tzinfo else due.replace(tzinfo=timezone.utc)).timestamp() if due else 0.0
+        return item.id != first, due is None, moment, item.kind != KIND_MATTER
+
+    return sorted(groups, key=urgency)  # stable
+
+
+def _kinds(counts: Counter[str], locale: str) -> list[dict[str, Any]]:
+    """Return how many questions of each kind are open, the largest number first."""
+    return [
+        {"kind": kind, "label": translate(f"decision_cards.kind.{kind}", locale), "count": count}
+        for kind, count in counts.most_common()
+        if count
+    ]
 
 
 def decisions_context(db: Session, request: Request, kind: str | None, first: int | None) -> dict[str, Any]:
@@ -168,8 +204,8 @@ def decisions_context(db: Session, request: Request, kind: str | None, first: in
     kind = kind if kind in KINDS else None
     chosen = [item for item in items if kind is None or item.kind == kind]
     counts = Counter(str(item.kind) for item in items)
-    groups = group_items(in_order(chosen, oldest=False, first=first), senders(db, chosen), alone=first)
-    shown = _by_weight(groups, first)[:CARDS_AT_ONCE]
+    groups = group_items(_newest_letter_first(db, chosen), senders(db, chosen), alone=first)
+    shown = _by_urgency(groups, first)[:CARDS_AT_ONCE]
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
@@ -180,6 +216,10 @@ def decisions_context(db: Session, request: Request, kind: str | None, first: in
             for group in shown
         ],
         "total": len(chosen),
+        "everything": len(items),
+        "kinds": _kinds(counts, locale),
+        "locale": locale,
+        "number": lambda count: format_number(count, locale),
         "others": len(items) - counts[kind] if kind else 0,
         "kind": kind,
         "list_path": list_path,

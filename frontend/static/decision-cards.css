@@ -30,10 +30,22 @@ html.dark .decisions {
 
 .decisions-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 22px; }
 .decisions-head h1 { flex: 1 1 100%; color: var(--d-ink); font-size: clamp(28px, 4vw, 42px); font-weight: 750; line-height: 1.15; }
+.decisions-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.decisions-kinds a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--d-line); border-radius: 999px; background: var(--d-surface); color: var(--d-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
+.decisions-kinds a:hover { border-color: var(--d-edge); }
+.decisions-kinds a[aria-current] { border-color: var(--d-link); background: var(--d-tint); }
+.decisions-kinds span { color: var(--d-muted); font-variant-numeric: tabular-nums; }
+.decisions-progress { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; margin-bottom: 18px; padding: 10px 18px 14px; border: 1.5px solid var(--d-line); border-radius: 16px; background: var(--d-surface); }
+.decisions #decisions-left { color: var(--d-ink); font-weight: 700; }
+.decisions #decisions-answered { font-size: 15px; }
+.decisions-progress progress { flex: 1 1 100%; width: 100%; height: 8px; margin-top: 6px; overflow: hidden; border: 0; border-radius: 4px; background: var(--d-line); accent-color: var(--d-link); appearance: none; }
+.decisions-progress progress::-webkit-progress-bar { background: var(--d-line); }
+.decisions-progress progress::-webkit-progress-value { border-radius: 4px; background: var(--d-link); }
+.decisions-progress progress::-moz-progress-bar { border-radius: 4px; background: var(--d-link); }
 .decision-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--d-link); font-weight: 600; text-decoration: none; }
 .decision-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 
-.decision { margin-bottom: 18px; padding: 22px 22px 12px; border: 1.5px solid var(--d-line); border-radius: 20px; background: var(--d-surface); }
+.decision { scroll-margin-top: 110px; margin-bottom: 18px; padding: 22px 22px 12px; border: 1.5px solid var(--d-line); border-radius: 20px; background: var(--d-surface); }
 .decision-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .decision-words { min-width: 0; }
 .decision h2 { color: var(--d-ink); font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; overflow-wrap: anywhere; }

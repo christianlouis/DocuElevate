@@ -176,7 +176,9 @@ def list_attention_items(
     from app.utils.attention_feed import feed_entry, in_order
     from app.utils.attention_items import visible_items
 
-    items = in_order(visible_items(db, get_current_owner_id(request)), oldest=order == "oldest", first=first)
+    # All of them, because the total says how many are left.
+    items = visible_items(db, get_current_owner_id(request), limit=None)
+    items = in_order(items, oldest=order == "oldest", first=first)
     locale = detect_language(request)
     return {"total": len(items), "items": [feed_entry(db, item, locale) for item in items[:limit]]}
 

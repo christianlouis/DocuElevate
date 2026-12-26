@@ -47,6 +47,9 @@ question, two to four answers and one sentence about what each answer does. Some
 - Tap an answer: the card closes and shows your choice. **Undo** takes it back within ten seconds.
 - **Split is right** splits the stack scan into its letters a minute later. Each letter is then filed and delivered like
   new post; the scan itself stays. To move a cut first, open the scan with **Look at the letter**.
+- The bar above the cards stays in sight. It says how many questions are open and how many cards of this page you have
+  answered. Above it you see the number for each kind, for example **Split stacks**; tap one to work through that kind only.
+- The order: first what is due, then letters that may belong together, then the newest post.
 - Not now? Skip the card until tomorrow, for three days or for a week. Nothing happens to the letter meanwhile.
 
 ### Answer many at once
