@@ -85,7 +85,12 @@ function StartScreen() {
               <Pressable
                 key={person.id ?? "me"}
                 style={[styles.cell, alone && styles.single, { backgroundColor: inside }]}
-                onPress={() => router.push({ pathname: "/(tabs)/letters", params: { person: person.id ?? "" } })}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(tabs)/letters",
+                    params: { person: person.id ?? "", show: fresh ? "new" : "all", at: String(Date.now()) },
+                  })
+                }
                 accessibilityRole="button"
                 accessibilityLabel={`${t("next.open_compartment", { name: person.name })}, ${news}`}
               >

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_login
 from app.database import get_db
+from app.models import UserProfile
 from app.utils.letter_search import find_letters
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.ui_interface import MODE_OFF, interface_mode
@@ -37,14 +38,28 @@ def _person(person: Person) -> dict[str, Any]:
     return {"id": person.user_id, "name": person.name, "color": person.color, "is_self": person.is_self}
 
 
+def _first_name(db: Session, request: Request, owner_id: str) -> str:
+    """Return the name to greet with, or nothing.
+
+    The app signs in with a token, which knows only the account's id. The name is in the profile, and an id is no name.
+    """
+    from app.views.general import _greeting_name
+
+    profile = db.query(UserProfile.display_name).filter(UserProfile.user_id == owner_id).first()
+    name = str(profile.display_name or "").strip() if profile else ""
+    if name and "@" not in name and name != owner_id:
+        return name.split()[0]
+    name = _greeting_name(get_current_user(request))
+    return "" if name == owner_id else name
+
+
 @router.get("/start", summary="Compartments and open questions for the start screen")
 @require_login
 def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, Any]:
     """Return one compartment per person with the newest letters, and one card per kind of open question."""
-    from app.views.general import _greeting_name
     from app.views.next_start import start_context
 
-    page = start_context(db, request, _greeting_name(get_current_user(request)), mobile_app=True)
+    page = start_context(db, request, _first_name(db, request, owner_id), mobile_app=True)
     return {
         "greeting_name": page["greeting_name"],
         "letters": page["letters"],
@@ -106,21 +121,39 @@ def tribe(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
 @router.get("/letters", summary="Letters in one person's compartment")
 @require_login
 def letters(
-    request: Request, owner_id: CurrentOwner, db: DbSession, person: str, page: Annotated[int, Query(ge=1)] = 1
+    request: Request,
+    owner_id: CurrentOwner,
+    db: DbSession,
+    person: str,
+    page: Annotated[int, Query(ge=1)] = 1,
+    show: Annotated[str, Query(max_length=20)] = "",
 ) -> dict[str, Any]:
-    """Return the letters of *person* that the caller may see, newest first; 404 for somebody outside their Tribes."""
+    """Return the letters of *person* that the caller may see, newest first; 404 for somebody outside their Tribes.
+
+    ``show`` limits them to ``new``, ``open`` (the caller is asked something about them) or ``shared`` (they also lie
+    with somebody else). ``counts`` says how many there are of each.
+    """
     people = tribe_people(db, owner_id)
     chosen = next((one for one in people if one.user_id == person), None)
     if chosen is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This person is not in your Tribe")
-    found = find_letters(db, request, people, person=chosen, page=page)
+    found = find_letters(db, request, people, person=chosen, page=page, show=show)
     return {
         "person": _person(chosen),
         "total": found.total,
         "page": found.page,
         "pages": found.pages,
+        "counts": found.counts,
         "letters": [
-            {"file_id": one.file_id, "title": one.title, "sender": one.sender, "arrived": one.arrived}
+            {
+                "file_id": one.file_id,
+                "title": one.title,
+                "sender": one.sender,
+                "arrived": one.arrived,
+                "is_new": one.is_new,
+                "people": [_person(holder) for holder in one.people],
+                "question": {"kind": one.question.kind, "item_id": one.question.item_id} if one.question else None,
+            }
             for one in found.letters
         ],
     }

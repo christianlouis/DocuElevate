@@ -14,7 +14,7 @@ import {
   type AttentionGroup,
   type AttentionSummary,
 } from "../utils/attention";
-import type { LettersData, Mark, QuestionsData, StartData, TribeData } from "../next/types";
+import type { LettersData, Show, Mark, QuestionsData, StartData, TribeData } from "../next/types";
 import { mapQuestions, type QuestionList } from "../utils/conversation";
 import { mapLook, NO_LOOK, type Look } from "../utils/brand";
 import { mapTribeChoice, NO_CHOICE, type TribeChoice } from "../utils/tribes";
@@ -671,8 +671,9 @@ class DocuElevateAPI {
     return this.request("GET", `/api/mobile/tribe${id ? `?tribe=${encodeURIComponent(id)}` : ""}`);
   }
 
-  async getLetters(person: string, page = 1): Promise<LettersData> {
-    return this.request("GET", `/api/mobile/letters?person=${encodeURIComponent(person)}&page=${page}`);
+  async getLetters(person: string, show: Show, page = 1): Promise<LettersData> {
+    const limit = show === "all" ? "" : `&show=${show}`;
+    return this.request("GET", `/api/mobile/letters?person=${encodeURIComponent(person)}&page=${page}${limit}`);
   }
 
   /** Where on the first page it says who the letter is for. */

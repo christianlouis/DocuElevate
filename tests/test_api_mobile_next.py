@@ -1,9 +1,12 @@
 """Data for the new screens of the iPhone app (#1759)."""
 
+import json
+from datetime import date, datetime, timedelta, timezone
+
 import pytest
 
 from app.config import settings
-from app.models import IntegrationDirection, UserIntegration, UserProfile
+from app.models import AttentionItem, DocumentRecipient, FileShare, IntegrationDirection, UserIntegration, UserProfile
 from tests.next_pages import make_letter, make_tribe, signed_in
 
 PATHS = ("/api/mobile/start", "/api/mobile/questions", "/api/mobile/tribe", "/api/mobile/letters?person=anna")
@@ -129,3 +132,83 @@ def test_questions_have_the_same_content_as_the_page(client, db_session, tribes)
     answer = get(client, "ben", "/api/mobile/questions")
     assert [(one["kind"], one["file_id"]) for one in answer["questions"]] == [("page", file_id)]
     assert answer["total"] == 1
+
+
+class TestLimits:
+    """The compartment limited to new letters, open questions and letters that lie with several people."""
+
+    def rows(self, client, user_id: str, person: str, show: str = "") -> dict:
+        return get(client, user_id, f"/api/mobile/letters?person={person}&show={show}")
+
+    def test_who_has_a_letter_what_is_new_and_what_is_asked(self, client, db_session, tribes):
+        old = datetime.now(timezone.utc) - timedelta(days=30)
+        shared = make_letter(db_session, "anna", "Both", "sonntag")
+        db_session.add(DocumentRecipient(file_id=shared, user_id="ben", tribe_id="sonntag", reason="sheet"))
+        make_letter(db_session, "ben", "Old", "sonntag", created_at=old)
+        asked = make_letter(db_session, "ben", "Asked", "sonntag", created_at=old)
+        item = AttentionItem(
+            kind="review", owner_id="ben", file_id=asked, answerable_by='"owner"', options="[]", question="?"
+        )
+        db_session.add(item)
+        db_session.commit()
+
+        def titles(user_id: str, show: str) -> list[str]:
+            return [one["title"] for one in self.rows(client, user_id, "ben", show)["letters"]]
+
+        answer = self.rows(client, "ben", "ben")
+        assert answer["counts"] == {"all": 3, "new": 1, "open": 1, "shared": 1}
+        by_title = {one["title"]: one for one in answer["letters"]}
+        assert [one["name"] for one in by_title["Both"]["people"]] == ["Ben Sonntag", "Anna Sonntag"]
+        assert [one["name"] for one in by_title["Old"]["people"]] == ["Ben Sonntag"]
+        assert by_title["Asked"]["question"] == {"kind": "review", "item_id": item.id}
+        assert [title for title, one in by_title.items() if one["is_new"]] == ["Both"]
+        assert (titles("ben", "new"), titles("ben", "shared")) == (["Both"], ["Both"])
+        assert titles("ben", "open") == ["Asked"]
+        assert self.rows(client, "ben", "ben", "open")["total"] == 1
+        # Somebody else's question is not Anna's to answer.
+        assert self.rows(client, "anna", "ben")["counts"]["open"] == 0
+        assert titles("anna", "open") == []
+
+    def test_only_people_of_the_own_tribes_are_named(self, client, db_session, tribes):
+        make_tribe(db_session, "third", {"ben": "Ben", "zoe": "Zoe Sommer"})
+        letter = make_letter(db_session, "ben", "Passed on", "sonntag")
+        hidden = make_letter(db_session, "ben", "Private", "sonntag", is_private=True)
+        for file_id in (letter, hidden):
+            for taker in ("zoe", "anna"):
+                db_session.add(FileShare(file_id=file_id, owner_id="ben", shared_with_user_id=taker, role="viewer"))
+        db_session.commit()
+        answer = self.rows(client, "anna", "ben")
+        assert [one["title"] for one in answer["letters"]] == ["Passed on"]
+        assert {one["id"] for one in answer["letters"][0]["people"]} == {"anna", "ben"}
+        assert "zoe" not in str(answer).lower()
+        private = next(one for one in self.rows(client, "ben", "ben")["letters"] if one["title"] == "Private")
+        assert [one["id"] for one in private["people"]] == ["ben"]
+
+    @pytest.mark.parametrize(
+        ("metadata", "new"),
+        [
+            ({}, 1),
+            ({"date": "2021-09-04"}, 0),
+            ({"filename": "2021-09-04_Einreise"}, 0),
+            ({"date": "unknown", "filename": "Einreise"}, 1),
+            ({"date": date.today().isoformat(), "filename": "2021-09-04_x"}, 1),
+            ("broken", 1),
+        ],
+    )
+    def test_old_papers_are_not_new_post(self, client, db_session, tribes, metadata, new):
+        stored = metadata if isinstance(metadata, str) else json.dumps(metadata)
+        make_letter(db_session, "ben", "Letter", "sonntag", ai_metadata=stored)
+        assert get(client, "ben", "/api/mobile/start")["new_letters"] == new
+        assert self.rows(client, "ben", "ben")["counts"]["new"] == new
+
+
+@pytest.mark.parametrize(
+    ("display_name", "greeting"),
+    [("Anna Sonntag", "Anna"), (None, ""), ("ea9604703b31", ""), ("anna@example.com", "")],
+)
+def test_the_id_of_an_account_is_no_name(client, db_session, display_name, greeting):
+    """The app's token knows only the account's id, which single sign-on makes a long hash."""
+    db_session.add(UserProfile(user_id="ea9604703b31", display_name=display_name))
+    db_session.commit()
+    with signed_in(client, "ea9604703b31", id="ea9604703b31", preferred_username="ea9604703b31") as session:
+        assert session.get("/api/mobile/start").json()["greeting_name"] == greeting

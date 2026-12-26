@@ -28,10 +28,16 @@
     results.setAttribute('aria-busy', 'true');
     try {
       const response = await fetch(target, { credentials: 'same-origin', signal });
-      const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('results');
+      const answer = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const fresh = answer.getElementById('results');
       if (!response.ok || !fresh) throw new Error('No results in the answer');
       results.replaceChildren(...fresh.childNodes);
       results.removeAttribute('aria-busy');
+      // The numbers on these buttons belong to the result. Whoever uses the keyboard stays on the chosen one.
+      const shows = document.getElementById('shows');
+      const focused = shows.contains(document.activeElement);
+      shows.replaceChildren(...answer.getElementById('shows').childNodes);
+      if (focused) shows.querySelector(':checked')?.focus();
       history.replaceState(null, '', target);
       pictures();
     } catch {
@@ -51,8 +57,7 @@
     if (!event.target.closest('[data-reset]')) return;
     event.preventDefault();
     field.value = '';
-    const everyone = form.querySelector('[name="person"][value=""]');
-    if (everyone) everyone.checked = true;
+    form.querySelectorAll('[type="radio"][value=""]').forEach((all) => { all.checked = true; });
     field.focus();
     search();
   });
