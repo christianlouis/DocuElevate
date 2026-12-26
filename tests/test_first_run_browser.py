@@ -111,37 +111,59 @@ class Person:
 
 
 @pytest.mark.timeout(300)
-def test_from_an_empty_folder_to_the_first_result(browser, tmp_path):
-    with fresh_installation(tmp_path) as address:
+@pytest.mark.parametrize("interface", ["classic", "next"])
+def test_from_an_empty_folder_to_the_first_result(browser, tmp_path, interface):
+    """The new interface is what a new installation shows without a setting of its own."""
+    classic = interface == "classic"
+    heading, button = {
+        "classic": (
+            {"intake": _text("home_intake_heading"), "document": _text("home_document_heading")},
+            {"skip": _text("skip_for_now"), "upload": _text("start_uploading")},
+        ),
+        "next": (
+            {"intake": ENGLISH["next.first.in_heading"], "document": ENGLISH["next.first.letter_heading"]},
+            {"skip": _text("continue"), "upload": ENGLISH["next.first.add_letter"]},
+        ),
+    }[interface]
+    fields = {
+        "classic": ("#ownName", "#ownEmail", "#ownPassword", "#ownPasswordConfirm"),
+        "next": ("#display_name", "#email", "#password", "#password_confirm"),
+    }[interface]
+    with fresh_installation(tmp_path, **({"UI_INTERFACE_MODE": "off"} if classic else {})) as address:
         chris = Person(browser, address)
         page = chris.page
+
+        def shows(step: str) -> None:
+            page.get_by_role("heading", name=heading[step]).wait_for()
+
+        def press(name: str) -> None:
+            page.get_by_role("button", name=button[name]).locator("visible=true").click()
 
         # The start password leads to the setup, and the first thing there is an own account.
         chris.sign_in("admin", START_PASSWORD)
         page.goto(address + "/onboarding")
+        assert (page.locator("#header").count() == 0) is classic
         chris.heading("home_account_heading")
-        page.locator("#ownName").fill("Chris")
-        page.locator("#ownEmail").fill(CHRIS)
-        page.locator("#ownPassword").fill(PASSWORD)
-        page.locator("#ownPasswordConfirm").fill(PASSWORD)
+        for field, value in zip(fields, ("Chris", CHRIS, PASSWORD, PASSWORD), strict=True):
+            page.locator(field).fill(value)
         chris.click("home_account_submit")
 
         chris.heading("home_ai_heading")
         page.get_by_role("radio", name=_text("home_ai_none_title")).check()
         chris.click("continue")
-        chris.heading("home_intake_heading")
+        shows("intake")
 
         # Signing out half way: the own account comes back to the same step.
         page.goto(address + "/logout")
         chris.sign_in(CHRIS, PASSWORD)
         page.goto(address + "/onboarding")
-        chris.heading("home_intake_heading")
-        chris.click("skip_for_now")
+        shows("intake")
+        press("skip")
 
         # "Later" is chosen already, and nothing but the document is needed.
-        chris.heading("home_document_heading")
+        shows("document")
         assert page.get_by_role("radio", name=_text("home_destination_later_title"), exact=False).is_checked()
-        chris.click("start_uploading")
+        press("upload")
         page.wait_for_url("**/upload?onboarding=first-document")
         letter = chris.upload("water-bill.pdf", "Water bill number 4711")
         page.goto(f"{address}/files/{letter}/detail")
