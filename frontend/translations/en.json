@@ -6183,7 +6183,7 @@
   "next.stack.now_for": "For {name}",
   "next.stack.for_one": "1 letter for {name}",
   "next.stack.for_many": "{count} letters for {name}",
-  "next.stack.for_hint": "You can still open the letters. They also go to the person's own storage, if there is one. A copy there cannot be taken back.",
+  "next.stack.for_hint": "You can still open the letters and bring them back. They also go to the person's own storage, if there is one. A copy there cannot be taken back.",
   "next.stack.for_text": "The letter is then for this person. You can still open it.",
   "next.ask.title": "Questions",
   "next.ask.back": "Your post",
