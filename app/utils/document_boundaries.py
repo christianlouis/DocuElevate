@@ -31,7 +31,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # Bump when the rules change so stored proposals can be recomputed.
-DETECTOR_VERSION = 2
+DETECTOR_VERSION = 3
 
 BOUNDARY_THRESHOLD = 0.5
 CONTINUATION_THRESHOLD = 0.15
@@ -48,6 +48,10 @@ _PAGE_OF_RE = re.compile(
     re.IGNORECASE,
 )
 _PAGE_ONLY_RE = re.compile(r"(?:^|\n)\s*-?\s*(?:seite|page)\s+(\d{1,3})\s*-?\s*(?:$|\n)", re.IGNORECASE)
+# "Stand: 16.01.2025  Seite 1": the number ends a header or footer line that holds something else too. It must be set
+# off from it, because running text ends a line with "siehe Seite 4" as well.
+_PAGE_AT_LINE_END_RE = re.compile(r"(?:\s{2}|\t|[|·•–—-]\s?|\d\s)(?:seite|page)\s+(\d{1,3})\s*-?\s*$", re.IGNORECASE)
+_PAGE_NUMBER_LINES = 5
 _SALUTATION_RE = re.compile(
     r"^\s*(sehr\s+geehrte[rs]?|liebe[rs]?\s+\w+|guten\s+tag|hallo\s+\w+|dear\s+\w+|"
     r"to\s+whom\s+it\s+may\s+concern|ladies\s+and\s+gentlemen|madame?,?|monsieur)",
@@ -177,6 +181,16 @@ def _header_tokens(text: str) -> frozenset[str]:
     return frozenset(_WORD_RE.findall(top))
 
 
+def _page_number_in_margin(text: str) -> int | None:
+    """Return the page number at the end of one of the first or last lines of a page, if there is one."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    margin = lines[:_PAGE_NUMBER_LINES] + lines[_PAGE_NUMBER_LINES:][-_PAGE_NUMBER_LINES:]
+    for line in margin:
+        if match := _PAGE_AT_LINE_END_RE.search(line):
+            return int(match.group(1))
+    return None
+
+
 def _top(text: str, fraction: float) -> str:
     """Return roughly the first *fraction* of the page's text (at least 400 characters)."""
     keep = max(400, int(len(text) * fraction))
@@ -211,6 +225,8 @@ def page_signals(index: int, text: str) -> PageSignals:
         only = _PAGE_ONLY_RE.search(text)
         if only:
             signals.page_no = int(only.group(1))
+        else:
+            signals.page_no = _page_number_in_margin(text)
 
     upper = _top(text, 0.6)
     signals.salutation = bool(_SALUTATION_RE.search(upper))
@@ -242,6 +258,8 @@ def _score_page(page: PageSignals, prev: PageSignals, part_first: PageSignals, a
         if page.page_no == 1:
             score += 0.45
             reasons.append("page_numbering_restarts")
+            if prev.page_no is not None and prev.page_no > 1:
+                score += 0.15  # the document before was numbered too, so this is not a stray "page 1"
         elif prev.page_no is not None and page.page_no == prev.page_no + 1:
             if page.page_total is None or prev.page_total in (None, page.page_total):
                 score -= 0.8

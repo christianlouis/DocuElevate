@@ -21,6 +21,7 @@
     dialog.querySelector('[role="status"]').textContent = counter;
     dialog.querySelector('[data-turn="-1"]').disabled = page === 1;
     dialog.querySelector('[data-turn="1"]').disabled = page === pages;
+    dialog.dispatchEvent(new CustomEvent('view', { detail: { page } }));
     ui.open('viewer');
   }
 

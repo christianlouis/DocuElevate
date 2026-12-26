@@ -281,6 +281,31 @@ class TestEdgeCases:
         signals = page_signals(0, f"{BODY}\nSeite 5 von 3")
         assert signals.page_no is None
 
+    def test_page_number_that_shares_its_line(self):
+        """Three documents in one scan stayed together because the number stood behind the date."""
+        pages = [f"{BODY}\nohne Seitenzahl"] * 2
+        for date, count in (("16.01.2025", 8), ("04.03.2025", 11), ("01.05.2025", 16)):
+            pages += [f"Stand: {date}  Seite {n}  \nBeispielverband\n{BODY}" for n in range(1, count + 1)]
+        proposal = propose_split(pages)
+        assert [first for first, _ in _ranges(proposal)][-2:] == [10, 21]
+        assert 2 in [boundary.page for boundary in proposal.boundaries if boundary.decision != "continuation"]
+
+    @pytest.mark.parametrize(
+        ("line", "number"),
+        [
+            ("Stand: 16.01.2025 Seite 3", 3),
+            ("Beispielverband | Seite 12", 12),
+            ("Musterbank AG\tPage 2", 2),
+            ("Einzelheiten dazu siehe Seite 4", None),
+            ("Mehr auf Seite 4 dieser Broschüre", None),
+        ],
+    )
+    def test_page_number_at_the_end_of_a_margin_line(self, line, number):
+        body = "\n".join([BODY[:90]] * 12)
+        assert page_signals(0, f"{line}\n{body}").page_no == number
+        assert page_signals(0, f"{body}\n{line}").page_no == number
+        assert page_signals(0, f"{body}\n{line}\n{body}").page_no is None
+
     def test_page_number_without_predecessor_is_continuation(self):
         a = f"Vermerk\n{BODY}"
         b = "Anlage mit Verbrauchswerten. " * 10 + "\nSeite 3 von 4"

@@ -347,6 +347,144 @@ class TestKeepWhole:
 
 
 @pytest.mark.integration
+class TestNextStackByItself:
+    """A decision is confirmed where the buttons were, and the next stack opens without another tap."""
+
+    @pytest.fixture
+    def two(self, db_session, tribe):
+        return [make_stack(db_session, [(0, 1), (2, 3)], 4, title=f"scan-{n}") for n in range(2)]
+
+    def open(self, client, browser, scan, **options):
+        page = show(client, browser, scan, **options)
+
+        def follow(route):
+            answer = client.get(route.request.url.split("app.test", 1)[-1])
+            route.fulfill(status=answer.status_code, body=answer.content, content_type="text/html; charset=utf-8")
+
+        page.route("**/files/splits?scan=*", follow)
+        return page
+
+    def arrive(self, page, scan) -> None:
+        page.wait_for_url(f"**/files/splits?scan={scan}")
+        page.locator("#stack-done").wait_for()
+
+    def test_one_letter_and_back_from_the_next_stack(self, client, db_session, two, browser):
+        older, newer = two
+        with signed_in(client, "anna"):
+            page = self.open(client, browser, newer)
+            page.locator("#stack-single").click()
+            page.locator("#stack-said", has_text="It stays one letter").wait_for()
+            assert page.locator("#stack-single").is_hidden()
+            assert page.locator("#stack-done").is_hidden()
+            self.arrive(page, older)
+            assert stored(db_session, newer)["review"] == "wrong"
+            notice = page.locator("#notice")
+            assert "The stack before: It stays one letter." in notice.inner_text()
+            notice.locator("button").click()
+            self.arrive(page, newer)
+            assert stored(db_session, newer)["review"] is None
+            assert page.problems == []
+
+    def test_split_goes_on_without_undo(self, client, db_session, two, browser):
+        older, newer = two
+        with signed_in(client, "anna"), patch("app.tasks.split_on_ingest.split_incoming_document.delay") as split:
+            page = self.open(client, browser, newer)
+            page.locator("#stack-done").click()
+            page.locator("#confirm-yes").click()
+            page.locator("#stack-said", has_text="being separated").wait_for()
+            self.arrive(page, older)
+            split.assert_called_once_with(newer)
+            assert "being separated" in page.locator("#notice").inner_text()
+            assert page.locator("#notice button").count() == 0
+            assert page.problems == []
+
+    def test_waiting_is_shown_and_a_failure_brings_the_buttons_back(self, client, db_session, two, browser):
+        with signed_in(client, "anna"):
+            page = self.open(client, browser, two[1], viewport={"width": 390, "height": 800})
+            held = []
+            page.route("**/review", held.append)
+            page.locator("#stack-single").click()
+            page.locator("#stack-said", has_text="Saving").wait_for()
+            assert page.locator("#stack-single").is_hidden()
+            held[0].fulfill(status=500, body="{}")
+            page.locator("#notice", has_text="did not work").wait_for()
+            assert page.locator("#stack-single").is_visible()
+            assert page.locator("#stack-said").inner_text() == ""
+        assert stored(db_session, two[1])["review"] is None
+
+
+@pytest.mark.integration
+class TestCutWhileLeafing:
+    """The large view cuts and joins at the page it shows, without the way back to the overview."""
+
+    def test_cut_join_and_go_on(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 4)], 5)
+        with signed_in(client, "anna"):
+            page = show(client, browser, scan)
+            page.locator('[data-view="1"]').click()
+            button, place = page.locator("#view-cut"), page.locator("#view-letter")
+            assert button.is_hidden()  # nothing lies before the first page
+            page.keyboard.press("ArrowRight")
+            page.keyboard.press("ArrowRight")
+            assert button.inner_text() == "Split before page 3"
+            assert place.inner_text() == "Letter 1 · Pages 1–5"
+            button.click()
+            place.filter(has_text="Letter 2 · Pages 3–5").filter(has_text="✓").wait_for()
+            assert stored(db_session, scan)["count"] == 2
+            assert button.inner_text() == "Join with the letter before"
+            page.keyboard.press("ArrowRight")  # the keys still turn the pages
+            assert button.inner_text() == "Split before page 4"
+            assert "✓" not in place.inner_text()
+            page.keyboard.press("ArrowLeft")
+            button.click()
+            place.filter(has_text="Letter 1 · Pages 1–5").wait_for()
+            assert stored(db_session, scan)["count"] == 1
+            page.keyboard.press("Escape")
+            assert page.evaluate("document.activeElement.dataset.view") == "1"
+            assert page.problems == []
+
+    def test_a_left_out_page_can_be_kept(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 0), (2, 2)], 3)
+        with signed_in(client, "anna"):
+            page = show(client, browser, scan)
+            page.locator('[data-view="2"]').click()
+            page.locator("#view-cut").click()
+            page.locator("#view-letter", has_text="Letter 2 · Page 2").wait_for()
+        assert stored(db_session, scan)["count"] == 3
+
+    def test_failure_is_said_in_the_view(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 2)], 3)
+        with signed_in(client, "anna"):
+            page = show(client, browser, scan)
+            page.route("**/parts", lambda route: route.fulfill(status=500, body="{}"))
+            page.locator('[data-view="2"]').click()
+            page.locator("#view-cut").click()
+            page.locator("#view-letter", has_text="did not work").wait_for()
+            assert page.locator("#view-cut").inner_text() == "Split before page 2"
+        assert stored(db_session, scan)["count"] == 1
+
+    def test_only_who_may_change_it(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 3)], 4, status="applied")
+        with signed_in(client, "anna"):
+            page = show(client, browser, scan)
+            page.locator('[data-view="2"]').click()
+            assert page.locator("#view-tools").is_hidden()
+
+    @pytest.mark.parametrize("size", [(360, 640), (390, 800), (1280, 800)])
+    def test_everything_fits_without_scrolling(self, client, db_session, tribe, browser, size):
+        scan = make_stack(db_session, [(0, 37)], 38)
+        with signed_in(client, "anna", "de"):
+            page = show(client, browser, scan, viewport={"width": size[0], "height": size[1]})
+            page.evaluate("window.ui.view(%d, 23, 38)" % scan)
+            assert page.locator("#view-cut").inner_text() == "Vor Seite 23 trennen"
+            box = page.locator("#view-cut").bounding_box()
+        assert box["y"] + box["height"] <= size[1]
+        assert box["height"] >= 44
+        assert page.locator("#viewer .large").bounding_box()["height"] >= 300
+        assert page.evaluate("(({scrollHeight, clientHeight}) => scrollHeight - clientHeight)(viewer)") <= 1
+
+
+@pytest.mark.integration
 class TestSkip:
     def test_every_open_stack_comes_round_without_a_decision(self, client, db_session, tribe, browser):
         scans = [make_stack(db_session, [(0, 0), (1, 1)], 2, title=f"scan-{n}") for n in range(3)]

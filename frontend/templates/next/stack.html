@@ -23,6 +23,7 @@
       <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden>{{ _("next.stack.open_whole") }}{{ ui.icon("right", 18) }}</a>
     </div>
     <div class="stackdo">
+      <div class="saidline" id="stack-said" role="status"></div>
       <button type="button" class="textbtn" id="stack-undo" hidden>{{ ui.icon("undo", 19) }}{{ _("next.undo") }}</button>
       <button type="button" class="textbtn" id="stack-single" hidden>{{ _("next.stack.one_letter") }}</button>
       {% if stack.has_next %}<a class="textbtn" id="stack-skip" href="{{ stack.next }}" hidden>{{ _("next.stack.skip") }}{{ ui.icon("right", 18) }}</a>{% endif %}
@@ -53,6 +54,7 @@
     "applying": _("next.stack.applying"), "applyingText": _("next.stack.applying_text"),
     "appliedText": _("next.stack.applied_text"), "appliedWhole": _("next.stack.applied_whole"),
     "keptWhole": _("next.stack.kept_whole"), "notKept": _("next.stack.not_kept"),
+    "saving": _("folder_picker.saving"), "before": _("next.stack.before"),
     "staysOne": _("next.stack.stays_one"), "staysOneText": _("next.stack.stays_one_text"),
     "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
     "confirm": _("splits.apply_confirm"), "confirmWhole": _("next.stack.confirm_whole"),
@@ -64,7 +66,12 @@
 {% endblock %}
 {% block dialogs %}
 {% if stack %}
-{{ ui.viewer() }}
+{% call ui.viewer() %}
+<div class="viewcut" id="view-tools" hidden>
+  <p id="view-letter" aria-live="polite"></p>
+  <button type="button" class="outline" id="view-cut"></button>
+</div>
+{% endcall %}
 {% call ui.dialog("confirm", _("next.stack.confirm_title")) %}
 <p id="confirm-text"></p>
 <ul id="confirm-people" hidden></ul>

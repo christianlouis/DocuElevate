@@ -6201,6 +6201,7 @@
   "next.stack.for_text": "Kreuze alle an, für die der Brief ist. Du kannst ihn weiter öffnen.",
   "next.stack.whom_save": "Übernehmen",
   "next.stack.skip": "Überspringen",
+  "next.stack.before": "Stapel davor: {what}",
   "next.stack.keep_whole": "Auch als Sammelmappe behalten",
   "next.stack.keep_whole_hint": "Der ganze Scan liegt dann zusätzlich als ein Dokument bei deiner Post.",
   "next.stack.open_whole": "Sammelmappe öffnen",

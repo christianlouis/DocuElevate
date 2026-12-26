@@ -6203,6 +6203,7 @@
   "next.stack.for_text": "Tick everyone the letter is for. You can still open it.",
   "next.stack.whom_save": "Apply",
   "next.stack.skip": "Skip",
+  "next.stack.before": "The stack before: {what}",
   "next.stack.keep_whole": "Also keep it as one folder",
   "next.stack.keep_whole_hint": "The whole scan then also lies with your post as one document.",
   "next.stack.open_whole": "Open the folder",
