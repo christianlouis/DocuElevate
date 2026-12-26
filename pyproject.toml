@@ -221,6 +221,7 @@ omit = [
     "*/__pycache__/*",
     "*/venv/*",
     "*/env/*",
+    "app/vendor/*",
 ]
 
 [tool.coverage.report]

@@ -268,3 +268,99 @@ def test_cli_batch_owner_scope_dry_run_and_apply(
         assert '"unlocked": 1' in applied.output and '"dry_run": false' in applied.output
         with pikepdf.open(target) as pdf:
             assert not pdf.is_encrypted  # the published copy is genuinely unlocked
+
+
+def _locked(db: Session, originals: Path, owner: str, file_id: int) -> None:
+    from app.models import ProcessingLog
+    from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
+
+    source = originals / f"doc{file_id}.pdf"
+    _pdf(source, password=COMMON)
+    db.add(
+        FileRecord(
+            id=file_id,
+            owner_id=owner,
+            filehash=f"h{file_id}",
+            file_size=source.stat().st_size,
+            local_filename=str(source),
+            original_file_path=str(source),
+        )
+    )
+    db.add(ProcessingLog(file_id=file_id, step_name="check_text", status="failure", detail=ENCRYPTED_PDF_ERROR_CODE))
+
+
+def test_cli_batch_branches(tmp_path: Path, db_session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No-match, timeout, busy-wait, size/limit and publish-failure branches of pdf-guess-batch."""
+    import json
+
+    from click.testing import CliRunner
+    from sqlalchemy.orm import sessionmaker
+
+    from app.cli import cli
+    from app.utils.pdf_unlock import unlocked_target
+
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    monkeypatch.setattr(settings, "pdf_password_guess_max_mb", 25)
+    monkeypatch.setattr(settings, "pdf_password_guess_budget_seconds", 30.0)
+    originals = tmp_path / "original"
+    originals.mkdir()
+    for fid in (1, 2, 3):
+        _locked(db_session, originals, "alice", fid)
+    db_session.commit()
+    factory = sessionmaker(bind=db_session.get_bind())
+    args = ["--token", "synthetic", "pdf-guess-batch", "--owner", "alice", "--apply"]
+
+    def run(invoke_args: list[str], guess: object, depths: object, publish: object) -> dict:
+        runner = CliRunner()
+        with (
+            patch("app.database.SessionLocal", factory),
+            patch("app.utils.user_scope.get_current_owner_id", return_value="alice"),
+            patch("app.api.queue.read_queue_depths", side_effect=depths),
+            patch("app.utils.pdf_unlock.guess_for_request", side_effect=guess),
+            patch("app.utils.pdf_unlock.publish_staged_unlock", side_effect=publish),
+            patch("time.sleep"),
+        ):
+            result = runner.invoke(cli, invoke_args)
+        assert result.exit_code == 0, result.output
+        return json.loads(result.output[result.output.index("{") :])  # skip the echoed file IDs
+
+    free = {"queues": {"document_processor": 0}}
+
+    def wrote(db: object, record: object, staged: Path, dest: Path, **_kw: object) -> str:
+        dest.write_bytes(b"%PDF-1.4\n%%EOF\n")
+        return "ok"
+
+    # id1 no-match, id2 times out, id3 unlocks -> checked 3, unlocked 1, timed_out 1.
+    summary = run(args, guess=[False, TimeoutError(), True], depths=lambda *_a, **_k: free, publish=wrote)
+    assert summary["checked"] == 3 and summary["unlocked"] == 1 and summary["timed_out"] == 1
+
+    # A busy queue is waited out before the one remaining candidate is tried.
+    target3 = unlocked_target(originals / "doc3.pdf")
+    assert target3.exists()  # unlocked above
+    busy = iter([{"queues": {"document_processor": 99}}, free])
+    summary = run(
+        ["--token", "synthetic", "pdf-guess-batch", "--owner", "alice", "--apply", "--limit", "1"],
+        guess=[False],
+        depths=lambda *_a, **_k: next(busy),
+        publish=wrote,
+    )
+    assert summary["checked"] == 1  # --limit stops after one candidate
+
+    # Publish failure leaves the document locked and is counted as skipped, not unlocked.
+    (originals / "doc3.pdf").unlink()
+    target3.unlink()
+    summary = run(
+        ["--token", "synthetic", "pdf-guess-batch", "--owner", "alice", "--apply"],
+        guess=[PdfNotEncryptedError(), True],
+        depths=lambda *_a, **_k: free,
+        publish=Exception("boom"),
+    )
+    assert summary["unlocked"] == 0 and summary["skipped"] >= 1
+
+    # An already-unlocked candidate is skipped before any guess; a parser error is swallowed.
+    _locked(db_session, originals, "alice", 4)
+    _locked(db_session, originals, "alice", 5)
+    db_session.commit()
+    unlocked_target(originals / "doc4.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")  # already done
+    summary = run(args, guess=[ValueError("bad pdf")], depths=lambda *_a, **_k: free, publish=wrote)
+    assert summary["unlocked"] == 0 and summary["skipped"] >= 2  # doc4 (target exists) + doc5 (guess error)
