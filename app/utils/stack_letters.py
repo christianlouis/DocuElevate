@@ -7,6 +7,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord
+from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.split_edit import load_data
 from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
@@ -36,20 +37,23 @@ def stack_letters(
     """Return the letters made from one scan that the user may see, each with its place in the stack.
 
     ``part`` counts from 0 and matches the parts of the proposal. ``title`` is empty while the letter is still being
-    read. Someone outside of *people* is left out, so no name of a stranger appears.
+    read. A letter that is addressed to somebody else shows them and not the owner of the scan. Someone outside of *people* is left out, so no name of a stranger appears.
     """
     names = [str(part.get("name")) for part in (load_data(row).get("ingest") or {}).get("parts") or []]
     query = db.query(FileRecord).filter(FileRecord.split_parent_id == row.file_id)
     records = {str(record.original_filename): record for record in apply_owner_filter(query, request).all()}
     by_id = {person.user_id: person for person in people}
     recipients: dict[int, list[str]] = {}
+    addressed: dict[int, list[str]] = {}
     if records:
         found = (
-            db.query(DocumentRecipient.file_id, DocumentRecipient.user_id)
+            db.query(DocumentRecipient.file_id, DocumentRecipient.user_id, DocumentRecipient.reason)
             .filter(DocumentRecipient.file_id.in_([record.id for record in records.values()]))
             .order_by(DocumentRecipient.id)
         )
-        for file_id, user_id in found:
+        for file_id, user_id, reason in found:
+            if reason == REASON_ADDRESSEE:
+                addressed.setdefault(file_id, []).append(user_id)
             recipients.setdefault(file_id, []).append(user_id)
 
     letters = []
@@ -60,6 +64,8 @@ def stack_letters(
         waiting = bool(record.assignment_pending)
         file_id = int(record.id)
         owners = [] if waiting else dict.fromkeys([record.owner_id, *recipients.get(file_id, [])])
+        if file_id in addressed and not waiting:
+            owners = dict.fromkeys(addressed[file_id])
         count, number = missing_pages(record)
         letters.append(
             {

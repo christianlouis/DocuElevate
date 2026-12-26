@@ -980,6 +980,15 @@ print(response.json())</code></pre>
                 {{ _("integrations.ai_no_training_label") }}
               </label>
               <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.ai_no_training_hint") }}</p>
+              <template x-if="sharedTribes.length && form.config.scope !== 'tribe'">
+                <div class="pt-2 space-y-1">
+                  <label class="flex items-center gap-2">
+                    <input id="address-to-tribe" type="checkbox" :checked="form.config.address_to_tribe === true" @change="form.config.address_to_tribe = $event.target.checked" aria-describedby="address-to-tribe-hint" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                    {{ _("integrations.address_label") }}
+                  </label>
+                  <p id="address-to-tribe-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.address_hint") }}</p>
+                </div>
+              </template>
               <template x-if="adminTribes.length">
                 <div class="pt-2">
                   <label for="source-scope" class="block font-medium text-gray-700 dark:text-gray-200">{{ _("integrations.scope_label") }}</label>

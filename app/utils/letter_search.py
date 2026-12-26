@@ -12,7 +12,8 @@ from app.models import DocumentFact, DocumentRecipient, FileRecord, FileShare
 from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
 from app.utils.money import parse_money, plain_money
-from app.utils.shelf import letters
+from app.utils.pass_on import REASON_ADDRESSEE
+from app.utils.shelf import letters, lies_elsewhere
 from app.utils.tribe_people import Person
 
 PAGE_SIZE = 30
@@ -58,7 +59,18 @@ def lies_with(people: list[Person]) -> ColumnElement[bool]:
         FileRecord.is_private.is_(False),
         exists().where(FileShare.file_id == FileRecord.id, FileShare.shared_with_user_id.in_(ids)),
     )
-    return and_(FileRecord.assignment_pending.is_(False), or_(FileRecord.owner_id.in_(ids), received, passed_on))
+    own = and_(FileRecord.owner_id.in_(ids), ~lies_elsewhere())
+    return and_(FileRecord.assignment_pending.is_(False), or_(own, received, passed_on))
+
+
+def _addressed(db: Session, file_ids: list[int], known: dict[str | None, Person]) -> dict[int, Person]:
+    """Return the first of the *known* people each letter is addressed to, for letters that are addressed to somebody."""
+    rows = (
+        db.query(DocumentRecipient.file_id, DocumentRecipient.user_id)
+        .filter(DocumentRecipient.file_id.in_(file_ids), DocumentRecipient.reason == REASON_ADDRESSEE)
+        .order_by(DocumentRecipient.id.desc())
+    )
+    return {int(file_id): known[user_id] for file_id, user_id in rows if user_id in known}
 
 
 def _word(db: Session, word: str, people: list[Person]) -> ColumnElement[bool]:
@@ -133,13 +145,14 @@ def find_letters(
         .all()
     )
     by_id = {one.user_id: one for one in people}
+    addressed = _addressed(db, [int(row.id) for row in rows], by_id)
     for row in rows:
         result.letters.append(
             Found(
                 file_id=int(row.id),
                 title=str(row.document_title or row.original_filename or ""),
                 sender=build_document_summary(row)["sender"] or "",
-                person=None if row.assignment_pending else by_id.get(row.owner_id),
+                person=None if row.assignment_pending else addressed.get(int(row.id)) or by_id.get(row.owner_id),
                 waiting=bool(row.assignment_pending),
                 arrived=row.created_at,
             )

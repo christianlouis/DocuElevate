@@ -29,6 +29,7 @@ from app.utils.learned_identifiers import route_or_learn
 # Import notification utilities
 from app.utils.notification import notify_file_processed
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, retire_encrypted_original
+from app.utils.stack_people import address_by_source
 from app.utils.user_notification import notify_user_document_processed
 
 logger = logging.getLogger(__name__)
@@ -96,6 +97,8 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
                     privacy_changed_file_id = cast(int, file_record.id)
                 # Only now may the members of the chosen Tribe see it (#1844).
                 file_into_tribe(db, file_record)
+                if not relinked:
+                    address_by_source(db, file_id)  # before the recipients of the delivery are read
 
     # Apply the owner's automatic privacy rules before the document becomes
     # searchable or notifications announce completion.  This changes only the

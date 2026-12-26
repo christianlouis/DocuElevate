@@ -30,6 +30,7 @@
   <div class="board"><ol class="letters" id="letters" aria-label="{{ _('next.stack.letters') }}"></ol></div>
 </div>
 <template id="icon-cut">{{ ui.icon("cut", 32) }}</template>
+<template id="icon-pen">{{ ui.icon("pen", 15) }}</template>
 <template id="icon-join">{{ ui.icon("join", 32) }}</template>
 <script type="application/json" id="stack-data">{{ {
   "stack": stack,
@@ -51,6 +52,8 @@
     "staysOne": _("next.stack.stays_one"), "staysOneText": _("next.stack.stays_one_text"),
     "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
     "confirm": _("splits.apply_confirm"),
+    "whoFor": _("next.stack.who_for"), "nowFor": _("next.stack.now_for"),
+    "forOne": _("next.stack.for_one"), "forMany": _("next.stack.for_many"),
   },
 } | tojson }}</script>
 {% endif %}
@@ -60,8 +63,14 @@
 {{ ui.viewer() }}
 {% call ui.dialog("confirm", _("next.stack.confirm_title")) %}
 <p id="confirm-text"></p>
+<ul id="confirm-people" hidden></ul>
+<p class="hint" id="confirm-hint" hidden>{{ _("next.stack.for_hint") }}</p>
 <button type="button" class="primary" id="confirm-yes">{{ _("splits.apply_yes") }}</button>
 <button type="button" class="outline" data-close>{{ _("splits.cancel") }}</button>
+{% endcall %}
+{% call ui.dialog("whom", _("next.ask.who")) %}
+<p>{{ _("next.stack.for_text") }}</p>
+<div id="whom-people"></div>
 {% endcall %}
 {% endif %}
 {% endblock %}

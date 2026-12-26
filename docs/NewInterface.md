@@ -86,7 +86,7 @@ with the other tests in CI.
 ## Start page
 
 One compartment per person holds the newest letters. A letter lies with its owner and with everyone it was also delivered
-to, and counts as new for seven days. You only see letters you may open, so private letters of others are neither shown
+to, and counts as new for seven days. A letter that is addressed to somebody else lies with that person only. You only see letters you may open, so private letters of others are neither shown
 nor counted. Below are the open questions, one card per kind.
 
 ## Stack page
@@ -94,6 +94,13 @@ nor counted. Below are the open questions, one card per kind.
 `/files/splits` shows one scanned stack at a time, with every page inside its letter; `?scan=<id>` opens a certain one.
 Scissors cut between two pages, the link joins a letter with the one before, and every step can be taken back. *That's
 right* asks once more and then splits the scan, which itself is kept. *It is one letter* leaves the scan whole.
+
+The owner of a scan sees on every letter whom it is for. The page asks `/people`, which looks for the names of the
+Tribe's members at the top of each page (`app/utils/stack_people.py`, no AI). A letter goes by its first page that names
+somebody. A letter without a name goes to the only person named anywhere in the scan, otherwise it stays with the owner.
+A tap on the name changes the person. After *That's right* the letter lies with the person shown and goes to their
+storage. The owner of the scan stays its owner, can open it and can bring it back (`address_to` in
+`app/utils/pass_on.py`).
 
 Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
 scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
@@ -162,7 +169,8 @@ setup. Files that still have to be chosen again after an interruption are listed
   of a person. Letters that the full-text index finds are added; without an index the recognised text is searched in the
   database (`app/utils/letter_search.py`). You only find letters you may open. Doubles, replaced versions and scans that
   were split into letters are left out. Before PostgreSQL 16 only the full-text index knows the sender.
-- **Person:** a person's letters are their own and those also delivered to them, as on the start page.
+- **Person:** a person's letters are their own, those also delivered to them and those addressed to them, as on the start
+  page.
 - **Classic list:** any other filter in the address (`status`, `tags`, dates, sorting …) opens the classic list, and so
   does the link at the end of the page. Working on several letters at once, saved searches and the trash are there.
 
@@ -182,6 +190,10 @@ dates and folder in place. A correction is saved at once and can be undone.
 - **For whom:** only the owner can give a letter to another member of a shared Tribe. It then belongs to that person, who
   also gets a copy in their storage. This never widens who may read it: a private letter, or one from outside that Tribe,
   is only readable for the new owner afterwards. It is sent after the ten seconds for *Undo*, or when you leave the page.
+- **Addressed to somebody else:** a letter from the owner's scan can be addressed to another member, on the stack page or
+  by the source (*Integrations → edit source → Advanced options → Give letters to the member of my Tribe they are
+  addressed to*, off by default). It then lies with that person, and *Copy for* names the owner. *Bring it back to me*
+  (`POST /api/files/<id>/bring-back`) waits for *Undo*; afterwards the letter is not addressed to anybody on its own again.
 - **Pass on:** the owner gives the letter to other members of their Tribes. It then also lies in that person's
   compartment and they can read it; the owner keeps it. Taking it back is one more tap. Nothing is copied. *Also file it
   in the storage of …* is a separate step that waits for *Undo*, because a delivered file cannot be taken back. Private

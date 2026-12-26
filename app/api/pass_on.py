@@ -20,6 +20,8 @@ from app.utils.user_scope import get_current_owner_id, get_file_role
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/files/{file_id}/copies", tags=["sharing"])
+letter_router = APIRouter(prefix="/files/{file_id}", tags=["files"])
+"""Works without the ``sharing`` feature: it only ends access that addressing a letter gave."""
 DbSession = Annotated[Session, Depends(get_db)]
 
 
@@ -101,3 +103,19 @@ def file_copy(request: Request, file_id: int, user_id: str, db: DbSession) -> di
         send_to_user_destinations.delay(path, user_id, file_id)
         _audit(db, request, "letter_filed_for_other", file_id, user_id)
     return {"file_id": file_id, "user_id": user_id, "filed": True}
+
+
+@letter_router.post("/bring-back", summary="Take back a letter that is addressed to somebody else")
+@require_login
+def bring_back(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
+    """Let the letter lie with its owner again and end the access of everyone it was addressed to.
+
+    It is not addressed to somebody on its own again. Files already in their storage stay there. Repeating it changes
+    nothing.
+    """
+    record, _owner_id = _own_letter(request, db, file_id)
+    people = pass_on.bring_back(db, record)
+    db.commit()
+    for user_id in people:
+        _audit(db, request, "letter_taken_back", file_id, user_id)
+    return {"file_id": file_id, "taken_from": len(people)}

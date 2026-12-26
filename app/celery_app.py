@@ -343,7 +343,7 @@ def task_failure_handler(
             # Arguments and exception text can include document content,
             # private provider names or routing information from a QR sheet.
             redact = task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt" or bool(
-                (kwargs or {}).get("recipient_sheet_id")
+                (kwargs or {}).get("recipient_sheet_id") or (kwargs or {}).get("addressee_ids")
             )
             notify_celery_failure(
                 task_name=task_name,

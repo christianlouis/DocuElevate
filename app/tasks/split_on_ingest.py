@@ -214,7 +214,11 @@ def _write_manual_parts(file_id: int) -> bool:
             db.commit()
             return False
         data["ingest"]["dir"] = out_dir
-        data["ingest"]["parts"] = [{"path": p, "name": n, "queued": False, "sheet_id": None} for p, n in written]
+        people = data["ingest"].get("people") or [[] for _ in written]
+        data["ingest"]["parts"] = [
+            {"path": p, "name": n, "queued": False, "sheet_id": None, "people": who}
+            for (p, n), who in zip(written, people, strict=True)
+        ]
         row.parts = json.dumps(data)
         db.commit()
     return True
@@ -245,6 +249,8 @@ def _hand_on_parts(task_id: str, file_id: int) -> dict:
         if not already:
             if not os.path.exists(part["path"]):
                 raise FileNotFoundError(f"split part {index + 1} of file_id={file_id} is missing")
+            # Only sent when there is somebody, so that a worker of the version before still accepts every other part.
+            addressed = {"addressee_ids": part["people"]} if part.get("people") else {}
             process_document.delay(
                 part["path"],
                 part["name"],
@@ -252,6 +258,7 @@ def _hand_on_parts(task_id: str, file_id: int) -> dict:
                 source_integration_id=ingest.get("source_integration_id"),
                 split_parent_id=file_id,
                 recipient_sheet_id=part.get("sheet_id"),
+                **addressed,
             )
         with SessionLocal() as db:
             row, data = _load_outbox(db, file_id)

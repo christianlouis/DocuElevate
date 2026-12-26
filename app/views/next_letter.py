@@ -107,13 +107,17 @@ def _place(db: Session, record: FileRecord, destinations: list[dict[str, Any]], 
     }
 
 
-def _copies(db: Session, record: FileRecord, people: list[Person], is_owner: bool) -> dict[str, Any]:
+def _copies(
+    db: Session, record: FileRecord, people: list[Person], is_owner: bool, addressed: list[Person]
+) -> dict[str, Any]:
     """Return who else has the letter, and for its owner whom it can be passed on to."""
     delivered = {str(row.user_id) for row in db.query(DocumentRecipient.user_id).filter_by(file_id=record.id)}
     passed_on = set() if record.is_private else pass_on.holders(db, int(record.id))
-    having = [one for one in people if one.user_id != record.owner_id and one.user_id in delivered | passed_on]
+    # Somebody the letter is addressed to stands under "For". Then its owner is the one who has it as well.
+    has = (delivered | passed_on | ({record.owner_id} if addressed else set())) - {one.user_id for one in addressed}
+    having = [one for one in people if one.user_id in has and (addressed or one.user_id != record.owner_id)]
     may_pass_on = is_owner and settings.multi_user_enabled and feature_enabled("sharing")
-    takers = pass_on.takers(db, record, people) if may_pass_on else []
+    takers = [one for one in pass_on.takers(db, record, people) if one not in addressed] if may_pass_on else []
     return {
         "having": having,
         "takers": takers,
@@ -144,6 +148,9 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     can_edit = role in ("owner", "editor")
     people = tribe_people(db, owner_id)
     by_id = {person.user_id: person for person in people}
+    for_ids = [] if record.assignment_pending else pass_on.addressees(db, int(record.id))
+    addressed = [by_id[user_id] for user_id in for_ids if user_id in by_id]
+    owner = None if record.assignment_pending else by_id.get(record.owner_id)
     status = get_files_processing_status(db, [int(record.id)])[int(record.id)]
     may_give = settings.multi_user_enabled and role == "owner" and not record.legal_hold
     pages = completeness_detail(record).get("page_count")
@@ -162,8 +169,9 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "can_edit": can_edit,
         "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
         "can_send_letter": role == "owner" and bool(record.processed_file_path),
-        "person": None if record.assignment_pending else by_id.get(record.owner_id),
-        "copies": _copies(db, record, people, role == "owner"),
+        "persons": addressed or [one for one in (owner,) if one],
+        "can_bring_back": role == "owner" and any(user_id != record.owner_id for user_id in for_ids),
+        "copies": _copies(db, record, people, role == "owner", addressed),
         "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],
         "place": _place(db, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,

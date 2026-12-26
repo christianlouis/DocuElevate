@@ -704,7 +704,10 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 1. Click a page to see it large. Browse with the arrow buttons or the arrow keys; you move through the whole scan, from one part into the next. The numbers below the page show the parts as colored groups.
 2. Correct the parts. The scissors between two pages start a new document there. The link symbol on a part joins it with the part before it. Both also work in the large view, and **Undo** takes a change back.
 3. If the proposal is far off, click **Recalculate** and say whether you want fewer or more parts.
-4. Click **Split into … documents** and confirm. Each part becomes a new document that is processed, filed and delivered like any new one. The whole scan stays; delete it yourself once the parts look right.
+4. In the new interface every letter shows whom it is for, read from the address. Tap the name to choose somebody else in your Tribe. The letter then lies with them and goes to their own storage. You can still open it and bring it back on its page.
+5. Click **Split into … documents** and confirm. Each part becomes a new document that is processed, filed and delivered like any new one. The whole scan stays; delete it yourself once the parts look right.
+
+**Letters for others in your Tribe.** If you scan the post for everyone, open your scanner or mailbox under **Integrations**, then **Advanced options**, and tick **Give letters to the member of my Tribe they are addressed to**. From then on a new letter that clearly names one other member lies with that person and is filed in their storage. You can still open it. To take it back, open the letter, tap **For** and choose **Bring it back to me**; a copy already in the other storage stays there. Letters that are private, that name several people, or that wait on the split page are left alone. Recognition compares the text with the names and numbers in the Tribe's profiles and uses no AI.
 
 If you answer the question about a scan with **Split is right** (on a card, in the app or with the link in the mail), it is split as proposed a minute later. Until then you can take the answer back. An assistant that answers for you only leaves a note; the scan is not split.
 

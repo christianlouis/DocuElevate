@@ -32,12 +32,18 @@ def _now() -> datetime:
 
 
 def start_split(
-    db: Session, row: DocumentSplitProposal, record: FileRecord, actor: str | None, *, hold: bool = False
+    db: Session,
+    row: DocumentSplitProposal,
+    record: FileRecord,
+    actor: str | None,
+    *,
+    hold: bool = False,
+    people: list[list[str]] | None = None,
 ) -> dict[str, Any] | None:
     """Move the proposal *row* on to ``applying``; ``None`` when the scan is being split already.
 
-    With *hold* the split can be taken back for a moment; the returned ``token`` then names this request. The caller
-    commits and calls :func:`queue_split` with the result.
+    With *hold* the split can be taken back for a moment; the returned ``token`` then names this request. *people* says
+    for every part whom it is addressed to, as the owner confirmed it. The caller commits and calls :func:`queue_split` with the result.
     """
     db.flush()  # before the UPDATE below, or the commit would write the old status over it
     data = load_data(row)
@@ -49,6 +55,8 @@ def start_split(
         "source_integration_id": record.source_integration_id,
         "parts": [],
     }
+    if people and any(people):
+        ingest["people"] = people
     if hold:
         ingest |= {"token": uuid.uuid4().hex, "hold_until": (_now() + HOLD).isoformat(), "before": row.status}
     data["ingest"] = ingest

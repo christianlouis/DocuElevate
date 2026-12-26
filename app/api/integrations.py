@@ -48,6 +48,7 @@ from app.utils.outgoing_webhook import (
     clean_credentials,
     is_tribe_webhook,
 )
+from app.utils.stack_people import SOURCE_SWITCH
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 
@@ -331,7 +332,8 @@ def _validate_ai_processing_config(
     """Validate the per-source AI switch and the source scope.
 
     ``"ai_processing": false`` = never send to AI. ``"ai_training": false`` = several people use this
-    source, so its files use the AI key without training (#1555). ``"scope": "tribe"`` with a
+    source, so its files use the AI key without training (#1555). ``"address_to_tribe": true`` = a letter that
+    names one member of the owner's Tribe goes to that member (#1142). ``"scope": "tribe"`` with a
     ``tribe_id`` makes the source a shared intake of that Tribe (#1431); only an
     administrator of that Tribe may bind a source to it, so no one can attach a
     source to a Tribe they do not run.
@@ -342,6 +344,8 @@ def _validate_ai_processing_config(
         raise HTTPException(status_code=400, detail="ai_processing must be boolean")
     if "ai_training" in config and not isinstance(config["ai_training"], bool):
         raise HTTPException(status_code=400, detail="ai_training must be boolean")
+    if SOURCE_SWITCH in config and not isinstance(config[SOURCE_SWITCH], bool):
+        raise HTTPException(status_code=400, detail="address_to_tribe must be boolean")
     scope = config.get("scope", "user")
     if scope not in {"user", "tribe"}:
         raise HTTPException(status_code=400, detail="scope must be user or tribe")

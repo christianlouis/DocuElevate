@@ -41,7 +41,9 @@ from app.tasks.document_split import (
     store_proposal,
 )
 from app.utils.agent_access import require_content
-from app.utils.document_boundaries import DETECTOR_VERSION
+from app.utils.audit_service import record_event_from_request
+from app.utils.document_boundaries import DETECTOR_VERSION, extract_page_texts
+from app.utils.pass_on import address_to, addressees, take_back, takers
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
     LOCKED_STATUSES,
@@ -55,6 +57,7 @@ from app.utils.split_edit import (
 )
 from app.utils.split_start import queue_split, start_split
 from app.utils.stack_letters import stack_letters
+from app.utils.stack_people import people_by_page
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
@@ -210,6 +213,9 @@ class SplitReviewRequest(BaseModel):
     """A person's verdict on one split proposal; ``None`` clears it."""
 
     review: Literal["correct", "wrong", "later"] | None = None
+    people: list[str] = Field(
+        default_factory=list, max_length=50, description="With ``wrong``: whom the scan, kept as one letter, is for"
+    )
 
 
 class SplitPart(BaseModel):
@@ -217,6 +223,11 @@ class SplitPart(BaseModel):
 
     start: int = Field(ge=1)
     end: int = Field(ge=1)
+    people: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Whom the letter is addressed to; it stays with the owner of the scan only when they are named or nobody is",
+    )
 
 
 class SplitPartsRequest(BaseModel):
@@ -343,6 +354,43 @@ def _set_parts(row: DocumentSplitProposal, body: SplitPartsRequest) -> None:
         ) from exc
 
 
+def _check_people(db: Session, record: FileRecord, user_id: str | None, chosen: list[str]) -> None:
+    """Refuse people the letters of this scan cannot go to, and anybody but the owner who chooses some."""
+    if not chosen:
+        return
+    if not has_file_role(record, user_id, db, "owner"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner can say whom a letter is for")
+    allowed = {record.owner_id, *(person.user_id for person in takers(db, record, tribe_people(db, user_id)))}
+    if record.tribe_intake or not allowed.issuperset(chosen):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Somebody on the list is not in your Tribe"
+        )
+
+
+def _audit_people(db: Session, request: Request, file_id: int, people: list[list[str]]) -> None:
+    if any(people):
+        record_event_from_request(
+            db,
+            request,
+            action="letters_addressed",
+            resource_type="file",
+            resource_id=str(file_id),
+            details={"people": people},
+        )
+
+
+def _deliver_to(record: FileRecord, person_ids: list[str]) -> None:
+    """Queue a copy of a finished letter for the storage of everyone in *person_ids* who has one."""
+    from app.tasks.send_to_all import get_user_destination_count, send_to_user_destinations
+
+    path = str(record.processed_file_path or "")
+    if not os.path.isfile(path):
+        return  # still being processed: the normal delivery takes the new people along
+    for person_id in person_ids:
+        if get_user_destination_count(person_id) > 0:
+            send_to_user_destinations.delay(path, person_id, record.id, from_tribe=True)
+
+
 @router.get("/document-splits")
 @require_login
 def list_split_proposals(
@@ -409,6 +457,12 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
     row, record, user_id = _reviewable(db, request, file_id)
     if row.status in SPLIT_STATUSES:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already split")
+    chosen = body.people if body.review == "wrong" else []
+    _check_people(db, record, user_id, chosen)
+    added = address_to(db, record, chosen)
+    if body.review is None and has_file_role(record, user_id, db, "owner"):
+        for person_id in addressees(db, file_id):  # the verdict is taken back, so the letter comes back too
+            take_back(db, file_id, person_id)
     row.review = body.review
     row.reviewed_by = user_id if body.review else None
     row.reviewed_at = datetime.now(timezone.utc) if body.review else None
@@ -417,6 +471,8 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
 
         close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
     db.commit()
+    _audit_people(db, request, file_id, [added])
+    _deliver_to(record, added)
     logger.info("Split proposal reviewed: file_id=%s review=%s", file_id, body.review)
     return _review_item(row, record, True, _can_apply(db, record, user_id))
 
@@ -428,6 +484,41 @@ def get_review_item(request: Request, file_id: int, db: DbSession) -> dict:
     row, record, user_id = _reviewable(db, request, file_id)
     children = _children(db, request, [file_id]) if row.status in SPLIT_STATUSES else {}
     return _review_item(row, record, True, _can_apply(db, record, user_id), children.get(file_id))
+
+
+@router.get("/document-splits/{file_id}/people")
+@require_login
+def get_scan_people(request: Request, file_id: int, db: DbSession) -> dict:
+    """Say whom the pages of a scan name, so that the split page can suggest a person for every letter.
+
+    ``people`` are the owner of the scan (first) and everyone the owner may address a letter to. ``pages`` holds one
+    list per page with places in ``people``; it is empty for a page that names nobody. Only the owner of a scan from a
+    personal source gets an answer: letters of a shared intake are assigned in the Tribe inbox. No AI, nothing changes.
+    """
+    _row, record, user_id = _reviewable(db, request, file_id)
+    empty: dict = {"people": [], "pages": []}
+    if record.tribe_intake or not record.owner_id or not has_file_role(record, user_id, db, "owner"):
+        return empty
+    require_content(request, record)
+    everyone = tribe_people(db, user_id)
+    others = takers(db, record, everyone)
+    if not others:
+        return empty
+    people = [*(person for person in everyone if person.user_id == record.owner_id), *others]
+    path = source_pdf_path(record)
+    db.close()  # give the connection back before the slow part
+    try:
+        texts = extract_page_texts(path) if path else []
+    except Exception as exc:  # noqa: BLE001 - without a suggestion the person can still choose
+        logger.info("Could not read whom the pages of file_id=%s are for: %s", file_id, type(exc).__name__)
+        texts = []
+    again = db.get(FileRecord, file_id)
+    places = {person.user_id: place for place, person in enumerate(people)}
+    pages = people_by_page(db, again, texts, people) if again is not None else []
+    return {
+        "people": [{"id": person.user_id, "name": person.name, "color": person.color} for person in people],
+        "pages": [[places[user] for user in page if user in places] for page in pages],
+    }
 
 
 @router.get("/document-splits/{file_id}/letters")
@@ -490,7 +581,8 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     """Split one scan into the given parts now.
 
     Each part becomes a new document of the scan's owner and goes through the normal processing and
-    delivery. The scan stays as it is. A second call for the same scan is refused.
+    delivery. With ``people`` the letter lies with them and is delivered to their storage; the owner can
+    still open it. The scan stays as it is. A second call for the same scan is refused.
     """
     from app.utils.attention_items import KIND_SPLIT, close_for_file
 
@@ -502,8 +594,10 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     _require_editable(row)
     if len(body.parts) < 2:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A split needs two or more parts")
+    people = [part.people for part in body.parts]
+    _check_people(db, record, user_id, [person for part in people for person in part])
     _set_parts(row, body)
-    ingest = start_split(db, row, record, user_id)
+    ingest = start_split(db, row, record, user_id, people=people)
     if ingest is None:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already being split")
@@ -511,6 +605,7 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     db.commit()
     db.refresh(row)
     queue_split(file_id, ingest)
+    _audit_people(db, request, file_id, people)
     logger.info("Split by hand queued: file_id=%s parts=%s", file_id, len(body.parts))
     return _review_item(row, record, True, True)
 
