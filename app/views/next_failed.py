@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.utils.attention import (
     CAUSE_DAMAGED,
+    CAUSE_GONE,
     CAUSE_MISSING_FILE,
     CAUSE_OTHER,
     CAUSE_PASSWORD,
@@ -37,7 +38,13 @@ READ_ACTIONS = {
 }
 """What helps when a letter could not be read. Every cause of ``FAILURE_CAUSES`` needs one."""
 
-FILE_ACTIONS = {"too_large": "options", "sign_in": "connect", "unreachable": "file", "other": "file"}
+FILE_ACTIONS = {
+    "too_large": "options",
+    "sign_in": "connect",
+    "unreachable": "file",
+    CAUSE_OTHER: "file",
+    CAUSE_GONE: "open",
+}
 """What helps when a letter could not be filed. Every cause of ``DELIVERY_CAUSES`` needs one."""
 
 
@@ -74,13 +81,12 @@ def _unfiled(db: Session, request: Request, owner_id: str | None) -> tuple[list[
     for destination in delivery["destinations"]:
         for cause in destination["causes"]:
             # A storage that was removed takes nothing any more, whatever its last answer was.
-            known = bool(destination["label"])
-            action = FILE_ACTIONS[cause["cause"]] if known else "open"
-            if known and destination["paused"]:
+            action = FILE_ACTIONS[cause["cause"]]
+            if cause["cause"] != CAUSE_GONE and destination["paused"]:
                 action = "connect"
             groups.append(
                 {
-                    "reason": f"file_{cause['cause']}" if known else "file_gone",
+                    "reason": f"file_{cause['cause']}",
                     "action": action,
                     "destination": destination["key"],
                     "place": destination["label"] or "",

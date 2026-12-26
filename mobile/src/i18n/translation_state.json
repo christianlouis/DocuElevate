@@ -157,7 +157,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -304,7 +310,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -450,7 +462,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "pt": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -858,7 +876,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "nl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1266,7 +1290,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "pl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1674,7 +1704,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "cs": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2082,7 +2118,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "da": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2490,7 +2532,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "sv": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2898,7 +2946,13 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "fi": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -3306,6 +3360,12 @@
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
     "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
     "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
-    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   }
 }

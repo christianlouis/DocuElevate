@@ -1,5 +1,6 @@
 """Classify processing and delivery errors for document lists and detail pages."""
 
+import re
 from collections import defaultdict
 from typing import Any
 
@@ -7,6 +8,7 @@ from fastapi import Request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.ai_quality import quality_info
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
@@ -33,7 +35,9 @@ CAUSE_MISSING_FILE = "missing_file"
 CAUSE_OTHER = "other"
 
 FAILURE_CAUSES = (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_WRONG_TYPE, CAUSE_TOO_COMPLEX, CAUSE_MISSING_FILE, CAUSE_OTHER)
-DELIVERY_CAUSES = ("too_large", "sign_in", "unreachable", CAUSE_OTHER)
+# The destination was deleted or is no longer used, so sending again can never work.
+CAUSE_GONE = "gone"
+DELIVERY_CAUSES = ("too_large", "sign_in", "unreachable", CAUSE_OTHER, CAUSE_GONE)
 
 _PROCESSING_MARKERS = {
     CAUSE_PASSWORD: ("password-protected", "requires a password", "password required", "encrypted_pdf"),
@@ -75,7 +79,11 @@ _DELIVERY_MARKERS = {
 def _classify(error_message: str | None, markers: dict[str, tuple[str, ...]]) -> str:
     message = (error_message or "").casefold()
     for cause, phrases in markers.items():
-        if any(phrase in message for phrase in phrases):
+        # A status code must stand alone: "401" also occurs inside timestamps and document names.
+        if any(
+            re.search(rf"(?<![\w.-]){phrase}(?![\w-])", message) if phrase.isdecimal() else phrase in message
+            for phrase in phrases
+        ):
             return cause
     return CAUSE_OTHER
 
@@ -88,6 +96,12 @@ def classify_failure(error_message: str | None) -> str:
 def classify_delivery_failure(error_message: str | None) -> str:
     """Return the delivery cause for a destination error."""
     return _classify(error_message, _DELIVERY_MARKERS)
+
+
+def short_delivery_error(error: str) -> str:
+    """Return the provider's message on one short line, without the destination that the list already names."""
+    text = re.sub(r"^Upload to \S+ '.*?' failed: ", "", " ".join(error.split()))
+    return text if len(text) <= 200 else f"{text[:199]}…"
 
 
 def build_delivery_list(db: Session, request: Request, owner_id: str | None) -> dict[str, Any]:
@@ -147,7 +161,9 @@ def build_delivery_list(db: Session, request: Request, owner_id: str | None) -> 
             destination["count"] += 1
             # A stale personal step may contain another account's destination name in the provider error.
             error = (step.error_message or "") if destination["label"] else ""
-            cause = classify_delivery_failure(error)
+            # With strict routing the uploads of an account only go to its own destinations.
+            retired = bool(owner_id) and settings.strict_user_destination_routing and key not in integrations
+            cause = CAUSE_GONE if retired or not destination["label"] else classify_delivery_failure(error)
             group = destination["causes"].setdefault(
                 cause, {"cause": cause, "count": 0, "file_ids": [], "documents": []}
             )
@@ -166,6 +182,26 @@ def build_delivery_list(db: Session, request: Request, owner_id: str | None) -> 
         groups = destination["causes"]
         destination["causes"] = [groups[cause] for cause in DELIVERY_CAUSES if cause in groups]
     return {"total": total, "shown": len(files), "destinations": list(destinations.values())}
+
+
+def settle_deliveries_to(db: Session, integration_id: int, owner_id: str) -> int:
+    """Skip the owner's failed deliveries to a destination that is being deleted. The caller commits."""
+    from app.utils.attention_items import KIND_DELIVERY, close_for_file
+
+    own = db.query(FileRecord.id).filter(FileRecord.owner_id == owner_id)
+    failed = db.query(FileProcessingStep).filter(
+        FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
+        FileProcessingStep.status == "failure",
+        FileProcessingStep.file_id.in_(own),
+    )
+    target = failed.filter(FileProcessingStep.step_name == f"upload_to_user_integration_{integration_id}")
+    file_ids = [step.file_id for step in target]
+    target.update({"status": "skipped"}, synchronize_session=False)
+    still_failed = {row.file_id for row in failed.with_entities(FileProcessingStep.file_id).distinct()}
+    for file_id in file_ids:
+        if file_id not in still_failed:
+            close_for_file(db, KIND_DELIVERY, file_id, actor=owner_id)
+    return len(file_ids)
 
 
 def failure_details(db: Session, file_ids: list[int]) -> dict[int, dict[str, str]]:

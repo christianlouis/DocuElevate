@@ -26,6 +26,8 @@ export interface AttentionFile {
   created_at: string | null;
   /** Review queue item, set only for documents of the review list. */
   itemId?: number;
+  /** What the destination answered, when the group title does not explain it. */
+  error?: string;
 }
 
 /** Buttons the app can show for a document in a work list. */
@@ -41,6 +43,8 @@ export interface AttentionGroup {
   destinationStep: string | null;
   /** Buttons for each document of the group, in display order. */
   actions: AttentionAction[];
+  /** Every document of the group, also those the server did not send with this page. */
+  fileIds: number[];
   files: AttentionFile[];
 }
 
@@ -48,6 +52,7 @@ interface RawFile {
   id?: unknown;
   filename?: unknown;
   created_at?: unknown;
+  error?: unknown;
 }
 
 interface RawGroup {
@@ -56,6 +61,7 @@ interface RawGroup {
   hint?: unknown;
   actions?: unknown;
   destination?: { name?: unknown; type?: unknown } | null;
+  file_ids?: unknown;
   files?: RawFile[];
 }
 
@@ -104,6 +110,7 @@ function mapFile(raw: RawFile): AttentionFile | null {
   if (!Number.isInteger(raw.id)) return null;
   const id = raw.id as number;
   return {
+    ...(typeof raw.error === "string" && raw.error ? { error: raw.error } : {}),
     id,
     filename: typeof raw.filename === "string" && raw.filename ? raw.filename : `#${id}`,
     created_at: typeof raw.created_at === "string" ? raw.created_at : null,
@@ -124,6 +131,7 @@ export function mapGroups(raw: { groups?: RawGroup[] } | null | undefined): Atte
     const actions = mapActions(group.actions).filter(
       (action) => destinationStep !== null || (action !== "resend" && action !== "skip")
     );
+    const ids = Array.isArray(group.file_ids) ? group.file_ids.filter((id): id is number => Number.isInteger(id)) : [];
     groups.push({
       key: `${destination ?? ""}:${cause}`,
       title: typeof group.title === "string" ? group.title : cause,
@@ -131,6 +139,7 @@ export function mapGroups(raw: { groups?: RawGroup[] } | null | undefined): Atte
       destination,
       destinationStep,
       actions,
+      fileIds: ids.length ? ids : files.map((file) => file.id),
       files,
     });
   }
@@ -160,8 +169,14 @@ export function mapReviewGroups(
     }
   }
   return files.length
-    ? [{ key: "review", title, hint, destination: null, destinationStep: null, actions: [], files }]
+    ? [{ key: "review", title, hint, destination: null, destinationStep: null, actions: [], fileIds: files.map((file) => file.id), files }]
     : [];
+}
+
+/** Buttons for the whole group: only for deliveries, and only when there is more than one document. */
+export function groupActions(group: AttentionGroup): ("resend" | "skip")[] {
+  if (group.fileIds.length < 2) return [];
+  return group.actions.filter((action) => action === "resend" || action === "skip");
 }
 
 /** Remove one document from every group and drop groups that become empty. */
@@ -169,7 +184,11 @@ export function removeFile(groups: AttentionGroup[], fileId: number, key?: strin
   return groups
     .map((group) =>
       key === undefined || group.key === key
-        ? { ...group, files: group.files.filter((file) => file.id !== fileId) }
+        ? {
+            ...group,
+            fileIds: group.fileIds.filter((id) => id !== fileId),
+            files: group.files.filter((file) => file.id !== fileId),
+          }
         : group
     )
     .filter((group) => group.files.length > 0);
