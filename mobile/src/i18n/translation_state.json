@@ -164,7 +164,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -318,7 +324,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -471,7 +483,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "pt": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -886,7 +904,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "nl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1301,7 +1325,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "pl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1716,7 +1746,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "cs": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2131,7 +2167,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "da": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2546,7 +2588,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "sv": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2961,7 +3009,13 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   },
   "fi": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -3376,6 +3430,12 @@
     "next.show_all": "b1c94ca2fbc3e78fc30069c8d0f01680",
     "next.show_nothing": "56b0cc3ec713c7a56af9250ab3007523",
     "next.also_with": "f4a8f9f19599d5a3ca5c6e511dc97e87",
-    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587"
+    "next.ask_matter": "fb4ab5055d40abec87a4b3e6f6ba4587",
+    "attention.action_resend_all": "4d2bb7770bb539584a1f91112529c6c4",
+    "attention.action_skip_all": "a6573a3c1480babf0bc0954133144f5e",
+    "attention.skip_all_title": "6942bae0da7694598c9c009601204e46",
+    "attention.skip_all_message": "dff279e10efe6698944612c2882f91f3",
+    "attention.skip_all_message_unnamed": "fd64ddc0d435079dee0a6c8104844816",
+    "attention.bulk_partial": "c103ee9de02f9639dc377637f34a7d36"
   }
 }

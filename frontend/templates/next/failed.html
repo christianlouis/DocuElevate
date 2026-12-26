@@ -12,7 +12,7 @@
 {%- endif -%}
 {% endmacro %}
 {% block content %}
-<div class="page slim settings" id="failed"{% for one in ("trash", "skip", "read", "file", "all", "some") %} data-said-{{ one }}="{{ _('next.failed.said_' ~ one) }}"{% endfor %}>
+<div class="page slim settings" id="failed"{% for one in ("trash", "skip", "skip_all", "read", "file", "all", "some") %} data-said-{{ one | replace("_", "-") }}="{{ _('next.failed.said_' ~ one) }}"{% endfor %}>
   <h1 tabindex="-1">{{ _("next.failed.title") }}</h1>
   {% if groups %}<p>{{ _("next.failed.text") }}</p>{% endif %}
 
@@ -21,7 +21,8 @@
     <h2>{{ _("next.failed." ~ group.reason, place=group.place) }}</h2>
     <div class="why"><p>{{ _("next.failed." ~ group.reason ~ "_text") }}</p>
       {% if group.action == "connect" %}<a class="primary" href="/integrations#destinations">{{ _("next.failed.act_connect") }}</a>{% endif %}
-      {% if group.together | length > 1 and group.action != "password" %}<button type="button" class="outline" data-all="{{ 'read' if group.action == 'read' else 'file' }}">{{ _("next.failed.all_again", count=group.together | length) }}</button>{% endif %}</div>
+      {% if group.together | length > 1 and group.action != "password" %}<button type="button" class="outline" data-all="{{ 'read' if group.action == 'read' else 'file' }}">{{ _("next.failed.all_again", count=group.together | length) }}</button>{% endif %}
+      {% if group.leave == "skip" and group.letters | length > 1 %}<button type="button" class="textbtn" data-leave-all="skip">{{ _("next.failed.skip_all", count=group.letters | length) }}</button>{% endif %}</div>
     <ul>
       {% for one in group.letters %}
       <li class="line" data-letter="{{ one.id }}" data-copies="{{ one.copies | join(',') }}" data-title="{{ one.name }}"{% if loop.index0 >= shown_at_once %} data-later hidden{% endif %}>

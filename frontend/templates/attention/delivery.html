@@ -8,7 +8,8 @@
 {% block content %}
 {% import "components/ui.html" as ui %}
 {% macro actions(cause, available, id=0) %}
-  {% if available and cause == "too_large" %}
+  {% if cause == "gone" %}
+  {% elif available and cause == "too_large" %}
     <template x-if="optionState({{ id }}) === 'unchecked'">
       {{ ui.button(_("delivery_list.check" if id else "delivery_list.check_all"), variant="secondary", size="sm",
                    icon="fas fa-list", attrs={"@click": "check(" ~ id ~ ")", ":disabled": "activity.busy"}) }}
@@ -68,6 +69,7 @@
               {{ ui.button(_("delivery_list.reconnect"), variant="secondary", size="sm", href="/integrations", icon="fas fa-plug") }}
             {% endif %}
           </div>
+          {% if group.cause == "gone" %}<p class="mt-1 text-sm text-gray-600">{{ _("delivery_list.gone_hint") }}</p>{% endif %}
           {% if group.count > 1 %}
           <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-indigo-50 p-3" x-show="targets().length">
             <span class="mr-1 text-sm font-semibold text-indigo-700"

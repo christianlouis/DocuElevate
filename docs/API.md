@@ -864,8 +864,12 @@ Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missi
 Copies of the same document are folded into one entry, as on the web page.
 
 **GET** `/api/attention/delivery?page=1&page_size=25` returns undelivered documents grouped by
-destination and cause (`too_large`, `sign_in`, `unreachable`, `other`) with the same fields plus
-`destination` (`id`, `name`, `type`). `hint` is empty and `actions` is `resend`, `skip`.
+destination and cause (`too_large`, `sign_in`, `unreachable`, `other`, `gone`) with the same fields plus
+`destination` (`id`, `name`, `type`) and `file_ids`, all documents of the group and not only those of the page.
+`gone` means that the destination was deleted or is no longer used. `actions` is `resend`, `skip`, but only `skip`
+for `gone` and `too_large`, where sending the same file again cannot work. For `other`, each file also has `error`,
+the shortened message of the destination. Send `file_ids` to `/api/files/bulk-redeliver` or
+`/api/files/skip-delivery` to answer for the whole group.
 
 `page_size` is capped at 100. The lists show at most the newest 500 documents, like the web pages.
 

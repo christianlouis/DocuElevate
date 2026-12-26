@@ -60,6 +60,32 @@ test("delivery groups carry the destination name and stay separate per destinati
   assert.notEqual(groups[0].key, groups[1].key);
 });
 
+test("a delivery group knows all its documents and offers buttons for all of them", () => {
+  const raw = (extra) => ({
+    groups: [
+      {
+        cause: "other",
+        title: "t",
+        actions: ["resend", "skip"],
+        destination: { name: "Paperless", type: "user_integration_3" },
+        files: [{ id: 1, filename: "a", error: "HTTP 500" }, { id: 2, filename: "b", error: "" }],
+        ...extra,
+      },
+    ],
+  });
+  const [group] = attention.mapGroups(raw({ file_ids: [1, 2, 3] }));
+  assert.deepEqual(group.fileIds, [1, 2, 3]);
+  assert.deepEqual(group.files.map((file) => file.error), ["HTTP 500", undefined]);
+  assert.deepEqual(attention.groupActions(group), ["resend", "skip"]);
+  assert.deepEqual(attention.removeFile([group], 1, group.key)[0].fileIds, [2, 3]);
+  // An older server names no ids: then the button covers the documents on screen.
+  assert.deepEqual(attention.mapGroups(raw({}))[0].fileIds, [1, 2]);
+  const [gone] = attention.mapGroups(raw({ cause: "gone", actions: ["skip"], file_ids: [1, 2, 3] }));
+  assert.deepEqual(attention.groupActions(gone), ["skip"]);
+  const [single] = attention.mapGroups(raw({ files: [{ id: 1 }] }));
+  assert.deepEqual(attention.groupActions(single), []);
+});
+
 test("review items become one group named by the caller", () => {
   const groups = attention.mapReviewGroups(
     { items: [{ file_id: 9, file: { document_title: "", original_filename: "scan.pdf" } }] },

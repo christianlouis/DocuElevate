@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentReviewItem, FileProcessingStep, FileRecord
-from app.utils.attention import build_delivery_list, build_failed_list
+from app.utils.attention import (
+    build_delivery_list,
+    build_failed_list,
+    classify_delivery_failure,
+    short_delivery_error,
+)
 from app.utils.start_page import attention_counts
 from app.utils.tribe_scope import ensure_document_scope
 
@@ -102,6 +107,9 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
     group = data["groups"][0]
     assert group["destination"]["type"] == "dropbox" and group["actions"] == ["resend", "skip"]
     assert sent.id in [f["id"] for g in data["groups"] for f in g["files"]]
+    assert group["file_ids"] == [sent.id] and group["hint"] and group["files"][0]["error"] == ""
+    other = data["groups"][1]
+    assert other["cause"] == "other" and other["files"][0]["error"] == "x"
     assert "foreign.pdf" not in str(data)
     counts = attention_counts(db_session, Request({"type": "http"}), "alice")
     summary = client.get("/api/attention/summary").json()
@@ -113,3 +121,40 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
         "other": 0,
         "mails": 0,
     }
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_a_group_lists_all_its_documents_and_a_retired_destination_can_only_be_skipped(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sending to a destination that is gone never works, so the app must not offer it."""
+    ids = [_file(db_session, f"{n}.pdf", "503", step="upload_to_nextcloud").id for n in range(3)]
+    db_session.commit()
+    group = client.get("/api/attention/delivery?page_size=1").json()["groups"][0]
+    assert group["cause"] == "unreachable" and group["actions"] == ["resend", "skip"]
+    assert len(group["files"]) == 1 and sorted(group["file_ids"]) == ids
+    monkeypatch.setattr(settings, "strict_user_destination_routing", True)
+    group = client.get("/api/attention/delivery").json()["groups"][0]
+    assert group["cause"] == "gone" and group["actions"] == ["skip"]
+    answer = client.post("/api/files/skip-delivery", json={"file_ids": ids, "destination": "upload_to_nextcloud"})
+    assert sorted(answer.json()["skipped_ids"]) == ids
+    assert client.get("/api/attention/delivery").json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("message", "cause"),
+    [
+        ("Step timeout after 600 seconds. Started at 2026-06-02 14:11:47.401403", "unreachable"),
+        ("2026-401-Invoice.pdf: Paperless processing failed", "other"),
+        ("HTTP 401", "sign_in"),
+        ("Upload failed: 413 Request Entity", "too_large"),
+    ],
+)
+def test_a_status_code_must_stand_alone(message: str, cause: str) -> None:
+    assert classify_delivery_failure(message) == cause
+
+
+def test_short_delivery_error_is_one_short_line() -> None:
+    text = short_delivery_error("Upload to NOTION 'My notes' failed: Request\n  failed (HTTP 400)")
+    assert text == "Request failed (HTTP 400)"
+    assert len(short_delivery_error("x" * 500)) == 200
