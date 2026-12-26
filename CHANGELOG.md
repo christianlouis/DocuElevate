@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.9 (2026-12-26)
+
+### Bug Fixes
+
+- **cli**: Complete request scope so pdf-guess-batch resolves the token owner
+  ([#2003](https://github.com/christianlouis/DocuElevate/pull/2003),
+  [`11e8aad`](https://github.com/christianlouis/DocuElevate/commit/11e8aad7014eaa0e0d77a5575a3e4916856f2a3f))
+
+
 ## v0.277.8 (2026-12-26)
 
 ### Features
