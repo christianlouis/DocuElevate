@@ -254,6 +254,29 @@ def _get_token(ctx: click.Context) -> str:
     return token
 
 
+def _owner_scope_request(token: str) -> Any:
+    """Build a minimal but complete request that carries a Bearer API token.
+
+    A bare ASGI scope (no ``method``/``path``) makes the token-scope check in
+    ``get_current_owner_id`` raise, so Bearer-based owner resolution would fail
+    in multi-user mode.  Supplying both lets the scope check run normally.
+    """
+    from fastapi import Request
+
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "query_string": b"",
+            "scheme": "https",
+            "server": ("localhost", 443),
+            "headers": [(b"authorization", f"Bearer {token}".encode())],
+            "session": {},
+        }
+    )
+
+
 # ---------------------------------------------------------------------------
 # list command
 # ---------------------------------------------------------------------------
@@ -1071,8 +1094,6 @@ def pdf_guess_batch_command(
     import time
     from pathlib import Path
 
-    from fastapi import Request
-
     from app.api.queue import read_queue_depths
     from app.config import settings
     from app.database import SessionLocal
@@ -1084,7 +1105,7 @@ def pdf_guess_batch_command(
     from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
     token = _get_token(ctx)
-    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    request = _owner_scope_request(token)
     if get_current_owner_id(request) != owner:
         raise click.ClickException("The API token must belong to the requested account.")
 
