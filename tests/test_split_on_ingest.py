@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
-from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord, SeparatorSheet, Tribe
+from app.models import DocumentFact, DocumentSplitProposal, FileProcessingStep, FileRecord, SeparatorSheet, Tribe
 from app.utils.document_recipients import delivery_recipients
 from app.utils.separator_codes import render_sheet
 from app.utils.tribe_scope import ensure_personal_scope, ensure_tribe_membership
@@ -609,3 +609,52 @@ def test_single_letter_after_personalized_sheet_stays_whole(db_session, scan, ta
     assert scan.owner_id == "owner-1"
     assert delivery_recipients(db_session, scan.id) == (["recipient"] if printed_by == scan.owner_id else [])
     assert "SYNTHSEP" not in _row(db_session, scan.id).parts
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize("keep", [True, False])
+def test_whole_scan_is_read_as_well_when_the_person_keeps_it(db_session, scan, task_env, keep):
+    proposal = {**_proposed([(0, 1), (2, 4)]), "status": "applying"}
+    db_session.add(DocumentSplitProposal(file_id=scan.id, detector_version=2, keep_whole=keep, **proposal))
+    db_session.commit()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one()
+    row.parts = json.dumps({**json.loads(row.parts), "ingest": {"manual": True, "owner_id": "owner-1", "parts": []}})
+    facts = {
+        source: DocumentFact(file_id=scan.id, owner_id="owner-1", kind="payment_due", label="Rent", source=source)
+        for source in ("ai", "user")
+    }
+    db_session.add_all(facts.values())
+    db_session.commit()
+
+    assert _run(scan.id)["status"] == "applied"
+
+    whole = [call for call in task_env.call_args_list if call.kwargs.get("file_id") == scan.id]
+    assert len(whole) == keep
+    assert task_env.call_count == 2 + keep
+    db_session.expire_all()
+    # The letters bring the payment again; what a person entered stays.
+    assert (facts["ai"].status, facts["user"].status) == ("dismissed", "open")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_split_scan_gets_no_dates_and_tax_entries_of_its_own(db_session, scan):
+    from app.tasks import extract_metadata_with_gpt as extract
+
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=db_session.get_bind())
+    fact = {"kind": "payment_due", "due_date": "2099-01-01", "amount_cents": 100, "currency": "EUR", "label": "Rent"}
+    row = DocumentSplitProposal(file_id=scan.id, detector_version=2, status="applied")
+    db_session.add(row)
+    db_session.commit()
+    with patch.object(extract, "SessionLocal", factory), patch.object(extract, "replace_ai_items") as tax:
+        extract._store_facts(scan.id, {}, [fact])
+        extract._store_tax(scan.id, {}, None)
+        assert db_session.query(DocumentFact).count() == 0
+        tax.assert_not_called()
+        row.status = "needs_review"
+        db_session.commit()
+        extract._store_facts(scan.id, {}, [fact])
+        extract._store_tax(scan.id, {}, None)
+        assert db_session.query(DocumentFact).count() == 1
+        tax.assert_called_once()

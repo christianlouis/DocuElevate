@@ -1376,6 +1376,10 @@ The letters a split scan became. Same rights as a verdict. Returns `status` and 
 
 Store a division made by hand: `{"parts": [{"start": 1, "end": 2}, {"start": 3, "end": 6}]}` (1-based, in page order). Same rights as a verdict. `422` when ranges overlap or a page is missing; only pages the check itself left out (blank pages, separator sheets) may be missing. Nothing is split yet.
 
+**POST** `/api/document-splits/{file_id}/keep-whole`
+
+Body `{"keep": true|false}`. With `true` the whole scan stays a document of its own next to its letters: the new interface shows it on the start page and in the search, which otherwise leave out a scan that was split. Possible before and after the split, for the owner and editors (`403` otherwise, and for a shared Tribe inbox scan; `409` while the scan is being checked). A scan that was split right on intake was never read as a whole; it is then processed and delivered once like a new upload (`503` when that cannot be queued). Dates, payments and tax entries always come from the letters, never from the whole scan as well. `false` only hides the scan again; nothing is deleted. Items carry `keep_whole` and `can_keep_whole`.
+
 **POST** `/api/document-splits/{file_id}/recalculate`
 
 Ask for a new division: `{"hint": "fewer" | "more" | null}`. Same rights as a verdict. Runs in a worker (`202`); poll the item until `recalculating` is false. The AI model is told the rejected division and the hint, with the usual AI consent rules and one call per request. `recalc_outcome` is `changed`, `same`, `no_ai` (AI is off, rules only) or `failed` (the old proposal stays). `409` while a recalculation or a split is running.

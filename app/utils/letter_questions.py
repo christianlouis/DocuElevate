@@ -21,6 +21,7 @@ from app.utils.attention_items import BY_OWNER, KIND_ASSIGN, STATE_ANSWERED, vis
 from app.utils.learned_identifiers import match
 from app.utils.page_completeness import INCOMPLETE, RESCAN_LOOKBACK_DAYS, completeness_detail
 from app.utils.recipient_classifier import Profile, classify, profile_from_row
+from app.utils.shelf import was_split
 from app.utils.stack_letters import missing_pages
 from app.utils.start_page import own_files
 from app.utils.tribe_people import Person
@@ -104,6 +105,7 @@ def incomplete_letters(
         FileRecord.assignment_pending.is_(False),
         FileRecord.created_at >= since,
         ~kept,
+        ~was_split(),  # its letters are asked about instead
     )
     columns = (FileRecord.document_title, FileRecord.original_filename, FileRecord.page_completeness)
     query = query.options(load_only(*columns, FileRecord.page_completeness_detail))

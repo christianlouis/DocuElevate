@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import ColumnElement, or_
+from sqlalchemy.orm import Session
 
 from app.models import DocumentSplitProposal
 
@@ -21,6 +22,8 @@ from app.models import DocumentSplitProposal
 DECIDED_BY_PERSON = "person"
 #: States in which the split runs or is done; the proposal must not change any more.
 LOCKED_STATUSES = ("checking", "applying", "applied")
+#: States of a scan whose parts are documents of their own, or are becoming that.
+SPLIT_STATUSES = ("applying", "applied")
 #: A recalculation that has not answered after this time is considered lost and may be asked for again.
 RECALC_STALE_AFTER = timedelta(minutes=15)
 
@@ -93,6 +96,14 @@ def set_person_parts(row: DocumentSplitProposal, ranges: Ranges) -> None:
     row.part_count = len(ranges)
     # A person looked at it, so it is no longer unsure. "single" becomes a proposal again when it is cut.
     row.status = "proposed"
+
+
+def is_split(db: Session, file_id: int) -> bool:
+    """Whether the scan was split, so that its letters stand for what is in it."""
+    query = db.query(DocumentSplitProposal.id).filter(
+        DocumentSplitProposal.file_id == file_id, DocumentSplitProposal.status.in_(SPLIT_STATUSES)
+    )
+    return query.first() is not None
 
 
 def recalc_pending(data: dict[str, Any], now: datetime | None = None) -> bool:
