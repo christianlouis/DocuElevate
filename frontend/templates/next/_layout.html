@@ -39,6 +39,7 @@
     {% endif %}
     {% include "next/_header.html" %}
     <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+    {% if not is_logged_in %}{% include "next/_public_foot.html" %}{% endif %}
     {% include "next/_account.html" %}
     {% block dialogs %}{% endblock %}
 

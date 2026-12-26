@@ -88,10 +88,10 @@ def documents(db_session):
     db_session.commit()
 
 
-def sign_in(client, db, user):
+def sign_in(client, db, user, **extra):
     """Put a real, tracked browser session on the client."""
     token = create_session(db, user).session_token
-    data = {"user": {"id": user, "email": user, "preferred_username": user}, "_session_token": token}
+    data = {"user": {"id": user, "email": user, "preferred_username": user}, "_session_token": token} | extra
     data["csrf_token"] = "csrf"
     value = itsdangerous.TimestampSigner(settings.session_secret).sign(base64.b64encode(json.dumps(data).encode()))
     client.cookies.clear()
@@ -318,6 +318,20 @@ def test_forged_consent_request_is_refused(client, db_session):
     sign_in(client, db_session, OWNER)
     assert client.get("/oauth/consent", params={"request": "forged"}).status_code == 400
     assert decide(client, "forged").status_code == 400
+
+
+def test_consent_page_in_the_new_interface(client, db_session, monkeypatch):
+    """The new page asks the same and sends the same fields."""
+    monkeypatch.setattr(settings, "ui_interface_mode", "default_new")
+    sign_in(client, db_session, OWNER, ui_interface="")
+    value = consent_value(start(client, register(client).json()["client_id"]))
+    page = client.get("/oauth/consent", params={"request": value}).text
+    assert 'data-interface="next"' in page
+    assert f'name="request" value="{value}"' in page
+    assert 'name="access" value="overview"' in page
+    assert 'name="decision" value="deny"' in page
+    assert "checked" not in page and "<script src" not in page
+    assert decide(client, value).status_code in (302, 303)
 
 
 @pytest.mark.security

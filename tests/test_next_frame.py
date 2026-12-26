@@ -72,19 +72,71 @@ def test_frame_and_every_way_back(client, tribe, path):
         assert CLASSIC_MENU in html
 
 
-def test_classic_frame_stays_around_technical_pages(client, tribe):
-    for path in ("/admin", "/pipelines"):
-        html = _page(client, path)
-        assert FRAME not in html
-        assert CLASSIC_MENU in html
+@pytest.mark.parametrize("path", ["/admin", "/admin/users", "/pipelines", "/setup?step=1", "/database-wizard"])
+def test_pages_of_the_operator_are_in_the_new_frame(client, tribe, path):
+    html = _page(client, path)
+    assert FRAME in html
+    assert CLASSIC_MENU not in html
 
 
-def test_visitors_keep_the_classic_frame(client, tribe, monkeypatch):
+def test_settings_of_the_operator_are_not_the_ones_of_the_account(client, tribe):
+    """A new page with the name of a classic one replaces it, so the name must not be in use for something else."""
+    html = _page(client, "/admin/settings")
+    assert FRAME in html
+    assert 'href="/admin/settings/' in html
+    assert not Path("frontend/templates/next/settings.html").exists()
+
+
+def test_page_behind_a_sign_in_code_is_not_loaded_twice():
+    """The code in the address works once, so the watchdog must not open the page again as a classic one."""
+    for name in ("google_drive_callback", "storage_sign_in", "storage_sign_in_failed"):
+        source = Path(f"frontend/templates/{name}.html").read_text(encoding="utf-8")
+        assert "{% set opens_once = true %}" in source, name
+        assert "classic_frame" not in source, name
+
+
+@pytest.mark.parametrize("path", ["/", "/cookies", "/about", "/help", "/license", "/pricing"])
+def test_visitors_get_the_new_frame_as_far_as_it_is_the_default(client, tribe, monkeypatch, path):
+    client.cookies.clear()
+    assert CLASSIC_MENU in client.get(path).text
+    monkeypatch.setattr(settings, "ui_interface_mode", "default_new")
+    html = client.get(path).text
+    assert 'id="header"' in html
+    assert CLASSIC_MENU not in html
+    assert 'href="/login"' in html
+    assert 'id="foot"' in html
+    assert "data-language" in html
+    assert 'data-open="account"' not in html
+    assert CLASSIC_MENU in client.get(f"{path}?ui=classic").text
+
+
+def test_visitor_changes_the_language(client, tribe, browser, monkeypatch):
     monkeypatch.setattr(settings, "ui_interface_mode", "default_new")
     client.cookies.clear()
-    html = client.get("/cookies").text
-    assert FRAME not in html
-    assert CLASSIC_MENU in html
+    with live_app(client) as address:
+        page = browser.new_context(locale="en-US").new_page()
+        page.goto(f"{address}/pricing")
+        assert page.locator("main h1").inner_text() == "What it costs"
+        with page.expect_navigation():
+            page.locator("[data-language]").select_option("de")
+        assert page.locator("main h1").inner_text() == "Was es kostet"
+
+
+def test_prices_come_from_the_plans(client, tribe):
+    html = _page(client, "/pricing")
+    assert "/static/next/prices.css" in html
+    assert re.search(r"<strong>2[.,]99", html)
+    assert 'href="/account/plan"' in html
+
+
+def test_settings_page_leads_back_instead_of_listing_all_others(client, tribe):
+    html = _page(client, "/account/profile")
+    assert 'class="back" href="/account"' in html
+    assert "accountSidebarNav" not in html
+    assert "Precision" not in html
+    classic = _page(client, "/account/profile?ui=classic")
+    assert "accountSidebarNav" in classic
+    assert "Precision" in classic
 
 
 def test_a_broken_frame_leaves_the_plain_classic_page(client, tribe):
@@ -145,10 +197,6 @@ def test_fits_and_has_large_targets(client, tribe, browser, width):
             page.goto(address + path, wait_until="load")
             assert page.evaluate("document.documentElement.scrollWidth") <= width, path
             assert page.evaluate(small) == [], path
-            if width <= 760 and path == "/account/profile":
-                page.locator("main aside button").click()
-                assert page.locator("#accountSidebarNav a").first.is_visible()
-                assert page.evaluate(small) == []
             if path == "/help":
                 page.get_by_role("button", name="Account menu for Anna").click()
                 assert page.get_by_role("dialog", name="Anna").get_by_role("link", name="Settings").is_visible()

@@ -121,7 +121,9 @@ def _open(client: TestClient, db: Session, mails: list) -> tuple[EmergencyContac
 # ── The way through ──────────────────────────────────────────────────────────
 
 
-def test_whole_way(client: TestClient, db: Session, person, mails, tmp_path) -> None:  # noqa: F811
+@pytest.mark.parametrize("interface", ["off", "default_new"])
+def test_whole_way(client: TestClient, db: Session, person, mails, tmp_path, monkeypatch, interface) -> None:  # noqa: F811
+    monkeypatch.setattr(settings, "ui_interface_mode", interface)
     record = _pdf(db, tmp_path, is_private=True, document_title="Patientenverfügung")
     other = _pdf(db, tmp_path, document_title="Steuerbescheid")
     assert client.put(f"{API}/documents/{record.id}").json() == {"inside": True}
@@ -131,6 +133,7 @@ def test_whole_way(client: TestClient, db: Session, person, mails, tmp_path) -> 
     page = client.get(f"/emergency/{token}")
     assert page.status_code == 200 and "Patientenverfügung" not in page.text
     assert page.headers["referrer-policy"] == "no-referrer" and page.headers["cache-control"] == "no-store"
+    assert ('data-interface="next"' in page.text) == (interface == "default_new")
     db.refresh(contact)
     assert contact.status == "idle"  # looking asks for nothing
 

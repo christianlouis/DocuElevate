@@ -1,9 +1,10 @@
 {# What a classic page needs in its <head> to stand in the new frame (#1858). When the frame's own files do not arrive or
-   do not run, this one address opens again in the classic interface, so nobody is left without a menu. #}
+   do not run, this one address opens again in the classic interface, so nobody is left without a menu. A page with
+   ``opens_once`` stays as it is instead: a storage sent the person there with a code that is spent after one use. #}
 <link rel="stylesheet" href="/static/next/frame.css?v={{ version | urlencode }}">
 <link rel="stylesheet" href="/static/next/classic.css?v={{ version | urlencode }}">
 <script src="/static/next/frame.js?v={{ version | urlencode }}" defer></script>
-<script>
+{% if not opens_once %}<script>
   document.addEventListener('DOMContentLoaded', function () {
     if (window.ui && getComputedStyle(document.documentElement).getPropertyValue('--nav')) return;
     // Counted per release, without anything about the visitor or the page.
@@ -16,4 +17,4 @@
     address.searchParams.set('ui', 'classic');
     location.replace(address);
   });
-</script>
+</script>{% endif %}

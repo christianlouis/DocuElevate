@@ -358,6 +358,10 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)) -> dic
 @require_login
 async def billing_success(request: Request) -> Any:
     """Show a success page after a completed Stripe Checkout."""
+    from app.views.base import render_next_page
+
+    if (page := render_next_page(request, "paid.html", dict)) is not None:
+        return page
     return _templates.TemplateResponse(request, "billing_success.html")
 
 

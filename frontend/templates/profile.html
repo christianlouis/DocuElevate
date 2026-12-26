@@ -133,7 +133,8 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
     </h2>
     <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ _("profile.appearance_hint") }}</p>
 
-    {% if brand.themed %}
+    {% if ui_frame %}{# The designs belong to the classic interface; the new one has a single look. #}
+    {% elif brand.themed %}
     <p class="mb-6 text-sm text-gray-700 dark:text-gray-300" data-brand-note>{{ _("profile.design_branded") }}</p>
     {% else %}
     <fieldset class="mb-6">

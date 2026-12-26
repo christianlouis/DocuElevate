@@ -1,11 +1,19 @@
 {# Shared frame for every section of the account area (/account/...).
    Child templates extend this file and fill the "account_content" block.
-   The sidebar is rendered from app/views/account_nav.py. #}
+   The sidebar is rendered from app/views/account_nav.py. In the new interface the settings page lists every section, so
+   there is a way back to it instead. #}
 {% extends "base.html" %}
 {% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
 {% block content %}
 {% from "components/sidebar_nav.html" import sidebar_nav with context %}
 {% set current_path = request.url.path if request else "" %}
+{% if ui_frame %}
+{% import "next/_ui.html" as next_ui with context %}
+<div class="account-page">
+  <a class="back" href="/account">{{ next_ui.icon("left") }}{{ _("next.settings.title") }}</a>
+  {{ self.account_content() }}
+</div>
+{% else %}
 <div class="mx-auto w-full max-w-7xl px-4 py-6 lg:flex lg:items-start lg:gap-8">
   {{ sidebar_nav("accountSidebarNav", "account", account_area_nav(current_path), "fas fa-user-circle") }}
 
@@ -13,4 +21,5 @@
     {% block account_content %}{% endblock %}
   </div>
 </div>
+{% endif %}
 {% endblock %}

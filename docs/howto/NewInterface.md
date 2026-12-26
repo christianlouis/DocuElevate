@@ -4,11 +4,10 @@ The new interface shows your post the way it lies on a table: a compartment for 
 question at a time. It works with the same documents as the classic one, so you can change back at any time and nothing
 is lost.
 
-## Switch it on
+## Change between new and classic
 
-1. Open **Account → Profile → Interface** and choose **New interface**. If the choice is not there, your administrator
-   has not offered it yet.
-2. To go back, choose **Classic interface** in the same place.
+You have the new interface from the start, unless your administrator decided otherwise. To go back, open
+**Account → Profile → Interface** and choose **Classic interface**. You find **New interface** in the same place.
 
 If a page does not open properly, go to `/classic`. It always works and keeps this browser in the classic interface for
 30 days.
@@ -97,9 +96,9 @@ letter you share looks the way you see DocuElevate, an invitation the way the in
 
 ## What is still classic
 
-The pages behind **Change**, contracts, payments and projects have the menu and colours of the new interface, but still
-the content of the classic one. The administration looks as before, and so does the sign-in page as long as the classic
-interface is the standard on your server. The link **All details and functions** in a letter leads to everything the
+Every page has the menu and colours of the new interface. The pages behind **Change**, contracts, payments, projects and
+the administration still have the content of the classic one inside. From a page behind **Change**, **Settings** at the
+top leads back. The link **All details and functions** in a letter leads to everything the
 classic page can do.
 
 What each page does in detail, and how an administrator switches the interface on: [New interface](../NewInterface.md).

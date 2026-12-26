@@ -517,6 +517,17 @@ def test_billing_success_page(bill_client):
     assert b"subscription" in resp.content.lower() or b"success" in resp.content.lower()
 
 
+@pytest.mark.integration
+def test_billing_success_page_in_the_new_interface(bill_client, monkeypatch):
+    """The page after a payment follows the interface of the account."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ui_interface_mode", "default_new")
+    page = bill_client.get("/api/billing/success").text
+    assert 'data-interface="next"' in page
+    assert 'href="/account/plan"' in page
+
+
 # ---------------------------------------------------------------------------
 # Tests: GET /api/billing/stripe/status (admin only)
 # ---------------------------------------------------------------------------

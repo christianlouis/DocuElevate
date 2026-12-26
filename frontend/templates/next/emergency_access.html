@@ -1,0 +1,53 @@
+{# What a trusted person sees behind a link to an emergency folder (#1543); the states are those of
+   app/views/emergency_folder.py. Works without JavaScript, and opening it changes nothing. #}
+{% extends "next/_visitor.html" %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("emergency_page.title") }}{% endblock %}
+
+{% macro action(path, label, style="primary") -%}
+<form method="post" action="/emergency/{{ token }}/{{ path }}">
+  {{ form.csrf(proof) }}
+  <button type="submit" class="{{ style }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% block content %}
+{% if state == "closed" %}
+<h1>{{ _("emergency_page.closed_title") }}</h1>
+<p>{{ _("emergency_page.closed_text") }}</p>
+{% else %}
+<h1>{{ _("emergency_page.of", owner=owner) }}</h1>
+{% if state == "ask" %}
+<p>{{ _("emergency_page.ask_text", owner=owner) }}</p>
+<p>{{ _("emergency_page.ask_wait", owner=owner, days=days) }}</p>
+{{ action("ask", _("emergency_page.ask")) }}
+{% elif state == "requested" %}
+<p role="status">{{ _("emergency_page.requested_text", owner=owner) }}</p>
+{{ action("withdraw", _("emergency_page.withdraw"), "outline") }}
+{% elif state == "waiting" %}
+<p role="status">{{ _("emergency_page.waiting_text", owner=owner, date=date, email=email) }}</p>
+{{ action("withdraw", _("emergency_page.withdraw"), "outline") }}
+{% elif state == "refused" %}
+<p role="status">{{ _("emergency_page.refused_text", owner=owner, again=again) }}</p>
+{% elif state == "open" %}
+<p role="status">{{ _("emergency_page.open_text", until=until, email=email) }}</p>
+{% if can_resend %}{{ action("resend", _("emergency_page.resend"), "outline") }}
+{% else %}<p class="hint">{{ _("emergency_page.resend_wait") }}</p>{% endif %}
+{% elif state == "documents" %}
+<p>{{ _("emergency_page.documents_until", until=until) }}</p>
+{% if note %}<div class="note"><strong>{{ _("emergency_page.note", owner=owner) }}</strong><p class="lines">{{ note }}</p></div>{% endif %}
+<h2>{{ _("emergency_page.documents") }}</h2>
+{% for paper in papers %}
+<div class="row">
+  <span class="info"><strong>{{ paper.title }}</strong>{% if paper.sender %}<span>{{ paper.sender }}</span>{% endif %}</span>
+  <span class="links">
+    <a class="textbtn" href="/emergency/{{ token }}/files/{{ paper.id }}" target="_blank" rel="noopener noreferrer" aria-label="{{ _('emergency_page.view') }}: {{ paper.title }}">{{ _("emergency_page.view") }}</a>
+    <a class="textbtn" href="/emergency/{{ token }}/files/{{ paper.id }}?download=true" aria-label="{{ _('emergency_page.download') }}: {{ paper.title }}">{{ _("emergency_page.download") }}</a>
+  </span>
+</div>
+{% else %}
+<p>{{ _("emergency_page.none") }}</p>
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endblock %}

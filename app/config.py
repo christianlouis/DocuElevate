@@ -2418,11 +2418,11 @@ class Settings(BaseSettings):
     )
 
     ui_interface_mode: str = Field(
-        default="off",
+        default="default_new",
         description=(
             "Which web interface accounts get. "
-            "Options: 'off' (classic interface only, default), 'optional' (classic by default, accounts may switch to "
-            "the new one), 'default_new' (new by default, accounts may switch back). Unknown values count as 'off'. "
+            "Options: 'off' (classic interface only), 'optional' (classic by default, accounts may switch to the new "
+            "one), 'default_new' (new by default, accounts may switch back). Unknown values count as 'off'. "
             "UI_INTERFACE_MODE=off in the environment always wins over a value saved in the settings."
         ),
     )

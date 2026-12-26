@@ -73,6 +73,7 @@ os.environ["LOG_FORMAT"] = "text"
 # otherwise resolves to /private/var while /tmp resolves to /private/tmp.
 tempfile.tempdir = "/tmp"
 
+from app.config import settings as _settings  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
 
@@ -102,6 +103,9 @@ from app.models import (  # noqa: F401, E402
     WebhookDeliveryAttempt,
 )
 from tests.sharding import shard  # noqa: E402
+
+# The suite covers both interfaces. Tests see the classic one unless they switch the new one on.
+_settings.ui_interface_mode = "off"
 
 
 @pytest.fixture(scope="session")

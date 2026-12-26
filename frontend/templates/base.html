@@ -1,6 +1,6 @@
 {# ``ui_frame`` (app/views/base.py): show this page with the header, menu and colours of the new interface (#1858).
-   A page that keeps the classic frame there as well sets ``classic_frame``. #}
-{% set new_frame = ui_frame and not classic_frame %}
+   A page whose address works only once sets ``opens_once``; see next/_frame_head.html. #}
+{% set new_frame = ui_frame %}
 <!DOCTYPE html>
 <html lang="{{ current_locale | default('en') }}"
       data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}"
@@ -531,6 +531,7 @@
 
     {% if new_frame %}{% include "next/_account.html" %}{% endif %}
 
+    {% if new_frame and not is_logged_in %}{% include "next/_public_foot.html" %}{% else %}
     <!-- Footer: copyright, legal links, support and version only -->
     <footer class="bg-white shadow" role="contentinfo">
       <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col items-center gap-2 text-sm text-gray-600 sm:flex-row sm:flex-wrap sm:justify-between">
@@ -560,6 +561,7 @@
         <span class="text-xs text-gray-500">{{ _("footer.version", version=footer_version) }}</span>
       </div>
     </footer>
+    {% endif %}
 
     {% if not home_mode() %}
     <!-- Cookie Notice Banner -->

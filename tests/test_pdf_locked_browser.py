@@ -44,7 +44,7 @@ def test_a_new_password_is_tried_on_all_locked_pdfs(client, db_session, monkeypa
         page.on("pageerror", lambda error: problems.append(str(error)))
         page.route(lambda url: not url.startswith(address), lambda route: route.abort())
         page.goto("/account/pdf-passwords")
-        assert page.locator("#accountSidebarNav").count() == 1
+        assert page.locator("#accountSidebarNav").count() == (interface != "next")
         assert ('data-theme="next"' in page.content()) is (interface == "next")
         card = page.locator("#locked")
         retry = card.get_by_role("button", name="Gespeicherte Passwörter erneut versuchen (3)")

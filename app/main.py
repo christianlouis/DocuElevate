@@ -487,6 +487,25 @@ def _error_page_context(request: Request) -> dict:
     }
 
 
+def _error_page(request: Request, name: str, status_code: int, **context: object) -> Response:
+    """Render an error page, in the frame of the new interface when this request gets that one.
+
+    An error page must appear whatever is broken, so a failing frame leaves the plain classic page.
+    """
+    context = {**_error_page_context(request), **context}
+    if context["offer_classic"]:
+        try:
+            return _error_templates.TemplateResponse(
+                request,
+                name,
+                context={**context, "ui_frame": True, "version": settings.version},
+                status_code=status_code,
+            )
+        except Exception:  # noqa: BLE001 - see above
+            logging.getLogger(__name__).exception("The new frame failed on an error page; showing the classic one")
+    return _error_templates.TemplateResponse(request, name, context=context, status_code=status_code)
+
+
 def _answers_json(path: str) -> bool:
     """Return whether errors at *path* go to a program and not to a browser."""
     return path.startswith("/api/") or is_scan_app_path(path)
@@ -506,18 +525,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     # For frontend routes, return appropriate HTML templates
     # Handle 404 errors with a custom template
     if exc.status_code == 404:
-        return _error_templates.TemplateResponse(
-            request, "404.html", context=_error_page_context(request), status_code=status.HTTP_404_NOT_FOUND
-        )
+        return _error_page(request, "404.html", status.HTTP_404_NOT_FOUND)
 
     # For other HTTP errors, we could create specific templates or use a generic one
     # For now, return a simple error page
-    return _error_templates.TemplateResponse(
-        request,
-        "404.html",  # Reuse 404 template for other errors, or create a generic error template
-        context=_error_page_context(request),
-        status_code=exc.status_code,
-    )
+    # Reuse 404 template for other errors, or create a generic error template
+    return _error_page(request, "404.html", exc.status_code)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -529,9 +542,7 @@ async def unknown_route_handler(request: Request, exc: StarletteHTTPException) -
     """
     wants_html = "text/html" in request.headers.get("accept", "")
     if exc.status_code == 404 and wants_html and not request.url.path.startswith(("/api/", "/static/")):
-        return _error_templates.TemplateResponse(
-            request, "404.html", context=_error_page_context(request), status_code=status.HTTP_404_NOT_FOUND
-        )
+        return _error_page(request, "404.html", status.HTTP_404_NOT_FOUND)
     return await _default_http_exception_handler(request, exc)
 
 
@@ -550,13 +561,8 @@ async def custom_500_handler(request: Request, exc: Exception):
 
     # Serve the 500 template for non-API routes
     _use_last_known_brand(request)
-    return _error_templates.TemplateResponse(
-        request,
-        "500.html",
-        # The exception text can hold paths, addresses or SQL, so only a debug installation shows it.
-        context={"exc": exc if settings.debug else None, **_error_page_context(request)},
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-    )
+    # The exception text can hold paths, addresses or SQL, so only a debug installation shows it.
+    return _error_page(request, "500.html", status.HTTP_500_INTERNAL_SERVER_ERROR, exc=exc if settings.debug else None)
 
 
 @app.get("/test-500")

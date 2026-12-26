@@ -117,7 +117,7 @@ def _out_context(db: Session, request: Request) -> dict[str, Any]:
 
 def settings_page(request: Request, db: Session) -> Response | None:
     """Return the settings, or ``None`` when this request gets the classic account area."""
-    return render_next_page(request, "settings.html", lambda: _settings_context(db, request), db)
+    return render_next_page(request, "settings_home.html", lambda: _settings_context(db, request), db)
 
 
 def post_in_page(request: Request, db: Session) -> Response | None:
