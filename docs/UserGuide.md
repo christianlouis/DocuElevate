@@ -192,6 +192,12 @@ Open its name to see the summary and return to the list afterwards.
 - Choose **Skip this destination** and confirm to stop trying this delivery for one document
   or the displayed group. Other destinations are unaffected. A document leaves this list
   after its last failed delivery has been resolved.
+- **This destination is no longer connected** means that you deleted the destination or that it is no longer used.
+  Nothing can be sent there, so you can only skip it. When you delete a destination, its failed deliveries leave the
+  list by themselves.
+
+The iPhone app shows the same groups with the destination and the reason, and has **Send all again** and **Send none**
+for a whole group.
 
 If only part of a group succeeds, the list marks the confirmed actions and keeps the remaining
 rows available. Refresh to see the latest status before retrying.
