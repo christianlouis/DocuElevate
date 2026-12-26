@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- **pdf**: Retry of saved passwords covers PDFs outside the originals folder
+  ([#2005](https://github.com/christianlouis/DocuElevate/pull/2005),
+  [`b5a59ba`](https://github.com/christianlouis/DocuElevate/commit/b5a59ba0171d8b549fe5e5fb33207de2762b9749))
+
+
 ## v0.277.10 (2026-12-26)
 
 ### Features
