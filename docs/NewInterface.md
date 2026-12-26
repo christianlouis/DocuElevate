@@ -267,6 +267,11 @@ functions. Both belong to the feature `tax_and_deadlines` and are in the account
 - **Ways back:** a confirmed receipt may go to the bookkeeping by mail at once, so an answer is held in the browser until
   **Undo** is gone. `ui.later()` in `app.js` does that for these pages and for the question page. The answer is sent when
   the strip disappears, with the next answer, or when the page is left.
+- **What is due now:** `due_now()` in `app/utils/upcoming.py` counts overdue tasks and those of the next 7 days. The card
+  on the start page, the iPhone app and the first two lists of the page use it, so they never differ.
+- **One task, several letters:** `app/services/same_tasks.py` decides at read time which facts are the same task: same
+  kind, day and amount, a common sender or payee, and no different payment reference or contract. Nothing is stored, so
+  a corrected date or amount separates them again.
 - **Tax:** letters you may only read are listed, but not asked about. *All are right* asks before it changes anything.
 - **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
   step, and DocuElevate does not send it.

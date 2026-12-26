@@ -118,6 +118,7 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
     return {
         "groups": page["groups"],
         "done": done,
+        "offset": offset,
         "next_offset": offset + PAGE_SIZE if page["total"] > offset + PAGE_SIZE else None,
         "contracts": _running_contracts(db, owner_id, language),
         "regular": {"open": [], "ended": []} if done or offset else page_hints(db, owner_id),
