@@ -23,7 +23,13 @@ from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.attention_digest import send_attention_digests  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
-from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
+from app.tasks.backup_tasks import (  # noqa: F401
+    DAILY_BACKUP_AT,
+    WEEKLY_BACKUP_AT,
+    cleanup_old_backups,
+    create_backup,
+    verify_backup_restore,
+)
 from app.tasks.bank_consents import fetch_all_bank_consents, fetch_bank_consent  # noqa: F401
 from app.tasks.bank_statements import read_bank_statement  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401
@@ -402,12 +408,12 @@ celery.conf.beat_schedule = {
         "options": {"expires": 55},
     },
     # ── Database backup tasks ──────────────────────────────────────────────
-    # Hourly backup (kept for 4 days)
+    # Hourly backup (kept for 4 days). It makes a daily or weekly backup up that was cut off.
     "backup-hourly": (
         {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(minute="0"),  # top of every hour
-            "kwargs": {"backup_type": "hourly"},
+            "kwargs": {"backup_type": "hourly", "catch_up": True},
             "options": {"expires": 3300},
         }
         if settings.backup_enabled
@@ -417,7 +423,7 @@ celery.conf.beat_schedule = {
     "backup-daily": (
         {
             "task": "app.tasks.backup_tasks.create_backup",
-            "schedule": crontab(hour="2", minute="30"),
+            "schedule": crontab(hour=DAILY_BACKUP_AT[0], minute=DAILY_BACKUP_AT[1]),
             "kwargs": {"backup_type": "daily"},
             # An hourly dump of a large database can block the worker for over an hour.
             "options": {"expires": 6 * 3600},
@@ -430,7 +436,7 @@ celery.conf.beat_schedule = {
     "backup-weekly": (
         {
             "task": "app.tasks.backup_tasks.create_backup",
-            "schedule": crontab(hour="3", minute="10", day_of_week="0"),
+            "schedule": crontab(hour=WEEKLY_BACKUP_AT[0], minute=WEEKLY_BACKUP_AT[1], day_of_week="0"),
             "kwargs": {"backup_type": "weekly"},
             # An hourly dump of a large database can block the worker for over an hour.
             "options": {"expires": 6 * 3600},

@@ -42,7 +42,7 @@ import subprocess
 import tempfile
 import time
 import zlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -70,6 +70,41 @@ _BACKUP_TYPE_REMOTE_RETAIN: dict[str, str] = {
     "daily": "backup_remote_retain_daily",
     "weekly": "backup_remote_retain_weekly",
 }
+
+
+#: When the daily and the weekly backup start, in UTC. The beat schedule uses the same values.
+DAILY_BACKUP_AT = (2, 30)
+WEEKLY_BACKUP_AT = (3, 10)  # Sundays
+
+#: A backup can wait behind another one, so it only counts as missed after this time.
+_CATCH_UP_AFTER = timedelta(hours=2)
+
+
+def _last_start(backup_type: str, before: datetime) -> datetime:
+    """Return the last scheduled start of the daily or weekly backup up to *before*."""
+    hour, minute = DAILY_BACKUP_AT if backup_type == "daily" else WEEKLY_BACKUP_AT
+    start = before.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if backup_type == "weekly":
+        start -= timedelta(days=(start.weekday() + 1) % 7)
+    if start > before:
+        start -= timedelta(days=1 if backup_type == "daily" else 7)
+    return start
+
+
+def _missed_backup_type(now: datetime) -> str | None:
+    """Return ``"daily"`` or ``"weekly"`` if its last scheduled run left no trace.
+
+    A worker that is stopped in the middle of a dump, for example by a rollout, writes no record, and Celery does not
+    repeat the task. A run that failed has a record and is not repeated here.
+    """
+    with SessionLocal() as db:
+        for backup_type in ("daily", "weekly"):
+            start = _last_start(backup_type, now - _CATCH_UP_AFTER)
+            # Without any older record this is a new installation (or tier) that has missed nothing.
+            records = db.query(BackupRecord.id).filter(BackupRecord.backup_type == backup_type)
+            if records.first() and not records.filter(BackupRecord.created_at >= start).first():
+                return backup_type
+    return None
 
 
 def _remote_tier_enabled(backup_type: str) -> bool:
@@ -1280,7 +1315,7 @@ def _email_backup(archive_path: Path, filename: str) -> None:
 
 
 @celery.task(name="app.tasks.backup_tasks.create_backup", bind=True)
-def create_backup(self, backup_type: str = "hourly") -> dict:
+def create_backup(self, backup_type: str = "hourly", catch_up: bool = False) -> dict:
     """Create a database backup archive and apply retention.
 
     Supports SQLite (``.db.gz``), PostgreSQL (``.pgsql.gz``), and
@@ -1290,6 +1325,7 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
 
     Args:
         backup_type: ``"hourly"``, ``"daily"``, or ``"weekly"``.
+        catch_up: Make the daily or weekly backup instead if its last scheduled run was cut off.
 
     Returns:
         A dict with ``filename``, ``size_bytes``, and ``status``.
@@ -1300,6 +1336,18 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
     if not getattr(settings, "backup_enabled", True):
         logger.debug("Backup is disabled; skipping create_backup task.")
         return {"status": "disabled"}
+
+    if catch_up:
+        try:
+            missed = _missed_backup_type(datetime.now(timezone.utc))
+        except Exception:
+            logger.exception("Could not check for a missed backup; making the %s one", backup_type)
+        else:
+            if missed:
+                logger.warning(
+                    "The last %s backup is missing; making it now instead of the %s one", missed, backup_type
+                )
+                backup_type = missed
 
     backend = _db_backend()
     ext = _archive_ext_for_backend(backend)

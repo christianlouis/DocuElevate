@@ -2307,8 +2307,10 @@ To get missing originals back, see [`restore-originals`](CLIGuide.md#restore-ori
 | Tier    | Frequency        | Default retention | Coverage     |
 |---------|------------------|-------------------|--------------|
 | Hourly  | Every hour       | 96 snapshots      | ~4 days      |
-| Daily   | Daily at 02:00   | 21 snapshots      | ~3 weeks     |
-| Weekly  | Sundays at 03:00 | 13 snapshots      | ~3 months    |
+| Daily   | Daily at 02:30 UTC | 21 snapshots      | ~3 weeks     |
+| Weekly  | Sundays at 03:10 UTC | 13 snapshots      | ~3 months    |
+
+If the worker is stopped in the middle of a daily or weekly backup, for example by an update, the next hourly run at least two hours after the planned start makes that backup instead. A backup that failed with an error is not repeated this way; the dashboard shows the error.
 
 Archives beyond the retention window are automatically pruned after each new backup. The **Clean Up** button on the dashboard applies retention immediately. Remote copies follow the same retention count when their provider supports confirmed deletion. If deletion is unsupported or fails, DocuElevate preserves the recovery record instead of silently orphaning the remote archive.
 
