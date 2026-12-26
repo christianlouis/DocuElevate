@@ -115,8 +115,19 @@ def test_one_list_for_both_addresses(client, db_session, tribe, path):
     ):
         assert text in html, text
     assert html.count("data-letter=") == 10
+    assert 'data-leave-all="skip"' not in html  # every group here has one letter
     # The raw messages stay on the classic page.
     assert "0x7f" not in html and "Connection refused" not in html and "secret name" not in html
+
+
+def test_a_storage_that_is_not_used_any_more_offers_one_answer_for_all(client, db_session, tribe, monkeypatch):
+    for name in ("First", "Second"):
+        _unfiled(db_session, name, "upload_to_nextcloud", "503")
+    assert "Try all 2" in _open(client)
+    monkeypatch.setattr("app.config.settings.strict_user_destination_routing", True)
+    html = _open(client)
+    assert "The storage does not exist any more" in html
+    assert "Leave all 2 as they are" in html and 'data-do="file"' not in html and "data-all=" not in html
 
 
 @pytest.mark.parametrize("path", PATHS)
@@ -223,6 +234,26 @@ def test_all_again_says_what_did_not_start(client, db_session, tribe, browser, m
         page.get_by_text("1 could not be started.").wait_for()
         assert sent == [{"file_ids": [second, first], "step_up": False}]
         assert page.locator("[data-letter]:visible").count() == 1
+
+
+def test_leaving_a_whole_group_in_the_browser(client, db_session, tribe, browser):
+    """One tap leaves all letters of the group; it can be taken back until the page is left."""
+    place = "upload_to_user_integration_999"
+    letters = [_unfiled(db_session, name, place) for name in ("Alpha", "Beta", "Gamma")]
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.goto(address + PATHS[1])
+        page.get_by_role("button", name="Leave all 3 as they are").click()
+        page.get_by_text("3 stay in DocuElevate only.").wait_for()
+        assert page.get_by_text("Everything worked").is_visible()
+        page.get_by_role("button", name="Undo").click()
+        assert page.locator("[data-letter]:visible").count() == 3
+        assert {_state(db_session, one, place) for one in letters} == {"failure"}
+        page.get_by_role("button", name="Leave all 3 as they are").click()
+        page.locator("header a[href='/']").first.click()
+        page.wait_for_url(address + "/")
+        page.wait_for_load_state("networkidle")
+    assert {_state(db_session, one, place) for one in letters} == {"skipped"}
 
 
 def test_password_for_several(client, db_session, tribe, browser):

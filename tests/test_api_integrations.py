@@ -494,6 +494,28 @@ class TestDeleteIntegration:
         assert resp.status_code == 204
         assert int_session.query(UserIntegration).get(created["id"]) is None
 
+    def test_failed_deliveries_to_a_deleted_destination_are_skipped(self, int_client, int_session):
+        """Nothing can be sent there any more; other destinations and other accounts keep their state."""
+        from app.models import FileProcessingStep, FileRecord
+
+        created = int_client.post("/api/integrations/", json=_IMAP_SOURCE).json()
+        gone, kept = f"upload_to_user_integration_{created['id']}", "upload_to_user_integration_999"
+        steps = {}
+        for owner in (_OWNER, _OTHER_OWNER):
+            file = FileRecord(
+                filehash=owner, original_filename="a.pdf", local_filename="a", file_size=1, owner_id=owner
+            )
+            int_session.add(file)
+            int_session.flush()
+            for name, status in ((gone, "failure"), (kept, "failure")):
+                steps[owner, name] = FileProcessingStep(file_id=file.id, step_name=name, status=status)
+                int_session.add(steps[owner, name])
+        int_session.commit()
+        assert int_client.delete(f"/api/integrations/{created['id']}").status_code == 204
+        int_session.expire_all()
+        assert steps[_OWNER, gone].status == "skipped"
+        assert steps[_OWNER, kept].status == steps[_OTHER_OWNER, gone].status == "failure"
+
     def test_delete_not_found(self, int_client):
         """Deleting a non-existent integration returns 404."""
         resp = int_client.delete("/api/integrations/9999")

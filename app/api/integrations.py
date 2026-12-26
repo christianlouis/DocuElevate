@@ -48,6 +48,7 @@ from app.utils.outgoing_webhook import (
     clean_credentials,
     is_tribe_webhook,
 )
+from app.utils.start_page import invalidate_attention_counts
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 
@@ -1020,14 +1021,18 @@ def delete_integration(
     try:
         # Keep a source's AI block on its files: the delete nulls their source reference.
         from app.utils.ai_consent import lock_files_of_source
+        from app.utils.attention import settle_deliveries_to
 
         lock_files_of_source(integration.id, db)
+        # Nothing can be sent there any more, so its failed deliveries need no answer.
+        settle_deliveries_to(db, integration.id, owner_id)
         db.delete(integration)
         db.commit()
     except Exception:
         db.rollback()
         raise
 
+    invalidate_attention_counts(owner_id)
     logger.info("User %s deleted integration %d", owner_id, integration_id)
 
 

@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.13 (2026-12-26)
+
+### Bug Fixes
+
+- Say why a document was not filed and answer for a whole group
+  ([#2011](https://github.com/christianlouis/DocuElevate/pull/2011),
+  [`0806aa0`](https://github.com/christianlouis/DocuElevate/commit/0806aa0300423a7cf88edf84f9b05377dd4ec7b8))
+
+
 ## v0.277.12 (2026-12-26)
 
 ### Features

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
-from app.utils.attention import build_delivery_list, build_failed_list
+from app.utils.attention import CAUSE_GONE, build_delivery_list, build_failed_list, short_delivery_error
 from app.utils.i18n import detect_language, translate
 from app.utils.start_page import attention_counts, pending_review_count
 from app.utils.user_scope import get_current_owner_id
@@ -25,6 +25,11 @@ def _failed_actions(group: dict[str, Any]) -> list[str]:
     if group["cause"] == "password":
         return ["unlock"]
     return ["retry", "reprocess"] if group["can_retry"] else []
+
+
+def _delivery_actions(cause: str) -> list[str]:
+    """Offer to send again only where the same copy can arrive this time."""
+    return ["skip"] if cause in (CAUSE_GONE, "too_large") else ["resend", "skip"]
 
 
 def _file_entry(doc: dict[str, Any]) -> dict[str, Any]:
@@ -127,9 +132,11 @@ def attention_delivery(
             {
                 "cause": group["cause"],
                 "title": translate(f"delivery_list.{group['cause']}", locale),
-                "hint": "",
-                "actions": ["resend", "skip"],
+                "hint": translate(f"delivery_list.{group['cause']}_hint", locale),
+                "actions": _delivery_actions(group["cause"]),
                 "count": group["count"],
+                # The whole group, not only this page, so that one tap can answer all of it.
+                "file_ids": group["file_ids"],
                 "destination": {
                     "id": destination["integration_id"],
                     "name": destination["label"],
@@ -138,7 +145,9 @@ def attention_delivery(
                 "files": [],
             },
         )
-        entry["files"].append(_file_entry(doc))
+        # The title explains the known causes; otherwise the message of the destination is all there is.
+        error = short_delivery_error(doc["error"]) if group["cause"] == "other" else ""
+        entry["files"].append({**_file_entry(doc), "error": error})
     return {
         "total": delivery["total"],
         "page": page,

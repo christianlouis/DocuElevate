@@ -263,6 +263,8 @@ action, and a test fails when a new cause has none.
 - **Trying again** starts at once and uses the endpoints of the classic pages, always at the current AI level.
 - **Leaving it** waits until **Undo** is gone. An unread letter goes to the trash, from where it can be restored; an
   unfiled one stays in DocuElevate and only leaves this list.
+  Several unfiled letters of one group can be left with one tap. A storage that was deleted or is no longer used
+  offers only this.
 - Raw error messages stay on the classic page (`?ui=classic`).
 
 ## Without an account, and the first setup
