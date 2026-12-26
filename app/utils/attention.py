@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from fastapi import Request
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
@@ -18,6 +19,7 @@ from app.utils.pdf_security import (
     ZIP_PDF_ERROR_CODE,
     ZIP_PDF_MESSAGE,
 )
+from app.utils.pdf_unlock import UNLOCKED_SUFFIX
 from app.utils.start_page import own_files
 
 FAILED_LIST_LIMIT = 500
@@ -260,3 +262,48 @@ def build_failed_list(db: Session, request: Request, owner_id: str | None) -> di
         "shown": len(files),
         "groups": [groups[key] for key in FAILURE_CAUSES if key in groups],
     }
+
+
+def list_locked_pdfs(db: Session, request: Request, owner_id: str | None) -> list[dict[str, Any]]:
+    """Return every PDF of the owner that still waits for its password, newest first.
+
+    Unlike :func:`build_failed_list` this has no limit that other failures could use up. A document leaves
+    the list as soon as its unlocked copy is stored, even before the worker has processed it.
+    """
+    error = func.lower(FileProcessingStep.error_message)
+    waiting = db.query(FileProcessingStep.file_id).filter(
+        FileProcessingStep.status == "failure",
+        or_(*(error.contains(marker, autoescape=True) for marker in _PROCESSING_MARKERS[CAUSE_PASSWORD])),
+    )
+    own = own_files(
+        db.query(
+            FileRecord.id,
+            FileRecord.original_filename,
+            FileRecord.document_title,
+            FileRecord.file_size,
+            FileRecord.created_at,
+        ),
+        request,
+        owner_id,
+    ).filter(
+        FileRecord.id.in_(waiting),
+        or_(
+            FileRecord.original_file_path.is_(None),
+            ~FileRecord.original_file_path.endswith(UNLOCKED_SUFFIX, autoescape=True),
+        ),
+    )
+    files = apply_status_filter(own, db, "failed").order_by(FileRecord.created_at.desc(), FileRecord.id.desc()).all()
+    # The newest specific failure decides, so a file that failed for another reason since then is left out.
+    causes: dict[int, dict[str, str]] = {}
+    for start in range(0, len(files), FAILED_LIST_LIMIT):
+        causes.update(failure_details(db, [file.id for file in files[start : start + FAILED_LIST_LIMIT]]))
+    return [
+        {
+            "id": file.id,
+            "name": file.document_title or file.original_filename or f"#{file.id}",
+            "file_size": file.file_size,
+            "created_at": file.created_at,
+        }
+        for file in files
+        if causes.get(file.id, {}).get("cause") == CAUSE_PASSWORD
+    ]

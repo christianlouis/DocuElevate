@@ -14,6 +14,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import PdfPassword, PdfPasswordPreference
 from app.services.account_lifecycle_lock import account_lifecycle_lock
+from app.utils.attention import list_locked_pdfs
 from app.utils.encryption import encrypt_value, is_encrypted, is_encryption_available
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.pdf_unlock import read_saved_password, saved_passwords
@@ -198,6 +199,15 @@ def _list_entries(db: Session, owner: str, labels_only: bool) -> list:
     if labels_only:
         return [row.label for row in db.query(PdfPassword.label).filter_by(owner_id=owner).order_by(PdfPassword.id)]
     return [_public(row) for row in saved_passwords(db, owner)]
+
+
+@router.get("/locked")
+@require_login
+async def list_locked(request: Request, response: Response, db: DbSession) -> list[dict[str, Any]]:
+    """The caller's own PDFs that no password has opened yet. ``POST /api/files/unlock-batch`` retries them."""
+    response.headers["Cache-Control"] = "no-store"
+    rows = await run_in_threadpool(list_locked_pdfs, db, request, get_current_owner_id(request))
+    return [{**row, "created_at": _utc(row["created_at"])} for row in rows]
 
 
 def _create(db: Session, owner: str, body: CreatePassword, locale: str) -> dict[str, Any]:

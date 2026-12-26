@@ -140,3 +140,90 @@ function pdfPasswords() {
     },
   };
 }
+
+// One request shares a single time limit on the server, so a long list goes out in small groups.
+const LOCKED_GROUP = 5;
+
+// Nested in pdfPasswords(), whose entries and loadEntries() it uses.
+function pdfLocked() {
+  return {
+    locked: [], lockedLoading: true, lockedFailed: false, retrying: false, lockedStatus: '', lockedError: '',
+
+    init() {
+      return this.loadLocked();
+    },
+
+    get waiting() {
+      return this.locked.filter(file => file.state !== 'unlocked');
+    },
+
+    async loadLocked() {
+      this.lockedLoading = true;
+      this.lockedFailed = false;
+      try {
+        const response = await fetch('/api/pdf-passwords/locked', { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        this.locked = (await response.json()).map(({ id, name, created_at }) => {
+          if (!Number.isSafeInteger(id) || id < 1 || typeof name !== 'string') throw new Error();
+          return { id, name, created_at, state: '', message: '' };
+        });
+      } catch {
+        this.lockedFailed = true;
+      } finally {
+        this.lockedLoading = false;
+      }
+    },
+
+    mark(ids, state, message = '') {
+      for (const file of this.locked) {
+        if (ids.includes(file.id)) Object.assign(file, { state, message });
+      }
+    },
+
+    // Every PDF that is still locked is checked against all saved passwords. The browser never sees a password.
+    async retryLocked() {
+      if (this.retrying) return;
+      const texts = this.$refs.locked.dataset;
+      const ids = this.waiting.map(file => file.id);
+      if (!ids.length) return;
+      this.retrying = true;
+      this.lockedError = '';
+      this.mark(ids, '');
+      let unlocked = 0;
+      let wrong = 0;
+      try {
+        for (let start = 0; start < ids.length; start += LOCKED_GROUP) {
+          this.lockedStatus = texts.progress.replace('{done}', start).replace('{total}', ids.length);
+          const group = ids.slice(start, start + LOCKED_GROUP);
+          this.mark(group, 'checking');
+          const response = await fetch('/api/files/unlock-batch', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ try_saved: true, file_ids: group }),
+          });
+          const data = await response.json();
+          // A rate-limited group can include PDFs that were unlocked before the limit.
+          if (Array.isArray(data.unlocked)) {
+            this.mark(group, '');
+            this.mark(data.unlocked, 'unlocked', texts.unlocked);
+            this.mark(data.wrong_password, 'wrong', texts.wrong);
+            for (const { file_id, error } of data.errors) this.mark([file_id], 'error', error);
+            unlocked += data.unlocked.length;
+            wrong += data.wrong_password.length;
+          }
+          if (!response.ok) {
+            this.lockedError = typeof data.detail === 'string' ? data.detail : texts.error;
+            break;
+          }
+        }
+      } catch {
+        this.lockedError = texts.error;
+      } finally {
+        this.mark(this.locked.filter(file => file.state === 'checking').map(file => file.id), '');
+        this.lockedStatus = texts.result.replace('{unlocked}', unlocked).replace('{wrong}', wrong)
+          .replace('{failed}', ids.length - unlocked - wrong);
+        this.retrying = false;
+      }
+      if (unlocked) await this.loadEntries();
+    },
+  };
+}

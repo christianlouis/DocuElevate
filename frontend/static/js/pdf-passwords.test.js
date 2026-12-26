@@ -233,3 +233,64 @@ test('saving failure stays visible after successful batch unlock and does not re
   assert.equal(group.unlockResult, '1 unlocked, 0 left Could not save');
   assert.equal(form.input.event, undefined);
 });
+
+function lockedList(...responses) {
+  const { context, calls } = page(...responses);
+  const list = context.pdfLocked();
+  list.$refs = { locked: { dataset: {
+    progress: '{done}/{total}', result: '{unlocked} open, {wrong} wrong, {failed} left', unlocked: 'Open', wrong: 'None fits', error: 'Interrupted',
+  } } };
+  list.reloads = 0;
+  list.loadEntries = async () => { list.reloads += 1; };
+  return { list, calls };
+}
+
+const lockedFiles = count => Array.from({ length: count }, (_, index) => ({ id: index + 1, name: 'PDF ' + (index + 1), created_at: null }));
+
+test('the retry covers every locked PDF in small groups and shows a result per PDF', async () => {
+  const { list, calls } = lockedList(
+    [200, lockedFiles(7)],
+    [200, { unlocked: [1], wrong_password: [2, 3, 4], errors: [{ file_id: 5, error: 'Timed out' }] }],
+    [200, { unlocked: [7], wrong_password: [6], errors: [] }],
+    [200, { unlocked: [], wrong_password: [2, 3, 4, 5, 6], errors: [] }],
+  );
+  await list.init();
+  assert.equal(calls[0].url, '/api/pdf-passwords/locked');
+  await list.retryLocked();
+  assert.equal(calls[1].url, '/api/files/unlock-batch');
+  assert.deepEqual(calls[1].body, { try_saved: true, file_ids: [1, 2, 3, 4, 5] });
+  assert.deepEqual(calls[2].body, { try_saved: true, file_ids: [6, 7] });
+  assert.equal(list.lockedStatus, '2 open, 4 wrong, 1 left');
+  assert.equal(list.locked[0].message, 'Open');
+  assert.equal(list.locked[4].message, 'Timed out');
+  assert.equal(list.reloads, 1);
+  await list.retryLocked();
+  assert.deepEqual(calls[3].body.file_ids, [2, 3, 4, 5, 6]);
+  assert.equal(list.reloads, 1);
+});
+
+test('a rate limit stops the retry, keeps what was unlocked and names the reason', async () => {
+  const { list, calls } = lockedList(
+    [200, lockedFiles(12)],
+    [429, { unlocked: [1], wrong_password: [], errors: [{ file_id: 2, error: 'Later' }], detail: 'Later' }],
+  );
+  await list.init();
+  await list.retryLocked();
+  assert.equal(calls.length, 2);
+  assert.equal(list.lockedError, 'Later');
+  assert.equal(list.waiting.length, 11);
+  assert.equal(list.lockedStatus, '1 open, 0 wrong, 11 left');
+  assert.equal(list.retrying, false);
+  assert.equal(list.locked.some(file => file.state === 'checking'), false);
+});
+
+test('a failed list or a lost connection can be tried again', async () => {
+  const { list } = lockedList([503], [200, lockedFiles(1)]);
+  await list.init();
+  assert.equal(list.lockedFailed, true);
+  await list.loadLocked();
+  assert.equal(list.lockedFailed, false);
+  await list.retryLocked();
+  assert.equal(list.lockedError, 'Interrupted');
+  assert.equal(list.retrying, false);
+});

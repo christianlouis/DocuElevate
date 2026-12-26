@@ -980,6 +980,7 @@ Use HTTPS and authenticate as the account owner. These routes never return passw
 | Method and path | Request and result |
 |---|---|
 | `GET /api/pdf-passwords` | Array of `id`, `label`, `created_at`, `last_used_at` and `use_count`. Use `?labels_only=true` to export just a JSON array of labels. |
+| `GET /api/pdf-passwords/locked` | Your own PDFs that still wait for a password, newest first: `id`, `name`, `file_size` and `created_at`. Send the IDs to `POST /api/files/unlock-batch` with `try_saved` to check the saved passwords again. |
 | `GET /api/pdf-passwords/preferences` | Returns `{"auto_save": false}` until the account opts in. |
 | `PATCH /api/pdf-passwords/preferences` | Set `auto_save` to a boolean. Disabling it leaves existing entries intact. |
 | `POST /api/pdf-passwords` | Supply `label` (1–120 printable characters) and `password` (1–256 characters). Returns the new entry with 201. |
