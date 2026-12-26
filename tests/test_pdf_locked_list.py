@@ -3,6 +3,7 @@
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import pikepdf
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -62,6 +63,32 @@ def test_a_password_added_later_opens_the_waiting_pdfs(client: TestClient, db_se
     assert _ids(client) == [stays_id]
     db_session.expire_all()
     assert Path(db_session.get(FileRecord, fits_id).original_file_path).name.endswith(".unlocked.pdf")
+
+
+@pytest.mark.parametrize("folder", ["imap-staging", "tmp"])
+def test_retry_opens_a_pdf_stored_outside_the_originals(client: TestClient, db_session: Session, folder: str) -> None:
+    """Mail attachments wait in imap-staging, and old records only have a working copy."""
+    record = _record(db_session, f"{folder}.pdf")
+    source = Path(settings.workdir) / folder / "mail.pdf"
+    source.parent.mkdir(exist_ok=True)
+    Path(record.original_file_path).rename(source)
+    record.original_file_path = str(source) if folder == "imap-staging" else None
+    record.local_filename = str(source)
+    db_session.commit()
+    record_id, locked = record.id, source.read_bytes()
+    assert client.post("/api/pdf-passwords", json={"label": "Bank", "password": SECRET}).status_code == 201
+    with patch("app.tasks.process_document.process_document.apply_async", return_value=Mock(id="task")) as queued:
+        result = client.post(BATCH, json={"try_saved": True, "file_ids": _ids(client)})
+    assert result.json() == {"unlocked": [record_id], "wrong_password": [], "errors": []}
+    target = Path(settings.workdir).resolve() / "original" / "mail.unlocked.pdf"
+    assert queued.call_args.kwargs["args"] == (str(target),)
+    assert queued.call_args.kwargs["kwargs"]["file_id"] == record_id
+    db_session.expire_all()
+    assert db_session.get(FileRecord, record_id).original_file_path == str(target)
+    with pikepdf.open(target) as unlocked:
+        assert not unlocked.is_encrypted
+    assert source.read_bytes() == locked
+    assert _ids(client) == []
 
 
 def test_single_user_mode_lists_locked_pdfs(
