@@ -1,15 +1,22 @@
-{# Header and menu of the new interface, for its own pages and for classic pages in the new frame (#1858). #}
+{# Header and menu of the new interface, for its own pages and for classic pages in the new frame (#1858).
+   Visitors get the public pages and the way to sign in. #}
 {% import "next/_ui.html" as ui with context %}
+{% set visitor = not is_logged_in %}
 {% set account_name = (nav_user.name if nav_user else "") or _("nav.account") %}
 <header id="header">
   <div class="top">
-    <a class="brand" href="/" aria-label="{{ brand.name }} – {{ _('next.nav.post') }}">{% include "next/_brand.html" %}</a>
+    <a class="brand" href="/" aria-label="{{ brand.name }} – {{ _('nav.start') if visitor else _('next.nav.post') }}">{% include "next/_brand.html" %}</a>
     <nav class="menu" aria-label="{{ _('nav.main_navigation') }}">
-      {% for item in next_nav(current_path) %}
-      <a href="{{ item.path }}"{% if item.key == "add" %} class="only-phone"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ ui.icon(item.icon, 22) }}{{ _("next.nav." ~ item.key) }}</a>
+      {% for item in next_nav(current_path, public=visitor) %}
+      <a href="{{ item.path }}"{% if item.key == "add" %} class="only-phone"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ ui.icon(item.icon, 22) }}{{ _(("nav." if visitor else "next.nav.") ~ item.key) }}</a>
       {% endfor %}
     </nav>
+    {% if visitor %}
+    <a class="enter" href="/login">{{ _("nav.login") }}</a>
+    {% if allow_signup %}<a class="primary add wide" href="/signup"><span>{{ _("nav.signup") }}</span></a>{% endif %}
+    {% else %}
     <a class="primary add" href="{{ upload_path }}">{{ ui.icon("plus") }}<span>{{ _("next.nav.add_long") }}</span></a>
     <button type="button" class="account" data-open="account" aria-haspopup="dialog" aria-label="{{ _('nav.account_menu_for', name=account_name) }}">{{ ui.avatar(account_name, me.color if me else (own_color() if own_color else None)) }}{{ ui.icon("down", 16) }}</button>
+    {% endif %}
   </div>
 </header>

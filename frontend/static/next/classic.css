@@ -59,7 +59,7 @@ html[data-theme="next"] {
 html[data-theme="next"] body { background: var(--bg); color: var(--ink); }
 html[data-theme="next"]:not(.dark) :is(.shadow, .shadow-sm, .shadow-md) { --tw-shadow: 0 0 0 1px var(--line), 0 6px 18px -10px rgb(var(--shade) / .3); }
 html[data-theme="next"] :is(h1, h2) { letter-spacing: -.025em; }
-html[data-theme="next"] main h1 { font-size: clamp(28px, 2.6vw, 34px); font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
+html[data-theme="next"] main h1 { font-size: clamp(30px, 3vw, 40px); font-weight: 750; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
 
 /* The header stays above whatever a page pins to its top, and below its dialogs. */
 html[data-theme="next"] #header { z-index: 40; }
@@ -67,13 +67,18 @@ html[data-theme="next"] #notice { z-index: 1101; }
 html[data-theme="next"] .skip-link { z-index: 60; }
 
 /* The footer ends above the menu at the bottom of a phone; so does everything pinned there. */
-html[data-theme="next"] body > footer { margin-bottom: var(--bottom); box-shadow: none; border-top: 1px solid var(--line); background: none; }
+html[data-theme="next"] body > footer:not(#foot) { margin-bottom: var(--bottom); box-shadow: none; border-top: 1px solid var(--line); background: none; }
 html[data-theme="next"] #cookieNotice { bottom: var(--bottom); }
 html[data-theme="next"] :is(#globalUploadQueue, #globalUploadQueueReopen, #globalUploadQueueDiagnosticsButton) { bottom: calc(1rem + var(--bottom)); }
 html[data-theme="next"] #globalUploadQueue { max-height: calc(100dvh - 2rem - var(--bottom)); }
 
 /* Long addresses must not push a page wider than a phone. */
 html[data-theme="next"] main a { overflow-wrap: anywhere; }
+
+/* A settings page in one calm column, with the way back to all settings above it. */
+html[data-theme="next"] .account-page { width: 100%; max-width: 924px; margin: 0 auto; padding: 24px var(--side) 48px; }
+html[data-theme="next"] .account-page > .back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-bottom: 10px; color: var(--muted); font-weight: 650; text-decoration: none; }
+html[data-theme="next"] .account-page > .back:hover { color: var(--link); }
 
 /* The new interface writes titles without a symbol in front. */
 html[data-theme="next"] main h1 > i { display: none; }
@@ -85,7 +90,23 @@ html[data-theme="next"] main summary { align-content: center; }
 html[data-theme="next"] :is(#accountSidebarNav a, main > * > aside > button) { min-height: 44px; }
 
 /* Links in the footer stand apart enough to hit the right one. */
-html[data-theme="next"] body > footer a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; justify-content: center; }
+html[data-theme="next"] body > footer:not(#foot) a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; justify-content: center; }
+
+/* Buttons keep their words whole; a row without room for them wraps. */
+html[data-theme="next"] main :is(a, button)[class*="inline-flex"] { overflow-wrap: break-word; }
+html[data-theme="next"] main .flex:has(> a[class*="inline-flex"] + a[class*="inline-flex"]) { flex-wrap: wrap; }
+
+/* The wizards stand on the plain background of the new interface instead of a colour gradient. */
+html[data-theme="next"] main .bg-gradient-to-br.from-blue-50 { background: none; }
+
+/* Coloured words and marks that styles.css leaves dark on dark. */
+html[data-theme="next"].dark main :is(.text-blue-600, .text-indigo-600) { color: var(--dk-accent); }
+html[data-theme="next"].dark main :is(.text-red-500, .text-red-600) { color: #fca5a5; }
+html[data-theme="next"].dark main :is(.text-green-500, .text-green-600) { color: #86efac; }
+html[data-theme="next"].dark main .text-purple-600 { color: #d8b4fe; }
+html[data-theme="next"].dark main :is(.bg-amber-50, .bg-amber-100) { background-color: #451a03; }
+html[data-theme="next"].dark main :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900) { color: #fcd34d; }
+html[data-theme="next"].dark main .bg-purple-50 { background-color: #2e1065; }
 
 /* The two pages of a letter have no space at their sides of their own. */
 @media (max-width: 1280px) {

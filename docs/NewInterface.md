@@ -1,8 +1,9 @@
 # New interface
 
-DocuElevate has two web interfaces: the **classic** one and a **new** one that is being built page by page. Both use
-the same addresses, the same API and the same data. A page that has no new version yet keeps its content and stands in
-the new frame: the header, menu and colours of the new interface.
+DocuElevate has two web interfaces: the **new** one, which everybody gets, and the **classic** one to go back to. Both use
+the same addresses, the same API and the same data. A page that has no new version keeps its content and stands in the new
+frame: the header, menu and colours of the new interface. That holds for every page, with the administration, the setup
+wizards, the pages for visitors and the error pages. Only the API and developer documentation bring their own look.
 
 ## Turn it on
 
@@ -10,9 +11,9 @@ the new frame: the header, menu and colours of the new interface.
 
 | Value | Effect |
 |---|---|
-| `off` | Classic interface only. This is the default. |
+| `off` | Classic interface only. |
 | `optional` | Classic by default. Every account can switch under **Account > Profile > Interface**. |
-| `default_new` | New by default. Every account can switch back in the same place. |
+| `default_new` | New for everybody, visitors included. This is the default. Every account can switch back in the same place. |
 
 A guide with pictures for the people who use it: [The new interface](howto/NewInterface.md).
 
@@ -35,9 +36,12 @@ From the smallest to the largest:
 
 ## Rolling it out
 
+An instance without a setting of its own shows the new interface after the update. Accounts that chose the classic one
+keep it. To introduce it step by step instead:
+
 1. Set `UI_INTERFACE_MODE=optional`. Nobody sees a difference until they choose the new interface in their profile.
 2. Let one account use it for a week, then its Tribe, then tell everybody.
-3. `default_new` is a decision of its own. The classic interface stays either way.
+3. Remove the setting, or set it to `default_new`. The classic interface stays either way.
 
 **Admin > Status** shows, for this release and the four newest others, how often the classic page had to appear instead
 of a new one (with the page's name) and how often a browser showed "Something is stuck here". Only these numbers are
@@ -64,10 +68,16 @@ with the other tests in CI.
   still win. The matters pages work this way.
 - **Classic pages in the new frame:** `_render_framed()` in `app/views/base.py` renders a classic template with
   `ui_frame`; `base.html` then uses `next/_header.html`, `next/_account.html` and the theme `next` from
-  `frontend/static/next/classic.css`. Next to Tailwind, `frame.css` may only name classes, never plain elements. A page
-  that keeps the classic frame has `{% set classic_frame = true %}` after its `extends`: the admin area, pipelines, the
-  database and first-run wizards, and the pages a storage provider sends people back to. Visitors who are not signed in
-  see the classic frame around pages that have no new version.
+  `frontend/static/next/classic.css`. Next to Tailwind, `frame.css` may only name classes, never plain elements. The
+  pages a storage provider sends people back to have `{% set opens_once = true %}` after their `extends`: the code in
+  their address works once, so the watchdog must not load them again as classic pages.
+- **Names:** a template in `next/` replaces the classic one of the same name. A new page for something else needs a name
+  that no classic page has. `next/settings_home.html` is the settings page of an account, `settings.html` the operator's.
+- **Settings pages** (`account/_layout.html`) have a link back to **Settings** in the new frame instead of the sidebar;
+  the settings page itself lists all sections.
+- **Visitors** get the menu `NEXT_PUBLIC_NAV` (`app/views/main_nav.py`), the way to sign in, and `next/_public_foot.html`
+  with legal links, language and light or dark.
+- **Error pages** (`_error_page()` in `app/main.py`) use the frame too. If it fails, the plain classic page appears.
 - A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
   returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
 - People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
@@ -258,7 +268,8 @@ action, and a test fails when a new cause has none.
 ## Without an account, and the first setup
 
 Sign-in, sign-up, forgotten password, invitation, answer link, app sign-in link and shared link extend
-`next/_visitor.html`. It has no menu, sends no error reports and stores nothing in the browser.
+`next/_visitor.html`. It has no menu, sends no error reports and stores nothing in the browser. The emergency folder, the
+consent page for assistants and the page after a payment use it as well.
 
 - **Which interface a visitor sees:** nobody has chosen for them, so the page follows the account the link belongs to:
   the invited person, the one who answers, the one who shared. `follow_account()` in `app/views/base.py` reads that

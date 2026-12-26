@@ -15,6 +15,7 @@ from app.models import Tribe, TribeSubscription
 from app.services.referrals import first_year_price, yearly_discount
 from app.utils.features import require_hosted_service
 from app.utils.i18n import detect_language
+from app.utils.money import shown_money
 from app.utils.subscription import (
     RANK_ORDER,
     TIER_ORDER,
@@ -29,16 +30,33 @@ from app.utils.tribe_scope import tribe_display_name
 from app.utils.tribe_subscriptions import billing_subscription, describe
 from app.utils.user_scope import get_current_owner_id
 from app.views.account_nav import referrals_available
-from app.views.base import APIRouter, get_db, require_login, templates
+from app.views.base import APIRouter, get_db, render_next_page, require_login, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _prices(request: Request, tiers: list[dict[str, Any]]) -> dict[str, Any]:
+    """The plans for the pricing page of the new interface, with prices as written in the visitor's language."""
+    language = detect_language(request)
+
+    def price(tier: dict[str, Any], key: str) -> str:
+        return shown_money(round((tier.get(key) or 0) * 100), tier.get("currency") or "EUR", language)
+
+    return {
+        "tiers": [
+            {**tier, "month": price(tier, "price_monthly"), "year": price(tier, "price_yearly")} for tier in tiers
+        ]
+    }
 
 
 @router.get("/pricing", include_in_schema=False, dependencies=[Depends(require_hosted_service)])
 async def pricing_page(request: Request, db: Session = Depends(get_db)):
     """Public-facing pricing and plans page."""
     tiers = get_all_tiers(db)
+    page = render_next_page(request, "prices.html", lambda: _prices(request, tiers), db)
+    if page is not None:
+        return page
     return templates.TemplateResponse(
         "pricing.html",
         {

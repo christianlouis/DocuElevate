@@ -2,7 +2,6 @@
    Child templates extend this file and fill the "admin_content" block.
    The sidebar is rendered from app/views/admin_nav.py. #}
 {% extends "base.html" %}
-{% set classic_frame = true %}
 {% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
 {% block content %}
 {% from "components/sidebar_nav.html" import sidebar_nav with context %}

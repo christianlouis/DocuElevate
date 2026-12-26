@@ -3,7 +3,7 @@
 import base64
 import json
 import logging
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import itsdangerous
 import pytest
@@ -60,8 +60,8 @@ def next_pages(monkeypatch):
 
 @pytest.mark.unit
 class TestResolve:
-    def test_setting_is_off_by_default_and_documented(self):
-        assert type(settings).model_fields["ui_interface_mode"].default == "off"
+    def test_new_interface_is_the_default_and_documented(self):
+        assert type(settings).model_fields["ui_interface_mode"].default == "default_new"
         assert SETTING_METADATA["ui_interface_mode"]["options"] == list(INTERFACE_MODES)
 
     @pytest.mark.parametrize(
@@ -202,6 +202,25 @@ class TestErrorPage:
             html[value] = _error_templates.TemplateResponse(request, "500.html", _error_page_context(request)).body
         assert b'href="/classic"' in html["default_new"]
         assert b'href="/classic"' not in html["optional"]
+
+    @pytest.mark.parametrize("name", ["404.html", "500.html"])
+    def test_comes_in_the_frame_of_the_interface(self, mode, name):
+        from app.main import _error_page
+
+        mode("default_new")
+        assert b'data-theme="next"' in _error_page(_request(), name, 404).body
+        mode("optional")
+        assert b'data-theme="next"' not in _error_page(_request(), name, 404).body
+
+    def test_appears_even_when_the_new_frame_is_broken(self, mode):
+        from app.main import _error_page
+
+        mode("default_new")
+        with patch("app.views.main_nav.NEXT_PUBLIC_NAV", None), patch("app.views.main_nav.NEXT_NAV", None):
+            answer = _error_page(_request(), "500.html", 500)
+        assert answer.status_code == 500
+        assert b'data-theme="next"' not in answer.body
+        assert b'href="/classic"' in answer.body
 
 
 @pytest.mark.unit

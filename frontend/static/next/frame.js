@@ -120,6 +120,15 @@
   });
 
   document.addEventListener('change', async (event) => {
+    if (event.target.matches('[data-language]')) {
+      try {
+        await api('/api/i18n/language', { method: 'POST', body: { language: event.target.value } });
+        location.reload();
+      } catch {
+        notice(texts.error);
+      }
+      return;
+    }
     if (!event.target.matches('[data-working-tribe]')) return;
     try {
       await api('/api/tribes/active', { method: 'PUT', body: { tribe_id: event.target.value || null } });

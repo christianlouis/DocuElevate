@@ -1,0 +1,20 @@
+{# End of the pages visitors see in the new interface: legal links, language, light or dark.
+   Works with frame.js alone. #}
+<footer id="foot" role="contentinfo">
+  <nav aria-label="{{ _('footer.navigation') }}">
+    {% if legal_pages_enabled() %}<a href="/privacy">{{ _("footer.privacy") }}</a>{% endif %}
+    {% if not home_mode() %}<a href="/imprint">{{ _("footer.imprint") }}</a>{% endif %}
+    {% if legal_pages_enabled() %}<a href="/terms">{{ _("footer.terms") }}</a>{% endif %}
+    <a href="/cookies">{{ _("footer.cookies") }}</a>
+    <a href="/license">{{ _("footer.license") }}</a>
+    <a href="/attribution">{{ _("footer.attributions") }}</a>
+    {% if brand.support_url %}<a href="{{ brand.support_url }}">{{ _("footer.support") }}</a>{% elif not home_mode() %}<a href="/support">{{ _("footer.support") }}</a>{% endif %}
+  </nav>
+  <div>
+    <select data-language aria-label="{{ _('language.selector') }}">
+      {% for language in supported_languages %}<option value="{{ language.code }}" lang="{{ language.code }}"{% if language.code == current_locale %} selected{% endif %}>{{ language.native }}</option>{% endfor %}
+    </select>
+    <button type="button" data-toggle-scheme data-light="{{ _('nav.switch_to_light') }}" data-dark="{{ _('nav.switch_to_dark') }}"><strong>{{ _("nav.switch_to_dark") }}</strong></button>
+    <span>{{ brand.footer_text or _("footer.copyright", year="2025") }}</span>
+  </div>
+</footer>

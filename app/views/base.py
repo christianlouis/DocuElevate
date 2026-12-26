@@ -460,11 +460,8 @@ def _own_color(request: Request) -> str | None:
 def _render_framed(request: Request, name: str, context: dict, **kwargs) -> Response | None:
     """Render a classic page with the header, menu and colours of the new interface (#1858).
 
-    ``None`` means that the frame does not apply (visitors, who have no account menu) or that rendering failed.
-    A template that keeps the classic frame sets ``classic_frame``; see ``base.html``.
+    Visitors get the frame with the public menu. ``None`` means that rendering failed.
     """
-    if not context.get("is_logged_in"):
-        return None
     framed = {**context, "ui_frame": True, "own_color": lambda: _own_color(request)}
     try:
         return original_template_response(request, name, context=framed, **kwargs)

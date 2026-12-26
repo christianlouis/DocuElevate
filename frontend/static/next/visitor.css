@@ -21,6 +21,8 @@ body.visitor { display: flex; flex-direction: column; align-items: center; min-h
 .note p, .note strong { color: var(--ink); }
 .note code { display: block; margin: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
 .problem { background: none; box-shadow: inset 0 0 0 2px var(--danger); color: var(--danger); font-weight: 600; }
+.lines { white-space: pre-line; }
+.visitor .facts { display: grid; gap: 8px; margin: 22px 0 0; padding: 0 0 0 20px; color: var(--muted); list-style: disc; }
 .note:focus, #changed:focus, h1:focus { outline: none; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 14px; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; }

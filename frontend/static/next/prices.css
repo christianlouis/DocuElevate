@@ -1,0 +1,9 @@
+/* The plans and what they cost; on top of app.css. */
+.lead { max-width: 34em; margin-top: 14px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 36px 0 24px; }
+.plans > li { padding: 24px 24px 26px; border-radius: calc(22px * var(--round, 1)); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 12px 26px -16px rgb(var(--shade) / .3); }
+.price { margin-top: 14px; font-size: 16px; }
+.price strong { color: var(--ink); font-size: 32px; font-weight: 750; letter-spacing: -.035em; }
+.year { font-size: 15px; }
+.facts { display: grid; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.notes { max-width: 44em; margin-bottom: 24px; font-size: 16px; }

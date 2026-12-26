@@ -1,0 +1,34 @@
+{# What the plans cost, in the new interface. The classic page is pricing.html. A plan is chosen and paid for under
+   "Plan" in the account; visitors create an account first. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.prices.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/prices.css?v={{ version | urlencode }}">{% endblock %}
+
+{% block content %}
+<div class="page">
+  <h1>{{ _("next.prices.title") }}</h1>
+  <p class="lead">{{ _("next.prices.lead") }}</p>
+  <ul class="plans">
+    {% for tier in tiers %}
+    <li>
+      <h2>{{ tier.name }}</h2>
+      <p class="price"><strong>{{ tier.month if tier.price_monthly else _("next.prices.free") }}</strong>{% if tier.price_monthly %} {{ _("next.prices.per_month") }}{% endif %}</p>
+      {% if tier.price_monthly and tier.price_yearly %}<p class="year">{{ _("next.prices.or_year", price=tier.year) }}</p>{% endif %}
+      <ul class="facts">
+        {% if tier.max_seats %}<li>{{ _("pricing.seats_one") if tier.max_seats == 1 else _("pricing.seats_many", count=tier.max_seats) }}</li>{% endif %}
+        {% if tier.lifetime_file_limit %}<li>{{ _("next.prices.documents_total", count=tier.lifetime_file_limit) }}</li>
+        {% elif tier.monthly_upload_limit %}<li>{{ _("next.prices.documents", count=tier.monthly_upload_limit) }}</li>
+        {% else %}<li>{{ _("next.prices.documents_open") }}</li>{% endif %}
+        {% if tier.max_storage_destinations %}<li>{{ _("next.prices.places_one") if tier.max_storage_destinations == 1 else _("next.prices.places", count=tier.max_storage_destinations) }}</li>{% endif %}
+        {% if tier.max_mailboxes %}<li>{{ _("next.prices.mailboxes_one") if tier.max_mailboxes == 1 else _("next.prices.mailboxes", count=tier.max_mailboxes) }}</li>{% endif %}
+        {% if tier.trial_days %}<li>{{ _("next.prices.trial", days=tier.trial_days) }}</li>{% endif %}
+      </ul>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="notes">{{ _("next.prices.fair") }} {{ _("next.prices.vat") }}</p>
+  {% if is_logged_in %}<a class="primary" href="/account/plan">{{ _("next.prices.own") }}</a>
+  {% elif allow_signup %}<a class="primary" href="/signup">{{ _("front.create_account") }}</a>
+  {% else %}<p>{{ _("front.closed") }}</p>{% endif %}
+</div>
+{% endblock %}

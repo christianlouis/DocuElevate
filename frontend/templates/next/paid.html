@@ -1,0 +1,10 @@
+{# After paying for a plan at Stripe. The classic page is billing_success.html. #}
+{% extends "next/_visitor.html" %}
+{% block title %}{{ _("billing.success_page_title") }}{% endblock %}
+
+{% block content %}
+<h1>{{ _("billing.success_heading") }}</h1>
+<p role="status">{{ _("billing.success_message") }}</p>
+<a class="primary" href="{{ upload_path }}">{{ _("next.nav.add_long") }}</a>
+<a class="outline" href="/account/plan">{{ _("billing.manage_subscription") }}</a>
+{% endblock %}
