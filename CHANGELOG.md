@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.12 (2026-12-26)
+
+### Features
+
+- Make the new look the default on every page
+  ([#2009](https://github.com/christianlouis/DocuElevate/pull/2009),
+  [`f281932`](https://github.com/christianlouis/DocuElevate/commit/f2819320f51f5551e809c0e31661cb66eddcd5d9))
+
+
 ## v0.277.11 (2026-12-26)
 
 ### Bug Fixes
