@@ -552,7 +552,7 @@ def original_env() -> Dict[str, Optional[str]]:
 def pytest_collection_modifyitems(items):
     """Keep only this machine's share of the tests when CI sets ``TEST_SHARD``."""
     if spec := os.environ.get("TEST_SHARD"):
-        items[:] = shard(items, spec)
+        items[:] = [items[i] for i in shard([item.nodeid for item in items], spec)]
 
 
 def pytest_configure(config):

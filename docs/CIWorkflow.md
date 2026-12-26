@@ -43,7 +43,7 @@ The pipeline follows a **fail-early** strategy: fast linters run first to catch 
 ### All Tests (`run-tests`)
 
 - **Timeout:** 300 seconds (per test via `pytest-timeout`)
-- Runs all tests (unit, integration, and Docker-based) on four machines. Each takes every fourth test (`TEST_SHARD=2/4`, see `tests/sharding.py`) and splits its share over its CPU cores with `pytest-xdist`
+- Runs all tests (unit, integration, and Docker-based) on four machines. The name of a test decides which one runs it (`TEST_SHARD=2/4`, see `tests/sharding.py`), so a new test does not move the others. Each machine splits its share over its CPU cores with `pytest-xdist`
 - Excludes tests marked `e2e`
 - Uses Redis and RabbitMQ service containers
 - Docker daemon available for testcontainers (WebDAV, OAuth mock server, etc.)

@@ -97,7 +97,7 @@ class TestUpdateGoogleDriveSettings:
         yield
         fastapi_app.dependency_overrides.pop(_require_admin, None)
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_update_settings_success(self, mock_settings, client: TestClient):
         """Test successful settings update in memory."""
         response = client.post(
@@ -116,7 +116,7 @@ class TestUpdateGoogleDriveSettings:
         assert data["status"] == "success"
         assert "updated in memory" in data["message"].lower()
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_update_settings_with_use_oauth_false(self, mock_settings, client: TestClient):
         """Test updating with OAuth disabled."""
         response = client.post(
@@ -125,7 +125,7 @@ class TestUpdateGoogleDriveSettings:
 
         assert response.status_code == 200
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_update_settings_minimal(self, mock_settings, client: TestClient):
         """Test update with only required fields."""
         response = client.post("/api/google-drive/update-settings", data={"refresh_token": "new_refresh_token"})
@@ -144,7 +144,7 @@ class TestTestGoogleDriveToken:
     """Tests for GET /google-drive/test-token endpoint."""
 
     @patch("app.tasks.upload_to_google_drive.get_drive_service_oauth")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_test_token_oauth_success(self, mock_settings, mock_get_service, client: TestClient):
         """Test successful OAuth token validation."""
         # Configure settings mock
@@ -191,7 +191,7 @@ class TestTestGoogleDriveToken:
         assert data["needs_reauth"] is True
 
     @patch("app.tasks.upload_to_google_drive.get_drive_service_oauth")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_test_token_oauth_invalid_grant(self, mock_settings, mock_get_service, client: TestClient):
         """Test OAuth with invalid grant error."""
         mock_settings.google_drive_use_oauth = True
@@ -210,14 +210,14 @@ class TestTestGoogleDriveToken:
         assert data.get("needs_reauth") is True or "invalid" in data["message"].lower()
 
     @patch("app.tasks.upload_to_google_drive.get_google_drive_service")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_test_token_service_account_success(self, mock_settings, mock_get_service, client: TestClient):
         """Test successful service account validation."""
         # Skip due to complex service account mock interactions
         # Actual functionality is tested in integration tests
         pytest.skip("Complex service account mock interactions - covered by integration tests")
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_test_token_service_account_not_configured(self, mock_settings, client: TestClient):
         """Test when service account is not configured."""
         mock_settings.google_drive_use_oauth = False
@@ -233,7 +233,7 @@ class TestTestGoogleDriveToken:
 class TestGetGoogleDriveTokenInfo:
     """Tests for GET /google-drive/get-token-info endpoint."""
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_get_token_info_success(self, mock_settings, client: TestClient):
         """Test successful token info retrieval."""
         mock_settings.google_drive_use_oauth = True
@@ -263,14 +263,14 @@ class TestGetGoogleDriveTokenInfo:
         assert "access_token" in data
         assert data["access_token"] == "test_access_token"
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_get_token_info_oauth_not_enabled(self, mock_settings, client: TestClient):
         """Test when OAuth is not enabled."""
         # Skip due to complex mock interactions with datetime comparisons
         # Actual functionality is tested in integration tests
         pytest.skip("Complex datetime mock interactions - covered by integration tests")
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_get_token_info_not_configured(self, mock_settings, client: TestClient):
         """Test when OAuth is enabled but not configured."""
         mock_settings.google_drive_use_oauth = True
@@ -283,7 +283,7 @@ class TestGetGoogleDriveTokenInfo:
         data = response.json()
         assert data["status"] == "error"
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_get_token_info_invalid_grant(self, mock_settings, client: TestClient):
         """Test token info with invalid grant."""
         mock_settings.google_drive_use_oauth = True
@@ -409,7 +409,7 @@ class TestSaveGoogleDriveSettings:
     @patch("builtins.open", new_callable=mock_open, read_data="# Existing config\n")
     @patch("os.path.exists")
     @patch("os.path.dirname")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_success(self, mock_settings, mock_dirname, mock_exists, mock_file, client: TestClient):
         """Test successful save to .env file."""
         mock_exists.return_value = True
@@ -432,7 +432,7 @@ class TestSaveGoogleDriveSettings:
 
     @patch("os.path.exists")
     @patch("os.path.dirname")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_env_file_not_found(self, mock_settings, mock_dirname, mock_exists, client: TestClient):
         """Test save when .env file doesn't exist (Docker scenario)."""
         mock_exists.return_value = False
@@ -450,7 +450,7 @@ class TestSaveGoogleDriveSettings:
     @patch("builtins.open", new_callable=mock_open, read_data="GOOGLE_DRIVE_REFRESH_TOKEN=old_token\n")
     @patch("os.path.exists")
     @patch("os.path.dirname")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_updates_existing_lines(
         self, mock_settings, mock_dirname, mock_exists, mock_file, client: TestClient
     ):
@@ -467,7 +467,7 @@ class TestSaveGoogleDriveSettings:
     @patch("builtins.open", new_callable=mock_open, read_data="# GOOGLE_DRIVE_CLIENT_ID=commented\n")
     @patch("os.path.exists")
     @patch("os.path.dirname")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_uncomments_lines(
         self, mock_settings, mock_dirname, mock_exists, mock_file, client: TestClient
     ):
@@ -482,7 +482,7 @@ class TestSaveGoogleDriveSettings:
 
         assert response.status_code == 200
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_with_use_oauth_false(self, mock_settings, client: TestClient):
         """Test saving with OAuth disabled."""
         with patch("os.path.exists", return_value=False):
@@ -495,7 +495,7 @@ class TestSaveGoogleDriveSettings:
     @patch("builtins.open", side_effect=PermissionError("No permission"))
     @patch("os.path.exists")
     @patch("os.path.dirname")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_file_write_error_continues(
         self, mock_settings, mock_dirname, mock_exists, mock_file, client: TestClient
     ):
@@ -516,7 +516,7 @@ class TestSaveGoogleDriveSettings:
 
         assert response.status_code == 422  # Validation error
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_only_folder_id(self, mock_settings, client: TestClient):
         """Test saving only folder_id (useful for updating destination without re-auth)."""
         with patch("os.path.exists", return_value=False):
@@ -528,7 +528,7 @@ class TestSaveGoogleDriveSettings:
         assert response.status_code == 200
 
     @patch("app.api.google_drive.os")
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_save_settings_exception_handling(self, mock_settings, mock_os, client: TestClient):
         """Test that exceptions in .env write are non-fatal — DB write still succeeds."""
         mock_os.path.exists.side_effect = Exception("Unexpected error")
@@ -553,7 +553,7 @@ class TestGoogleDriveIntegration:
         yield
         fastapi_app.dependency_overrides.pop(_require_admin, None)
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_full_oauth_flow(self, mock_settings, client: TestClient):
         """Test complete OAuth flow: exchange token, update settings, test token."""
         mock_settings.google_drive_use_oauth = True
@@ -592,7 +592,7 @@ class TestGoogleDriveIntegration:
 
             assert response.status_code == 200
 
-    @patch("app.config.settings")
+    @patch("app.api.google_drive.settings")
     def test_error_recovery(self, mock_settings, client: TestClient):
         """Test error recovery in OAuth flow."""
         mock_settings.google_drive_use_oauth = True

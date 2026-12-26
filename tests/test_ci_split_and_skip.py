@@ -46,15 +46,21 @@ def repo(tmp_path, monkeypatch):
 @pytest.mark.unit
 class TestShard:
     def test_every_test_runs_exactly_once(self):
-        items = list(range(1003))
-        parts = [shard(items, f"{index}/4") for index in range(1, 5)]
-        assert sorted(sum(parts, [])) == items
-        assert max(map(len, parts)) - min(map(len, parts)) <= 1
+        names = [f"tests/test_a.py::test_{number}" for number in range(4000)]
+        parts = [shard(names, f"{index}/4") for index in range(1, 5)]
+        assert sorted(sum(parts, [])) == list(range(4000))
+        assert all(900 < len(part) < 1100 for part in parts)
+
+    def test_a_new_test_does_not_move_the_others(self):
+        names = [f"tests/test_a.py::test_{number}" for number in range(100)]
+        before = {names[i] for i in shard(names, "2/4")}
+        longer = ["tests/test_a.py::test_new", *names]
+        assert {longer[i] for i in shard(longer, "2/4")} - {"tests/test_a.py::test_new"} == before
 
     @pytest.mark.parametrize("spec", ["", "0/4", "5/4", "1", "a/b", "1/0"])
     def test_a_wrong_setting_is_refused(self, spec):
         with pytest.raises(ValueError, match="TEST_SHARD"):
-            shard([1], spec)
+            shard(["a"], spec)
 
     def test_the_workflow_runs_all_parts(self, workflow):
         job = workflow["jobs"]["run-tests"]
