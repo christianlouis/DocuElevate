@@ -185,6 +185,14 @@ def test_sign_in_form_works_without_scripts(default_new, db_session):
         assert "Invalid+request" not in answer.headers["location"]
 
 
+def test_the_header_shows_the_folder_logo(default_new, db_session):
+    """The new interface has the same mark as the favicon, the iPhone app and the website."""
+    mark = re.search(r' d="([^"]+)"', Path("frontend/static/logo.svg").read_text(encoding="utf-8")).group(1)
+    assert mark in default_new.get("/login").text
+    with signed_in(default_new, "anna", name="Anna"):
+        assert mark in default_new.get("/").text
+
+
 def test_sign_up_is_not_offered_when_no_mail_can_be_sent(default_new, monkeypatch):
     monkeypatch.setattr(settings, "email_host", None)
     page = default_new.get("/signup").text
