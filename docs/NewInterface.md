@@ -125,7 +125,12 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 - Questions of the same owner, kind, answers and sender share one card (`app/utils/question_groups.py`, #1931), at most
   200 of them. Only kinds whose answers can be taken back form groups: details to check, stacks and due dates. A
   document whose own card would recommend a closer look starts without a tick. The answer of a group is sent at once,
-  and **Undo** reopens the questions on the server. Cards with a due date come first, then the largest groups.
+  and **Undo** reopens the questions on the server.
+- Order: what is due, by its date; then questions about matters, because only five are open at once and others wait for
+  them; then the letter that arrived last. A group stands where its newest letter would. How often a question came back
+  does not matter here.
+- A bar that stays in sight says how many questions are open and how many cards of this page are answered. The links
+  above it count the open questions by kind and lead to the cards of that kind.
 - **Split is right** splits the scan (`app/utils/split_start.py`). Parts that were filed or delivered cannot be fetched
   back, so the worker waits a minute, and **Undo** calls the split off until shortly before. When the split fails, the
   question comes back.
