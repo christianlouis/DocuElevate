@@ -12,6 +12,7 @@ const Pdf = self.DocuElevatePdf;
 const Statements = self.DocuElevateStatements;
 const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads'];
 const inFlight = new Set();
+const MAX_UPLOAD_WAITS = 5;
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -74,20 +75,58 @@ async function requestOrigin(url) {
 }
 
 function notify(titleKey, message) {
-    chrome.notifications.create({
+    // A relative iconUrl is resolved against this script's folder, so the full address is needed.
+    Promise.resolve(chrome.notifications.create({
         type: 'basic',
-        iconUrl: 'icons/icon128.png',
+        iconUrl: chrome.runtime.getURL('icons/icon128.png'),
         title: chrome.i18n.getMessage(titleKey),
         message: String(message).slice(0, 250),
-    });
+    })).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
 // Sending PDFs
 // ---------------------------------------------------------------------------
 
+/** Runs inside the page: the content of one blob: URL as a data: URL, or '' if it is gone. */
+async function readBlobInPage(url) {
+    const kept = window[Symbol.for('docuelevate.pdfBlobs')];
+    try {
+        const blob = (kept && kept.get(url)) || await (await fetch(url)).blob();
+        // Chrome hands script results over as one message of limited size.
+        if (blob.size > 40 * 1024 * 1024) return '';
+        return await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(blob);
+        });
+    } catch (e) {
+        return '';
+    }
+}
+
+/** The bytes of a PDF that a page built itself (blob:), read from an open tab of that site. */
+async function readPageBlob(url) {
+    const pattern = Pdf.originPattern(Pdf.blobOrigin(url));
+    const tabs = pattern ? await chrome.tabs.query({ url: pattern }).catch(() => []) : [];
+    for (const tab of tabs) {
+        const results = await chrome.scripting.executeScript({
+            target: { tabId: tab.id, allFrames: true }, world: 'MAIN', func: readBlobInPage, args: [url],
+        }).catch(() => []);
+        const found = results.find((frame) => /^data:/.test(frame.result || ''));
+        if (found) return (await fetch(found.result)).arrayBuffer();
+    }
+    throw new Error(chrome.i18n.getMessage('errorDownloadNotRefetchable'));
+}
+
 /** Download a PDF with the browser's own cookies; returns { buffer, filename }. */
 async function fetchPdf(url, options = {}) {
+    if (/^blob:/i.test(url)) {
+        const buffer = await readPageBlob(url);
+        if (!Pdf.hasPdfMagic(new Uint8Array(buffer))) throw new Error(chrome.i18n.getMessage('errorNotPdf'));
+        return { buffer, filename: Pdf.pdfFilename('', null, options.filename) };
+    }
     let download;
     try {
         download = await fetch(url, { credentials: 'include' });
@@ -118,7 +157,8 @@ async function fetchPdf(url, options = {}) {
  * and upload the bytes to DocuElevate.
  *
  * @param {string} url      The PDF URL
- * @param {object} options  { title, auto }
+ * @param {object} options  { title, auto, download, filename, file }; *file* is a promise of what
+ *                          fetchPdf() returns, when the caller had to read the PDF earlier
  * @returns {Promise<{status: string, filename: string}>}
  *          status is "sent", "duplicate" (server already has it) or "skipped" (sent before)
  */
@@ -131,7 +171,7 @@ async function sendPdf(url, options = {}) {
     inFlight.add(url);
     try {
         const { sent = [] } = await chrome.storage.local.get('sent');
-        const { buffer, filename } = await fetchPdf(url, options);
+        const { buffer, filename } = await (options.file || fetchPdf(url, options));
         const hash = await Pdf.sha256Hex(buffer);
         if (options.auto && Pdf.findSent(sent, { hash })) {
             await remember({ url, hash, filename });
@@ -140,12 +180,19 @@ async function sendPdf(url, options = {}) {
 
         const form = new FormData();
         form.append('file', new Blob([buffer], { type: 'application/pdf' }), filename);
-        const response = await serverFetch(apiUrl(config, '/api/ui-upload'), {
+        const upload = () => serverFetch(apiUrl(config, '/api/ui-upload'), {
             method: 'POST',
             headers: authHeaders(config),
             body: form,
             credentials: 'omit',
         });
+        let response = await upload();
+        // The server takes a limited number of uploads per minute. Many downloads at once wait their turn.
+        for (let tries = 0; options.download && response.status === 429 && tries < MAX_UPLOAD_WAITS; tries++) {
+            const seconds = Number(response.headers.get('retry-after')) || 15;
+            await new Promise((resolve) => { setTimeout(resolve, Math.min(seconds, 60) * 1000); });
+            response = await upload();
+        }
         if (!response.ok) throw await errorFromResponse(response);
         const result = await response.json().catch(() => ({}));
 
@@ -161,7 +208,6 @@ async function remember(entry) {
     await chrome.storage.local.set({ sent: Pdf.rememberSent(sent, { ...entry, at: Date.now() }) });
 }
 
-/** Send a PDF and show a notification with the outcome. */
 // Serialise history writes so parallel sends do not overwrite each other.
 let historyQueue = Promise.resolve();
 
@@ -174,6 +220,7 @@ function logHistory(entry) {
     return historyQueue;
 }
 
+/** Send a PDF, log it and, unless options.quiet is set, show a notification with the outcome. */
 async function sendPdfAndNotify(url, options = {}) {
     const auto = Boolean(options.auto);
     try {
@@ -181,6 +228,7 @@ async function sendPdfAndNotify(url, options = {}) {
         if (result.status !== 'skipped') {
             await logHistory({ url, filename: result.filename, status: result.status, auto });
         }
+        if (options.quiet) return result;
         if (result.status === 'sent') {
             notify(options.auto ? 'notifyAutoSentTitle' : 'notifySentTitle', result.filename);
         } else if (result.status === 'duplicate' && !options.auto) {
@@ -188,8 +236,8 @@ async function sendPdfAndNotify(url, options = {}) {
         }
         return result;
     } catch (error) {
-        await logHistory({ url, filename: '', status: 'error', error: error.message, auto });
-        notify('notifyErrorTitle', error.message);
+        await logHistory({ url, filename: options.filename || '', status: 'error', error: error.message, auto });
+        if (!options.quiet) notify('notifyErrorTitle', error.message);
         throw error;
     }
 }
@@ -316,7 +364,7 @@ async function sendStepPdf(step, url, options) {
     const save = (values) => chrome.storage.session.set({ statementStep: { ...step, error: '', ...values } });
     try {
         await save({ state: 'sending' });
-        if (!/^https?:/i.test(url)) throw new Error(chrome.i18n.getMessage('errorDownloadNotRefetchable'));
+        if (!/^(https?|blob):/i.test(url)) throw new Error(chrome.i18n.getMessage('errorDownloadNotRefetchable'));
         const server = await statementServer();
         const { buffer, filename } = await fetchPdf(url, options);
         const { hash, status } = await Statements.sendStatement(server, step, buffer, filename);
@@ -403,6 +451,84 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }).catch(() => {});
 });
 
+// Downloads are sent one after another, with one notification once no more
+// arrive: a site may start dozens.
+const BATCH_QUIET_MS = 4000;
+let batchTimer;
+let downloadQueue = Promise.resolve();
+let downloadsWaiting = 0;
+let batch = { sent: [], errors: [] };
+
+function sendDownload(url, filename) {
+    const options = { auto: true, download: true, quiet: true, filename };
+    // The page may be closed before it is this file's turn.
+    if (/^blob:/i.test(url)) {
+        options.file = fetchPdf(url, options);
+        options.file.catch(() => {}); // reported when it is this file's turn
+    }
+    downloadsWaiting += 1;
+    downloadQueue = downloadQueue.then(async () => {
+        // Chrome stops an idle worker after 30 seconds; any API call restarts that clock.
+        const awake = setInterval(() => { chrome.storage.session.get('statementStep').catch(() => {}); }, 20_000);
+        try {
+            const result = await sendPdfAndNotify(url, options);
+            if (result.status === 'sent') batch.sent.push(result.filename);
+        } catch (error) {
+            batch.errors.push(error.message);
+        } finally {
+            clearInterval(awake);
+            downloadsWaiting -= 1;
+            clearTimeout(batchTimer);
+            if (!downloadsWaiting) batchTimer = setTimeout(notifyBatch, BATCH_QUIET_MS);
+        }
+    });
+    return downloadQueue;
+}
+
+function notifyBatch() {
+    const { sent, errors } = batch;
+    batch = { sent: [], errors: [] };
+    if (sent.length) {
+        notify('notifyAutoSentTitle', sent.length === 1
+            ? sent[0] : chrome.i18n.getMessage('notifyManySent', [String(sent.length)]));
+    }
+    if (errors.length) {
+        notify('notifyErrorTitle', errors.length === 1
+            ? errors[0] : chrome.i18n.getMessage('notifyManyFailed', [String(errors.length), errors[0]]));
+    }
+}
+
+// PDFs a page builds itself (blob:) are kept by page-blobs.js, on the allowed sites only.
+const PAGE_BLOBS_ID = 'page-blobs';
+let pageBlobsQueue = Promise.resolve();
+
+/** Register, change or remove page-blobs.js so that it matches the settings. */
+function syncPageBlobs() {
+    pageBlobsQueue = pageBlobsQueue.then(async () => {
+        const { matches, excludeMatches } = Pdf.pageBlobSites(await loadConfig());
+        const [current] = await chrome.scripting.getRegisteredContentScripts({ ids: [PAGE_BLOBS_ID] });
+        if (current) await chrome.scripting.unregisterContentScripts({ ids: [PAGE_BLOBS_ID] });
+        if (!matches.length) return;
+        const files = ['scripts/page-blobs.js'];
+        await chrome.scripting.registerContentScripts([{
+            id: PAGE_BLOBS_ID, matches, excludeMatches, js: files, runAt: 'document_start', allFrames: true, world: 'MAIN',
+        }]);
+        // Tabs that are open already, so that nobody has to reload the page first.
+        const blocked = excludeMatches.length ? await chrome.tabs.query({ url: excludeMatches }) : [];
+        const skip = new Set(blocked.map((tab) => tab.id));
+        const tabs = (await chrome.tabs.query({ url: matches })).filter((tab) => !skip.has(tab.id));
+        await Promise.all(tabs.map((tab) => chrome.scripting.executeScript({
+            target: { tabId: tab.id }, world: 'MAIN', files,
+        }).catch(() => {})));
+    }).catch(() => {});
+    return pageBlobsQueue;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && CONFIG_KEYS.some((key) => key in changes)) syncPageBlobs();
+});
+chrome.runtime.onStartup.addListener(() => syncPageBlobs());
+
 // Downloads: needs the optional "downloads" permission, which the user grants in the popup.
 let watchingDownloads = false;
 
@@ -429,13 +555,16 @@ function watchDownloads() {
                 return;
             }
             if (!decision.send) return;
-            await sendPdfAndNotify(item.finalUrl || item.url, { auto: true, download: true, filename: name });
+            await sendDownload(item.finalUrl || item.url, name);
         }).catch(() => {});
     });
 }
 
 watchDownloads();
-chrome.permissions.onAdded.addListener(() => watchDownloads());
+chrome.permissions.onAdded.addListener(() => {
+    watchDownloads();
+    syncPageBlobs();
+});
 
 chrome.tabs.onRemoved.addListener((tabId) => {
     chrome.storage.session.remove(`pdfTab:${tabId}`).catch(() => {});
@@ -457,6 +586,7 @@ async function pdfUrlForTab(tab) {
 // ---------------------------------------------------------------------------
 
 chrome.runtime.onInstalled.addListener(() => {
+    syncPageBlobs(); // Chrome forgets registered scripts when the extension is updated
     chrome.contextMenus.removeAll(() => {
         chrome.contextMenus.create({
             id: 'send-pdf',

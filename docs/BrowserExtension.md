@@ -16,7 +16,9 @@ with one click, or automatically for the sites you choose.
   Duplicates are decided by content only (SHA-256), so a link like `/statement/current` that
   serves a new document is sent again, and a reload of the same document is not. With "Also send PDFs I download", PDFs a site only offers as a download are
   sent too (the extension asks once for the `downloads` permission and fetches the file again from
-  its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
+  its address). PDFs a page builds itself (`blob:`) are sent too: on the allowed sites a small script keeps them
+  for up to five minutes. Many downloads at once are sent one after another, with one notification at the end;
+  if the server's upload rate limit is reached, the extension waits and goes on.
 - **Fetch statements**: shows which bank statements of a month are missing and leads you from account to
   account, see [below](#fetch-statements).
 - **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays

@@ -134,9 +134,26 @@ test('shouldAutoSendDownload checks URL and referrer, own server and exclusions'
     assert.equal(Pdf.shouldAutoSendDownload(item('https://docs.example.org/api/files/1/download', ''), base).reason, 'own-server');
     assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://docs.example.org/files'), base).reason, 'own-server');
     assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://spam.example/'), base).reason, 'excluded');
-    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://bank.example/uuid', 'https://bank.example/'), base).reason, 'not-refetchable');
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://bank.example/uuid', ''), base).send, true);
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://other.example/uuid', ''), base).send, false);
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://docs.example.org/uuid', ''), { ...base, autoAllDomains: true }).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://spam.example/uuid', ''), { ...base, autoAllDomains: true }).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSendDownload(item('file:///tmp/a.pdf', 'https://bank.example/'), base).reason, 'not-refetchable');
     assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', '', { mime: 'text/csv', filename: 'a.csv' }), base).reason, 'not-pdf');
     assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', ''), { ...base, autoDownloads: false }).reason, 'downloads-off');
     assert.equal(Pdf.shouldAutoSendDownload(item('https://any.example/x', ''), { ...base, autoAllDomains: true }).send, true);
     assert.equal(Pdf.baseName('C:\\Users\\c\\Downloads\\Rechnung 12.pdf'), 'Rechnung 12.pdf');
+});
+
+test('pageBlobSites covers the allowed sites only while downloads are sent', () => {
+    const cfg = {
+        autoSend: true, autoDownloads: true, serverUrl: 'https://docs.example.org:8443', apiToken: 'de_x',
+        autoDomains: ['bank.example'], autoExcludedDomains: ['spam.example'],
+    };
+    assert.deepEqual(Pdf.pageBlobSites(cfg), {
+        matches: ['*://bank.example/*', '*://*.bank.example/*'],
+        excludeMatches: ['https://docs.example.org/*', '*://spam.example/*', '*://*.spam.example/*'],
+    });
+    assert.deepEqual(Pdf.pageBlobSites({ ...cfg, autoDownloads: false }).matches, []);
+    assert.deepEqual(Pdf.pageBlobSites({ ...cfg, autoSend: false }).matches, []);
 });
