@@ -364,3 +364,13 @@ def test_cli_batch_branches(tmp_path: Path, db_session: Session, monkeypatch: py
     unlocked_target(originals / "doc4.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")  # already done
     summary = run(args, guess=[ValueError("bad pdf")], depths=lambda *_a, **_k: free, publish=wrote)
     assert summary["unlocked"] == 0 and summary["skipped"] >= 2  # doc4 (target exists) + doc5 (guess error)
+
+
+def test_owner_scope_request_runs_the_token_scope_check() -> None:
+    """A bare request scope made get_current_owner_id raise for a Bearer token (multi-user)."""
+    from app.cli import _owner_scope_request
+    from app.utils.token_scopes import check_request
+
+    req = _owner_scope_request("de_example")
+    assert req.method == "GET" and req.url.path == "/"  # complete scope, no KeyError
+    check_request(["*"], req)  # must not raise
