@@ -58,7 +58,7 @@ one line per confirmed account that gets a statement for the month.
 
 Good to know:
 
-- The extension opens the page and waits for a PDF from this bank. It does not read or change the page, fills in no
+- The extension opens the page and waits for a PDF from this bank. It reads nothing else on the page, fills in no
   sign-in and never clicks for you.
 - It waits for 30 minutes after **Open page** and takes one PDF per account. Other downloads are left alone.
 - Some banks hand out a PDF only once or build it inside the page. Then the extension cannot fetch it again and says so:

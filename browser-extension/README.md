@@ -22,7 +22,7 @@ or let the extension send PDFs automatically for the sites you choose.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
 - **Fetch statements**: the popup shows which bank statements of a month are missing in DocuElevate, one account at a
-  time, opens the bank's page and sends the PDF you download there, linked to that account. It never reads, fills in or
+  time, opens the bank's page and sends the PDF you download there, linked to that account. It never fills in or
   clicks anything on the bank's page.
 - **History**: the popup lists the last 50 sends with file name, web address, time and result.
 - **Send the whole page as PDF**: popup button (on pages that are not a PDF) or right-click →
