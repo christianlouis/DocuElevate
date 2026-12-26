@@ -616,6 +616,8 @@ class DocumentSplitProposal(Base):
     review = Column(String(20), nullable=True, index=True)
     reviewed_by = Column(String(255), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    #: The person wants the whole scan as a document of its own next to the letters made from it.
+    keep_whole = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

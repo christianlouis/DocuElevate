@@ -50,6 +50,7 @@ from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
 from app.utils.protection import apply_automatic_level
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.split_edit import is_split
 from app.utils.summary_ai import LANGUAGE_NAMES
 from app.utils.tax_items import parse_tax, replace_ai_items
 from app.utils.text_repair import public_metadata, repair_text
@@ -192,7 +193,7 @@ def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None
         facts = parse_facts(raw_facts) if facts_allowed(metadata) else []
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
-            if record is not None:
+            if record is not None and not is_split(db, file_id):  # the letters of a split scan bring their own
                 replace_ai_facts(db, record, facts)
                 _attach_contract(db, record, metadata)
     except Exception as exc:  # noqa: BLE001 - facts are optional
@@ -217,7 +218,7 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
         suggestion = parse_tax(raw_tax, metadata)
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
-            if record is not None:
+            if record is not None and not is_split(db, file_id):
                 replace_ai_items(db, record, suggestion, metadata)
     except Exception as exc:  # noqa: BLE001 - tax items are optional
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)

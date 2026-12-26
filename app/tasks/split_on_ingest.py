@@ -42,6 +42,7 @@ from app.tasks.document_split import (
     store_proposal,
 )
 from app.utils.attention_items import produce_split, safe_produce
+from app.utils.document_facts import retire_scan_facts
 from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
@@ -50,6 +51,7 @@ from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
 from app.utils.split_edit import ranges_of
 from app.utils.split_start import seconds_left
+from app.utils.upcoming import invalidate_upcoming_counts
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +135,28 @@ def _continue_in_one_piece(record_id: int, path: str, name: str | None, owner_id
         source_integration_id=source_integration_id,
         split_checked=True,
     )
+
+
+def never_read(db, record: FileRecord) -> bool:
+    """Whether a scan was split right away on intake, so that it has no text, title or copy of its own yet."""
+    if record.ai_metadata or record.processed_file_path:
+        return False
+    running = db.query(FileProcessingStep.id).filter(
+        FileProcessingStep.file_id == record.id, FileProcessingStep.status.in_(("pending", "in_progress"))
+    )
+    return running.first() is None
+
+
+def read_whole_scan(record: FileRecord) -> bool:
+    """Queue a split scan for the normal processing and delivery in one piece; ``False`` without a file."""
+    original = record.original_file_path
+    path = original if original and os.path.exists(original) else source_pdf_path(record)
+    if path is None:
+        return False
+    _continue_in_one_piece(
+        int(record.id), path, record.original_filename, record.owner_id, record.source_integration_id
+    )
+    return True
 
 
 def _split_dir(file_id: int) -> str:
@@ -262,9 +286,18 @@ def _hand_on_parts(task_id: str, file_id: int) -> dict:
     message = f"Split into {len(parts)} documents"
     with SessionLocal() as db:
         row, _ = _load_outbox(db, file_id)
+        db.refresh(row, with_for_update=True)  # the person may be choosing right now to keep the whole scan
         row.status = STATUS_APPLIED
         _close_parent_steps(db, file_id, message)
+        db.flush()  # never_read must see the closed steps
+        record = db.get(FileRecord, file_id)
+        retire_scan_facts(db, file_id)
+        owner_id = record.owner_id if record is not None else None
+        if row.keep_whole and record is not None and never_read(db, record):
+            read_whole_scan(record)  # before the commit: when the broker refuses, the retry comes back here
         db.commit()
+    if owner_id:
+        invalidate_upcoming_counts(owner_id)
     log_task_progress(task_id, "split_document", "success", message, file_id=file_id)
     return {"status": STATUS_APPLIED, "file_id": file_id, "parts": len(parts)}
 

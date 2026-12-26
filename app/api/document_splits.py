@@ -45,6 +45,7 @@ from app.utils.document_boundaries import DETECTOR_VERSION
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
     LOCKED_STATUSES,
+    SPLIT_STATUSES,
     InvalidParts,
     droppable_pages,
     is_protected,
@@ -200,8 +201,6 @@ async def analyse_split_proposal(request: Request, file_id: int, db: DbSession):
 # ---------------------------------------------------------------------------
 
 OPEN_STATUSES = ("proposed", "needs_review")
-#: States shown under "Split": the parts are being written, or are documents of their own.
-SPLIT_STATUSES = ("applying", "applied")
 REVIEW_CHOICES = ("correct", "wrong", "later")
 THUMBNAIL_TIMEOUT_SECONDS = 20
 
@@ -210,6 +209,12 @@ class SplitReviewRequest(BaseModel):
     """A person's verdict on one split proposal; ``None`` clears it."""
 
     review: Literal["correct", "wrong", "later"] | None = None
+
+
+class KeepWholeRequest(BaseModel):
+    """Whether the whole scan stays a document of its own next to its letters."""
+
+    keep: bool
 
 
 class SplitPart(BaseModel):
@@ -298,6 +303,8 @@ def _review_item(
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
         "can_review": can_review,
         "can_apply": can_apply,
+        "keep_whole": bool(row.keep_whole),
+        "can_keep_whole": can_apply and not record.tribe_intake,
         "children": children or [],
     }
 
@@ -513,6 +520,41 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     queue_split(file_id, ingest)
     logger.info("Split by hand queued: file_id=%s parts=%s", file_id, len(body.parts))
     return _review_item(row, record, True, True)
+
+
+@router.post("/document-splits/{file_id}/keep-whole")
+@require_login
+def keep_whole_scan(request: Request, file_id: int, body: KeepWholeRequest, db: DbSession) -> dict:
+    """Keep the whole scan as a document next to its letters, or only the letters. Possible before and after the split.
+
+    Nothing is deleted when it is switched off: the scan just no longer appears among the letters. A scan that was
+    split right on intake was never read as a whole; it is then processed and delivered like a new upload.
+    """
+    from app.tasks.split_on_ingest import never_read, read_whole_scan
+
+    row, record, user_id = _reviewable(db, request, file_id, lock=True)
+    if not _can_apply(db, record, user_id) or record.tribe_intake:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner or an editor can keep the whole scan"
+        )
+    if row.status not in (*OPEN_STATUSES, *SPLIT_STATUSES, "single"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is still being checked")
+    read = body.keep and not row.keep_whole and row.status == "applied" and never_read(db, record)
+    row.keep_whole = body.keep
+    db.commit()
+    if read:
+        try:
+            queued = read_whole_scan(record)
+        except Exception as exc:  # noqa: BLE001 - the broker is away: take the choice back, so it can be made again
+            logger.warning("Could not queue the whole scan of file_id=%s: %s", file_id, type(exc).__name__)
+            queued = False
+        if not queued:
+            row.keep_whole = False
+            db.commit()
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Could not read the scan")
+    logger.info("Whole scan kept: file_id=%s keep=%s", file_id, body.keep)
+    children = _children(db, request, [file_id]) if row.status in SPLIT_STATUSES else {}
+    return _review_item(row, record, True, True, children.get(file_id))
 
 
 # Page thumbnails: at most this many pdftoppm runs per process at once. Every authenticated
