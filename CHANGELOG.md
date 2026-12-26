@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.18 (2026-12-26)
+
+### Bug Fixes
+
+- Let a letter of a split scan be for several people
+  ([#2016](https://github.com/christianlouis/DocuElevate/pull/2016),
+  [`48ffdf4`](https://github.com/christianlouis/DocuElevate/commit/48ffdf456fd6c6ac53e4582a3983d39b78d72228))
+
+
 ## v0.277.17 (2026-12-26)
 
 ### Bug Fixes

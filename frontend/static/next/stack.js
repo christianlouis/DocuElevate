@@ -56,7 +56,7 @@
   /** Places in whom.people: chosen here, else named on the first page that names somebody, else the only person named
    *  anywhere in the scan (enclosures carry no address), else the owner. */
   function placesOf({ start, end }) {
-    if (chosen.has(start)) return [chosen.get(start)];
+    if (chosen.has(start)) return chosen.get(start);
     const named = whom.pages.slice(start - 1, end).find((page) => page.length);
     if (named) return named;
     const all = [...new Set(whom.pages.flat())];
@@ -468,25 +468,35 @@
     draw();
   }
 
+  /** Let the person tick everyone the letter is for. Only the button takes the choice over. */
   function choose(start) {
     const current = placesOf(stack.parts.find((part) => part.start === start));
+    const boxes = whom.people.map((person, place) => {
+      const box = make('input');
+      box.type = 'checkbox';
+      box.checked = current.includes(place);
+      return box;
+    });
+    const ticked = () => boxes.flatMap((box, place) => (box.checked ? [place] : []));
+    const save = document.getElementById('whom-save');
+    save.disabled = !ticked().length;
     document.getElementById('whom-people').replaceChildren(...whom.people.map((person, place) => {
-      const button = make('button', 'choice');
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(current.includes(place)));
+      const label = make('label', 'choice');
       const avatar = make('span', 'avatar', person.name.slice(0, 1).toUpperCase());
       avatar.dataset.color = person.color;
       avatar.setAttribute('aria-hidden', 'true');
-      button.append(avatar, make('span', '', person.name));
-      button.addEventListener('click', () => {
-        chosen.set(start, place);
-        document.getElementById('whom').close();
-        draw();
-        focus(`[data-whom="${start}"]`);
-        window.ui.notice(fill(text.nowFor, { name: person.name }));
-      });
-      return button;
+      label.append(avatar, make('span', '', person.name), boxes[place]);
+      boxes[place].addEventListener('change', () => { save.disabled = !ticked().length; });
+      return label;
     }));
+    save.onclick = () => {
+      const places = ticked();
+      chosen.set(start, places);
+      document.getElementById('whom').close();
+      draw();
+      focus(`[data-whom="${start}"]`);
+      window.ui.notice(fill(text.nowFor, { name: places.map((place) => whom.people[place].name).join(', ') }));
+    };
     window.ui.open('whom');
   }
 

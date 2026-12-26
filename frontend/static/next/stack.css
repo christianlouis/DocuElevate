@@ -50,8 +50,7 @@
 .viewer:has(.viewcut:not([hidden])) .large { height: calc(90dvh - var(--rest)); }
 .viewer:has(.viewcut:not([hidden])) .large img { max-height: calc(90dvh - var(--rest)); }
 .viewcut .nothing { visibility: hidden; }
-#whom .choice { width: 100%; text-align: left; }
-#whom .choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+#whom-people { margin-bottom: 14px; }
 #confirm-people { margin: 0 0 8px; padding-left: 20px; }
 
 @media (hover: hover) {

@@ -81,7 +81,8 @@
 {% endcall %}
 {% call ui.dialog("whom", _("next.ask.who")) %}
 <p>{{ _("next.stack.for_text") }}</p>
-<div id="whom-people"></div>
+<div id="whom-people" role="group" aria-labelledby="whom-title"></div>
+<button type="button" class="primary" id="whom-save">{{ _("next.stack.whom_save") }}</button>
 {% endcall %}
 {% endif %}
 {% endblock %}
