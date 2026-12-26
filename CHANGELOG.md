@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.21 (2026-12-26)
+
+### Bug Fixes
+
+- Confirm a stack decision, go on by itself and cut while leafing
+  ([#2017](https://github.com/christianlouis/DocuElevate/pull/2017),
+  [`54e1ce8`](https://github.com/christianlouis/DocuElevate/commit/54e1ce80532fdb3b231a5498ec79efa7e3c66864))
+
+
 ## v0.277.20 (2026-12-26)
 
 ### Bug Fixes
