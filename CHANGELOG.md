@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.14 (2026-12-26)
+
+### Features
+
+- Limit letters to new, open or shared ones and show who has them
+  ([#2012](https://github.com/christianlouis/DocuElevate/pull/2012),
+  [`1b24193`](https://github.com/christianlouis/DocuElevate/commit/1b24193bc8e9c5fcd3b26386496b957d91b504e2))
+
+
 ## v0.277.13 (2026-12-26)
 
 ### Bug Fixes
