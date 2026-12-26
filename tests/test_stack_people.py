@@ -10,6 +10,7 @@ from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, Fil
 from app.tasks import split_on_ingest
 from app.utils import pass_on
 from app.utils.document_recipients import delivery_recipients
+from app.utils.shelf import lies_elsewhere
 from app.utils.user_scope import get_file_role
 from tests.next_pages import make_letter, make_tribe, signed_in
 from tests.test_next_stack import browser, make_stack, settle, show  # noqa: F401 - browser is a fixture
@@ -156,6 +157,19 @@ class TestAddressing:
         assert get_file_role(letter, "julia", db_session) is None
         assert delivery_recipients(db_session, letter.id) == []
 
+    def test_letter_for_several_stays_with_the_owner_too(self, client, db_session, tribe):
+        scan = own_stack(db_session, 1, status="applied")
+        row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan).one()
+        row.parts = json.dumps({**json.loads(row.parts), "ingest": {"parts": [{"name": "one.pdf"}]}})
+        letter = db_session.get(FileRecord, make_letter(db_session, "chris", "one", split_parent_id=scan))
+        assert pass_on.address_to(db_session, letter, ["chris", "julia", "emma"]) == ["julia", "emma"]
+        db_session.commit()
+        assert delivery_recipients(db_session, letter.id) == ["julia", "emma"]  # the owner gets the normal delivery
+        assert not db_session.query(FileRecord).filter(FileRecord.id == letter.id, lies_elsewhere()).count()
+        with signed_in(client, "chris"):
+            letters = client.get(f"/api/document-splits/{scan}/letters").json()["letters"]
+        assert {person["name"] for person in letters[0]["people"]} == {"Chris Sonntag", "Julia", "Emma"}
+
     def test_locked_letter_goes_to_nobody(self, db_session, tribe):
         letter = db_session.get(FileRecord, make_letter(db_session, "chris", "secret", protection_level="E"))
         assert pass_on.address_to(db_session, letter, ["julia"]) == []
@@ -223,6 +237,8 @@ class TestPage:
 
             picks.nth(2).click()
             page.locator("#whom .choice", has_text="Chris Sonntag").click()
+            page.locator("#whom .choice", has_text="Julia").click()
+            page.locator("#whom-save").click()
             assert picks.nth(2).inner_text().strip() == "Chris Sonntag"
 
             page.locator("#stack-done").click()
@@ -237,6 +253,40 @@ class TestPage:
         db_session.expire_all()
         row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan).one()
         assert json.loads(row.parts)["ingest"]["people"] == [["julia"], ["julia"], ["chris"]]
+
+    def test_a_letter_can_be_for_several_people(self, client, db_session, tribe, pages, browser):  # noqa: F811
+        scan = own_stack(db_session, 2)
+        pages(TO_CHRIS, TO_JULIA)
+        with signed_in(client, "chris"), patch("app.tasks.split_on_ingest.split_incoming_document.delay"):
+            page = show(client, browser, scan)
+            picks = page.locator(".pick")
+            picks.nth(1).wait_for()
+            save = page.locator("#whom-save")
+
+            picks.nth(0).click()
+            page.locator("#whom .choice", has_text="Chris Sonntag").click()
+            assert save.is_disabled()  # a letter is always for somebody
+            page.keyboard.press("Escape")
+            assert picks.nth(0).inner_text().strip() == "Chris Sonntag"  # closing changes nothing
+
+            picks.nth(0).click()
+            page.locator("#whom .choice", has_text="Julia").click()
+            page.locator("#whom .choice", has_text="Emma").click()
+            save.click()
+            assert picks.nth(0).inner_text().split() == ["Chris", "Sonntag", "Julia", "Emma"]
+
+            page.locator("#stack-done").click()
+            assert page.locator("#confirm-people").inner_text().split("\n") == [
+                "1 letter for Chris Sonntag",
+                "2 letters for Julia",
+                "1 letter for Emma",
+            ]
+            page.locator("#confirm-yes").click()
+            settle(page)
+            assert page.problems == []
+        db_session.expire_all()
+        row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan).one()
+        assert json.loads(row.parts)["ingest"]["people"] == [["chris", "julia", "emma"], ["julia"]]
 
     def test_mixed_stack_leaves_unnamed_letters_with_the_owner(self, client, db_session, tribe, pages, browser):  # noqa: F811
         scan = own_stack(db_session, 3)

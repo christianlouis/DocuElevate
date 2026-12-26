@@ -101,9 +101,9 @@ right* asks once more and then splits the scan, which itself is kept. *It is one
 The owner of a scan sees on every letter whom it is for. The page asks `/people`, which looks for the names of the
 Tribe's members at the top of each page (`app/utils/stack_people.py`, no AI). A letter goes by its first page that names
 somebody. A letter without a name goes to the only person named anywhere in the scan, otherwise it stays with the owner.
-A tap on the name changes the person. After *That's right* the letter lies with the person shown and goes to their
-storage. The owner of the scan stays its owner, can open it and can bring it back (`address_to` in
-`app/utils/pass_on.py`).
+A tap on the name opens the list of people to tick; a letter can be for several at once, the owner included. After
+*That's right* the letter lies with everyone shown and goes to their storage. The owner of the scan stays its owner, can
+open it and can bring it back (`address_to` in `app/utils/pass_on.py`).
 
 Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
 scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
