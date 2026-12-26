@@ -36,8 +36,7 @@
 .tag { max-width: 100%; overflow-wrap: anywhere; }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; min-width: 44px; min-height: 44px; text-align: left; }
 .pick svg { flex: none; color: var(--sky-text); }
-#whom .choice { width: 100%; text-align: left; }
-#whom .choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+#whom-people { margin-bottom: 14px; }
 #confirm-people { margin: 0 0 8px; padding-left: 20px; }
 
 @media (hover: hover) {
