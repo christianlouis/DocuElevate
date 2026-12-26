@@ -47,7 +47,7 @@ def test_cause_keys() -> None:
         CAUSE_OTHER,
     )
     assert FAILURE_CAUSES == ("password", "damaged", "wrong_type", "too_complex", "missing_file", "other")
-    assert DELIVERY_CAUSES == ("too_large", "sign_in", "unreachable", "other")
+    assert DELIVERY_CAUSES == ("too_large", "sign_in", "unreachable", "other", "gone")
 
 
 @pytest.mark.parametrize(

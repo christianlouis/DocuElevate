@@ -624,6 +624,22 @@ class DocuElevateAPI {
     await this.request("POST", "/api/files/skip-delivery", { body: { file_ids: [fileId], destination } });
   }
 
+  /** Send several documents to one destination again. Returns the ids that are on their way. */
+  async redeliverFiles(fileIds: number[], destination: string): Promise<number[]> {
+    const data = await this.request<{ queued?: { file_id: number }[] }>("POST", "/api/files/bulk-redeliver", {
+      body: { file_ids: fileIds, destination },
+    });
+    return (data.queued ?? []).map((row) => row.file_id);
+  }
+
+  /** Stop sending several documents to one destination. Returns the ids that were changed. */
+  async skipDeliveries(fileIds: number[], destination: string): Promise<number[]> {
+    const data = await this.request<{ skipped_ids?: number[] }>("POST", "/api/files/skip-delivery", {
+      body: { file_ids: fileIds, destination },
+    });
+    return data.skipped_ids ?? [];
+  }
+
   /** Save corrections to a document's metadata (also closes its pending review). */
   async patchFileMetadata(fileId: number, patch: MetadataPatch): Promise<void> {
     await this.request("PATCH", `/api/files/${fileId}/metadata`, { body: patch });

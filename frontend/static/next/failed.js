@@ -33,8 +33,7 @@
     group.hidden = !left.length;
     const more = group.querySelector('[data-more]');
     if (more) more.hidden = !left.some((line) => line.hidden);
-    const all = group.querySelector('[data-all]');
-    if (all) all.hidden = left.length < 2;
+    group.querySelectorAll('[data-all], [data-leave-all]').forEach((one) => { one.hidden = left.length < 2; });
     by('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
     if (visible) return;
     const next = left.find((line) => !line.hidden) || page.querySelector('section:not([hidden]) li:not([hidden])');
@@ -76,20 +75,22 @@
   }
 
   // ── Leaving it ──
-  function leave(line, kind) {
-    const ids = [idOf(line), ...numbers(line.dataset.copies)];
-    ui.later(say(kind, { title: line.dataset.title }), {
+  function leave(lines, kind) {
+    const [line] = lines;
+    const ids = lines.flatMap((one) => [idOf(one), ...numbers(one.dataset.copies)]);
+    const said = lines.length === 1 ? say(kind, { title: line.dataset.title }) : say(`${kind}All`, { count: lines.length });
+    ui.later(said, {
       path: kind === 'trash' ? '/api/files/bulk-delete' : '/api/files/skip-delivery',
       body: kind === 'trash' ? ids : { destination: groupOf(line).dataset.destination, file_ids: ids },
       back: (error) => {
         if (error?.status === 404) return true; // the letter is gone already
-        show([line], true);
+        show(lines, true);
         if (error) sorry();
         else line.querySelector('a').focus();
         return false;
       },
     });
-    show([line], false);
+    show(lines, false);
   }
 
   // ── Password ──
@@ -180,9 +181,10 @@
     const button = event.target.closest('button');
     if (!button) return;
     const line = button.closest('[data-letter]');
-    const { all, leave: kind, mode } = button.dataset;
+    const { all, leave: kind, leaveAll, mode } = button.dataset;
     if (mode) send(mode);
-    else if (kind) leave(line, kind);
+    else if (leaveAll) leave(open(groupOf(button)), leaveAll);
+    else if (kind) leave([line], kind);
     else if (button.dataset.do === 'password') askPassword(line);
     else if (button.dataset.do === 'options') askWay(line);
     else if (button.dataset.do) again(button, button.dataset.do, [line]);
