@@ -61,12 +61,27 @@ export interface TribeData {
   compartments: { person: Person; is_admin: boolean; shows_storage: boolean; storages: string[] }[];
 }
 
+/** What the letters of a compartment can be limited to. */
+export type Show = "new" | "open" | "shared" | "all";
+
 export interface LettersData {
   person: Person;
   total: number;
   page: number;
   pages: number;
-  letters: { file_id: number; title: string; sender: string; arrived: string | null }[];
+  /** Missing on servers that cannot limit the list yet; so are the last three values of a letter. */
+  counts?: Record<Show, number>;
+  letters: {
+    file_id: number;
+    title: string;
+    sender: string;
+    arrived: string | null;
+    is_new?: boolean;
+    /** Everyone it lies with, the person of the compartment included. */
+    people?: Person[];
+    /** What the user is asked about it. A missing page has no `item_id`. */
+    question?: { kind: string; item_id: number | null } | null;
+  }[];
 }
 
 /** Where the marked words are on the first page, in percent. */
