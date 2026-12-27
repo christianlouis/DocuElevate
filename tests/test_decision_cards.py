@@ -200,7 +200,7 @@ def test_the_page_shows_all_cards_or_one_kind(client, db_session, interface):
     _question(db_session, consequences={"a1": "<b>Counts</b>"})
     html = _open(client, interface=interface)
     assert ("/static/next/app.css" in html) is (interface == "next")
-    assert html.count("data-item=") == 2 and "2 open questions" in html
+    assert html.count("data-item=") == 2 and "2 questions left in this round" in html
     assert html.count(">Recommended<") == 1 and "No date was found" in html
     assert "&lt;b&gt;Counts&lt;/b&gt;" in html and "<b>Counts</b>" not in html
     only = _open(client, f"{CARDS}?kind=review", interface=interface)
@@ -215,14 +215,14 @@ def test_the_page_says_how_many_of_each_kind_are_open(client, db_session, interf
     _question(db_session)
     _review(db_session, "Not mine", owner="ben")
     html = _open(client, interface=interface)
-    assert "3 open questions" in html and "0 of 3 answered on this page" in html
+    assert "3 questions left in this round" in html and "0 of 3 answered on this page" in html
     assert re.findall(r'data-count="(\w+)" data-open="(\d+)"', html) == [
         ("all", "3"),
         ("review", "2"),
         ("agent_question", "1"),
     ]
     only = _open(client, f"{CARDS}?kind=agent_question", interface=interface)
-    assert "1 open question<" in only and 'data-count="all" data-open="3"' in only
+    assert "1 question left in this round<" in only and 'data-count="all" data-open="3"' in only
 
 
 def test_every_kind_of_question_has_a_name_for_the_counter():
@@ -362,11 +362,11 @@ def test_an_answer_can_be_taken_back_and_is_sent_after_that(visit, db_session):
     card.locator('[data-answer="ok"]').click()
     assert card.locator(".decision-choice").inner_text().startswith("Your choice:")
     assert not card.locator(".decision-open").is_visible()
-    assert page.locator("#decisions-left").inner_text() == "1 open question"
+    assert page.locator("#decisions-left").inner_text() == "1 question left in this round"
     assert page.locator("#decisions-answered").inner_text() == "1 of 2 answered on this page"
     assert page.locator("#decisions-bar").evaluate("bar => bar.value") == 1
     card.locator("[data-undo]").click()
-    assert page.locator("#decisions-left").inner_text() == "2 open questions"
+    assert page.locator("#decisions-left").inner_text() == "2 questions left in this round"
     assert page.locator("#decisions-answered").inner_text() == "0 of 2 answered on this page"
     page.clock.run_for(15000)
     assert card.locator(".decision-open").is_visible() and _state(db_session, first)[0] == "open"

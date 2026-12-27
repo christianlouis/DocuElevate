@@ -781,7 +781,12 @@ def visible_items(
     *limit* of them; ``None`` returns all, for whoever says how many there are.
     """
     now = now or _now()
-    query = db.query(AttentionItem).filter(AttentionItem.state == STATE_OPEN)
+    # A document in the trash is not joined, so its questions have a file_id but no document.
+    query = (
+        db.query(AttentionItem)
+        .outerjoin(FileRecord, FileRecord.id == AttentionItem.file_id)
+        .filter(AttentionItem.state == STATE_OPEN, AttentionItem.file_id.is_(None) | FileRecord.id.isnot(None))
+    )
     if settings.multi_user_enabled:
         admin_tribes = [
             row.tribe_id
@@ -797,12 +802,6 @@ def visible_items(
         if can_answer(db, i, actor)
     ]
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
-    # Loads the documents into the session, for the callers that name them; those in the trash are not among them.
-    wanted = {i.file_id for i in items if i.file_id}
-    query_files = db.query(FileRecord).options(defer(FileRecord.ocr_text)).filter(FileRecord.id.in_(wanted))
-    records = query_files.all() if wanted else []
-    there = {record.id for record in records}
-    items = [i for i in items if not i.file_id or i.file_id in there]
     return sorted(
         items,
         key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, not i.resurface_count, -int(i.id)),

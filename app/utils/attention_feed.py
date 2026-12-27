@@ -36,6 +36,7 @@ from app.utils.attention_items import (
 from app.utils.decision_cards import card_details
 from app.utils.document_summary import destination_label
 from app.utils.i18n import translate
+from app.utils.question_levels import LEVELS
 
 #: Kinds whose answers are always the same, so that the app can put them on the notification itself.
 CATEGORY_KINDS = frozenset({KIND_REVIEW, KIND_SPLIT, KIND_DELIVERY, KIND_FACT_DUE})
@@ -66,10 +67,15 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
     }
 
 
-def in_order(items: list[AttentionItem], *, oldest: bool, first: int | None) -> list[AttentionItem]:
-    """Sort *items* for the conversation: the oldest question first, *first* (a tapped push) before all others."""
+def in_order(
+    items: list[AttentionItem], levels: dict[int, str], *, oldest: bool, first: int | None
+) -> list[AttentionItem]:
+    """Sort *items* for the conversation: the oldest question of the most urgent level first.
+
+    The question *first* (a tapped push) comes before all others.
+    """
     if oldest:
-        items = sorted(items, key=lambda item: int(item.id))
+        items = sorted(items, key=lambda item: (LEVELS.index(levels[int(item.id)]), int(item.id)))
     return sorted(items, key=lambda item: item.id != first)  # stable
 
 

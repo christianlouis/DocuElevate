@@ -1,5 +1,6 @@
 """JSON work lists (failed, delivery, review counts) for the mobile app."""
 
+from collections import Counter
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -11,7 +12,7 @@ from app.config import settings
 from app.database import get_db
 from app.utils.attention import CAUSE_GONE, build_delivery_list, build_failed_list, short_delivery_error
 from app.utils.i18n import detect_language, translate
-from app.utils.start_page import attention_counts, pending_review_count
+from app.utils.start_page import attention_counts
 from app.utils.user_scope import get_current_owner_id
 
 router = APIRouter(prefix="/attention", tags=["attention"])
@@ -49,23 +50,24 @@ def _page(items: list[Any], page: int, page_size: int) -> list[Any]:
 @router.get("/summary")
 @require_login
 def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
-    """Counts of failed, undelivered and pending-review documents and of open questions for the signed-in owner.
+    """Counts of failed documents and of the questions of the current round, by kind, for the signed-in owner.
 
-    ``other`` counts the questions of the conversation that no other number contains (splits, people, due dates).
+    Questions that can wait are not counted (:mod:`app.utils.question_levels`). ``other`` counts those that no other
+    number contains (splits, people, due dates).
     """
-    from app.utils.agent_questions import open_question_count
     from app.utils.attention_feed import UNCOUNTED_KINDS
-    from app.utils.attention_items import visible_items, waiting_mails_query
+    from app.utils.attention_items import KIND_AGENT_QUESTION, KIND_DELIVERY, KIND_MAIL, KIND_REVIEW
+    from app.utils.question_levels import current_round
 
     owner_id = get_current_owner_id(request)
-    counts = attention_counts(db, request, owner_id)
+    kinds = Counter(str(item.kind) for item in current_round(db, owner_id))
     return {
-        "failed": counts["failed"],
-        "delivery": counts["delivery_incomplete"],
-        "review": pending_review_count(db, request, owner_id),
-        "questions": open_question_count(db, owner_id),
-        "other": sum(item.kind in UNCOUNTED_KINDS for item in visible_items(db, owner_id)),
-        "mails": waiting_mails_query(db, owner_id).count(),
+        "failed": attention_counts(db, request, owner_id)["failed"],
+        "delivery": kinds[KIND_DELIVERY],
+        "review": kinds[KIND_REVIEW],
+        "questions": kinds[KIND_AGENT_QUESTION],
+        "other": sum(kinds[kind] for kind in UNCOUNTED_KINDS),
+        "mails": kinds[KIND_MAIL],
     }
 
 
@@ -171,16 +173,31 @@ def list_attention_items(
     order: Literal["soonest", "oldest"] = "soonest",
     first: Annotated[int | None, Query(description="Question to put before all others")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 500,
+    level: Annotated[
+        Literal["round", "wait", "all"], Query(description="The current round, what can wait, or everything")
+    ] = "round",
 ) -> dict[str, Any]:
     """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585)."""
     from app.utils.attention_feed import feed_entry, in_order
     from app.utils.attention_items import visible_items
+    from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
 
-    # All of them, because the total says how many are left.
-    items = visible_items(db, get_current_owner_id(request), limit=None)
-    items = in_order(items, oldest=order == "oldest", first=first)
+    ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
+    levels = {int(one.item.id): one.level for one in ranked}
+    can_wait = [one.item for one in ranked if one.level == LEVEL_WAIT]
+    if level == "round":
+        items = asked(ranked)[:ROUND_SIZE]
+        # A tapped notification may be about a question outside the round.
+        items += [one.item for one in ranked if one.item.id == first and one.item not in items]
+    else:
+        items = can_wait if level == "wait" else [one.item for one in ranked]
+    items = in_order(items, levels, oldest=order == "oldest", first=first)
     locale = detect_language(request)
-    return {"total": len(items), "items": [feed_entry(db, item, locale) for item in items[:limit]]}
+    return {
+        "total": len(items),
+        "can_wait": len(can_wait),
+        "items": [{**feed_entry(db, item, locale), "level": levels[int(item.id)]} for item in items[:limit]],
+    }
 
 
 def _answer_channel(request: Request) -> str:

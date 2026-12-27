@@ -49,7 +49,7 @@ from app.utils.default_tree import REVIEW_REASON as REASON_NO_DATE
 from app.utils.document_summary import destination_label
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.letter_questions import likely_people
-from app.utils.protection import clean_value, metadata_of
+from app.utils.protection import clean_value, document_date, metadata_of
 from app.utils.split_edit import load_data, ranges_of
 from app.utils.tribe_inbox import members
 from app.utils.tribe_people import Person, readable_name
@@ -76,6 +76,12 @@ def _say(key: str, locale: str | None, **values: Any) -> str:
 
 def _line(*parts: str | None) -> str:
     return " · ".join(part for part in parts if part)
+
+
+def _letter_date(record: Any, locale: str | None) -> str | None:
+    """Return the date of a document. It is stored in its suggested file name; only imports bring one of their own."""
+    day = document_date(record)
+    return format_date(day, locale or "en") if day else _date(metadata_of(record).get("date"), locale)
 
 
 def _date(value: Any, locale: str | None) -> str | None:
@@ -122,7 +128,7 @@ def _review_card(record: FileRecord | None, reasons: set[str], locale: str | Non
         return card
     details = metadata_of(record)
     sender = sender_of(record)
-    date = _date(details.get("date"), locale)
+    date = _letter_date(record, locale)
     card.background = _line(
         _say("sender", locale, value=sender[:80]) if sender else None,
         _say("date", locale, value=date) if date else None,
@@ -269,7 +275,7 @@ def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale:
             card.consequences[f"matter_{number}"] = _say("matter.join", locale, title=str(matter.title)[:120])
     other = db.get(FileRecord, context.get("other") or 0)
     if other is not None:
-        date = _date(metadata_of(other).get("date"), locale)
+        date = _letter_date(other, locale)
         numbers = db.query(DocumentReference.value).filter(
             DocumentReference.file_id == item.file_id, DocumentReference.value_key.in_(context.get("keys") or [])
         )

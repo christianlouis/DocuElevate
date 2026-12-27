@@ -242,6 +242,8 @@ def test_due_dates_move_into_the_mail(db: Session, out, monkeypatch: pytest.Monk
 def test_unanswered_questions_come_back_on_schedule(db: Session, out) -> None:  # noqa: F811
     _person(db)
     old, new = _question(db, age=0.5, document_title="Alter Brief"), None
+    old.snooze_until = NOW  # somebody asked for it again, so it does not turn into one that can wait
+    db.commit()
     counts = []
     for day in range(0, 40):
         if day == 3:

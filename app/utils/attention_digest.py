@@ -46,22 +46,24 @@ from app.utils.notification_plan import (
     stored_plan,
 )
 from app.utils.payment_changes import PaymentChange, change_line, payment_changes
+from app.utils.question_levels import LEVELS, ROUND_SIZE, Ranked, asked, rank_questions
 from app.utils.reply_reminders import missing_replies, reply_line
 
 logger = logging.getLogger(__name__)
 
 #: A round that could not run at its hour is made up for this long, then it waits for the next day.
 WINDOW_HOURS = 4
-MAX_LISTED = 10
 
 
 @dataclass
 class Round:
-    """What one person hears about today."""
+    """What one person hears about today: at most one round of questions, none of them can wait."""
 
     items: list[AttentionItem]
     back: list[AttentionItem]
     new: list[AttentionItem]
+    #: More questions than one round holds are open.
+    more: bool = False
     reminders: list[Reminder] = field(default_factory=list)
     replies: list[Matter] = field(default_factory=list)
     changes: list[PaymentChange] = field(default_factory=list)
@@ -122,16 +124,27 @@ def _is_time(plan: NotificationPlan, local: dt.datetime) -> bool:
 
 
 def _collect(db: Session, plan: NotificationPlan, previous: dt.datetime | None, now: dt.datetime) -> Round:
-    items = _items_for(db, str(plan.owner_id), now)
-    back = [item for item in items if comes_back_at(item) <= now]
+    """Pick today's questions: the most urgent level first, within a level what comes back, then what is new.
+
+    A question that does not fit is not marked as asked, so it comes back in one of the next rounds.
+    """
+    ranked = rank_questions(db, _items_for(db, str(plan.owner_id), now), now)
+
+    def comes_back(item: AttentionItem) -> bool:
+        return comes_back_at(item) <= now
+
+    def is_new(item: AttentionItem) -> bool:
+        return previous is None or _aware(item.created_at) > _aware(previous)
+
+    def order(one: Ranked) -> tuple[int, bool, bool]:
+        return LEVELS.index(one.level), not comes_back(one.item), not is_new(one.item)
+
+    items = asked(sorted(ranked, key=order))  # stable
+    chosen = items[:ROUND_SIZE]
+    back = [item for item in chosen if comes_back(item)]
     known = {item.id for item in back}
-    new = [
-        item
-        for item in items
-        if item.id not in known and (previous is None or _aware(item.created_at) > _aware(previous))
-    ]
-    rest = [item for item in items if item.id not in known | {item.id for item in new}]
-    return Round(items=[*back, *new, *rest], back=back, new=new)
+    new = [item for item in chosen if item.id not in known and is_new(item)]
+    return Round(items=chosen, back=back, new=new, more=len(items) > len(chosen))
 
 
 # ---------------------------------------------------------------------------
@@ -220,15 +233,14 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
     ]
     hidden = {item.id for item in sensitive}
     named = [item for item in todo.items if item.id not in hidden]
-    listed = named[:MAX_LISTED]
-    blocks = [_question_block(db, item, owner_id, locale) for item in listed]
+    blocks = [_question_block(db, item, owner_id, locale) for item in named]
     if sensitive:
         one = len(sensitive) == 1
         text = translate("digest.private_one" if one else "digest.private_many", locale, count=len(sensitive))
         path = web_url(sensitive[0]) if one else "/"
         blocks.append(_Block(text, None, [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
     blocks += _missing_blocks(db, todo.missing, locale)
-    dates = _date_lines(db, todo.reminders, listed, locale)
+    dates = _date_lines(db, todo.reminders, named, locale)
     dates += [reply_line(db, matter, locale) for matter in todo.replies]
     dates += [change_line(change, locale) for change in todo.changes]
     count = len(todo.items)
@@ -256,11 +268,10 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
         parts.append(_small(quiet) + "</div>")
         lines = [block.text, *([block.note] if block.note else [])]
         plain.append("\n".join([*lines, *(f"  {label}: {url}" for label, url in [*block.links, *block.more])]))
-    if len(named) > len(listed):
-        more = translate("digest.more", locale, count=len(named) - len(listed))
-        link = f'<a href="{html.escape(base_url())}/" style="color:#1e40af;">{html.escape(more)}</a>'
-        parts.append(_paragraph(link))
-        plain.append(f"{more}: {base_url()}/")
+    if todo.more:
+        more = translate("digest.more_wait", locale)
+        parts.append(_small(html.escape(more)))
+        plain.append(more)
     if dates:
         heading = translate("digest.dates", locale)
         rows = "".join(f"<li>{html.escape(line)}</li>" for line in dates)
