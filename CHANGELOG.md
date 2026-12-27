@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.25 (2026-12-27)
+
+### Features
+
+- **attention**: Ask by priority and at most 20 questions at once
+  ([#2025](https://github.com/christianlouis/DocuElevate/pull/2025),
+  [`58a9b38`](https://github.com/christianlouis/DocuElevate/commit/58a9b385af7e54311555c12c8793cd70341c06bc))
+
+
 ## v0.277.24 (2026-12-27)
 
 ### Features
