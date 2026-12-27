@@ -650,7 +650,7 @@ Each document shows one status. Processing and delivery are tracked separately, 
 
 To find documents that still need a delivery, filter the Files page by **Status: Delivery incomplete**. Add a **Storage provider** to see only the documents that failed to reach that destination.
 
-> **Tip:** When documents are being processed, a blue banner appears at the top of the Files page showing how many items are queued or currently processing. Files will appear in the list once their processing completes. Admins can click "View Queue" in the banner to open the Queue Monitor dashboard.
+> **Tip:** When documents are being processed, a blue banner appears at the top of the Files page showing how many items are queued or currently processing. Files will appear in the list once their processing completes. Admins can click "View Queue" in the banner to open **Documents in progress**.
 
 ### Deadlines and payments
 
@@ -775,20 +775,17 @@ Deleting a document from the Documents page moves it to the trash instead of rem
 
 Documents in the trash do not show up in lists, search, counts or the MCP and API results.
 
-## Queue Monitor (Admin)
+## Documents in Progress (Admin)
 
-The **Queue Monitor** dashboard provides real-time visibility into the document processing pipeline. It is available to admin users under **Admin → Queue Monitor** in the navigation bar.
+**Admin → Documents in progress** (`/admin/queue`) answers the question "where is my document?". It lists your own documents in three groups:
 
-The dashboard shows:
-- **Queued Tasks** — number of tasks waiting in Redis-backed Celery queues
-- **Active Tasks** — tasks currently being executed by Celery workers
-- **Files Processing** — files with at least one in-progress processing step
-- **Workers Online** — number of connected Celery worker processes
-- **Redis Queues** — per-queue breakdown of pending task counts
-- **Processing Pipeline** — database-level summary of file states (completed, processing, pending, failed, delivery incomplete). "Failed" counts processing failures only; files that were processed but not delivered everywhere are counted under "Delivery incomplete"
-- **Recently Processing Files** — the most recent files being actively processed, with links to their detail pages
+- **Needs you**: documents that got stuck in the last 24 hours, with the reason and the matching button. A locked PDF asks for its password, a failed step can be tried again, and a document that did not reach every destination can be filed again. **All documents that are stuck** opens the full work list.
+- **In progress**: the current step in plain words, how long it has taken, and which of the five parts (arrived, read the text, understand the content, give it a name, file it) the document has reached. When nothing has happened to a waiting document for an hour, a button starts it again.
+- **Just finished**: documents that arrived in the last 24 hours, with the places they were filed at. For a duplicate there is a link to the first copy, and a stack scan says into how many documents it was split.
 
-The dashboard auto-refreshes every 10 seconds.
+DocuElevate gives documents a new name. The list therefore also shows the name a document was uploaded with, and the search field finds it by either name, however old it is.
+
+The list updates every 10 seconds. Administrators see only their own documents here. For other accounts the page shows how many documents are running, but no names. **Technical details for the operator** shows the number of workers, running tasks and the length of each queue.
 
 ## Searching Documents
 

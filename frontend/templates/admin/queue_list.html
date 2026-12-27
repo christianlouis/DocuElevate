@@ -1,0 +1,110 @@
+{# The list on /admin/queue. The page includes it, and static/js/queue-page.js loads it again to refresh. #}
+{% import "components/ui.html" as ui %}
+{% macro since(minutes) -%}
+  {%- if minutes < 1 %}{{ _("progress.since_now") }}
+  {%- elif minutes < 60 %}{{ _("progress.since_minutes", count=minutes) }}
+  {%- elif minutes < 2880 %}{{ _("progress.since_hours", count=(minutes // 60)) }}
+  {%- else %}{{ _("progress.since_days", count=(minutes // 1440)) }}{% endif -%}
+{%- endmacro %}
+{% macro document(doc) %}
+<li class="py-4 last:pb-0" data-document="{{ doc.id }}">
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="min-w-0 flex-1">
+      <a class="break-words font-semibold text-blue-600 hover:underline dark:text-blue-400" href="/files/{{ doc.id }}">{{ doc.name }}</a>
+      <p class="mt-1 break-words text-xs text-gray-500">
+        {{ _("progress.arrived") }} {{ local_time(doc.created_at) }}
+        {%- if doc.uploaded_as %} · {{ _("progress.uploaded_as", name=doc.uploaded_as) }}{% endif %}
+      </p>
+      <div class="mt-2 text-sm text-gray-700">
+        {% if doc.section == "working" %}
+          <p>
+            <span class="font-medium">{{ _("progress.running") if doc.running else _("progress.waiting") }}</span>
+            {{ _("file_processing.stage_" ~ doc.stage) }} · {{ since(doc.minutes) }}
+          </p>
+          <div class="mt-2 flex max-w-xs gap-1" role="img"
+               aria-label="{{ _('progress.phase', current=doc.phase, total=phases | length, name=_('progress.phase_' ~ phases[doc.phase - 1])) }}">
+            {% for phase in phases %}
+              <span class="h-1.5 flex-1 rounded-full {% if loop.index < doc.phase %}bg-green-500{% elif loop.index == doc.phase %}{{ 'bg-blue-600' if doc.running else 'bg-yellow-400' }}{% else %}bg-gray-200{% endif %}"></span>
+            {% endfor %}
+          </div>
+          <p class="mt-1 text-xs text-gray-500" aria-hidden="true">
+            {{ _("progress.phase", current=doc.phase, total=phases | length, name=_("progress.phase_" ~ phases[doc.phase - 1])) }}
+          </p>
+          {% if doc.can_restart %}<p class="mt-1">{{ _("progress.stuck_hint") }}</p>{% endif %}
+        {% elif doc.status == "failed" %}
+          <p class="font-medium">
+            {% if doc.needs_password %}{{ _("progress.needs_password") }}
+            {% elif doc.stage %}{{ _("progress.failed_at", step=_("file_processing.stage_" ~ doc.stage)) }}
+            {% else %}{{ _("progress.failed") }}{% endif %}
+          </p>
+          {% if not doc.needs_password %}<p class="mt-1">{{ _("attention.cause_" ~ doc.cause ~ "_hint") }}</p>{% endif %}
+          {% if doc.error %}<p class="mt-1 break-words text-xs text-gray-500">{{ doc.error }}</p>{% endif %}
+        {% elif doc.status == "delivery_incomplete" %}
+          <p class="font-medium">{{ _("progress.not_delivered") }}</p>
+          {% for place in doc.destinations %}
+            <p class="mt-1 break-words">{{ place.label }}{% if place.error %}: {{ place.error }}{% endif %}</p>
+          {% endfor %}
+        {% elif doc.status == "duplicate" %}
+          <p>{{ _("progress.duplicate") }}
+            {% if doc.duplicate_of %}<a class="text-blue-600 hover:underline dark:text-blue-400" href="/files/{{ doc.duplicate_of }}">{{ _("progress.duplicate_open") }}</a>{% endif %}
+          </p>
+        {% elif doc.parts %}
+          <p>{{ _("progress.split", count=doc.parts) }}</p>
+        {% else %}
+          <p>{{ _("progress.filed_at", places=doc.places | join(", ")) if doc.places else _("progress.finished") }}</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2 sm:justify-end">
+      {% if doc.needs_password %}
+        {{ ui.button(_("progress.enter_password"), href="/files/" ~ doc.id, size="sm", icon="fas fa-unlock") }}
+      {% elif doc.can_restart %}
+        {{ ui.button(_("attention.retry"), size="sm", icon="fas fa-rotate-right",
+                     attrs={"data-restart": doc.id, "data-key": "restart-" ~ doc.id}) }}
+      {% elif doc.destinations %}
+        {{ ui.button(_("progress.deliver_again"), size="sm", icon="fas fa-rotate-right",
+                     attrs={"data-deliver": doc.id, "data-steps": doc.destinations | map(attribute="step") | join(","),
+                            "data-key": "deliver-" ~ doc.id}) }}
+      {% endif %}
+      {{ ui.button(_("attention.open"), variant="secondary", size="sm", href="/files/" ~ doc.id,
+                   attrs={"data-key": "open-" ~ doc.id}) }}
+    </div>
+  </div>
+  <p class="mt-2 hidden break-words text-sm" role="status" data-message></p>
+</li>
+{% endmacro %}
+
+{% if progress.search %}
+  {% call ui.card(title=_("progress.found", term=progress.search)) %}
+    {% if progress.found %}
+      <ul class="mt-2 divide-y divide-gray-200">{% for doc in progress.found %}{{ document(doc) }}{% endfor %}</ul>
+    {% else %}
+      <p class="text-sm text-gray-700">{{ _("progress.found_nothing") }}</p>
+    {% endif %}
+  {% endcall %}
+{% else %}
+  {% if not progress.sections | sum(attribute="total") %}
+    {% call ui.empty_state(_("progress.empty"), description=_("progress.empty_hint"), image="done") %}
+      {{ ui.button(_("progress.upload"), href="/upload", icon="fas fa-upload") }}
+    {% endcall %}
+  {% endif %}
+  {% for section in progress.sections if section.total %}
+    {% call ui.card(extra_class="mb-6", attrs={"data-section": section.key}) %}
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
+          {{ _("progress.section_" ~ section.key) }}
+          <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-sm text-indigo-800">{{ section.total }}{{ "+" if section.at_least }}</span>
+        </h2>
+        {% if section.key == "attention" %}
+          <a class="text-sm text-blue-600 hover:underline dark:text-blue-400" href="/attention/failed">{{ _("progress.older_problems") }}</a>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-sm text-gray-600">{{ _("progress.section_" ~ section.key ~ "_hint") }}</p>
+      <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">{% for doc in section.rows %}{{ document(doc) }}{% endfor %}</ul>
+      {% if section.total > section.rows | length %}
+        <p class="mt-4 text-sm text-gray-600">{{ _("progress.more") }}</p>
+      {% endif %}
+    {% endcall %}
+  {% endfor %}
+  {% if progress.others %}<p class="mb-6 text-sm text-gray-600">{{ _("progress.others", count=progress.others) }}</p>{% endif %}
+{% endif %}
