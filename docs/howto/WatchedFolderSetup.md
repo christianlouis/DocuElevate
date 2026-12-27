@@ -192,7 +192,7 @@ docker logs document_worker --follow
 # INFO  Watch folder: queued document ID 156 for processing
 ```
 
-You can also view processing status in the DocuElevate web interface under **Queue Monitor**.
+You can also view processing status in the DocuElevate web interface under **Admin → Documents in progress**.
 
 ---
 
