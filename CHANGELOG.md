@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.23 (2026-12-27)
+
+### Bug Fixes
+
+- **ocr**: Keep scans small when they are straightened
+  ([#2022](https://github.com/christianlouis/DocuElevate/pull/2022),
+  [`c163df5`](https://github.com/christianlouis/DocuElevate/commit/c163df555688a7a74ac51e010e361204343a9bed))
+
+
 ## v0.277.22 (2026-12-26)
 
 ### Bug Fixes
