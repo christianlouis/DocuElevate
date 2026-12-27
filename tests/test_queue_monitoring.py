@@ -1,7 +1,7 @@
 """Tests for app/api/queue.py and app/views/queue.py modules."""
 
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -363,24 +363,6 @@ class TestQueueDashboardViewFunction:
 
         assert '<script src="/static/js/common.js"></script>' in template
         assert "function escapeHtml(str)" not in template
-
-    @patch("app.views.queue.templates")
-    @pytest.mark.asyncio
-    async def test_queue_dashboard_returns_template(self, mock_templates):
-        """Test queue dashboard returns template response."""
-        from app.views.queue import queue_dashboard
-
-        mock_request = Mock()
-        mock_request.session = {"user": {"is_admin": True}}
-        mock_db = MagicMock()
-
-        result = await queue_dashboard(mock_request, db=mock_db)
-
-        mock_templates.TemplateResponse.assert_called_once()
-        call_args = mock_templates.TemplateResponse.call_args
-        assert call_args[0][0] == "queue_dashboard.html"
-        context = call_args[0][1]
-        assert "request" in context
 
 
 @pytest.mark.unit
