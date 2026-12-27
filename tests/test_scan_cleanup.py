@@ -60,6 +60,16 @@ def _copy_scan(cmd, **kwargs):
     return subprocess.CompletedProcess(cmd, 0, stderr="    1 page is facing down, confidence 12.35 - will rotate")
 
 
+@pytest.fixture(autouse=True)
+def straight_pages(request):
+    """Tests that replace OCRmyPDF have no Tesseract that could measure a tilt either."""
+    if "test_real" in request.node.name:
+        yield None
+        return
+    with patch("app.utils.scan_deskew.straighten_pages", return_value=[]) as straighten:
+        yield straighten
+
+
 @pytest.fixture
 def working_copy(tmp_path, db_session, monkeypatch):
     monkeypatch.setattr(settings, "workdir", str(tmp_path))
@@ -81,7 +91,7 @@ def working_copy(tmp_path, db_session, monkeypatch):
         yield path, record
 
 
-def test_crop_deskewed_scan_and_disable_recognition(tmp_path):
+def test_crop_deskewed_scan_and_disable_recognition(tmp_path, straight_pages):
     source, output = tmp_path / "in.pdf", tmp_path / "out.pdf"
     _paper().save(source, resolution=100)
     original = source.read_bytes()
@@ -103,8 +113,11 @@ def test_crop_deskewed_scan_and_disable_recognition(tmp_path):
         "-l": "deu+eng",
     }.items():
         assert cmd[cmd.index(option) + 1] == value
-    assert {"--skip-text", "--rotate-pages", "--deskew"} <= set(cmd)
-    assert not {"--force-ocr", "--redo-ocr", "--sidecar"}.intersection(cmd)
+    assert {"--skip-text", "--rotate-pages"} <= set(cmd)
+    # OCRmyPDF replaces the page by one large picture with any of the first three.
+    assert not {"--deskew", "--force-ocr", "--clean-final", "--redo-ocr", "--sidecar"}.intersection(cmd)
+    straight_pages.assert_called_once()
+    assert straight_pages.call_args.kwargs["scan_pages"] == [0]
     assert run.call_args.kwargs["env"]["OMP_THREAD_LIMIT"] == "1"
     assert render.call_args.kwargs["dpi"] == 100
     assert render.call_args.kwargs["grayscale"] is True
@@ -306,7 +319,7 @@ def test_combined_embedding_leaves_text_in_the_pdf(working_copy, monkeypatch, cr
     assert run.call_count == (2 if crop_fails else 1)
     assert "Text already here" in PdfReader(path).pages[0].extract_text()
     cmd = run.call_args_list[0].args[0]
-    assert "--tesseract-timeout" not in cmd and "--deskew" in cmd and "--rotate-pages" in cmd
+    assert "--tesseract-timeout" not in cmd and "--deskew" not in cmd and "--rotate-pages" in cmd
     provider.process.assert_not_called()
     assert "Text already here" not in str(outcome) + str(log.call_args_list)
     if crop_fails:
