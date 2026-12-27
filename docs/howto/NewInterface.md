@@ -7,7 +7,7 @@ is lost.
 ## Change between new and classic
 
 You have the new interface from the start, unless your administrator decided otherwise. To go back, open
-**Account → Profile → Interface** and choose **Classic interface**. You find **New interface** in the same place.
+**Account → Profile → Interface** and choose **Classic interface**. To come back, use the button **To the new interface** at the top of every classic page.
 
 If a page does not open properly, go to `/classic`. It always works and keeps this browser in the classic interface for
 30 days.

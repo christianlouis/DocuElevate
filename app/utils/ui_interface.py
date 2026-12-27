@@ -6,6 +6,7 @@ broken resolves to the classic interface, so nobody gets stuck in the new one.
 
 import logging
 import os
+from urllib.parse import urlencode
 
 from starlette.requests import Request
 
@@ -107,3 +108,28 @@ def resolve_interface(request: Request) -> str:
     except Exception:  # noqa: BLE001 - the way to the classic interface must never fail
         logger.warning("Could not resolve the interface of a request; using the classic one")
         return CLASSIC
+
+
+def way_to_new(request: Request) -> dict[str, str] | None:
+    """Return how the button "To the new interface" on a classic page works, or ``None`` when it must not appear.
+
+    ``link`` is set when only this one address asked for the classic page (``?ui=classic``): the same page without
+    that. It has no path, so it can never lead to another host. Otherwise the button sends ``POST /interface/new``.
+    """
+    try:
+        mode = interface_mode()
+        if mode == MODE_OFF or resolve_interface(request) == NEXT:
+            return None
+        session = request.scope.get("session") or {}
+        choice = session.get(SESSION_KEY)
+        signed_in = session.get("user") is not None
+        if not signed_in and mode != MODE_DEFAULT_NEW:
+            return None  # visitors follow the instance, there is nothing to switch
+        chosen_new = choice == NEXT or (not choice and mode == MODE_DEFAULT_NEW)
+        if chosen_new and request.query_params.get("ui") == CLASSIC and request.cookies.get(RESCUE_COOKIE) != CLASSIC:
+            rest = [(key, value) for key, value in request.query_params.multi_items() if key != "ui"]
+            return {"link": "?" + urlencode(rest)}
+        return {"link": ""}
+    except Exception:  # noqa: BLE001 - a missing button must never break the classic page
+        logger.warning("Could not offer the way to the new interface")
+        return None

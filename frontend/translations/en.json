@@ -6104,6 +6104,8 @@
   "interface.rescue_title": "Something is stuck here.",
   "interface.rescue_text": "Your letters are safe. You can carry on right away in the classic interface.",
   "interface.rescue_open_classic": "Open the classic interface",
+  "interface.in_classic": "You are in the classic interface.",
+  "interface.to_new": "To the new interface",
   "interface.rescue_retry": "Try again",
   "next.nav.post": "Post",
   "next.nav.find": "Find",

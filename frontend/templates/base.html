@@ -133,6 +133,14 @@
     <noscript><p class="bg-white p-4 text-center"><a href="/classic" class="text-blue-600 underline">{{ _("next.to_classic") }}</a></p></noscript>
     {% include "next/_header.html" %}
     {% else %}
+    {% if ui_to_new %}
+    <div class="border-b border-blue-200 bg-blue-50">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6 lg:px-8">
+        <p class="text-sm text-gray-700">{{ _("interface.in_classic") }}</p>
+        {% include "components/to_new_interface.html" %}
+      </div>
+    </div>
+    {% endif %}
     <!-- Global Nav -->
     {# The entries come from app/views/main_nav.py. The desktop and the mobile menu render the same lists,
        so a new entry is added there once and never in this template. #}
