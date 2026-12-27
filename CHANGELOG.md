@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.277.26 (2026-12-27)
+
+### Features
+
+- **ui**: Add a button from the classic to the new interface
+  ([#2024](https://github.com/christianlouis/DocuElevate/pull/2024),
+  [`ead37a0`](https://github.com/christianlouis/DocuElevate/commit/ead37a086ab37ffa2edbb449ea48dad8902ef429))
+
+
 ## v0.277.25 (2026-12-27)
 
 ### Features
