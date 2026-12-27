@@ -1,0 +1,12 @@
+{# The way from a classic page to the new interface; `ui_to_new` comes from way_to_new() in app/utils/ui_interface.py. #}
+{% if ui_to_new %}
+{% set to_new_class = "inline-flex min-h-11 items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2" %}
+{% if ui_to_new.link %}
+<a href="{{ ui_to_new.link }}" class="{{ to_new_class }}">{{ _("interface.to_new") }}</a>
+{% else %}
+<form method="post" action="/interface/new">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token | default('', true) }}">
+  <button type="submit" class="{{ to_new_class }}">{{ _("interface.to_new") }}</button>
+</form>
+{% endif %}
+{% endif %}

@@ -729,10 +729,12 @@ async def login(request: Request):
         return RedirectResponse(url="/oauth-login", status_code=status.HTTP_302_FOUND)
 
     from app.services import passkeys
+    from app.utils.ui_interface import way_to_new
     from app.views.base import render_next_page  # imports this module
 
     context = {
         "error": error,
+        "ui_to_new": way_to_new(request),
         "passkey_login": passkeys.available(request),
         "message": message,
         "show_oauth": show_oauth,

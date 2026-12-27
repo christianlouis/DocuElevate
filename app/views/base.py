@@ -42,6 +42,7 @@ from app.utils.ui_interface import (
     follow_link_choice,
     interface_mode,
     resolve_interface,
+    way_to_new,
 )
 from app.views.account_nav import build_account_area_nav
 from app.views.admin_nav import build_admin_nav
@@ -337,6 +338,7 @@ def _inject_global_context(ctx: dict) -> None:
             ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
         ctx["ui_interface"] = resolve_interface(req)
+        ctx["ui_to_new"] = way_to_new(req)
 
         # --- i18n: detect language and register template helpers ---
         current_locale = detect_language(req)

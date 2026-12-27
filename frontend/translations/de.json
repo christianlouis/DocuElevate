@@ -6106,6 +6106,8 @@
   "interface.rescue_title": "Hier klemmt gerade etwas.",
   "interface.rescue_text": "Deine Briefe sind sicher. In der bisherigen Ansicht kannst du sofort weitermachen.",
   "interface.rescue_open_classic": "Bisherige Ansicht öffnen",
+  "interface.in_classic": "Du bist in der bisherigen Ansicht.",
+  "interface.to_new": "Zur neuen Ansicht",
   "interface.rescue_retry": "Noch einmal versuchen",
   "next.nav.post": "Post",
   "next.nav.find": "Finden",

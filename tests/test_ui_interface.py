@@ -14,7 +14,7 @@ from starlette.requests import Request
 from app.config import settings
 from app.models import UserProfile
 from app.utils.settings_service import SETTING_METADATA
-from app.utils.ui_interface import INTERFACE_MODES, interface_mode, resolve_interface
+from app.utils.ui_interface import INTERFACE_MODES, interface_mode, resolve_interface, way_to_new
 from app.views import base
 
 NEXT_ABOUT = "<h1>NEW ABOUT</h1>"
@@ -188,6 +188,97 @@ class TestClassicRoute:
         monkeypatch.setattr(base.templates, "TemplateResponse", stopped)
         _sign_in(client, {"user": {"sub": "a"}})
         assert client.get("/classic", follow_redirects=False).status_code == 303
+
+
+@pytest.mark.unit
+class TestWayToNew:
+    """The button on every classic page that leads to the new interface."""
+
+    @pytest.mark.parametrize(
+        ("value", "session", "cookie", "query", "expected"),
+        [
+            ("off", {"user": {"sub": "a"}, "ui_interface": "next"}, "", "ui=classic", None),
+            ("default_new", {}, "", "", None),
+            ("default_new", {}, "ui_interface=classic", "", {"link": ""}),
+            ("default_new", {}, "", "a=1&ui=classic", {"link": "?a=1"}),
+            ("default_new", {}, "ui_interface=classic", "ui=classic", {"link": ""}),
+            ("default_new", {"user": {"sub": "a"}, "ui_interface": "classic"}, "", "", {"link": ""}),
+            ("default_new", {"user": {"sub": "a"}, "ui_interface": "classic"}, "", "ui=classic", {"link": ""}),
+            ("optional", {"user": {"sub": "a"}, "ui_interface": ""}, "", "", {"link": ""}),
+            ("optional", {"user": {"sub": "a"}, "ui_interface": "next"}, "", "ui=classic", {"link": "?"}),
+            ("optional", {}, "ui_interface=classic", "", None),
+        ],
+    )
+    def test_when_and_how_it_is_offered(self, mode, value, session, cookie, query, expected):
+        mode(value)
+        assert way_to_new(_request(session, cookie, query)) == expected
+
+    @pytest.mark.asyncio
+    async def test_sign_in_page_has_it_too(self, mode):
+        from app.auth import login
+
+        mode("default_new")
+        assert b'action="/interface/new"' in (await login(_request(cookie="ui_interface=classic"))).body
+        assert b'action="/interface/new"' not in (await login(_request())).body
+
+    def test_button_brings_a_visitor_back(self, client, mode):
+        mode("default_new")
+        path = "/about"
+        button = 'action="/interface/new"'
+        assert button not in client.get(path).text
+        client.get("/classic", follow_redirects=False)
+        assert button in client.get(path).text
+        response = client.post("/interface/new?next=//evil.example", follow_redirects=False)
+        assert (response.status_code, response.headers["location"]) == (303, "/")
+        page = client.get(path).text
+        assert button not in page
+        assert "/static/next/frame.css" in page
+
+    def test_one_classic_page_links_to_itself_without_a_path(self, client, mode):
+        mode("default_new")
+        page = client.get("/about?ui=classic&x=%22%3E%3Cb%3E").text
+        assert 'href="?x=%22%3E%3Cb%3E"' in page
+
+    @pytest.mark.parametrize(
+        ("value", "before", "after"),
+        [
+            ("default_new", "classic", "next"),
+            ("default_new", None, None),
+            ("optional", None, "next"),
+            ("off", "classic", "classic"),
+        ],
+    )
+    def test_saves_the_choice_only_for_the_own_account_and_only_when_needed(
+        self, mode, db_session, value, before, after
+    ):
+        from app.views.next_components import open_new_interface
+
+        mode(value)
+        db_session.add_all(
+            [
+                UserProfile(user_id="anna", preferred_interface=before),
+                UserProfile(user_id="ben", preferred_interface="classic"),
+            ]
+        )
+        db_session.commit()
+        request = _request({"user": {"sub": "anna"}, "ui_interface": before or ""})
+        with (
+            patch("app.views.next_components.get_current_user", return_value={"sub": "anna"}),
+            patch("app.views.next_components.get_current_owner_id", return_value="anna"),
+        ):
+            open_new_interface(request, db_session)
+        saved = {p.user_id: p.preferred_interface for p in db_session.query(UserProfile)}
+        assert saved == {"anna": after, "ben": "classic"}
+        assert request.session["ui_interface"] == (after or "")
+
+    def test_revoked_session_saves_nothing(self, mode, db_session):
+        from app.views.next_components import open_new_interface
+
+        mode("optional")
+        with patch("app.views.next_components.get_current_user", return_value=None):
+            response = open_new_interface(_request({"user": {"sub": "anna"}}), db_session)
+        assert response.status_code == 303
+        assert db_session.query(UserProfile).count() == 0
 
 
 @pytest.mark.unit

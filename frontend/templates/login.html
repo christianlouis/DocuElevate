@@ -160,6 +160,7 @@
         {% endif %}
       </div>
     </main>
+    {% if ui_to_new %}<div class="mt-6">{% include "components/to_new_interface.html" %}</div>{% endif %}
     <div class="mt-8 text-center text-xs text-gray-600">
         {{ _("app.name") }} {{ app_version|default('', true) }} {% if legal_pages %}· <a href="/privacy" class="hover:underline">Privacy</a> · <a href="/terms" class="hover:underline">Terms</a> {% endif %}{% if brand.support_url %}· <a href="{{ brand.support_url }}" class="hover:underline">Support</a>{% elif not home_mode %}· <a href="/support" class="hover:underline">Support</a>{% endif %}
     </div>

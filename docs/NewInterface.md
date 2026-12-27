@@ -26,6 +26,10 @@ From the smallest to the largest:
 3. **This browser, even when the new interface does not load:** open `/classic`. It needs no script and no database, and
    keeps this browser in the classic interface for 30 days. The account's own choice stays as it is. `/classic?off=1`
    ends it early, and so does choosing an interface in the profile.
+
+   Every classic page has the button *To the new interface* at the top. It ends the 30 days and, for an account that
+   chose the classic interface, saves the new one (`way_to_new()`, `POST /interface/new`). After `?ui=classic` it opens
+   the same page in the new interface. It is hidden while the mode is `off`, and for visitors with `optional`.
 4. **Automatic:** if a new page or the new frame cannot be rendered, the server shows the classic page instead and logs
    one error (sent to Sentry when it is set up). If the files of the frame do not reach the browser, a classic page
    opens again without it. If a new page does not start in the browser within 8 seconds, it shows
