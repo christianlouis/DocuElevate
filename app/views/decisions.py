@@ -6,8 +6,8 @@ is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
-from datetime import timezone
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Request
 from sqlalchemy.orm import Session, defer
@@ -40,11 +40,10 @@ from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, format_date, format_number, translate
 from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
+from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
 from app.views.start_tasks import MAIL_ADDRESS_PATH
-
-CARDS_AT_ONCE = 10
 
 LIST_PATHS = {
     KIND_REVIEW: "/attention/review",
@@ -157,35 +156,9 @@ def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[st
     }
 
 
-def _newest_letter_first(db: Session, items: list[AttentionItem]) -> list[AttentionItem]:
-    """Sort *items* by when their letter arrived, the newest first; a question without a letter counts from its own day."""
-    ids = {int(item.file_id) for item in items if item.file_id}
-    rows = db.query(FileRecord.id, FileRecord.created_at).filter(FileRecord.id.in_(ids)).all() if ids else []
-    arrived = {int(row.id): row.created_at for row in rows}
-
-    def when(item: AttentionItem) -> float:
-        moment = arrived.get(int(item.file_id or 0)) or item.created_at
-        if moment is None:
-            return 0.0
-        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
-
-    return sorted(items, key=lambda item: (when(item), int(item.id)), reverse=True)
-
-
-def _by_urgency(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
-    """Sort the cards: the question *first*, what is due by its date, matters, then the rest in the order it came in.
-
-    Only a few questions about matters are open at once and the others wait for them, so they do not queue up behind
-    the letters.
-    """
-
-    def urgency(group: list[AttentionItem]) -> tuple[bool, bool, float, bool]:
-        item = group[0]
-        due = item.due_at
-        moment = (due if due.tzinfo else due.replace(tzinfo=timezone.utc)).timestamp() if due else 0.0
-        return item.id != first, due is None, moment, item.kind != KIND_MATTER
-
-    return sorted(groups, key=urgency)  # stable
+def _tapped_first(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
+    """Put the question *first* (a tapped notification) before all others; the rest is in order already."""
+    return sorted(groups, key=lambda group: group[0].id != first)  # stable
 
 
 def _kinds(counts: Counter[str], locale: str) -> list[dict[str, Any]]:
@@ -197,24 +170,40 @@ def _kinds(counts: Counter[str], locale: str) -> list[dict[str, Any]]:
     ]
 
 
-def decisions_context(db: Session, request: Request, kind: str | None, first: int | None) -> dict[str, Any]:
-    """Return the first cards, optionally of one *kind* only or with the question *first* before all others."""
+def decisions_context(
+    db: Session, request: Request, kind: str | None, first: int | None, level: str | None = None
+) -> dict[str, Any]:
+    """Return one round of cards, optionally of one *kind* only or with the question *first* before all others.
+
+    Questions that can wait are left out, unless the person asks for them with the *level* ``wait``.
+    """
     locale = detect_language(request)
-    items = visible_items(db, get_current_owner_id(request), limit=None)
+    ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
+    levels = {int(one.item.id): one.level for one in ranked}
+    waiting = level == LEVEL_WAIT
+    items = [one.item for one in ranked if (one.level == LEVEL_WAIT) is waiting or one.item.id == first]
     kind = kind if kind in KINDS else None
     chosen = [item for item in items if kind is None or item.kind == kind]
     counts = Counter(str(item.kind) for item in items)
-    groups = group_items(_newest_letter_first(db, chosen), senders(db, chosen), alone=first)
-    shown = _by_urgency(groups, first)[:CARDS_AT_ONCE]
+    known = senders(db, chosen)
+    # A group must not carry old questions into the round, so only questions of the same level share a card.
+    groups = [
+        group
+        for one in LEVELS
+        for group in group_items([item for item in chosen if levels[int(item.id)] == one], known, alone=first)
+    ]
+    shown = _tapped_first(groups, first)[:ROUND_SIZE]
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
+    again = {**({"kind": kind} if kind else {}), **({"level": LEVEL_WAIT} if waiting else {})}
+    cards = []
+    for group in shown:
+        card = _group_card(db, group, locale) if len(group) > 1 else _single_card(db, request, group[0], locale)
+        cards.append({**card, "level": levels[int(group[0].id)]})
     return {
         "request": request,
-        "cards": [
-            _group_card(db, group, locale) if len(group) > 1 else _single_card(db, request, group[0], locale)
-            for group in shown
-        ],
+        "cards": cards,
         "total": len(chosen),
         "everything": len(items),
         "kinds": _kinds(counts, locale),
@@ -224,4 +213,7 @@ def decisions_context(db: Session, request: Request, kind: str | None, first: in
         "kind": kind,
         "list_path": list_path,
         "cards_path": CARDS_PATH,
+        "next_path": f"{CARDS_PATH}?{urlencode(again)}" if again else CARDS_PATH,
+        "waiting": waiting,
+        "has_waiting": not waiting and LEVEL_WAIT in levels.values(),
     }

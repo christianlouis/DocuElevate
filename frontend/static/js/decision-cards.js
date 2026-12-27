@@ -17,18 +17,20 @@
 
   const number = (value) => value.toLocaleString(texts.locale);
 
-  /** Say how much is left: in all, of this kind, and of the cards on this page. */
+  /** Say how many cards of this round are left, and how many questions of each kind. */
   function count(step, kind) {
     left += step;
-    by('decisions-left').textContent = left > 1 ? texts.left.replace('{count}', number(left)) : left === 1 ? texts.leftOne : '';
     page.querySelectorAll('[data-count]').forEach((place) => {
       if (place.dataset.count !== 'all' && place.dataset.count !== kind) return;
       place.dataset.open = Number(place.dataset.open) + step;
       place.textContent = number(Number(place.dataset.open));
     });
+    const cards = page.querySelectorAll('.decision').length;
     const done = page.querySelectorAll('.decision.is-settled').length;
+    const round = cards - done;
+    by('decisions-left').textContent = round > 1 ? texts.left.replace('{count}', number(round)) : round === 1 ? texts.leftOne : '';
     by('decisions-bar').value = done;
-    by('decisions-answered').textContent = texts.answered.replace('{done}', done).replace('{count}', page.querySelectorAll('.decision').length);
+    by('decisions-answered').textContent = texts.answered.replace('{done}', done).replace('{count}', cards);
     const open = page.querySelector('.decision:not(.is-settled)');
     by('decisions-more').hidden = Boolean(open) || left < 1;
     by('decisions-none').hidden = Boolean(open) || left > 0;

@@ -855,7 +855,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, taken from the current round of at most 20 questions, without those that can wait (`failed` counts all documents). `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
@@ -893,20 +893,23 @@ page (review page, Tribe inbox, split page, date list, retry button) closes the 
 Items that were open before this existed are created by the Celery task
 `app.tasks.attention_backfill.backfill_attention_items` (safe to run more than once).
 
-**GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
-person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
+**GET** `/api/attention/items` returns `{"total": n, "can_wait": n, "items": [...]}` with the open questions of the
+signed-in person and of the Tribes they administer. By default (`level=round`) these are the at most 20 most urgent
+ones; `level=wait` returns those that can wait and `level=all` both. `can_wait` counts the questions that can wait.
+Each item has `level` (`now`, `important` or `wait`, see [Decision cards](NewInterface.md#decision-cards)), `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
 `still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
 For a decision card each option also has `consequence` (one sentence about what the answer does), and the item has
 `background` (what is known, such as sender and date), `recommended` (the `key` of one option or `null`) and `reason`
 (set whenever `recommended` is).
 `thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
-level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date,
-`first=<id>` puts one question before all others, `limit` shortens the list; `total` always counts all of them.
+level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date within each level,
+`first=<id>` puts one question before all others, `limit` shortens the list; `total` counts all of the chosen level.
 Questions about documents in the trash are left out.
 
 Every question also takes `later_1d`, `later_3d` and `later_7d`: they hide it for that long and keep it open. An
-unanswered question comes back after 3 days, then after 7 days, then every 14 days (#1635). Coming back never
+unanswered question comes back after 3 days, then after 7 days, then every 14 days (#1635), as long as it is not one
+that can wait. Coming back never
 changes the document: nothing is retried, split, assigned or handed to someone else.
 
 **POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item,

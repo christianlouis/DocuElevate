@@ -1,7 +1,8 @@
 """Push notifications for documents that need the user: review and failed delivery.
 
-At most one push per owner and event type every 15 minutes, so a stack scan that
-creates 30 review items sends one push. The text holds counts only, never a
+Only for a question that is asked now, not for one that can wait (see
+:mod:`app.utils.question_levels`).  At most one push per owner and event type every
+15 minutes, so a stack scan that creates 30 review items sends one push. The text holds counts only, never a
 filename, sender or any document content. The payload names the question, so that
 the app opens it; if it is the only new one, the notification offers its answers
 (#1588). Without Redis nothing is sent.
@@ -11,16 +12,16 @@ import datetime as dt
 import logging
 
 import redis
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import DocumentReviewItem, FileProcessingStep, FileRecord, UserNotificationPreference, UserProfile
+from app.models import UserNotificationPreference, UserProfile
 from app.utils.attention_feed import is_only_new_item, open_item_for, push_category, push_data
 from app.utils.attention_items import KIND_DELIVERY, KIND_REVIEW
 from app.utils.i18n import translate
 from app.utils.notification_plan import may_push
+from app.utils.question_levels import LEVEL_WAIT, current_round, rank_questions
 from app.utils.user_notification import EVENT_DELIVERY_FAILED, EVENT_NEEDS_REVIEW
 
 logger = logging.getLogger(__name__)
@@ -68,25 +69,9 @@ def _claim_window(owner_id: str, event_type: str) -> bool:
 
 
 def _count(db: Session, owner_id: str, event_type: str) -> int:
-    """Count the owner's own waiting documents for the event."""
-    if event_type == EVENT_NEEDS_REVIEW:
-        query = (
-            db.query(func.count(DocumentReviewItem.id))
-            .join(FileRecord, DocumentReviewItem.file_id == FileRecord.id)
-            .filter(DocumentReviewItem.status == "pending", FileRecord.owner_id == owner_id)
-        )
-    else:
-        query = (
-            db.query(func.count(func.distinct(FileProcessingStep.file_id)))
-            .join(FileRecord, FileProcessingStep.file_id == FileRecord.id)
-            .filter(
-                FileProcessingStep.status == "failure",
-                FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
-                FileRecord.owner_id == owner_id,
-                FileRecord.is_duplicate.is_(False),
-            )
-        )
-    return int(query.scalar() or 0)
+    """Count the questions of this event in the owner's current round."""
+    kind = _KINDS[event_type]
+    return sum(bool(item.kind == kind and item.owner_id == owner_id) for item in current_round(db, owner_id))
 
 
 def notify_attention(owner_id: str | None, event_type: str, file_id: int | None) -> bool:
@@ -99,10 +84,12 @@ def notify_attention(owner_id: str | None, event_type: str, file_id: int | None)
                 return False
             if not may_push(db, owner_id):
                 return False  # the daily round tells what came in during the quiet hours
+            item = open_item_for(db, owner_id, _KINDS[event_type], file_id)
+            if item is not None and rank_questions(db, [item])[0].level == LEVEL_WAIT:
+                return False
             if not _claim_window(owner_id, event_type):
                 return False
             count = max(_count(db, owner_id, event_type), 1)
-            item = open_item_for(db, owner_id, _KINDS[event_type], file_id)
             data = {"event_type": event_type, "file_id": file_id, "list": _LISTS[event_type]}
             category = None
             if item is not None:

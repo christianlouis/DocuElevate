@@ -178,7 +178,11 @@ def test_the_page_shows_one_card_for_the_group(client, db_session, interface):
     _review(db_session, "Alone", sender="Versicherung")
     with signed_in(client, "anna", interface=interface):
         html = client.get(CARDS).text
-        assert html.count("data-group ") == 1 and html.count("data-item=") == 1 and "3 open questions" in html
+        assert (
+            html.count("data-group ") == 1
+            and html.count("data-item=") == 1
+            and "2 questions left in this round" in html
+        )
         assert "Is the information for these 2 documents from Stadt &amp; Werke right?" in html
         assert "&lt;b&gt;First&lt;/b&gt;" in html and "<b>First</b>" not in html
         assert html.index("data-item=") < html.index(
@@ -190,21 +194,10 @@ def test_the_page_shows_one_card_for_the_group(client, db_session, interface):
     assert f'data-item="{second}"' in alone and "data-group " not in alone
 
 
-def test_what_is_due_and_matters_come_before_the_letters():
-    from app.views.decisions import _by_urgency
-
-    now = datetime.now(timezone.utc)
-    soon, later = (AttentionItem(id=i, due_at=now + timedelta(days=i)) for i in (1, 6))
-    pair, single, tapped = [AttentionItem(id=2), AttentionItem(id=3)], [AttentionItem(id=4)], [AttentionItem(id=5)]
-    matter = AttentionItem(id=7, kind=ai.KIND_MATTER)
-    cards = _by_urgency([single, pair, [matter], [later], [soon], tapped], 5)
-    assert cards == [tapped, [soon], [later], [matter], single, pair]
-
-
 def test_the_newest_letter_comes_first_however_often_a_question_came_back(client, db_session):
     now = datetime.now(timezone.utc)
     newest, oldest, middle = (_review(db_session, f"Letter {i}", sender=f"Sender {i}") for i in range(3))
-    for item_id, days in ((newest, 0), (oldest, 30), (middle, 7)):
+    for item_id, days in ((newest, 0), (oldest, 13), (middle, 7)):
         item = db_session.get(AttentionItem, item_id)
         db_session.get(FileRecord, item.file_id).created_at = now - timedelta(days=days)
         item.resurface_count = int(item_id == oldest)
@@ -254,12 +247,12 @@ def test_the_group_is_answered_with_one_click_and_reopened(page, db_session):
     card.locator('[data-answer="ok"]').click()
     card.get_by_text("Questions answered: 2").wait_for()
     assert card.get_by_text("Not ticked, still open: 1").is_visible()
-    assert page.locator("#decisions-left").inner_text() == "1 open question"
+    assert page.locator("#decisions-left").inner_text() == ""
     assert page.locator("#decisions-more a").is_visible()
     assert _states(db_session, ids) == ["open", "answered", "answered"]
     card.locator("[data-undo]").click()
     card.locator(".decision-open").wait_for()
-    assert page.locator("#decisions-left").inner_text() == "3 open questions"
+    assert page.locator("#decisions-left").inner_text() == "1 question left in this round"
     assert _states(db_session, ids) == ["open"] * 3
 
 
@@ -288,7 +281,7 @@ def test_the_card_names_what_did_not_work(page, db_session, monkeypatch):
     page.locator('[data-group] [data-answer="ok"]').click()
     page.locator(".decision-rest li").wait_for()
     assert page.locator(".decision-rest li").all_inner_texts() == ["<i>Bad</i>"]
-    assert page.locator("#decisions-left").inner_text() == "1 open question"
+    assert page.locator("#decisions-more a").is_visible()
     assert _states(db_session, [good, bad]) == ["answered", "open"]
 
 
@@ -299,7 +292,7 @@ def test_a_request_that_fails_opens_the_card_again(page, db_session):
     page.locator('[data-group] [data-answer="ok"]').click()
     page.get_by_text("Your answer was not saved.").wait_for()
     assert page.locator(".decision-open").is_visible()
-    assert page.locator("#decisions-left").inner_text() == "2 open questions"
+    assert page.locator("#decisions-left").inner_text() == "1 question left in this round"
 
 
 @pytest.mark.parametrize("interface", ["next", "classic"])

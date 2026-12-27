@@ -1,5 +1,7 @@
 """The JSON work lists mirror the web pages and never leak another owner's documents."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
@@ -13,7 +15,7 @@ from app.utils.attention import (
     classify_delivery_failure,
     short_delivery_error,
 )
-from app.utils.start_page import attention_counts
+from app.utils.attention_items import produce_delivery, produce_review
 from app.utils.tribe_scope import ensure_document_scope
 
 
@@ -99,7 +101,8 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
     sent = _file(db_session, "sent.pdf", "401 unauthorized", step="upload_to_dropbox")
     _file(db_session, "foreign.pdf", "401 unauthorized", step="upload_to_dropbox", owner="bob")
     reviewed = _file(db_session, "r.pdf", "x", step="upload_to_dropbox")
-    db_session.add(DocumentReviewItem(file_id=reviewed.id, status="pending", reason="low", confidence_score=1))
+    review = DocumentReviewItem(file_id=reviewed.id, status="pending", reason="low", confidence_score=1)
+    db_session.add(review)
     db_session.commit()
     expected = build_delivery_list(db_session, Request({"type": "http"}), "alice")
     data = client.get("/api/attention/delivery").json()
@@ -111,11 +114,16 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
     other = data["groups"][1]
     assert other["cause"] == "other" and other["files"][0]["error"] == "x"
     assert "foreign.pdf" not in str(data)
-    counts = attention_counts(db_session, Request({"type": "http"}), "alice")
+    produce_review(db_session, reviewed, review)
+    produce_delivery(db_session, sent.id, "upload_to_dropbox")
+    old = _file(db_session, "old.pdf", "x", step="upload_to_dropbox")
+    old.created_at = datetime.now(timezone.utc) - timedelta(days=60)
+    produce_delivery(db_session, old.id, "upload_to_dropbox")  # can wait, so nothing counts it
+    db_session.commit()
     summary = client.get("/api/attention/summary").json()
     assert summary == {
-        "failed": counts["failed"],
-        "delivery": counts["delivery_incomplete"],
+        "failed": 0,
+        "delivery": 1,
         "review": 1,
         "questions": 0,
         "other": 0,

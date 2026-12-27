@@ -27,6 +27,7 @@ from app.utils.attention_items import (
 from app.utils.features import feature_enabled, home_mode
 from app.utils.i18n import detect_language, translate
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
+from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
 from app.utils.shelf import build_shelf
 from app.utils.start_page import attention_counts, setup_checklist
 from app.utils.tribe_people import tribe_people
@@ -120,12 +121,16 @@ def _due_card(db: Session, request: Request, owner_id: str | None) -> dict[str, 
 
 def _open_work(
     db: Session, request: Request, owner_id: str | None, mobile_app: bool
-) -> tuple[int, int, list[dict[str, Any]]]:
-    """Return how many things are open for the user, how many of them are decision cards, and what leads to them."""
+) -> tuple[int, int, list[dict[str, Any]], bool]:
+    """Return how many things are asked at once, how many of them are decision cards, and what leads to them.
+
+    Nobody is asked more than one round at a time. The last value says whether there are questions that can wait.
+    """
     from app.auth import get_current_user
     from app.services.bootstrap_admin import needs_own_admin_account
 
-    items = visible_items(db, owner_id)
+    ranked = rank_questions(db, visible_items(db, owner_id, limit=None))
+    items = asked(ranked)[:ROUND_SIZE]
     due = None
     if feature_enabled("tax_and_deadlines"):  # the card counts what the page behind it shows as due now
         due = _due_card(db, request, owner_id)
@@ -171,7 +176,7 @@ def _open_work(
             add("mail_copies", copies_count, "/account/mail-address")
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
-    return total, len(items), cards
+    return min(total, ROUND_SIZE), len(items), cards, any(one.level == LEVEL_WAIT for one in ranked)
 
 
 def start_context(db: Session, request: Request, name: str, *, mobile_app: bool = False) -> dict[str, Any]:
@@ -180,7 +185,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
     people = tribe_people(db, owner_id, name)
     per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
     shelf = build_shelf(db, request, people, per_person)
-    total, decisions, cards = _open_work(db, request, owner_id, mobile_app)
+    total, decisions, cards, can_wait = _open_work(db, request, owner_id, mobile_app)
     # Somebody who tries DocuElevate sees which steps of the setup are left (#1507).
     in_trial = owner_id is not None and not mobile_app and trial_of(db, owner_id) is not None
     return {
@@ -192,6 +197,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
         "open_total": total,
         "decisions": decisions,
         "cards": cards,
+        "can_wait": can_wait,
         **({"checklist": setup_checklist(db, request, str(owner_id))} if in_trial else {}),
     }
 

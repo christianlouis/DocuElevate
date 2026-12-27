@@ -51,6 +51,7 @@
   {% endfor %}
 </section>
 {% endif %}
+{% if can_wait %}<p class="can-wait">{{ _("decision_cards.can_wait") }} <a class="link" href="/attention/cards?level=wait">{{ _("decision_cards.can_wait_link") }}</a></p>{% endif %}
 {% if checklist %}
 <section class="setup" id="setup-checklist" aria-labelledby="setup-title">
   <h2 id="setup-title">{{ _("index.checklist_title") }}</h2>
