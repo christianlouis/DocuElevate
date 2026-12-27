@@ -1474,6 +1474,9 @@ It works on the temporary copy and preserves the stored original. A PDF with tex
 Unclaimed files in a multi-user quarantine continue to OCR without clean-up until they have an editor.
 Existing files are never queued for clean-up by a background job. Set `SCAN_CLEANUP_ENABLED=false` to bypass this step.
 
+Tilted pages are straightened by turning the page inside the PDF. The scanned images are neither decoded nor compressed
+again, so black-and-white scans and the layered PDFs of office scanners stay about as small as they came in.
+
 Clean-up skips PDFs larger than 100 MiB or above the page limit. Its time budget is 15 seconds per page,
 with a 60-second minimum and a 300-second maximum for the document. OCRmyPDF runs with one job.
 Border detection renders one grayscale page at a time at 100 dpi and adjusts PDF page boxes without resampling

@@ -189,11 +189,12 @@ def test_clean_up_does_not_turn_pages_again(tmp_path):
         with (
             patch("app.utils.ocr_provider.shutil", **{"which.return_value": "/usr/bin/ocrmypdf"}),
             patch("app.utils.ocr_provider.subprocess.run", side_effect=copy) as run,
+            patch("app.utils.scan_deskew.straighten_pages", return_value=[]) as straighten,
             patch("app.utils.scan_cleanup.convert_from_path", return_value=[sheet()]),
         ):
             clean_scan(source, str(tmp_path / "out.pdf"), language="deu", **options)
         assert ("--rotate-pages" in run.call_args.args[0]) is turns
-        assert "--deskew" in run.call_args.args[0]
+        straighten.assert_called_once()
 
 
 @pytest.mark.parametrize(("turns", "expected"), [("[0]", {}), (None, {"0": 90})])

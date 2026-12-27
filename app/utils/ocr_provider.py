@@ -46,10 +46,12 @@ as a post-processing step to add a searchable text layer via ``ocrmypdf``
 """
 
 import logging
+import math
 import os
 import re
 import shutil
 import subprocess
+import time
 from abc import ABC, abstractmethod
 from contextlib import closing
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Tuple
@@ -61,6 +63,7 @@ from PIL import Image, ImageChops
 
 from app.config import settings
 from app.utils.pdf_security import PAGE_TOO_LARGE_MESSAGE
+from app.utils.processing_budget import remaining_time
 from app.utils.provider_limits import (
     ProviderRateLimited,
     acquire,
@@ -236,17 +239,54 @@ def run_scan_ocrmypdf(
     recognize: bool = False,
     auto_rotate: bool = True,
 ) -> list[int]:
-    """Run OCRmyPDF's bounded geometry pass and report actual zero-based turns."""
+    """Straighten and turn scanned pages and report the actual zero-based turns.
+
+    The pages are straightened first, so that OCRmyPDF only has to turn them and
+    add text. It then keeps the scanned images as they are.
+    """
+    from app.utils.scan_deskew import straighten_pages  # noqa: PLC0415
+
     executable = shutil.which("ocrmypdf")
     if not executable:
         raise FileNotFoundError("ocrmypdf")
+    deadline = time.monotonic() + timeout
+    straight = f"{output_pdf_path}.straight.pdf"
+    try:
+        if straighten_pages(input_pdf_path, straight, language=language, scan_pages=scan_pages, timeout=timeout):
+            input_pdf_path = straight
+        return _turn_and_recognize(
+            executable,
+            input_pdf_path,
+            output_pdf_path,
+            language=language,
+            scan_pages=scan_pages,
+            timeout=math.ceil(remaining_time(deadline)),
+            recognize=recognize,
+            auto_rotate=auto_rotate,
+        )
+    finally:
+        if os.path.exists(straight):
+            os.remove(straight)
+
+
+def _turn_and_recognize(
+    executable: str,
+    input_pdf_path: str,
+    output_pdf_path: str,
+    *,
+    language: str,
+    scan_pages: list[int],
+    timeout: float,
+    recognize: bool,
+    auto_rotate: bool,
+) -> list[int]:
+    """Run OCRmyPDF without any option that would replace the scanned images."""
     cmd = [
         executable,
         "--skip-text",
         "--pages",
         ",".join(str(index + 1) for index in scan_pages),
         *(("--rotate-pages", "--rotate-pages-threshold", "8") if auto_rotate else ()),
-        "--deskew",
         "--output-type",
         "pdf",
         "--optimize",
@@ -257,7 +297,7 @@ def run_scan_ocrmypdf(
         language,
     ]
     if not recognize:
-        # OCRmyPDF 17 keeps a separate non-OCR timeout for OSD and deskew.
+        # OCRmyPDF 17 keeps a separate non-OCR timeout for the orientation.
         cmd.extend(["--tesseract-timeout", "0"])
     cmd.extend([input_pdf_path, output_pdf_path])
     proc = subprocess.run(  # noqa: S603
@@ -268,7 +308,7 @@ def run_scan_ocrmypdf(
         timeout=timeout,
         env={**os.environ, "OMP_THREAD_LIMIT": "1"},
     )
-    # Deskew bakes turns into the raster, so /Rotate alone cannot detect them.
+    # A page may have been turned before, so /Rotate alone does not tell what changed.
     turns = re.findall(r"^\s*(\d+) .*?page is facing .*?will rotate", proc.stderr or "", re.MULTILINE)
     return [int(number) - 1 for number in turns if int(number) - 1 in scan_pages]
 
