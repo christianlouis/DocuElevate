@@ -357,3 +357,13 @@ test("a plan that takes in nothing stops the run and tells why, and the files ar
   assert.equal(fake.calls.discarded.length, 1);
   assert.deepEqual(fake.state.seen, {});
 });
+
+test("the app names the type of every office format a phone folder picks up", async () => {
+  const swift = await readFile(
+    new URL("../modules/docuelevate-folder/ios/DocuElevateFolderModule.swift", import.meta.url),
+    "utf8"
+  );
+  const list = swift.match(/allowedExtensions: Set<String> = \[([^\]]+)\]/)[1];
+  const source = await readFile(new URL("../src/utils/mimeTypes.ts", import.meta.url), "utf8");
+  for (const [, ext] of list.matchAll(/"(\w+)"/g)) assert.match(source, new RegExp(`^  ${ext}: "`, "m"), ext);
+});
