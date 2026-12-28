@@ -99,6 +99,8 @@ def test_saved_destination_has_all_that_sending_needs(page, db_session) -> None:
     dialog.locator("#email-pass").fill("secret")
     dialog.locator("button[type=submit]").click()
     dialog.wait_for(state="hidden")
+    # The list loads again after saving and shares the database connection with this test.
+    page.wait_for_load_state("networkidle")
 
     row = db_session.query(UserIntegration).one()
     config = json.loads(row.config)
@@ -124,6 +126,7 @@ def test_saved_destination_has_all_that_sending_needs(page, db_session) -> None:
     dialog.locator("#email-from").fill("other@example.com")
     dialog.locator("button[type=submit]").click()
     dialog.wait_for(state="hidden")
+    page.wait_for_load_state("networkidle")
     db_session.expire_all()
     row = db_session.query(UserIntegration).one()
     assert json.loads(row.config)["sender"] == "other@example.com"
