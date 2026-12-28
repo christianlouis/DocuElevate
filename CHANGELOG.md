@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.19 (2026-12-28)
+
+### Features
+
+- **mobile**: Choose which subfolders of a phone folder are uploaded
+  ([#2051](https://github.com/christianlouis/DocuElevate/pull/2051),
+  [`30c9685`](https://github.com/christianlouis/DocuElevate/commit/30c96851a2e6e98c26c28043c6dc1cc32ce4f8b5))
+
+
 ## v0.278.18 (2026-12-28)
 
 ### Features
