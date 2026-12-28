@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.6 (2026-12-28)
+
+### Features
+
+- Always offer a round of 20 questions and load the next one on the page
+  ([#2036](https://github.com/christianlouis/DocuElevate/pull/2036),
+  [`4989544`](https://github.com/christianlouis/DocuElevate/commit/49895441c7c0b8e88e10388c6391cbb1383797ad))
+
+
 ## v0.278.5 (2026-12-28)
 
 ### Features
