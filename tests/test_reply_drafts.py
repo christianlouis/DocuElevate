@@ -385,6 +385,27 @@ def test_writing_and_filing_in_the_browser(client, db_session, browser) -> None:
         assert problems == []
 
 
+def test_a_slow_refresh_does_not_undo_what_is_typed_meanwhile(client, db_session, browser) -> None:
+    letter = _letter(db_session, "Gebührenbescheid", "Stadt Musterstadt")
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context().new_page()
+        page.goto(f"{address}/files/{letter}/reply")
+        page.locator('[data-write="objection"]').click()
+        page.wait_for_url("**/reply-drafts/*")
+        held = []
+        page.route(page.url, lambda route: held.append(route) if not held else route.continue_())
+        page.locator('[data-open="sender"]').first.click()
+        for name, value in OWN.items():
+            page.locator(f'#sender [name="{name}"]').fill(value)
+        with page.expect_request(page.url):
+            page.locator('#sender button[type="submit"]').click()
+        page.locator('[data-open="notice-day"]').click()
+        page.locator('#notice-day [name="notice_day"]').fill("2026-12-04")
+        page.locator('#notice-day button[type="submit"]').click()
+        held[0].continue_()
+        page.locator(".sheet").get_by_text("Bescheid vom 04.12.2026").first.wait_for()
+
+
 def test_a_contract_leads_to_its_cancellation_in_the_browser(client, db_session, browser) -> None:
     _contract(db_session)
     with signed_in(client, "anna", interface="classic"), live_app(client) as address:

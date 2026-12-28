@@ -6,12 +6,14 @@
   const data = document.getElementById('reply-data')?.dataset;
   const path = data && `/api/reply-drafts/${Number(data.draft)}`;
   let busy = false;
+  let refreshing = Promise.resolve();
 
   /** Run one step at a time. A refusal of the server carries a text for the person. */
   async function run(step) {
     if (busy) return;
     busy = true;
     try {
+      await refreshing;
       await step();
     } catch (error) {
       const text = error.status === 409 && typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
@@ -28,6 +30,7 @@
     if (!response.ok) throw new Error('refresh');
     const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
     document.querySelectorAll('[data-fresh]').forEach((part) => {
+      if (part.closest('dialog[open]')) return; // the person may already be typing in the next dialog
       const other = fresh.getElementById(part.id);
       if (other) part.replaceChildren(...other.childNodes);
     });
@@ -37,8 +40,8 @@
   const save = (body) => run(async () => {
     await ui.api(path, { method: 'PATCH', body });
     document.querySelector('dialog[open]')?.close();
-    await refresh();
-    ui.notice(data.saved);
+    // Not awaited: the next dialog can be saved meanwhile, its step waits for this.
+    refreshing = refresh().then(() => ui.notice(data.saved), () => ui.notice(document.body.dataset.error));
   });
 
   /** Let the AI write. It takes a while, so the dialog stays open and says so; a refusal appears there too. */
