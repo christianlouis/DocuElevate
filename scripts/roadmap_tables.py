@@ -143,7 +143,7 @@ def render_milestones(issues: list[dict[str, Any]]) -> str:
         counts: dict[str, int] = {}
         for issue in work:
             counts[_status(issue)[1]] = counts.get(_status(issue)[1], 0) + 1
-        summary = ", ".join(f"{count} {text}" for text, count in counts.items())
+        summary = ", ".join(f"{count} {text}" for text, count in counts.items()) or "only the epic"
         parts.append(f"### {name}\n")
         if epics:
             parts.append("Epic: " + ", ".join(f"#{i['number']}" for i in epics) + f". Open: {summary}.\n")
@@ -151,6 +151,8 @@ def render_milestones(issues: list[dict[str, Any]]) -> str:
             parts.append(f"Open: {summary}.\n")
         if name == "Später":
             parts.append(", ".join(f"#{i['number']}" for i in sorted(members, key=lambda i: i["number"])) + "\n")
+            continue
+        if not work:
             continue
         parts.append("| Issue | What | Status | Priority |\n|---|---|---|---|")
         for issue in work:
