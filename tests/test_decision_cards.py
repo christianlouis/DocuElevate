@@ -472,6 +472,7 @@ def test_the_next_round_comes_below_what_is_still_open(visit, db_session):
 def test_what_arrives_or_is_settled_meanwhile_leaves_no_gap_in_the_next_round(visit, db_session):
     ids = _many(db_session, 45)
     page = visit()
+    page.wait_for_load_state("networkidle")  # the pictures share the database connection of the test
     for number in ids[:3]:  # answered in the app, still open on this page
         db_session.get(AttentionItem, number).state = "answered"
     db_session.commit()
