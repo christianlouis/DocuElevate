@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.9 (2026-12-28)
+
+### Bug Fixes
+
+- Start page names what is really open and gives it a button
+  ([#2040](https://github.com/christianlouis/DocuElevate/pull/2040),
+  [`b241a47`](https://github.com/christianlouis/DocuElevate/commit/b241a479479f1075db69a3c79509e1a85a03bcc3))
+
+
 ## v0.278.8 (2026-12-28)
 
 ### Bug Fixes
