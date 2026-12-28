@@ -143,7 +143,8 @@ class TestWhatIsFound:
         with signed_in(client, "anna"):
             assert found(client, show="shared") == ["Für beide"]
             assert found(client, show="shared", person="ben") == ["Für beide"]
-            assert found(client, show="new") == ["Lücke", "Bens Brief"]
+            assert found(client, show="new") == []  # they have no date of their own
+            assert found(client, show="added") == ["Lücke", "Bens Brief"]
             assert found(client, show="nonsense") == ["Lücke", "Bens Brief", "Für beide"]
             html = client.get("/files", params={"show": "open"}).text
             assert titles(html) == ["Lücke", "Für beide"] and gap
@@ -240,9 +241,9 @@ class TestInTheBrowser:
         with signed_in(client, "anna"):
             page = show(client, browser)
             rows = page.locator("#results .entry strong")
-            page.get_by_role("radio", name="New 2").check()
+            page.get_by_role("radio", name="Newly imported 2").check()
             page.get_by_role("radio", name="Anna Sonntag").check()
-            page.get_by_role("radio", name="New 1").wait_for()
+            page.get_by_role("radio", name="Newly imported 1").wait_for()
             assert rows.all_inner_texts() == ["Für beide"]
             page.get_by_role("radio", name="Shared 1").check()
             page.wait_for_url("**/files?person=anna&show=shared")

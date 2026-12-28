@@ -17,7 +17,7 @@ import type { LettersData, Show } from "./types";
 import { Avatar, guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
 
 type Row = LettersData["letters"][number];
-const SHOWS: Show[] = ["new", "open", "shared", "all"];
+const SHOWS: Show[] = ["new", "added", "open", "shared", "all"];
 
 function LettersScreen() {
   // `at` changes with every tap on a compartment, so that it opens as chosen there and not as it was left.
@@ -86,7 +86,7 @@ function Compartment({ person, first }: { person: string; first: Show }) {
           <TribeNote about="list" />
           {counts && (
             <View style={styles.shows} accessibilityRole="radiogroup">
-              {SHOWS.filter((one) => one === "all" || one === show || counts[one] > 0).map((one) => {
+              {SHOWS.filter((one) => one === "all" || one === show || counts[one]).map((one) => {
                 const chosen = one === show;
                 return (
                   <Pressable
@@ -97,7 +97,7 @@ function Compartment({ person, first }: { person: string; first: Show }) {
                     accessibilityState={{ checked: chosen }}
                   >
                     <Text style={[styles.showText, chosen && styles.chosenText]}>
-                      {`${t(`next.show_${one}`)} ${counts[one].toLocaleString(lang)}`}
+                      {`${t(`next.show_${one}`)} ${(counts[one] ?? 0).toLocaleString(lang)}`}
                     </Text>
                   </Pressable>
                 );

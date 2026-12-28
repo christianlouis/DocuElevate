@@ -100,11 +100,14 @@ class TestCompartments:
         make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben", "mia": "Mia"})
         old = datetime.now(timezone.utc) - timedelta(days=30)
         make_letter(db_session, "anna", "Old", "sonntag", created_at=old - timedelta(days=1))
-        second = make_letter(db_session, "anna", "Older", "sonntag", created_at=old)
-        new = [make_letter(db_session, "anna", f"New {n}", "sonntag") for n in range(2)]
+        make_letter(db_session, "anna", "Older", "sonntag", created_at=old)
+        today = json.dumps({"date": date.today().isoformat()})
+        new = [make_letter(db_session, "anna", f"New {n}", "sonntag", ai_metadata=today) for n in range(2)]
+        # A photo that came in later neither covers the letters from this week nor counts as one.
+        photo = make_letter(db_session, "anna", "Photo", "sonntag")
         ben = make_letter(db_session, "ben", "Ben's", "sonntag", created_at=old)
         assert _compartments(_home(client, "anna")) == {
-            "Anna": ("2 new letters", [second, *new]),
+            "Anna": ("2 new letters", [photo, *new]),
             "Ben": ("Nothing new", [ben]),
             "Mia": ("Empty", []),
         }
@@ -116,7 +119,7 @@ class TestCompartments:
         make_letter(db_session, "ben", "Secret", "sonntag", is_private=True)
         make_letter(db_session, "ben", "Other Tribe", "fremd")
         make_letter(db_session, "dora", "Stranger", "fremd")
-        assert _compartments(_home(client, "anna")) == {"Anna": ("Empty", []), "Ben": ("1 new letter", [shared])}
+        assert _compartments(_home(client, "anna")) == {"Anna": ("Empty", []), "Ben": ("1 newly imported", [shared])}
         assert set(_compartments(_home(client, "dora"))) == {"Dora", "Ben"}
 
     def test_a_letter_lies_with_its_owner_and_everyone_who_got_it(self, client, db_session):
@@ -126,8 +129,8 @@ class TestCompartments:
             db_session.add(DocumentRecipient(file_id=letter, user_id=person, tribe_id="sonntag", reason="sheet"))
         db_session.commit()
         assert _compartments(_home(client, "anna")) == {
-            "Anna": ("1 new letter", [letter]),
-            "Ben": ("1 new letter", [letter]),
+            "Anna": ("1 newly imported", [letter]),
+            "Ben": ("1 newly imported", [letter]),
         }
 
     def test_what_is_not_filed_is_left_out(self, client, db_session):
@@ -136,7 +139,7 @@ class TestCompartments:
         make_letter(db_session, "anna", "Twice", is_duplicate=True)
         make_letter(db_session, "anna", "Waiting", assignment_pending=True, tribe_intake=True)
         kept = make_letter(db_session, "anna", "Letter")
-        assert _compartments(_home(client, "anna", given_name="Anna")) == {"Anna": ("1 new letter", [kept])}
+        assert _compartments(_home(client, "anna", given_name="Anna")) == {"Anna": ("1 newly imported", [kept])}
 
     def test_without_accounts_everything_is_in_one_compartment(self, client, db_session, monkeypatch):
         monkeypatch.setattr(settings, "multi_user_enabled", False)
@@ -145,6 +148,34 @@ class TestCompartments:
         letter = make_letter(db_session, None, "Letter")
         html = client.get("/").text
         assert [letters for _, letters in _compartments(html).values()] == [[letter]]
+
+    def test_letters_from_this_week_and_what_was_only_imported(self, client, db_session):
+        """Christian, 2026-12-28: "this week" goes by the date in the letter, and the import stands next to it."""
+        make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben"})
+        for number, day in enumerate((date.today(), date.today() - timedelta(days=6), date(2024, 3, 1), None)):
+            stored = json.dumps({"date": day.isoformat()} if day else {})
+            make_letter(db_session, "anna", f"Letter {number}", "sonntag", ai_metadata=stored)
+        make_letter(db_session, "ben", "Photo", "sonntag")
+        html = _home(client, "anna")
+        assert '<a class="link" href="/files?show=new">2 letters from this week</a>' in html
+        assert '<a class="link" href="/files?show=added">3 documents newly imported</a>' in html
+        assert {name: label for name, (label, _) in _compartments(html).items()} == {
+            "Anna": "2 new letters",
+            "Ben": "1 newly imported",
+        }
+        assert 'href="/files?person=anna&amp;show=new"' in html
+        assert 'href="/files?person=ben&amp;show=added"' in html
+        # The lists behind the numbers hold exactly as many.
+        for show, expected in (("new", "2 letters"), ("added", "3 documents")):
+            with signed_in(client, "anna"):
+                page = client.get("/files", params={"show": show}).text
+            assert re.search(r'class="count" role="status">(.*?)</p>', page)[1] == expected
+            assert len(re.findall(r'class="row entry"', page)) == int(expected[0])
+
+    def test_a_quiet_week(self, client, db_session):
+        make_letter(db_session, "anna", "Old", created_at=datetime.now(timezone.utc) - timedelta(days=30))
+        html = _home(client, "anna")
+        assert "No new post this week." in html and "show=" not in html
 
 
 @pytest.mark.integration
@@ -217,13 +248,13 @@ class TestQuestions:
         key = f"next.start.act.{kind}"
         assert translate(key, language) != key
 
-    def test_every_card_has_its_button_and_the_new_letters_are_a_link(self, client, db_session):
+    def test_every_card_has_its_button_and_the_numbers_are_links(self, client, db_session):
         _due(db_session, "anna", -1)
         _failed(db_session, "anna", "Broken")
         html = _home(client, "anna")
         cards = re.findall(r'class="askcard".*?</a>', html, re.DOTALL)
         assert len(cards) == 2 and all('class="do"' in card for card in cards)
-        assert '<a class="link" href="/files?show=new">2 letters arrived this week.</a>' in html
+        assert '<a class="link" href="/files?show=added">2 documents newly imported</a>' in html
         invalidate_attention_counts("anna")
 
     def test_the_app_gets_the_same_heading(self, client, db_session):

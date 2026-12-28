@@ -17,10 +17,11 @@ from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
 
 NEW_DAYS = 7
-"""A letter counts as new for this many days."""
+"""This week: a letter is from it by its own date, and a document was added in it by its arrival."""
 
-OLD_LETTER_DAYS = 90
-"""A letter whose own date is longer ago than this comes from an archive. It is filed, but it is not new post."""
+THIS_WEEK = 2
+ADDED = 1
+"""How new a letter is, see :func:`novelty`."""
 
 
 @dataclass
@@ -37,7 +38,8 @@ class Compartment:
     """One person with their newest letters, oldest first so that the newest lies on top."""
 
     person: Person
-    new: int = 0
+    new: int = 0  # letters from this week
+    added: int = 0  # what else came in this week
     total: int = 0
     letters: list[Letter] = field(default_factory=list)
 
@@ -49,22 +51,25 @@ def was_split() -> ColumnElement[bool]:
     )
 
 
-def is_new(db: Session, now: datetime | None = None) -> ColumnElement[bool]:
-    """Match letters that arrived in the last days, without old papers that were only scanned or imported now.
+def novelty(db: Session, now: datetime | None = None) -> ColumnElement[int]:
+    """Say how new a letter is: ``THIS_WEEK``, ``ADDED`` or 0.
 
-    A letter without a date of its own counts by its arrival. So does every letter before PostgreSQL 16, where the
-    stored metadata cannot be searched.
+    ``THIS_WEEK`` goes by the date in the letter. ``ADDED`` is everything else that came into DocuElevate in the last
+    days: older letters, and documents without a date of their own, such as photos. Before PostgreSQL 16 the stored
+    metadata cannot be searched, so nothing there is said to be from this week.
     """
     now = now or datetime.now(timezone.utc)
     arrived = FileRecord.created_at >= now - timedelta(days=NEW_DAYS)
     dated, filename = metadata_text(db, "date"), metadata_text(db, "filename")
     if dated is None or filename is None:
-        return arrived
+        return case((arrived, ADDED), else_=0)
     # The date of a letter, as app.utils.paperless_fields.document_date() reads it. ISO dates sort like text.
-    day, limit = "____-__-__%", (now - timedelta(days=OLD_LETTER_DAYS)).date().isoformat()
-    own_date = case((dated.like(day), dated), (filename.like(day), filename), else_=limit)
+    day = "____-__-__%"
+    own_date = func.substr(case((dated.like(day), dated), (filename.like(day), filename), else_=""), 1, 10)
+    # A date further ahead than tomorrow, where it may already be, was misread or is not the date of the letter.
+    first, last = ((now + timedelta(days=days)).date().isoformat() for days in (-NEW_DAYS, 1))
     # The metadata is only read for letters that arrived in these days.
-    return case((arrived, func.substr(own_date, 1, 10) >= limit), else_=False)
+    return case((arrived, case((own_date.between(first, last), THIS_WEEK), else_=ADDED)), else_=0)
 
 
 def letters(query: Query, request: Request) -> Query:
@@ -123,7 +128,7 @@ def build_shelf(
     columns: tuple[Any, ...] = (
         FileRecord.id.label("file_id"),
         FileRecord.created_at.label("created_at"),
-        case((is_new(db, now), 1), else_=0).label("fresh"),
+        novelty(db, now).label("fresh"),
     )
     if None in shelf:
         # An installation without accounts has one person, and everything is theirs.
@@ -159,7 +164,10 @@ def build_shelf(
         pairs.c.fresh,
         func.row_number().over(partition_by=pairs.c.person, order_by=newest_first).label("position"),
         func.count(pairs.c.file_id).over(partition_by=pairs.c.person).label("total"),
-        func.sum(pairs.c.fresh).over(partition_by=pairs.c.person).label("new"),
+        *(
+            func.sum(case((pairs.c.fresh == level, 1), else_=0)).over(partition_by=pairs.c.person).label(name)
+            for name, level in (("new", THIS_WEEK), ("added", ADDED))
+        ),
     ).subquery()
     rows = (
         db.query(ranked, FileRecord.document_title, FileRecord.original_filename)
@@ -170,8 +178,8 @@ def build_shelf(
     )
     for row in rows:
         compartment = shelf[row.person or None]
-        compartment.new, compartment.total = int(row.new or 0), int(row.total)
+        compartment.new, compartment.added, compartment.total = int(row.new), int(row.added), int(row.total)
         compartment.letters.append(
-            Letter(int(row.file_id), row.document_title or row.original_filename or "", bool(row.fresh))
+            Letter(int(row.file_id), row.document_title or row.original_filename or "", row.fresh == THIS_WEEK)
         )
     return list(shelf.values())

@@ -29,10 +29,19 @@ export interface StartLead {
 export interface StartData {
   greeting_name: string;
   letters: number;
+  /** Letters dated this week. */
   new_letters: number;
+  /** What else came in this week. Missing on older servers, also in a compartment. */
+  added?: number;
   open_total: number;
   lead?: StartLead | null;
-  compartments: { person: Person; new: number; total: number; letters: { file_id: number; is_new: boolean }[] }[];
+  compartments: {
+    person: Person;
+    new: number;
+    added?: number;
+    total: number;
+    letters: { file_id: number; is_new: boolean }[];
+  }[];
   cards: StartCard[];
 }
 
@@ -73,7 +82,7 @@ export interface TribeData {
 }
 
 /** What the letters of a compartment can be limited to. */
-export type Show = "new" | "open" | "shared" | "all";
+export type Show = "new" | "added" | "open" | "shared" | "all";
 
 export interface LettersData {
   person: Person;
@@ -81,7 +90,7 @@ export interface LettersData {
   page: number;
   pages: number;
   /** Missing on servers that cannot limit the list yet; so are the last three values of a letter. */
-  counts?: Record<Show, number>;
+  counts?: Partial<Record<Show, number>>;
   letters: {
     file_id: number;
     title: string;

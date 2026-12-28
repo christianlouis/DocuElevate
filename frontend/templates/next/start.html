@@ -8,8 +8,14 @@
 {%- else -%}{{ _("next.start.done_name", name=name) if name else _("next.start.done") }}
 {%- endif -%}
 {%- endmacro %}
-{% macro news(count) -%}
-{{ _("next.start.new_none") if not count else (_("next.start.new_one") if count == 1 else _("next.start.new_many", count=format_number_l10n(count))) }}
+{% macro amount(key, count) -%}
+{{ _("next.start." ~ key ~ "_one") if count == 1 else _("next.start." ~ key ~ "_many", count=format_number_l10n(count)) }}
+{%- endmacro %}
+{% macro news(compartment) -%}
+{%- if not compartment.total %}{{ _("next.start.compartment_empty") }}
+{%- elif compartment.new %}{{ amount("new", compartment.new) }}
+{%- elif compartment.added %}{{ amount("added", compartment.added) }}
+{%- else %}{{ _("next.start.new_none") }}{% endif -%}
 {%- endmacro %}
 {% block content %}
 {% set count = shelf | length %}
@@ -19,7 +25,10 @@
     {% if not letters %}
     <p>{{ _("next.start.empty_text") }}</p>
     <a class="{{ 'outline' if lead else 'primary' }}" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>
-    {% elif new_letters %}<p><a class="link" href="/files?show=new">{{ _("next.start.week_one") if new_letters == 1 else _("next.start.week_many", count=format_number_l10n(new_letters)) }}</a></p>
+    {% elif new_letters or added %}<p class="week">
+      {%- if new_letters %}<a class="link" href="/files?show=new">{{ amount("week", new_letters) }}</a>{% endif %}
+      {%- if added %}<a class="link" href="/files?show=added">{{ amount("imported", added) }}</a>{% endif -%}
+    </p>
     {% else %}<p>{{ _("next.start.week_none") }}</p>{% endif %}
     {% if lead %}<a class="primary" href="{{ lead.path }}">{{ lead.action }}{{ ui.icon("next") }}</a>{% endif %}
   </div>
@@ -27,13 +36,14 @@
   <ul class="shelf{% if count > 6 %} many{% endif %}{% if count == 1 %} single{% endif %}" style="--columns:{{ count if count <= 4 else (3 if count <= 6 else 4) }}">
     {% for compartment in shelf %}
     {% set person = compartment.person %}
+    {% set show = "new" if compartment.new else ("added" if compartment.added else "") %}
     <li>
-      <a class="cell" data-color="{{ person.color }}" href="/files{% if person.user_id %}?person={{ person.user_id | urlencode }}{% if compartment.new %}&amp;show=new{% endif %}{% elif compartment.new %}?show=new{% endif %}"
-         aria-label="{{ _('next.start.open_compartment', name=person.name) }}, {{ news(compartment.new) if compartment.total else _('next.start.compartment_empty') }}">
+      <a class="cell" data-color="{{ person.color }}" href="/files{% if person.user_id %}?person={{ person.user_id | urlencode }}{% if show %}&amp;show={{ show }}{% endif %}{% elif show %}?show={{ show }}{% endif %}"
+         aria-label="{{ _('next.start.open_compartment', name=person.name) }}, {{ news(compartment) }}">
         {% for letter in compartment.letters %}
         {{ ui.paper(letter.file_id, class="slip new" if letter.is_new else "slip", style="--at:%d;--of:%d;--turn:%ddeg" | format(loop.index0, loop.length, [-4, 3, -2][loop.index0 % 3])) }}
         {% endfor %}
-        <span class="lip"><b>{{ person.name }}</b><small>{{ news(compartment.new) if compartment.total else _("next.start.compartment_empty") }}</small>{{ ui.icon("right", 20) }}</span>
+        <span class="lip"><b>{{ person.name }}</b><small>{{ news(compartment) }}</small>{{ ui.icon("right", 20) }}</span>
       </a>
     </li>
     {% endfor %}

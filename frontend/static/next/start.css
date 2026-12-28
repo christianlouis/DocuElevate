@@ -5,6 +5,7 @@
 .intro p { margin-top: 12px; color: var(--sky-text); font-size: 20px; }
 .intro .primary, .intro .outline { margin-top: 20px; }
 .intro .link { color: inherit; }
+.intro .week { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; }
 .sky .lip small { padding-right: 22px; }
 .sky .lip svg { position: absolute; right: 10px; bottom: 11px; }
 .sky .shelf { width: calc(100% - 64px); max-width: 920px; margin: clamp(24px, 3.8vh, 40px) auto 0; }

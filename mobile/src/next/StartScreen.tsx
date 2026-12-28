@@ -13,7 +13,7 @@ import { t, useLocale } from "../i18n";
 import api from "../services/api";
 import { webUrl } from "../utils/webLinks";
 import { answers } from "./answers";
-import type { StartCard, StartData, StartLead } from "./types";
+import type { Show, StartCard, StartData, StartLead } from "./types";
 import { Button, counted, guarded, LoadError, Loading, Paper, personColor, Seal, useScreenData } from "./ui";
 
 /** Work lists that the app has itself; every other card opens its page on the web. */
@@ -79,17 +79,27 @@ function StartScreen() {
         <Text style={styles.week}>
           {!data.letters
             ? t("next.empty")
-            : data.new_letters
-              ? counted("next.week", data.new_letters)
-              : t("next.week_none")}
+            : [
+                data.new_letters ? counted("next.week", data.new_letters) : "",
+                data.added ? counted("next.imported", data.added) : "",
+              ]
+                .filter(Boolean)
+                .join("\n") || t("next.week_none")}
         </Text>
         {!data.letters && <Button title={t("next.add_long")} onPress={() => router.navigate("/(tabs)/")} />}
         {data.lead && <Button title={data.lead.action} onPress={() => data.lead && openLead(data.lead)} />}
         <TribeNote about="list" onSky />
         <View style={styles.shelf}>
-          {data.compartments.map(({ person, letters, total, new: fresh }) => {
+          {data.compartments.map(({ person, letters, total, new: fresh, added }) => {
             const { paper, ink, inside } = personColor(person.color);
-            const news = !total ? t("next.compartment_empty") : fresh ? counted("next.new", fresh) : t("next.new_none");
+            const show: Show = fresh ? "new" : added ? "added" : "all";
+            const news = !total
+              ? t("next.compartment_empty")
+              : fresh
+                ? counted("next.new", fresh)
+                : added
+                  ? counted("next.added", added)
+                  : t("next.new_none");
             return (
               <Pressable
                 key={person.id ?? "me"}
@@ -97,7 +107,7 @@ function StartScreen() {
                 onPress={() =>
                   router.push({
                     pathname: "/(tabs)/letters",
-                    params: { person: person.id ?? "", show: fresh ? "new" : "all", at: String(Date.now()) },
+                    params: { person: person.id ?? "", show, at: String(Date.now()) },
                   })
                 }
                 accessibilityRole="button"

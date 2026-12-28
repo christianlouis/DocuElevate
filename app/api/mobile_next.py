@@ -58,6 +58,7 @@ def _first_name(db: Session, request: Request, owner_id: str) -> str:
 def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, Any]:
     """Return one compartment per person with the newest letters, and one card per kind of open question.
 
+    ``new_letters`` and ``new`` count letters by the date in them, ``added`` counts what else came in this week.
     ``lead`` is what to do first: the heading, the words on its button and the card (``key``) it opens. It is ``null``
     when nothing is left. ``open_total`` also counts what is no question; it stays for apps that do not know ``lead``.
     """
@@ -68,12 +69,14 @@ def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
         "greeting_name": page["greeting_name"],
         "letters": page["letters"],
         "new_letters": page["new_letters"],
+        "added": page["added"],
         "open_total": page["open_total"],
         "lead": page["lead"],
         "compartments": [
             {
                 "person": _person(one.person),
                 "new": one.new,
+                "added": one.added,
                 "total": one.total,
                 "letters": [{"file_id": letter.file_id, "is_new": letter.is_new} for letter in one.letters],
             }
@@ -135,7 +138,7 @@ def letters(
 ) -> dict[str, Any]:
     """Return the letters of *person* that the caller may see, newest first; 404 for somebody outside their Tribes.
 
-    ``show`` limits them to ``new``, ``open`` (the caller is asked something about them) or ``shared`` (they also lie
+    ``show`` limits them to ``new`` (dated this week), ``added`` (what else came in this week), ``open`` (the caller is asked something about them) or ``shared`` (they also lie
     with somebody else). ``counts`` says how many there are of each.
     """
     people = tribe_people(db, owner_id)

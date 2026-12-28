@@ -14,7 +14,7 @@ from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
 from app.utils.money import parse_money, plain_money
-from app.utils.shelf import is_new, letters, lies_elsewhere
+from app.utils.shelf import ADDED, THIS_WEEK, letters, lies_elsewhere, novelty
 from app.utils.tribe_people import Person
 from app.utils.user_scope import get_current_owner_id
 
@@ -22,10 +22,12 @@ PAGE_SIZE = 30
 MAX_WORDS = 8
 
 SHOW_NEW = "new"
+SHOW_ADDED = "added"
 SHOW_OPEN = "open"
 SHOW_SHARED = "shared"
-SHOWS = (SHOW_NEW, SHOW_OPEN, SHOW_SHARED)
-"""What a list can be limited to: new post, letters with an open question, letters that lie with several people."""
+SHOWS = (SHOW_NEW, SHOW_ADDED, SHOW_OPEN, SHOW_SHARED)
+"""What a list can be limited to: letters from this week, what else came in this week, letters with an open question,
+letters that lie with several people."""
 
 
 @dataclass(frozen=True)
@@ -194,8 +196,10 @@ def find_letters(
         ids = fulltext_match_ids(db, request, search.strip())
         query = query.filter(or_(match, FileRecord.id.in_(ids)) if ids else match)
     questions = open_questions(db, request)
+    newness = novelty(db)
     limits = {
-        SHOW_NEW: is_new(db),
+        SHOW_NEW: newness == THIS_WEEK,
+        SHOW_ADDED: newness == ADDED,
         SHOW_OPEN: FileRecord.id.in_(questions),
         SHOW_SHARED: _lies_with_several(people, person),
     }

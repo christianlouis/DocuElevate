@@ -237,6 +237,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
         "shelf": shelf,
         "letters": sum(compartment.total for compartment in shelf),
         "new_letters": sum(compartment.new for compartment in shelf),
+        "added": sum(compartment.added for compartment in shelf),
         "open_total": total,
         "lead": lead,
         "cards": cards,
