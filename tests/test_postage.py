@@ -7,7 +7,7 @@ import pytest
 
 from app.models import FileRecord
 from app.utils.metadata_prompt import date_supported_by_text, normalize_metadata
-from app.utils.postage import find_postage, is_postage_label
+from app.utils.postage import find_postage, is_postage_label, return_address_name
 from app.utils.postage_backfill import BACKUP_KEY, run
 
 pytestmark = pytest.mark.unit
@@ -60,8 +60,34 @@ def test_a_misread_year_is_corrected():
     assert metadata["filename"] == "2025-11-15_Einschreiben"
 
 
-def test_an_unknown_sender_does_not_replace_the_carrier():
-    assert normalize_metadata(_metadata(absender="Unknown"), LABEL)["correspondent"] == "Deutsche Post"
+@pytest.mark.parametrize("read", ["Unknown", "Stadt Beispielhausen", None])
+def test_the_sender_is_the_printed_return_address_not_what_the_ai_took(read):
+    metadata = normalize_metadata(_metadata(absender=read), LABEL)
+    assert (metadata["correspondent"], metadata["absender"]) == ("Erika Muster", "Erika Muster")
+
+
+def test_without_a_return_address_the_sender_stays():
+    text = LABEL.replace("Erika Muster, Lindenweg 3, 12345 Musterstadt\n", "")
+    metadata = normalize_metadata(_metadata(absender="Stadt Beispielhausen"), text)
+    assert (metadata["correspondent"], metadata["absender"]) == ("Deutsche Post", "Stadt Beispielhausen")
+
+
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [
+        ("Muster", "Muster"),
+        ("Stadt Beispielhausen", "Erika Muster"),
+        ("Unknown", "Erika Muster"),
+        (None, "Erika Muster"),
+    ],
+)
+def test_only_another_form_of_the_printed_name_stays(read, expected):
+    assert normalize_metadata(_metadata(correspondent=read), LABEL)["correspondent"] == expected
+
+
+def test_two_return_addresses_are_no_answer():
+    assert return_address_name(f"{LABEL}\nMax Beispiel, Ahornweg 1, 54321 Beispielhausen") is None
+    assert return_address_name(None) is None
 
 
 def test_a_letter_that_shows_its_stamp_keeps_its_own_details():
@@ -103,3 +129,15 @@ def test_backfill_previews_applies_and_reverts(db_session):
     assert run(db_session, revert=True)["count"] == 1
     assert json.loads(label.ai_metadata) == json.loads(before[0])
     assert edited.ai_metadata == before[1]
+
+
+def test_backfill_can_be_limited_to_a_sample(db_session):
+    first, second = _record(db_session), _record(db_session, absender="Stadt Beispielhausen")
+    before = second.ai_metadata
+
+    assert run(db_session, apply=True, only=[second.id])["file_ids"] == [second.id]
+    assert json.loads(second.ai_metadata)["absender"] == "Erika Muster"
+    assert BACKUP_KEY not in json.loads(first.ai_metadata)
+
+    run(db_session, revert=True)
+    assert json.loads(second.ai_metadata) == json.loads(before)
