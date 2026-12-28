@@ -14,6 +14,16 @@ export interface StartCard {
   title: string;
   more: number;
   count: number;
+  /** What a tap does, in the language of the account. Older servers do not send it. */
+  action?: string;
+}
+
+/** What to do first. `key` names the card it opens, or `questions` for all open questions. */
+export interface StartLead {
+  key: string;
+  heading: string;
+  action: string;
+  path: string;
 }
 
 export interface StartData {
@@ -21,6 +31,7 @@ export interface StartData {
   letters: number;
   new_letters: number;
   open_total: number;
+  lead?: StartLead | null;
   compartments: { person: Person; new: number; total: number; letters: { file_id: number; is_new: boolean }[] }[];
   cards: StartCard[];
 }

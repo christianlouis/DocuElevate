@@ -3,9 +3,8 @@
 {% block css %}<link rel="stylesheet" href="/static/next/start.css?v={{ version | urlencode }}">{% endblock %}
 {% set name = greeting_name %}
 {% macro heading() -%}
-{%- if not letters and not open_total -%}{{ _("next.start.welcome_name", name=name) if name else _("next.start.welcome") }}
-{%- elif open_total == 1 -%}{{ _("next.start.one_question_name", name=name) if name else _("next.start.one_question") }}
-{%- elif open_total -%}{{ _("next.start.questions_name", count=format_number_l10n(open_total), name=name) if name else _("next.start.questions", count=format_number_l10n(open_total)) }}
+{%- if lead -%}{{ lead.heading }}
+{%- elif not letters -%}{{ _("next.start.welcome_name", name=name) if name else _("next.start.welcome") }}
 {%- else -%}{{ _("next.start.done_name", name=name) if name else _("next.start.done") }}
 {%- endif -%}
 {%- endmacro %}
@@ -17,9 +16,12 @@
 <section class="sky{% if not cards %} done{% endif %}">
   <div class="intro">
     <h1>{{ heading() }}</h1>
-    <p>{% if letters %}{{ _("next.start.week_none") if not new_letters else (_("next.start.week_one") if new_letters == 1 else _("next.start.week_many", count=format_number_l10n(new_letters))) }}{% else %}{{ _("next.start.empty_text") }}{% endif %}</p>
-    {% if not letters %}<a class="primary" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>{% endif %}
-    {% if decisions > 1 %}<a class="primary" href="/attention/cards">{{ ui.icon("layers") }}{{ _("next.start.decide") }}</a>{% endif %}
+    {% if not letters %}
+    <p>{{ _("next.start.empty_text") }}</p>
+    <a class="{{ 'outline' if lead else 'primary' }}" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>
+    {% elif new_letters %}<p><a class="link" href="/files?show=new">{{ _("next.start.week_one") if new_letters == 1 else _("next.start.week_many", count=format_number_l10n(new_letters)) }}</a></p>
+    {% else %}<p>{{ _("next.start.week_none") }}</p>{% endif %}
+    {% if lead %}<a class="primary" href="{{ lead.path }}">{{ lead.action }}{{ ui.icon("next") }}</a>{% endif %}
   </div>
   {# Up to four people stand in one row, five and six in rows of three, more in rows of four. #}
   <ul class="shelf{% if count > 6 %} many{% endif %}{% if count == 1 %} single{% endif %}" style="--columns:{{ count if count <= 4 else (3 if count <= 6 else 4) }}">
@@ -31,24 +33,28 @@
         {% for letter in compartment.letters %}
         {{ ui.paper(letter.file_id, class="slip new" if letter.is_new else "slip", style="--at:%d;--of:%d;--turn:%ddeg" | format(loop.index0, loop.length, [-4, 3, -2][loop.index0 % 3])) }}
         {% endfor %}
-        <span class="lip"><b>{{ person.name }}</b><small>{{ news(compartment.new) if compartment.total else _("next.start.compartment_empty") }}</small></span>
+        <span class="lip"><b>{{ person.name }}</b><small>{{ news(compartment.new) if compartment.total else _("next.start.compartment_empty") }}</small>{{ ui.icon("right", 20) }}</span>
       </a>
     </li>
     {% endfor %}
   </ul>
 </section>
 {% if cards %}
-<section class="asks" aria-label="{{ _('next.start.open_label') }}">
+<section class="todo" aria-labelledby="todo-title">
+<h2 id="todo-title">{{ _("next.start.todo") }}</h2>
+<div class="asks">
   {% for card in cards %}
   <a class="askcard" href="{{ card.path }}">
-    {% if card.file_id %}<span class="ask-paper">{{ ui.paper(card.file_id, width=120) }}<span class="seal">{{ ui.icon("question", 18) }}</span></span>
+    {% if card.file_id %}<span class="ask-paper">{{ ui.paper(card.file_id, width=120) }}<span class="seal">{{ ui.icon("bell" if card.key == "fact_due" else "question", 18) }}</span></span>
     {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "mail": "mail", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
     {% set more = "" if not card.more else (_("next.start.more_one") if card.more == 1 else _("next.start.more", count=format_number_l10n(card.more))) %}
-    {% if card.count %}{{ ui.info(_("next.start.ask." ~ card.key), _("next.start.ask." ~ card.key ~ "_text", count=format_number_l10n(card.count), year=card.title)) }}
+    {% if card.key == "failed" %}{{ ui.info(_("next.start.lead.failed_one") if card.count == 1 else _("next.start.lead.failed", count=format_number_l10n(card.count)), _("next.start.failed_help")) }}
+    {% elif card.count %}{{ ui.info(_("next.start.ask." ~ card.key), _("next.start.ask." ~ card.key ~ "_text", count=format_number_l10n(card.count), year=card.title)) }}
     {% else %}{{ ui.info(_("next.start.ask." ~ card.key), [card.title, more] | select | join(" · ")) }}{% endif %}
-    {{ ui.icon("right", 22) }}
+    <span class="do">{{ card.action }}{{ ui.icon("right", 18) }}</span>
   </a>
   {% endfor %}
+</div>
 </section>
 {% endif %}
 {% if can_wait %}<p class="can-wait">{{ _("decision_cards.can_wait") }} <a class="link" href="/attention/cards">{{ _("decision_cards.can_wait_link") }}</a></p>{% endif %}

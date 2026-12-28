@@ -56,7 +56,11 @@ def _first_name(db: Session, request: Request, owner_id: str) -> str:
 @router.get("/start", summary="Compartments and open questions for the start screen")
 @require_login
 def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, Any]:
-    """Return one compartment per person with the newest letters, and one card per kind of open question."""
+    """Return one compartment per person with the newest letters, and one card per kind of open question.
+
+    ``lead`` is what to do first: the heading, the words on its button and the card (``key``) it opens. It is ``null``
+    when nothing is left. ``open_total`` also counts what is no question; it stays for apps that do not know ``lead``.
+    """
     from app.views.next_start import start_context
 
     page = start_context(db, request, _first_name(db, request, owner_id), mobile_app=True)
@@ -65,6 +69,7 @@ def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
         "letters": page["letters"],
         "new_letters": page["new_letters"],
         "open_total": page["open_total"],
+        "lead": page["lead"],
         "compartments": [
             {
                 "person": _person(one.person),
