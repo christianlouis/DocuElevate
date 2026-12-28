@@ -44,7 +44,7 @@ Tap the name. If you were too quick, tap **Undo** within ten seconds.
 
 ## Decide with cards
 
-**Decide now** on the start page shows everything that is open as cards, one below the other. Every card has one
+When you have open questions, the start page says how many, and **Answer now** shows them as cards, one below the other. Every card has one
 question, two to four answers and one sentence about what each answer does. Sometimes one answer is marked
 **Recommended**, with the reason below it.
 
