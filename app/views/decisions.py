@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import Request
 from sqlalchemy.orm import Session, defer
 
-from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentReference, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentFact, DocumentReference, FileRecord
 from app.utils.attention_feed import feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -62,8 +62,8 @@ DELIVERY_PATH = LIST_PATHS[KIND_DELIVERY]
 
 
 def _look(kind: str, file_id: int, url: str) -> str:
-    """Return the page that shows the document of a question; the page of the stacks can open the right one."""
-    return f"{url}?scan={file_id}" if kind == KIND_SPLIT else f"/files/{file_id}"
+    """Return the page that shows the document of a question; for a stack that is the page where it is cut."""
+    return url if kind == KIND_SPLIT else f"/files/{file_id}"
 
 
 def _card(entry: dict[str, Any], locale: str) -> dict[str, Any]:
@@ -125,15 +125,47 @@ def _single_card(db: Session, request: Request, item: AttentionItem, locale: str
             card["question"] = translate("decision_cards.matter.question", locale)
     if item.kind == KIND_DELIVERY and (found := ways_out(db, request, item, card["problems"], locale)):
         card.update(found)
+    if item.kind == KIND_SPLIT and card["parts"]:
+        card["options"].append(_other_cut(card["url"], locale))
+    if item.kind == KIND_FACT_DUE and (paying := _pay(db, item, locale)):
+        card["options"].insert(0, paying)
     if item.kind == KIND_REVIEW and _may_edit(db, request, item):
         # The details are corrected on the card, so nobody is sent to the document for that.
         card["options"] = [option for option in card["options"] if option["key"] != OPEN_WEB]
-        card["asked"] = [one for one in card["fields"] if one["doubt"]] or card["fields"]
+        doubtful = [one for one in card["fields"] if one["doubt"]]
+        # A photo has nothing to correct, so its empty fields stay folded.
+        card["asked"] = doubtful or ([] if card["recommended"] == "ok" else card["fields"])
         if any(one["doubt"] for one in card["fields"]) and not all(one["doubt"] for one in card["fields"]):
             card["reason"] = ""  # each doubtful detail says it itself
         card["others"] = [one for one in card["fields"] if one not in card["asked"]]
-        card["background"] = " · ".join(f"{one['label']}: {_shown(one, locale)}" for one in card["others"])
+        card["background"] = " · ".join(
+            f"{one['label']}: {_shown(one, locale)}" for one in card["others"] if one["value"]
+        )
     return card
+
+
+def _other_cut(url: str, locale: str) -> dict[str, Any]:
+    """Return the answer for a stack that is cut in the wrong places."""
+    label = translate("decision_cards.split.other", locale)
+    return {
+        "key": OPEN_WEB,
+        "label": label,
+        "consequence": translate("decision_cards.split.other_text", locale),
+        "href": url,
+    }
+
+
+def _pay(db: Session, item: AttentionItem, locale: str) -> dict[str, Any] | None:
+    """Return the way to the code for the banking app, when the letter names an account to pay to."""
+    fact = db.get(DocumentFact, context_of(item).get("fact_id") or 0)
+    if fact is None or fact.kind != "payment_due" or not fact.iban or not feature_enabled("tax_and_deadlines"):
+        return None
+    return {
+        "key": "pay",
+        "label": translate("next.upcoming.pay", locale),
+        "consequence": translate("decision_cards.fact_due.pay", locale),
+        "href": f"/upcoming?pay={fact.id}",
+    }
 
 
 def _shown(one: dict[str, str], locale: str) -> str:
@@ -154,7 +186,9 @@ def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[st
     A document that would be recommended for a closer look on its own card starts without a tick.
     """
     first, kind = items[0], str(items[0].kind)
-    query = db.query(FileRecord).options(defer(FileRecord.ocr_text))
+    query = db.query(FileRecord)
+    if kind != KIND_REVIEW:  # only there the details are compared with the text
+        query = query.options(defer(FileRecord.ocr_text))
     records = {int(record.id): record for record in query.filter(FileRecord.id.in_([i.file_id for i in items]))}
     rows = []
     for item, details in zip(items, group_card_details(db, items, records, locale), strict=True):
@@ -171,7 +205,12 @@ def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[st
                 "look": _look(kind, int(record.id), web_url(item)),
             }
         )
-    options = [option for option in without_later(describe(db, first, locale)[1]) if option["key"] != OPEN_WEB]
+    options = [
+        # The words of the first question need not fit the others.
+        {**option, "label": translate(f"attention_items.option.{option['key']}", locale)}
+        for option in without_later(describe(db, first, locale)[1])
+        if option["key"] != OPEN_WEB
+    ]
     sender = next((name for record in records.values() if (name := sender_of(record))), "")
     return {
         "id": first.id,

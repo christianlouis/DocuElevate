@@ -18,10 +18,10 @@ from app.utils.attention_items import (
     KIND_SPLIT,
     OPEN_WEB,
     AttentionError,
+    card_url,
     describe,
     is_sensitive,
     later_options,
-    web_url,
 )
 from app.utils.audit_service import record_event
 from app.utils.decision_cards import card_details
@@ -80,8 +80,12 @@ def _question_page(
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     hidden = is_sensitive(record)
     question, options = describe(db, item, locale, hide_title=hidden)
-    allowed = {option["key"] for option in answer_links.answers_by_link(item)}
-    answers = [option for option in options if option["key"] in allowed]
+    card = card_details(db, item, record, locale)
+    allowed = {option["key"] for option in answer_links.answers_by_link(item)} - card.futile
+    # What an answer does is said for everything but the split, whose words stand above the buttons.
+    says = {} if hidden or item.kind == KIND_SPLIT else card.consequences
+    answers = [{**option, "says": says.get(option["key"])} for option in options if option["key"] in allowed]
+    pages = answer_links.preview_pages(db, item)
     return _page(
         request,
         "question",
@@ -95,9 +99,10 @@ def _question_page(
         answers=answers,
         later=later_options(locale),
         preselected=preselected if preselected in allowed else None,
-        web_url=web_url(item) if hidden or any(option["key"] == OPEN_WEB for option in options) else None,
-        parts=answer_links.preview_pages(db, item),
-        effect=card_details(db, item, record, locale).consequences["correct"] if item.kind == KIND_SPLIT else None,
+        web_url=card_url(item) if hidden or any(option["key"] == OPEN_WEB for option in options) else None,
+        parts=pages,
+        known=[] if hidden else [one for one in (card.background, *([] if pages else card.lines), card.reason) if one],
+        effect=card.consequences["correct"] if item.kind == KIND_SPLIT else None,
         problem=problem,
     )
 

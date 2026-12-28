@@ -884,9 +884,9 @@ Questions name the document title only, never its text.
 | `review` | extracted data needs a check | `ok`, `open_web` | `ok` resolves the review like the review page without changes |
 | `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | `correct` splits the scan as proposed after one minute (not when an assistant answers over MCP, and not when the proposal has one part); `wrong` and `later` store the verdict |
 | `assign_person` | a Tribe intake document waits in the Tribe inbox | `person_1`…`person_3`, `open_web` | gives the document to that member like the Tribe inbox; Tribe admins answer |
-| `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every failed delivery step again |
+| `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every delivery step that is failed now again. The question closes by itself once the document got there or was left out |
 | `matter` | a letter may belong to an earlier one (see [Matters](#matters)) | `matter_yes` or `matter_1`…, `matter_no` | links the letters, or remembers that this number never links the letter |
-| `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d` | marks it done, or hides the question for three days |
+| `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d`, `drop` | marks it done, hides the question for three days, or takes the date off the list (status `dismissed`) |
 
 `open_web` never changes anything; it returns the page to fix the item on. Resolving a source on its own
 page (review page, Tribe inbox, split page, date list, retry button) closes the matching question too.
@@ -907,7 +907,10 @@ For a decision card each option also has `consequence` (one sentence about what 
 `background` (what is known, such as sender and date), `recommended` (the `key` of one option or `null`) and `reason`
 (set whenever `recommended` is; it can also say what is wrong without a recommendation). A question about details has
 `fields` (`key`, `label`, `value` and `doubt`, empty when nothing speaks against the value), one about a failed delivery
-has `problems` (`place`, `cause`, `text` and the storage's own `message`).
+has `problems` (`place`, `cause`, `text` and the storage's own `message`). `lines` holds further facts, one sentence each
+(the passage of the letter with the date, the files of a waiting mail, the letters of a stack), and `parts` the first 12
+letters of a stack (`start`, `end`, `text`, `unsure`). An answer that cannot help is left out of `options`: `retry`, for
+example, while every storage refuses the sign-in.
 `thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
 level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date within each level,
 `first=<id>` puts one question before all others, `limit` shortens the list; `total` counts all of the chosen level.

@@ -89,6 +89,17 @@
     ui.open('pay');
   }
 
+  // A question about an open invoice leads straight to its code: /upcoming?pay=<fact>.
+  const wanted = new URLSearchParams(window.location.search).get('pay');
+  if (wanted) {
+    const line = [...document.querySelectorAll('#due [data-fact]')].find((one) => one.dataset.fact === wanted);
+    if (line?.querySelector('[data-pay]')) {
+      const fold = line.closest('details.fold');
+      if (fold) fold.open = true;
+      pay(line);
+    }
+  }
+
   document.addEventListener('click', async (event) => {
     const copy = event.target.closest('[data-copy]');
     if (copy) {

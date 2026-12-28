@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AttentionItem, FileProcessingStep, FileRecord, UserIntegration
 from app.utils.attention import CAUSE_GONE
-from app.utils.attention_items import context_of, document_name
+from app.utils.attention_items import document_name, failed_steps
 from app.utils.decision_cards import CAUSE_UNCERTAIN
 from app.utils.i18n import translate
 from app.utils.tribe_usage import count_pages
@@ -61,7 +61,7 @@ def ways_out(
     db: Session, request: Request, item: AttentionItem, problems: list[dict[str, str]], locale: str
 ) -> dict[str, Any] | None:
     """Return the question and answers of a card about one storage, or ``None`` when several are concerned."""
-    steps = [str(step) for step in context_of(item).get("steps") or []]
+    steps = failed_steps(db, item)
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if len(steps) != 1 or len(problems) != 1 or record is None:
         return None

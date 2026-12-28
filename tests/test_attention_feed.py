@@ -148,6 +148,6 @@ def test_other_confirmations(db: Session) -> None:
     assert confirmation(db, agent, "dismiss", {}, "de") != confirmation(db, agent, "yes", {}, "de")
 
 
-def test_only_kinds_with_fixed_answers_have_buttons_on_the_notification() -> None:
-    with_buttons = {kind for kind in ai.KINDS if push_category(AttentionItem(kind=kind))}
+def test_only_kinds_with_fixed_answers_have_buttons_on_the_notification(db_session) -> None:
+    with_buttons = {kind for kind in ai.KINDS if push_category(db_session, AttentionItem(kind=kind, file_id=1))}
     assert with_buttons == {"review", "split", "delivery", "fact_due"}

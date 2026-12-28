@@ -69,6 +69,17 @@
         {% if problem.message %}<p class="decision-note">{{ _("decision_cards.delivery.message", message=problem.message) }}</p>{% endif %}
       </div>
       {% endfor %}
+      {% if card.parts and card.thumbnail %}
+      <ol class="decision-letters decision-parts">
+        {% for part in card.parts %}
+        <li><span class="decision-page"><img src="/api/files/{{ card.file_id }}/pages/{{ part.start }}/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></span>
+          <span class="decision-words">{{ part.text }}</span></li>
+        {% endfor %}
+      </ol>
+      {% if card.lines|length > card.parts|length %}<p class="decision-note">{{ card.lines[-1] }}</p>{% endif %}
+      {% elif card.lines %}
+      <ul class="decision-lines">{% for line in card.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% endif %}
       {% if card.kind == "matter" and card.reason %}<p class="decision-opinion">{{ card.reason }}</p>{% endif %}
 
       {% if card.rows %}
@@ -89,7 +100,7 @@
       </details>
       {% endif %}
 
-      {% if card.asked %}
+      {% if card.asked or card.others %}
       {% macro detail(one) %}
         <div class="decision-field{% if one.doubt %} is-doubtful{% endif %}">
           <label for="{{ id }}-{{ one.key }}">{{ one.label }}</label>
@@ -98,7 +109,7 @@
         </div>
       {% endmacro %}
       <form class="decision-fields" data-file="{{ card.file_id }}">
-        {% if card.reason %}<p class="decision-why">{{ card.reason }}</p>{% endif %}
+        {% if card.reason and card.asked %}<p class="decision-why">{{ card.reason }}</p>{% endif %}
         {% for one in card.asked %}{{ detail(one) }}{% endfor %}
         {% if card.others %}
         <details class="decision-own"><summary>{{ _("decision_cards.review.others") }}</summary>

@@ -12,6 +12,8 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass, field
+from email import message_from_bytes
+from email.policy import default as email_policy
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -32,6 +34,7 @@ from app.models import (
 )
 from app.utils.attention import CAUSE_GONE, CAUSE_OTHER, classify_delivery_failure, short_delivery_error
 from app.utils.attention_items import (
+    DROP,
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
@@ -44,6 +47,8 @@ from app.utils.attention_items import (
     OPEN_WEB,
     context_of,
     document_name,
+    failed_steps,
+    is_sensitive,
     options_of,
 )
 from app.utils.document_summary import destination_label
@@ -59,6 +64,14 @@ from app.utils.tribe_people import Person, readable_name
 REASON_UNREADABLE = "text_unreadable"
 #: With less text than this, a detail that is not in it proves nothing.
 _ENOUGH_TEXT = 200
+#: How many letters of a stack a card shows; the page of the stack shows all.
+MAX_PARTS = 12
+#: Below this the AI was not sure that a letter starts and ends there.
+_UNSURE_CUT = 0.6
+#: Causes that sending the same document again does not change.
+_LASTING_CAUSES = frozenset({"sign_in", "too_large", CAUSE_GONE})
+#: How many files of a waiting mail a card names.
+_MAX_ATTACHMENTS = 8
 #: Shorter words of a sender, such as "AG" or "der", are found in almost every letter.
 _SENDER_WORD = 4
 CAUSE_UNCERTAIN = "uncertain"
@@ -87,6 +100,10 @@ class CardDetails:
     problems: list[dict[str, str]] = field(default_factory=list)
     #: More facts for the decision, one per line, e.g. the letters of a stack or the attachments of a mail.
     lines: list[str] = field(default_factory=list)
+    #: The proposed letters of a stack: first and last page, ``text`` in words and whether the cut is ``unsure``.
+    parts: list[dict[str, Any]] = field(default_factory=list)
+    #: Answers that cannot help in this situation. They stay valid, but no channel offers them.
+    futile: set[str] = field(default_factory=set)
 
 
 def _say(key: str, locale: str | None, **values: Any) -> str:
@@ -201,31 +218,49 @@ def _iso(value: str | None) -> str:
 
 def _review(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     pending = _pending_reasons(db, [int(record.id)]).get(int(record.id)) if record is not None else None
-    card = _review_card(record, pending or _Pending(), locale)
+    return _checked(record, pending or _Pending(), locale)
+
+
+def is_photo(record: Any) -> bool:
+    """Whether this is a picture without a letter on it: described by the AI, without a sender and a date."""
+    return bool(metadata_of(record).get("image_description")) and not sender_of(record) and not document_date(record)
+
+
+def _checked(record: FileRecord | None, pending: _Pending, locale: str | None) -> CardDetails:
+    """Return the card of a review with what speaks against each detail."""
+    card = _review_card(record, pending, locale)
     if record is None:
         return card
-    card.fields = review_fields(record, REASON_UNREADABLE in (pending or _Pending()).reasons, locale)
+    card.fields = review_fields(record, REASON_UNREADABLE in pending.reasons, locale)
+    if is_photo(record):
+        card.fields = [{**one, "doubt": ""} for one in card.fields]
+        card.recommended, card.reason = "ok", _say("review.why_photo", locale)
+        return card
     doubtful = [one["label"] for one in card.fields if one["doubt"]]
     if not card.reason and doubtful:
         card.recommended = OPEN_WEB
         card.reason = _say("review.why_not_in_text", locale, fields=", ".join(doubtful))
-    elif not card.reason and pending and pending.confidence is not None:
+    elif not card.reason and pending.confidence is not None:
         card.reason = _say("review.why_unsure", locale, percent=pending.confidence)
     return card
+
+
+def _known(record: Any, locale: str | None) -> str:
+    """Return sender, date and type of a document on one line, as far as they are known."""
+    sender, date = sender_of(record), _letter_date(record, locale)
+    return _line(
+        _say("sender", locale, value=sender[:80]) if sender else None,
+        _say("date", locale, value=date) if date else None,
+        (clean_value(metadata_of(record).get("document_type")) or "")[:60],
+    )
 
 
 def _review_card(record: FileRecord | None, pending: _Pending, locale: str | None) -> CardDetails:
     card = CardDetails(consequences={key: _say(f"review.{key}", locale) for key in ("ok", OPEN_WEB)})
     if record is None:
         return card
-    details = metadata_of(record)
-    sender = sender_of(record)
-    date = _letter_date(record, locale)
-    card.background = _line(
-        _say("sender", locale, value=sender[:80]) if sender else None,
-        _say("date", locale, value=date) if date else None,
-        (clean_value(details.get("document_type")) or "")[:60],
-    )
+    sender, date = sender_of(record), _letter_date(record, locale)
+    card.background = _known(record, locale)
     missing = (
         "unreadable"
         if REASON_UNREADABLE in pending.reasons
@@ -250,7 +285,31 @@ def _split(db: Session, item: AttentionItem, record: FileRecord | None, locale: 
             _say("split.known", locale, pages=row.page_count, parts=row.part_count),
             _say("split.failed", locale) if data.get("apply_failed") else None,
         )
+    if correct == "correct":
+        card.parts = split_parts(data, locale)
+        card.lines = [part["text"] for part in card.parts[:MAX_PARTS]]
+        if len(card.parts) > MAX_PARTS:
+            card.lines.append(_say("split.more", locale, count=len(card.parts) - MAX_PARTS))
     return card
+
+
+def split_parts(data: dict[str, Any], locale: str | None) -> list[dict[str, Any]]:
+    """Return the letters of a proposal with what the AI took them for."""
+    parts = []
+    known = [part for part in data.get("parts") or [] if isinstance(part, dict)]
+    for number, (first, last) in enumerate(ranges_of(data), start=1):
+        part = known[number - 1] if number <= len(known) else {}
+        sure = part.get("confidence")
+        unsure = isinstance(sure, (int, float)) and sure < _UNSURE_CUT
+        name = " ".join(str(part.get("kind") or "").split())[:80] or _say("split.part", locale, number=number)
+        pages = (
+            _say("split.page", locale, page=first + 1)
+            if first == last
+            else _say("split.pages", locale, first=first + 1, last=last + 1)
+        )
+        text = _line(name, pages, _say("split.unsure", locale) if unsure else None)
+        parts.append({"start": first + 1, "end": last + 1, "text": text, "unsure": unsure})
+    return parts
 
 
 def _assign(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
@@ -261,6 +320,8 @@ def _assign(db: Session, item: AttentionItem, record: FileRecord | None, locale:
             card.consequences[option["key"]] = _say("assign_person.person", locale, name=option.get("label", ""))
     if record is None or not record.tribe_id:
         return card
+    if not is_sensitive(record):
+        card.background = _known(record, locale)
     everyone = members(db, str(record.tribe_id))
     names = {
         str(row.user_id): row.display_name
@@ -272,12 +333,19 @@ def _assign(db: Session, item: AttentionItem, record: FileRecord | None, locale:
         why = likely.reasons[0]
         card.recommended = f"person_{candidates.index(str(likely.people[0].user_id)) + 1}"
         card.reason = translate(f"next.ask.why_{why['signal']}", locale, value=why["value"], name=why["name"])
+    elif len(likely.people) > 1:
+        card.reason = _say(
+            "assign_person.why_several", locale, names=", ".join(str(one.name) for one in likely.people[:3])
+        )
+    elif not likely.people:
+        card.reason = _say("assign_person.why_nobody", locale)
     return card
 
 
 def _delivery(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     card = CardDetails(consequences={key: _say(f"delivery.{key}", locale) for key in ("retry", OPEN_WEB)})
-    steps = [str(step) for step in context_of(item).get("steps") or []]
+    # What got there in the meantime is no part of the question any more.
+    steps = failed_steps(db, item) or [str(step) for step in context_of(item).get("steps") or []]
     own = {
         int(row.id): row
         for row in db.query(UserIntegration.id, UserIntegration.name, UserIntegration.paused_at).filter(
@@ -310,6 +378,10 @@ def _delivery(db: Session, item: AttentionItem, record: FileRecord | None, local
     elif causes == {"unreachable"}:
         card.recommended = "retry"
     card.reason = " ".join(dict.fromkeys(problem["text"] for problem in card.problems))
+    if not failed:
+        card.reason = _say("delivery.running", locale)
+    if causes and causes <= _LASTING_CAUSES:
+        card.futile.add("retry")
     return card
 
 
@@ -342,16 +414,23 @@ def _problem(error: str, place: str, paused: bool, locale: str | None) -> dict[s
 
 
 def _fact_due(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
-    card = CardDetails(consequences={"done": _say("fact_due.done", locale)})
+    from app.utils.fact_reminders import MIN_CONFIDENCE_FOR_LEAD
+
+    card = CardDetails(consequences={key: _say(f"fact_due.{key}", locale) for key in ("done", DROP)})
     fact = db.get(DocumentFact, context_of(item).get("fact_id") or 0)
     if fact is not None:
-        due = format_date(fact.due_date, locale or "en") if fact.due_date else None
         card.background = _line(
-            _say("fact_due.known", locale, date=due) if due else None,
             _amount(fact.amount_cents, fact.currency, locale),
-            str(fact.payee or "")[:80],
+            _say("fact_due.payee", locale, name=str(fact.payee)[:80]) if fact.payee else None,
+            _say("fact_due.reference", locale, value=str(fact.payment_reference)[:80])
+            if fact.payment_reference
+            else None,
             _reminder(db, fact, locale),
         )
+        if fact.source == "ai" and fact.evidence:
+            card.lines.append(_say("fact_due.evidence", locale, text=" ".join(str(fact.evidence).split())[:200]))
+        if fact.confidence is not None and fact.confidence < MIN_CONFIDENCE_FOR_LEAD:
+            card.lines.append(_say("fact_due.unsure", locale))
     return card
 
 
@@ -370,10 +449,37 @@ def _reminder(db: Session, fact: DocumentFact, locale: str | None) -> str | None
     return _line(describe(claim.invoices[0], claim.statement_day, locale), describe_extra(claim, locale))
 
 
+def _attachments(mail: InboundMail) -> list[str] | None:
+    """Return the names of the files in a waiting mail, or ``None`` when its original cannot be read."""
+    from app.services.inbound_mail import raw_file
+
+    path = raw_file(mail)
+    if path is None:
+        return None
+    try:
+        message = message_from_bytes(path.read_bytes(), policy=email_policy)
+        found = [part.get_filename() for part in message.walk() if part.get_content_maintype() != "multipart"]
+    except Exception:  # noqa: BLE001 - a broken mail must not take the page down
+        return None
+    return [" ".join(str(name).split())[:80] for name in found if name]
+
+
 def _mail(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     card = CardDetails(consequences={key: _say(f"mail.{key}", locale) for key in ("allow", "once", "reject")})
     mail = db.get(InboundMail, context_of(item).get("mail_id") or 0)
-    if mail is not None and mail.hold_reason == "suspicious":
+    if mail is None:
+        return card
+    if mail.received_at:
+        card.background = _say("mail.received", locale, date=format_date(mail.received_at.date(), locale or "en"))
+    names = _attachments(mail)
+    if names:
+        card.lines = [_say("mail.attachment", locale, name=name) for name in names[:_MAX_ATTACHMENTS]]
+        if len(names) > _MAX_ATTACHMENTS:
+            card.lines.append(_say("mail.more", locale, count=len(names) - _MAX_ATTACHMENTS))
+    elif names is not None:
+        card.lines = [_say("mail.no_attachment", locale)]
+        card.recommended, card.reason = "reject", _say("mail.why_empty", locale)
+    if mail.hold_reason == "suspicious":
         card.recommended, card.reason = "reject", _say("mail.why_suspicious", locale)
     return card
 
@@ -484,6 +590,6 @@ def group_card_details(
         return [card_details(db, item, records.get(int(item.file_id or 0)), locale) for item in items]
     reasons = _pending_reasons(db, list(records))
     return [
-        _review_card(records.get(file_id), reasons.get(file_id) or _Pending(), locale)
+        _checked(records.get(file_id), reasons.get(file_id) or _Pending(), locale)
         for file_id in (int(item.file_id or 0) for item in items)
     ]

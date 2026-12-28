@@ -25,6 +25,7 @@ from app.models import (
     DocumentReviewItem,
     DocumentSplitProposal,
     EmergencyContact,
+    FileProcessingStep,
     FileRecord,
     InboundAddress,
     InboundMail,
@@ -34,7 +35,7 @@ from app.models import (
     UserProfile,
 )
 from app.utils import attention_events
-from app.utils.i18n import translate
+from app.utils.i18n import format_date, translate
 from app.utils.protection import derive_level, metadata_of, rank
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,8 @@ BY_TRIBE_ADMIN = "tribe_admin"
 OPEN_WEB = "open_web"
 #: Answers every agent question takes besides its own options (#1563).
 OWN_WORDS = "own_words"
+#: A date that does not matter or was read wrongly: the entry goes away without being done.
+DROP = "drop"
 DISMISS = "dismiss"
 MAX_ANSWER_TEXT = 1000
 MAX_QUESTION = 300
@@ -201,8 +204,12 @@ def describe(
     replaced as well, since they may name both, and so are sender and subject of a waiting mail.
     """
     options = []
+    split = _split_words(db, item) if item.kind == KIND_SPLIT else {}
+    fact = db.get(DocumentFact, context_of(item).get("fact_id") or 0) if item.kind == KIND_FACT_DUE else None
+    to_pay = fact is not None and fact.kind == "payment_due"
+    words = split.get("answers") or ({"done": "paid"} if to_pay and not hide_title else {})
     for option in options_of(item):
-        key = f"attention_items.option.{option['key']}"
+        key = f"attention_items.option.{words.get(option['key'], option['key'])}"
         text = translate(key, locale)
         options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
     if item.kind == KIND_MATTER:
@@ -212,15 +219,23 @@ def describe(
         return _t(hidden.get(str(item.kind), "question.hidden"), locale), options
     if item.kind == KIND_EMERGENCY:
         return _t("question.emergency", locale, name=context_of(item).get("name", "")), options
+    if item.kind == KIND_MAIL:
+        mail = db.get(InboundMail, context_of(item).get("mail_id") or 0)
+        return _mail_question(mail, locale) if mail and mail.hold_reason else str(item.question), options
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if item.kind == KIND_AGENT_QUESTION or record is None:
         return str(item.question), options
     values = {"title": document_name(record)}
     if item.kind == KIND_FACT_DUE:
-        fact = db.get(DocumentFact, context_of(item).get("fact_id"))
         if fact is None:
             return str(item.question), options
         values["label"] = str(fact.label or "")[:80]
+        if fact.due_date is not None:
+            ask = _t("question.fact_paid" if to_pay else "question.fact_done", locale)
+            when = format_date(fact.due_date, locale or "en")
+            return f"{_t(f'question.fact_due_{_when(fact.due_date)}', locale, date=when, **values)} {ask}", options
+    if split:
+        return _t(f"question.{split['question']}", locale, count=split["count"], **values), options
     if item.kind == KIND_MATTER:
         if context_of(item).get("matters"):
             return _t("question.matter_which", locale, **values), options
@@ -228,6 +243,26 @@ def describe(
         if other is not None and not is_sensitive(other):
             return _t("question.matter_named", locale, **values, other=document_name(other)), options
     return _t(f"question.{item.kind}", locale, **values), options
+
+
+def _when(day: dt.date) -> str:
+    """Whether *day* is ``over``, ``today`` or still to come (``soon``) where this instance is."""
+    from app.utils.fact_reminders import instance_now
+
+    today = instance_now().date()
+    return "over" if day < today else "today" if day == today else "soon"
+
+
+def _split_words(db: Session, item: AttentionItem) -> dict[str, Any]:
+    """Return which words fit the proposal: how many letters it found, or that the scan is one document."""
+    from app.utils.split_edit import load_data, ranges_of
+
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
+    count = len(ranges_of(load_data(row))) if row is not None else 0
+    if not count:
+        return {}
+    kind = "split_letters" if count > 1 else "split_one_piece"
+    return {"count": count, "question": kind, "answers": {"correct": f"{kind}_yes", "wrong": f"{kind}_no"}}
 
 
 def _name_matters(
@@ -255,6 +290,11 @@ def _chosen_matter(item: AttentionItem, key: str) -> int | None:
     return int(matters[int(number) - 1]) if number.isdigit() and 0 < int(number) <= len(matters) else None
 
 
+def card_url(item: AttentionItem) -> str:
+    """Return the page that asks *item* with all that is known; links in mails and messages lead there."""
+    return f"/attention/cards?first={item.id}"
+
+
 def web_url(item: AttentionItem) -> str:
     """Where a person fixes the item in DocuElevate."""
     if item.kind == KIND_ASSIGN and item.tribe_id:
@@ -266,7 +306,7 @@ def web_url(item: AttentionItem) -> str:
     if item.kind == KIND_EMERGENCY:
         return "/account/emergency-folder"
     if item.kind == KIND_SPLIT:
-        return "/files/splits"
+        return f"/files/splits?scan={item.file_id}"
     if item.file_id:
         return f"/files/{item.file_id}"
     return "/"
@@ -518,6 +558,10 @@ def produce_delivery(db: Session, file_id: int, step_name: str) -> AttentionItem
     )
 
 
+def _fact_options() -> list[dict[str, str]]:
+    return [_option("done"), _option("remind_3d"), _option(DROP)]
+
+
 def produce_fact_due(db: Session, fact: DocumentFact, record: FileRecord) -> AttentionItem:
     """A date or payment from a document is due soon."""
     due_at = dt.datetime.combine(fact.due_date, dt.time(9, 0), tzinfo=dt.timezone.utc) if fact.due_date else None
@@ -529,10 +573,19 @@ def produce_fact_due(db: Session, fact: DocumentFact, record: FileRecord) -> Att
         tribe_id=record.tribe_id,
         file_id=int(record.id),
         question=_t("question.fact_due", label=label, title=document_name(record)),
-        options=[_option("done"), _option("remind_3d")],
+        options=_fact_options(),
         context={"fact_id": fact.id},
         due_at=due_at,
     )
+
+
+def _mail_question(mail: InboundMail, locale: str | None = None) -> str:
+    return _t(
+        f"question.mail_{mail.hold_reason}",
+        locale,
+        sender=str(mail.sender or _t("mail_unknown_sender", locale))[:100],
+        title=str(mail.subject or _t("mail_no_subject", locale))[:100],
+    )[:MAX_QUESTION]
 
 
 def produce_mail(db: Session, mail: InboundMail, address: InboundAddress) -> AttentionItem:
@@ -540,17 +593,12 @@ def produce_mail(db: Session, mail: InboundMail, address: InboundAddress) -> Att
 
     Assistants may not answer: letting a stranger's mail in is the person's decision.
     """
-    unknown = _t("mail_unknown_sender")
     allow = [_option("allow")] if mail.sender else []
     item = AttentionItem(
         kind=KIND_MAIL,
         owner_id=address.owner_id,
         tribe_id=address.tribe_id,
-        question=_t(
-            f"question.mail_{mail.hold_reason}",
-            sender=str(mail.sender or unknown)[:100],
-            title=str(mail.subject or _t("mail_no_subject"))[:100],
-        )[:MAX_QUESTION],
+        question=_mail_question(mail),
         options=json.dumps([*allow, _option("once"), _option("reject")]),
         answerable_by=json.dumps(BY_TRIBE_ADMIN if address.tribe_id else BY_OWNER),
         agent_may_answer=False,
@@ -653,6 +701,8 @@ def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bo
         fact_id = context_of(item).get("fact_id")
         if fact_id in silent or kinds.get(fact_id) in INFO_KINDS:
             item.state, item.answered_at = STATE_OBSOLETE, _now()
+        else:
+            item.options = json.dumps(_fact_options())  # one that is overdue is not asked anew below
     seen: set[tuple[int, str | None]] = set()
     for fact, record in rows:
         if fact.id in silent:
@@ -668,12 +718,66 @@ def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bo
     return len(seen)
 
 
+_DELIVERY_OPEN = ("failure", "in_progress", "pending")
+
+
+def failed_steps(db: Session, item: AttentionItem) -> list[str]:
+    """Return the deliveries *item* asks about that are failed right now; the others were settled since."""
+    steps = [str(step) for step in context_of(item).get("steps") or []]
+    rows = db.query(FileProcessingStep.step_name).filter(
+        FileProcessingStep.file_id == item.file_id,
+        FileProcessingStep.step_name.in_(steps),
+        FileProcessingStep.status == "failure",
+    )
+    failed = {str(row.step_name) for row in rows}
+    return [step for step in steps if step in failed]
+
+
+def settle_delivery(db: Session, file_id: int | None = None) -> int:
+    """Close the questions about failed deliveries, of one document or of all, when nothing failed any more.
+
+    A document that got there on a later attempt, or that was left out there, needs nobody. The caller commits.
+    """
+    query = db.query(AttentionItem).filter(AttentionItem.kind == KIND_DELIVERY, AttentionItem.state == STATE_OPEN)
+    if file_id is not None:
+        query = query.filter(AttentionItem.file_id == file_id)
+    closed = 0
+    for item in query.all():
+        steps = [str(step) for step in context_of(item).get("steps") or []]
+        still_open = db.query(FileProcessingStep.id).filter(
+            FileProcessingStep.file_id == item.file_id,
+            FileProcessingStep.step_name.in_(steps),
+            FileProcessingStep.status.in_(_DELIVERY_OPEN),
+        )
+        if still_open.first() is None:
+            item.state, item.answered_at = STATE_OBSOLETE, _now()
+            closed += 1
+    return closed
+
+
+def close_settled(db: Session) -> int:
+    """Close the questions that nothing depends on any more; no answer is given for anybody. Commits.
+
+    These are deliveries that worked in the meantime, and a letter that may belong to one that is deleted.
+    """
+    closed = settle_delivery(db)
+    matters = db.query(AttentionItem).filter(AttentionItem.kind == KIND_MATTER, AttentionItem.state == STATE_OPEN).all()
+    others = {int(context_of(item).get("other") or 0) for item in matters}
+    known = {int(row.id) for row in db.query(FileRecord.id).filter(FileRecord.id.in_(others))} if others else set()
+    for item in matters:
+        other = int(context_of(item).get("other") or 0)
+        if other and other not in known:
+            item.state, item.answered_at = STATE_OBSOLETE, _now()
+            closed += 1
+    db.commit()
+    return closed
+
+
 def backfill(db: Session, batch: int = 500) -> dict[str, int]:
     """Open items for every source that is open now. Idempotent; commits per kind. Returns counts per kind.
 
     These questions are not new, so webhooks hear nothing about them.
     """
-    from app.models import FileProcessingStep
     from app.utils.tribe_inbox import pending_inbox_filter
 
     counts = dict.fromkeys((KIND_REVIEW, KIND_SPLIT, KIND_ASSIGN, KIND_DELIVERY, KIND_FACT_DUE), 0)
@@ -970,7 +1074,7 @@ def _act_assign(db: Session, item: AttentionItem, key: str, actor: str | None, c
 
 
 def _act_delivery(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
-    """``retry``: queue every failed step again, like ``retry-subtask``."""
+    """``retry``: queue every step that is failed now again, like ``retry-subtask``."""
     from fastapi import HTTPException
 
     from app.api.files import _queue_upload_retry
@@ -978,7 +1082,7 @@ def _act_delivery(db: Session, item: AttentionItem, key: str, actor: str | None,
 
     record = _file_of(db, item)
     queued, failed = [], []
-    for step in context_of(item).get("steps") or []:
+    for step in failed_steps(db, item) or context_of(item).get("steps") or []:
         try:
             _queue_upload_retry(record, str(step), db)
             queued.append(step)
@@ -989,7 +1093,7 @@ def _act_delivery(db: Session, item: AttentionItem, key: str, actor: str | None,
 
 
 def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
-    """``done`` marks the fact done; ``remind_3d`` hides the item for three days."""
+    """``done`` marks the fact done, ``drop`` takes it off the list; ``remind_3d`` hides the item for three days."""
     from app.services import same_tasks
     from app.utils.upcoming import invalidate_upcoming_counts
 
@@ -998,9 +1102,10 @@ def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, cha
     fact = db.get(DocumentFact, context_of(item).get("fact_id"))
     if fact is None or fact.file_id != item.file_id:
         raise NotFound(item.id)
-    if fact.status != "done":
+    status = "dismissed" if key == DROP else "done"
+    if fact.status != status:
         others = same_tasks.twins(db, fact) if same_tasks.may_change_twins(fact, actor) else []
-        fact.status = "done"
+        fact.status = status
         fact.resolved_at = _now()
         same_tasks.follow(db, fact, others, actor, channel)
     invalidate_upcoming_counts(fact.owner_id)
@@ -1168,12 +1273,12 @@ def _undo_split(db: Session, item: AttentionItem) -> bool:
 
 
 def _undo_fact(db: Session, item: AttentionItem) -> bool:
-    """Open a date again that was marked done, in every letter that was closed with it."""
+    """Open a date again that was marked done or dropped, in every letter that was closed with it."""
     from app.services import same_tasks
     from app.utils.upcoming import invalidate_upcoming_counts
 
     fact = db.get(DocumentFact, context_of(item).get("fact_id"))
-    if fact is None or fact.file_id != item.file_id or fact.status != "done":
+    if fact is None or fact.file_id != item.file_id or fact.status not in ("done", "dismissed"):
         return False
     others = same_tasks.twins(db, fact)
     fact.status = "open"

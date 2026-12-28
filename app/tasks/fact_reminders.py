@@ -4,7 +4,7 @@ import logging
 
 from app.celery_app import celery
 from app.database import SessionLocal
-from app.utils.attention_items import produce_due_facts
+from app.utils.attention_items import close_settled, produce_due_facts
 from app.utils.fact_reminders import send_due_reminders
 from app.utils.payment_changes import send_payment_changes
 from app.utils.reply_reminders import send_reply_reminders
@@ -21,6 +21,11 @@ def send_fact_reminders() -> dict[str, int]:
         except Exception as exc:  # noqa: BLE001 - reminders must still go out
             db.rollback()
             logger.warning("Due-date questions failed: %s", type(exc).__name__)
+        try:
+            close_settled(db)  # nobody is asked about what settled itself
+        except Exception as exc:  # noqa: BLE001 - reminders must still go out
+            db.rollback()
+            logger.warning("Closing settled questions failed: %s", type(exc).__name__)
         result = send_due_reminders(db)
         try:
             replies = send_reply_reminders(db)
