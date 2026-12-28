@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.17 (2026-12-28)
+
+### Bug Fixes
+
+- Count letters of this week by the date in the letter
+  ([#2050](https://github.com/christianlouis/DocuElevate/pull/2050),
+  [`0bc8627`](https://github.com/christianlouis/DocuElevate/commit/0bc8627b5fb38570d62d20b2873c4999568affd4))
+
+
 ## v0.278.16 (2026-12-28)
 
 ### Bug Fixes
