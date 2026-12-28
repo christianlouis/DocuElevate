@@ -581,3 +581,103 @@ class TestUse:
         assert 0 < most <= 3
         assert len(asked) < 60
         assert page.problems == []
+
+
+def page_picture(kind: str) -> bytes:
+    """Return a scanned page as JPEG: ``print``, a ``back`` with a faint fold line, or a back with only a ``number``."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("L", (240, 339), 246)
+    draw = ImageDraw.Draw(image)
+    if kind == "print":
+        for y in range(40, 220, 9):
+            draw.line((30, y, 200, y), fill=60, width=2)
+    elif kind == "number":
+        draw.text((118, 300), "2", fill=40)
+    else:
+        draw.line((0, 113, 240, 113), fill=228)
+    out = BytesIO()
+    image.save(out, "JPEG", quality=80)
+    return out.getvalue()
+
+
+@pytest.mark.integration
+class TestThrowPagesAway:
+    KINDS = ("print", "back", "print", "back", "print", "number")
+
+    def show(self, client, browser, scan, **options):
+        api = through(client)
+
+        def answer(route):
+            if "/thumbnail" in route.request.url:
+                number = int(route.request.url.split("/pages/")[1].split("/")[0])
+                route.fulfill(body=page_picture(self.KINDS[number - 1]), content_type="image/jpeg")
+                return True
+            return api(route)
+
+        with patch(f"{__name__}.through", return_value=answer):
+            return show(client, browser, scan, **options)
+
+    @pytest.mark.parametrize("options", [{}, {"viewport": {"width": 390, "height": 844}, "has_touch": True}])
+    def test_empty_backs_go_with_one_tap_and_come_back(self, client, db_session, tribe, browser, options):
+        scan = make_stack(db_session, [(0, 1), (2, 5)], 6)
+        with signed_in(client, "anna"):
+            page = self.show(client, browser, scan, **options)
+            page.locator("#stack-blank", has_text="Throw away 2 empty pages").click()
+            settle(page)
+            assert stored(db_session, scan)["parts"]["dropped"] == [1, 3]
+            assert not page.locator("#stack-blank").is_visible()
+            assert page.locator(".leaf.dropped").count() == 2
+            assert "Pages 3–6 without 4" in page.locator("#letters").inner_text()
+            assert page.evaluate("document.activeElement.dataset.keep") == "2"
+            page.locator('[data-keep="4"]').click()
+            settle(page)
+            assert stored(db_session, scan)["parts"]["dropped"] == [1]
+            for expected in ([1, 3], []):
+                page.locator("#stack-undo").click()
+                settle(page)
+                assert stored(db_session, scan)["parts"]["dropped"] == expected
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.problems == []
+
+    def test_one_empty_page_and_the_question_before_the_split(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 5)], 6)
+        with signed_in(client, "anna"), patch("app.tasks.split_on_ingest.split_incoming_document.delay") as queue:
+            page = self.show(client, browser, scan)
+            page.locator('[data-drop="2"]').click()
+            settle(page)
+            page.locator("#stack-blank", has_text="Throw away the empty page").wait_for()
+            page.locator("#stack-done").click()
+            page.locator("#confirm-dropped", has_text="1 page goes into no letter").wait_for()
+            page.locator("#confirm-yes").click()
+            page.locator("h1", has_text="being separated").wait_for()
+            queue.assert_called_once_with(scan)
+        assert stored(db_session, scan)["parts"]["dropped"] == [1]
+
+    def test_any_page_in_the_large_view(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 2), (3, 5)], 6)
+        with signed_in(client, "anna"):
+            page = self.show(client, browser, scan)
+            page.locator('[data-view="3"]').click()
+            page.locator("#view-drop", has_text="Throw away page 3").click()
+            # The letter had only this page, so the letter is gone too.
+            page.locator("#view-letter", has_text="Left out").wait_for()
+            assert stored(db_session, scan)["count"] == 2
+            assert not page.locator("#view-drop").is_visible()
+            page.locator("#view-cut").click()
+            page.locator("#view-letter", has_text="Letter 2 · Page 3").wait_for()
+            assert stored(db_session, scan)["parts"]["dropped"] == []
+            assert page.problems == []
+
+    def test_one_letter_keeps_every_page(self, client, db_session, tribe, browser):
+        scan = make_stack(db_session, [(0, 1), (2, 5)], 6)
+        with signed_in(client, "anna"):
+            page = self.show(client, browser, scan)
+            page.locator("#stack-blank").click()
+            settle(page)
+            page.locator("#stack-single").click()
+            page.locator("h1", has_text="stays one letter").wait_for()
+            assert page.locator(".leaf.dropped, .bin").count() == 0
+            assert not page.locator("#stack-blank").is_visible()

@@ -126,6 +126,12 @@ a stack. The page then asks where the next letter begins, shows every page (none
 the document with *Cancel*. After the split, *View or delete the old version in one piece* leads to the old document,
 where deleting asks about the copies in the storages. Nothing there is deleted by the split itself.
 
+**Throwing pages away.** The page looks at the small pictures of the pages in the browser and offers to throw away those
+that look empty (a faint fold line does not count as print, a page number does), one by one or all at once. The large
+view offers it for every page. A page that was thrown away stays visible, pale, and can be taken back until the split.
+It is stored in `dropped` of the proposal and goes into no letter; the scan itself keeps every page. A stack that stays
+one letter keeps all its pages. The classic page does not know `dropped`: whoever changes or splits there keeps every page.
+
 Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
 scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
 admin can correct and approve a member's stack; only its owner or an editor can split it.

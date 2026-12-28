@@ -12,7 +12,8 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const sheets = new Map(); // page number -> its button, kept so that a picture is loaded once
   const DECIDED = 'stack-decided'; // the last decision, for the page of the next stack
-  const opened = stack.parts; // the division this page was opened with, for "Cancel"
+  const opened = { parts: stack.parts, dropped: stack.dropped }; // the division this page was opened with, for "Cancel"
+  const blank = new Set(); // pages that look empty, as far as their pictures are here
   const history = []; // earlier divisions, newest last
   let busy = false;
   // Whom the letters are for: the people to choose from (the owner of the scan first), what the pages say, and what
@@ -38,6 +39,21 @@
   const isJudged = () => !stack.cutting && !isSplit() && (stack.review === 'correct' || stack.review === 'wrong');
   const reading = () => stack.letters.length < stack.parts.length || stack.letters.some((letter) => !letter.title);
   const canEdit = () => !isSplit() && !isJudged() && !stack.recalculating;
+
+  // A stack that stays one letter stays as it was scanned, so pages can only be thrown away when letters are made.
+  const makesLetters = () => stack.review !== 'wrong' && (stack.parts.length > 1 || stack.cutting);
+  const canDrop = () => canEdit() && makesLetters();
+  const isDropped = (page) => makesLetters() && stack.dropped.includes(page);
+  const pagesOf = ({ start, end }) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  /** The parts that still have a page when `dropped` are gone. */
+  const kept = (parts, dropped) => parts.filter((part) => pagesOf(part).some((page) => !dropped.includes(page)));
+
+  /** Pages that look empty and still lie in a letter. Never all pages there are. */
+  function blanks() {
+    if (!canDrop()) return [];
+    const pages = stack.parts.flatMap(pagesOf).filter((page) => blank.has(page) && !isDropped(page));
+    return kept(stack.parts, [...stack.dropped, ...pages]).length ? pages : [];
+  }
 
   /** Letters and left-out pages in page order. */
   function segments() {
@@ -79,9 +95,61 @@
       const paper = make('span', 'paper');
       button.append(paper);
       window.ui.picture(paper, `/api/files/${encodeURIComponent(stack.file_id)}/pages/${page}/thumbnail?width=240`);
+      paper.querySelector('img').addEventListener('load', (event) => {
+        if (!looksBlank(event.target)) return;
+        blank.add(page);
+        const leaf = button.closest('.leaf');
+        if (leaf && !leaf.querySelector('.bin') && blanks().includes(page)) leaf.append(bin(page));
+        drawBlanks();
+      }, { once: true });
       sheets.set(page, button);
     }
     return sheets.get(page);
+  }
+
+  /** True when hardly anything on the picture is darker than the paper. Fold lines and dust are faint or tiny, print
+   *  is not. It only decides what is offered: a person throws the page away. */
+  function looksBlank(image) {
+    try {
+      const canvas = make('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
+      // The edge often shows the shadow of the scanner.
+      const [x, y] = [Math.round(canvas.width * 0.04), Math.round(canvas.height * 0.03)];
+      const { data } = context.getImageData(x, y, canvas.width - 2 * x, canvas.height - 2 * y);
+      const shades = new Uint32Array(256);
+      for (let i = 0; i < data.length; i += 4) shades[Math.round((data[i] + 2 * data[i + 1] + data[i + 2]) / 4)] += 1;
+      const total = data.length / 4;
+      let paper = 255;
+      for (let seen = shades[255]; paper > 0 && seen < total / 2; seen += shades[paper]) paper -= 1;
+      const darker = (by) => shades.slice(0, Math.max(0, paper - by)).reduce((sum, n) => sum + n, 0) / total;
+      return paper > 150 && darker(70) < 0.0001 && darker(25) < 0.004;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The button on a page: throw it away, or take it back. */
+  function bin(page) {
+    const gone = isDropped(page);
+    const button = make('button', gone ? 'bin back' : 'bin');
+    button.type = 'button';
+    button.dataset[gone ? 'keep' : 'drop'] = page;
+    button.title = fill(gone ? text.keepPage : text.dropPage, { n: page });
+    button.setAttribute('aria-label', button.title);
+    button.append(document.getElementById(gone ? 'icon-undo' : 'icon-trash').content.cloneNode(true));
+    return button;
+  }
+
+  function drawBlanks() {
+    const pages = blanks();
+    show('stack-blank', pages.length > 0);
+    document.getElementById('stack-blank').replaceChildren(
+      document.getElementById('icon-trash').content.cloneNode(true),
+      count(pages.length, text.blankOne, text.blankMany),
+    );
   }
 
   function tool(kind, key, page, label) {
@@ -100,7 +168,14 @@
     return element;
   }
 
-  function range({ start, end }) {
+  function range({ start, end, gap }) {
+    if (!gap) {
+      const pages = pagesOf({ start, end }).filter((page) => !isDropped(page));
+      const [first, last] = [pages[0], pages[pages.length - 1]];
+      const inside = pagesOf({ start: first, end: last }).filter(isDropped);
+      if (inside.length) return fill(text.without, { range: range({ start: first, end: last, gap: true }), pages: inside.join(', ') });
+      [start, end] = [first, last];
+    }
     return start === end ? fill(text.page, { n: start }) : fill(text.range, { first: start, last: end });
   }
 
@@ -140,9 +215,13 @@
     const { box, color, nobody } = caption(segment);
     if (nobody) folder.classList.add('nobody');
     else folder.dataset.color = color || 'stone';
+    const offered = blanks();
     for (let page = segment.start; page <= segment.end; page += 1) {
       if (editable && page > segment.start) folder.append(tool('snip', 'cut', page, fill(text.cut, { n: page })));
-      folder.append(sheet(page));
+      const leaf = make('div', isDropped(page) ? 'leaf dropped' : 'leaf');
+      leaf.append(sheet(page));
+      if (editable && (isDropped(page) || offered.includes(page))) leaf.append(bin(page));
+      folder.append(leaf);
     }
     article.append(folder, box);
     item.append(article);
@@ -191,14 +270,23 @@
     // The first page has nothing before it. The place stays, so that the arrows do not jump.
     button.classList.toggle('nothing', !segment.gap && segment.start === leafed && !segment.index);
     button.setAttribute('aria-disabled', String(busy));
+    const gone = isDropped(leafed);
+    show('view-drop', !segment.gap && canDrop() && (gone || kept(stack.parts, [...stack.dropped, leafed]).length > 0));
+    const other = document.getElementById('view-drop');
+    other.replaceChildren(
+      document.getElementById(gone ? 'icon-undo' : 'icon-trash').content.cloneNode(true),
+      fill(gone ? text.keepPage : text.dropPage, { n: leafed }),
+    );
+    other.setAttribute('aria-disabled', String(busy));
   }
 
-  async function viewerTool() {
+  async function viewerTool(event) {
     if (busy || !canEdit()) return;
     const page = leafed;
     const segment = segments().find((one) => one.start <= page && page <= one.end);
     let step = [cut, page, text.wasCut];
-    if (segment.gap) step = [keep, page, text.wasKept];
+    if (event.currentTarget.id === 'view-drop') step = isDropped(page) ? [keep, page, text.wasKept] : [drop, [page], text.wasDropped];
+    else if (segment.gap) step = [keep, page, text.wasKept];
     else if (page === segment.start) step = [join, segment.index, text.wasJoined];
     const [change, where, words] = step;
     const changing = change(where);
@@ -228,6 +316,7 @@
     const editable = canEdit();
     const cutting = editable && stack.cutting;
     show('stack-legend', editable && stack.page_count > 1 && !cutting);
+    drawBlanks();
     show('stack-undo', isJudged() || (editable && history.length > 0));
     show('stack-single', editable && parts > 1 && !cutting);
     show('stack-done', editable && (parts > 1 || !cutting));
@@ -312,13 +401,14 @@
     }
   }
 
-  async function saveParts(parts, remember = true) {
+  async function saveParts(parts, dropped = stack.dropped, remember = true) {
     if (busy) return false;
-    const before = stack.parts;
-    stack.parts = parts; // show it at once, take it back when it cannot be stored
+    const before = { parts: stack.parts, dropped: stack.dropped };
+    parts = kept(parts, dropped);
+    Object.assign(stack, { parts, dropped }); // show it at once, take it back when it cannot be stored
     draw({ slide: true });
-    const stored = await send('PUT', '/parts', { parts });
-    if (!stored) stack.parts = before;
+    const stored = await send('PUT', '/parts', { parts, dropped });
+    if (!stored) Object.assign(stack, before);
     else if (remember) history.push(before);
     if (stored) drawHead();
     else draw({ slide: true });
@@ -355,10 +445,17 @@
   }
 
   async function keep(page) {
-    const parts = [...copy(), { start: page, end: page }].sort((a, b) => a.start - b.start);
-    const saving = saveParts(parts);
+    const lies = stack.parts.some((part) => part.start <= page && page <= part.end);
+    const parts = lies ? copy() : [...copy(), { start: page, end: page }].sort((a, b) => a.start - b.start);
+    const saving = saveParts(parts, stack.dropped.filter((one) => one !== page));
     focus(`[data-view="${page}"]`);
     return told(saving, text.wasKept);
+  }
+
+  async function drop(pages) {
+    const saving = saveParts(copy(), [...new Set([...stack.dropped, ...pages])].sort((a, b) => a - b));
+    focus(`[data-keep="${pages[0]}"]`);
+    return told(saving, pages.length > 1 ? text.wereDropped : text.wasDropped);
   }
 
   async function undo() {
@@ -366,7 +463,8 @@
       if (await send('POST', '/review', { review: null })) draw();
       else return;
     } else {
-      if (!history.length || !await saveParts(history[history.length - 1], false)) return;
+      const last = history[history.length - 1];
+      if (!last || !await saveParts(last.parts, last.dropped, false)) return;
       history.pop();
       drawHead();
     }
@@ -377,8 +475,8 @@
   /** Back to the document, with the division as it was. */
   async function cancel() {
     if (busy) return;
-    const changed = JSON.stringify(stack.parts) !== JSON.stringify(opened);
-    if (changed && !await saveParts(opened, false)) return;
+    const changed = JSON.stringify([stack.parts, stack.dropped]) !== JSON.stringify([opened.parts, opened.dropped]);
+    if (changed && !await saveParts(opened.parts, opened.dropped, false)) return;
     location.assign(`/files/${encodeURIComponent(stack.file_id)}`);
   }
 
@@ -453,6 +551,9 @@
     else if (!stack.can_apply) judge('correct');
     else {
       document.getElementById('confirm-text').textContent = fill(stack.keep_whole ? text.confirmWhole : text.confirm, { n: stack.parts.length });
+      const left = stack.dropped.length;
+      show('confirm-dropped', left > 0);
+      document.getElementById('confirm-dropped').textContent = left ? count(left, text.leftOne, text.leftMany) : '';
       const counts = whom.people.map((person) => [person, stack.parts.filter((part) => idsOf(part).includes(person.id)).length])
         .filter(([, letters]) => letters);
       document.getElementById('confirm-people').replaceChildren(...counts.map(([person, letters]) => (
@@ -467,7 +568,7 @@
   async function apply() {
     document.getElementById('confirm').close();
     const parts = stack.parts.map((part) => ({ ...part, people: idsOf(part) }));
-    if (!await decide('/apply', { parts }, text.applying, false)) return;
+    if (!await decide('/apply', { parts, dropped: stack.dropped }, text.applying, false)) return;
     history.length = 0;
     draw();
     title.focus();
@@ -547,6 +648,7 @@
     else if (button.dataset.cut) cut(Number(button.dataset.cut));
     else if (button.dataset.join) join(Number(button.dataset.join));
     else if (button.dataset.keep) keep(Number(button.dataset.keep));
+    else if (button.dataset.drop) drop([Number(button.dataset.drop)]);
   });
   document.getElementById('viewer').addEventListener('view', (event) => {
     leafed = event.detail.page;
@@ -554,6 +656,8 @@
     drawViewer();
   });
   document.getElementById('view-cut').addEventListener('click', viewerTool);
+  document.getElementById('view-drop').addEventListener('click', viewerTool);
+  document.getElementById('stack-blank').addEventListener('click', () => { if (!busy) drop(blanks()); });
   document.getElementById('stack-undo').addEventListener('click', undo);
   document.getElementById('stack-cancel')?.addEventListener('click', cancel);
   document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));

@@ -54,6 +54,7 @@ from app.utils.split_edit import (
     SPLIT_STATUSES,
     InvalidParts,
     droppable_pages,
+    dropped_pages,
     is_protected,
     load_data,
     ranges_of,
@@ -244,6 +245,11 @@ class SplitPartsRequest(BaseModel):
     """The division a person chose, in page order."""
 
     parts: list[SplitPart] = Field(min_length=1, max_length=2000)
+    dropped: list[Annotated[int, Field(ge=1)]] = Field(
+        default_factory=list,
+        max_length=2000,
+        description="Pages the person throws away, for example blank backs. They go into no letter; the scan keeps them",
+    )
 
     def ranges(self) -> list[tuple[int, int]]:
         """Return the parts as 0-based inclusive page ranges."""
@@ -310,6 +316,7 @@ def _review_item(
         "part_count": row.part_count,
         "confidence": row.confidence,
         "parts": [{"start": first + 1, "end": last + 1} for first, last in ranges_of(data)],
+        "dropped": [page + 1 for page in sorted(dropped_pages(data))],
         "droppable": [page + 1 for page in sorted(droppable_pages(data, page_count))],
         "edited": data.get("decided_by") == DECIDED_BY_PERSON,
         "recalculating": recalc_pending(data),
@@ -359,7 +366,7 @@ def _require_editable(row: DocumentSplitProposal) -> None:
 
 def _set_parts(row: DocumentSplitProposal, body: SplitPartsRequest) -> None:
     try:
-        set_person_parts(row, body.ranges())
+        set_person_parts(row, body.ranges(), {page - 1 for page in body.dropped})
     except InvalidParts as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"The parts do not fit the scan: {exc}"
@@ -600,7 +607,8 @@ def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
 def set_split_parts(request: Request, file_id: int, body: SplitPartsRequest, db: DbSession) -> dict:
     """Store the division a person chose by cutting and joining. The scan is not split yet.
 
-    Every page must be in a part, except pages the check itself left out (blank pages, separator sheets).
+    Every page must be in a part, except pages the check itself left out (blank pages, separator sheets) and pages the
+    person throws away (``dropped``). Those may also lie inside a part.
     """
     row, record, user_id = _reviewable(db, request, file_id, lock=True)
     _require_editable(row)

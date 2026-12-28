@@ -26,6 +26,10 @@
 .nobody { outline: 2.5px dashed #ad7d00; outline-offset: -2.5px; background: #fff; }
 .gone .folder { gap: 14px; background: none; box-shadow: none; outline: 2px dashed var(--edge); outline-offset: -2px; }
 .sheet { display: block; flex: none; width: var(--pw); }
+.leaf { position: relative; flex: none; }
+.dropped .paper { opacity: .35; }
+.bin { position: absolute; z-index: 1; bottom: 8px; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; color: #174ed7; }
+.bin svg { box-sizing: border-box; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0a2a4a3d; }
 .gone .paper { opacity: .55; }
 .gone .textbtn { display: flex; width: var(--pw); }
 .paper img:not([src]) { display: none; }
@@ -33,7 +37,7 @@
 .snip { align-self: stretch; width: 44px; min-height: 44px; margin: 0 -12px; }
 .glue { width: 52px; height: calc(var(--pw) * 1.414 + 26px); }
 .snip svg, .glue svg { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0a2a4a3d; }
-.stack[aria-busy="true"] :is(.snip, .glue) { opacity: .6; }
+.stack[aria-busy="true"] :is(.snip, .glue, .bin) { opacity: .6; }
 .caption { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 0; min-width: max(100%, 118px); min-height: 44px; padding: 9px 4px 0; line-height: 1.25; text-decoration: none; }
 .caption b { max-width: 100%; font-size: 16px; font-weight: 670; letter-spacing: -.01em; overflow-wrap: anywhere; hyphens: auto; }
 .caption small { color: var(--sky-text); font-size: 14px; }
@@ -52,7 +56,7 @@
 
 @media (hover: hover) {
   .sheet:hover { transform: translateY(-3px); }
-  .snip:hover svg, .glue:hover svg { background: #174ed7; color: #fff; }
+  .snip:hover svg, .glue:hover svg, .bin:hover svg { background: #174ed7; color: #fff; }
   a.caption:hover b { text-decoration: underline; }
 }
 

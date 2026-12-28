@@ -4,7 +4,8 @@ A person cuts a scan into parts or joins parts again on ``/files/splits``. This 
 division and writes it into the JSON of ``document_split_proposals.parts``. It never touches a file.
 
 No page may get lost: a page can only be left out of every part when the check itself left it out before
-(a blank page or a separator sheet). Those pages are remembered in ``droppable``.
+(a blank page or a separator sheet), or when the person throws it away. The first are remembered in ``droppable``, the
+second in ``dropped``; a page in ``dropped`` may also lie inside a part. The scan itself keeps every page.
 """
 
 from __future__ import annotations
@@ -66,8 +67,17 @@ def droppable_pages(data: dict[str, Any], page_count: int) -> set[int]:
     return known | (_uncovered(ranges, page_count) if ranges else set())
 
 
-def check_ranges(ranges: Ranges, page_count: int, droppable: set[int]) -> None:
-    """Raise :class:`InvalidParts` unless *ranges* are in order, inside the scan and lose no page."""
+def dropped_pages(data: dict[str, Any]) -> set[int]:
+    """Return the 0-based pages a person threw away. They do not go into any letter."""
+    return {int(page) for page in data.get("dropped") or []}
+
+
+def check_ranges(ranges: Ranges, page_count: int, droppable: set[int], dropped: set[int] | None = None) -> None:
+    """Raise :class:`InvalidParts` unless *ranges* are in order, inside the scan and lose no page.
+
+    *dropped* are the pages the person throws away. Every part must keep at least one page.
+    """
+    dropped = dropped or set()
     if not ranges:
         raise InvalidParts("no_parts")
     previous = -1
@@ -75,7 +85,11 @@ def check_ranges(ranges: Ranges, page_count: int, droppable: set[int]) -> None:
         if first <= previous or last < first or last >= page_count:
             raise InvalidParts("bad_range")
         previous = last
-    if _uncovered(ranges, page_count) - droppable:
+        if dropped.issuperset(range(first, last + 1)):
+            raise InvalidParts("empty_part")
+    if not dropped.issubset(range(page_count)):
+        raise InvalidParts("bad_page")
+    if _uncovered(ranges, page_count) - droppable - dropped:
         raise InvalidParts("page_missing")
 
 
@@ -95,24 +109,33 @@ def start_by_hand(row: DocumentSplitProposal, page_count: int) -> None:
         data["part_count"] = row.part_count = 1
     data["droppable"] = droppable
     data["by_hand"] = True
+    data.pop("dropped", None)
     data.pop("recalc", None)
     row.parts = json.dumps(data)
     row.page_count = page_count
     row.status = "single"
 
 
-def set_person_parts(row: DocumentSplitProposal, ranges: Ranges) -> None:
-    """Store *ranges* as the division a person chose. The caller commits."""
+def set_person_parts(row: DocumentSplitProposal, ranges: Ranges, dropped: set[int] | None = None) -> None:
+    """Store *ranges* as the division a person chose, without the *dropped* pages. The caller commits.
+
+    A caller that knows nothing about dropped pages names none, and then every page stays.
+    """
+    dropped = dropped or set()
     data = load_data(row)
     page_count = int(row.page_count or 0)
     droppable = droppable_pages(data, page_count)
-    check_ranges(ranges, page_count, droppable)
-    if ranges == ranges_of(data):
+    check_ranges(ranges, page_count, droppable, dropped)
+    if ranges == ranges_of(data) and dropped == dropped_pages(data):
         return
-    data["parts"] = [{"start_page": a, "end_page": b, "pages": list(range(a, b + 1))} for a, b in ranges]
+    data["parts"] = [
+        {"start_page": a, "end_page": b, "pages": [page for page in range(a, b + 1) if page not in dropped]}
+        for a, b in ranges
+    ]
     data["part_count"] = len(ranges)
     data["decided_by"] = DECIDED_BY_PERSON
     data["droppable"] = sorted(droppable)
+    data["dropped"] = sorted(dropped)
     data.pop("recalc", None)
     row.parts = json.dumps(data)
     row.part_count = len(ranges)
