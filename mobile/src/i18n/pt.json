@@ -286,7 +286,10 @@
     "push_later_3d": "Daqui a 3 dias",
     "push_failed_title": "A sua resposta não foi recebida",
     "push_failed_body": "Toque aqui para responder na aplicação.",
-    "open_document": "Abrir o documento"
+    "open_document": "Abrir o documento",
+    "correct": "Corrigir os dados",
+    "per_storage": "Ver cada local de armazenamento",
+    "older_on_web": "Documentos mais antigos que podem esperar (página Web)"
   },
   "metadata": {
     "edit": "Editar",
@@ -297,14 +300,14 @@
     "document_type": "Tipo de documento",
     "tags": "Etiquetas",
     "tags_hint": "Separar com vírgulas",
-    "confirm": "Confirmar",
     "save": "Guardar",
     "looks_fine": "Está correto",
     "invalid_date": "Escolha uma data válida.",
     "rejected": "O servidor não aceitou um dos valores. Verifique os dados introduzidos.",
     "load_failed": "Não foi possível carregar o documento.",
     "save_failed": "Não foi possível guardar. Tente novamente.",
-    "more_on_web": "Mais opções na versão web"
+    "more_on_web": "Mais opções na versão web",
+    "not_empty": "Não é possível deixar este campo vazio. Introduza um valor ou reponha o valor anterior."
   },
   "folder": {
     "title": "Pasta no telemóvel",

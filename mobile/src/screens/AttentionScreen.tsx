@@ -9,8 +9,8 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -51,6 +51,8 @@ export default function AttentionScreen() {
   const [hasFeed, setHasFeed] = useState(true);
   const [feedKey, setFeedKey] = useState(0);
   const [groups, setGroups] = useState<AttentionGroup[]>([]);
+  /** Others of this kind can wait; they are on the web page. */
+  const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,11 +67,12 @@ export default function AttentionScreen() {
       try {
         const data =
           target === "failed"
-            ? await api.getAttentionFailed()
+            ? { groups: await api.getAttentionFailed(), more: false }
             : target === "delivery"
               ? await api.getAttentionDelivery()
-              : await api.getAttentionReview(t("attention.review_title"), t("attention.review_hint"));
-        setGroups(data);
+              : await api.getAttentionReview(t("attention.review_title"), t("attention.review_hint"), lang);
+        setGroups(data.groups);
+        setMore(data.more);
         setError(null);
       } catch (err: unknown) {
         setError(userMessage(err, "attention.load_failed"));
@@ -98,6 +101,17 @@ export default function AttentionScreen() {
     else if (at) void Promise.resolve().then(() => setKind(null));
   }, [list, at, openKind]);
 
+  // Coming back from a document: what was settled there is no longer on the list.
+  const kindRef = useRef(kind);
+  useEffect(() => {
+    kindRef.current = kind;
+  }, [kind]);
+  useFocusEffect(
+    useCallback(() => {
+      if (kindRef.current) void loadList(kindRef.current);
+    }, [loadList])
+  );
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setFeedKey((key) => key + 1);
@@ -108,8 +122,17 @@ export default function AttentionScreen() {
   const openFile = useCallback(
     (file: AttentionFile) => {
       // Review items open the edit form; other documents open their details.
-      if (file.itemId !== undefined) {
-        router.push({ pathname: "/(tabs)/metadata-edit", params: { id: String(file.id), item: String(file.itemId) } });
+      if (file.questionId !== undefined || file.itemId !== undefined) {
+        router.push({
+          pathname: "/(tabs)/metadata-edit",
+          // Empty values, because the screen keeps the parameters of the document before.
+          params: {
+            id: String(file.id),
+            item: file.questionId === undefined ? String(file.itemId) : "",
+            question: String(file.questionId ?? ""),
+            why: file.error ?? "",
+          },
+        });
       } else {
         router.push({ pathname: "/(tabs)/file-detail", params: { id: String(file.id) } });
       }
@@ -326,13 +349,13 @@ export default function AttentionScreen() {
             ))}
           </View>
         ))}
-        {kind === "delivery" && groups.length > 0 ? (
+        {(kind === "delivery" && groups.length > 0) || more ? (
           <Pressable
             style={styles.webLink}
-            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/delivery`)}
+            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/${kind}`)}
             accessibilityRole="link"
           >
-            <Text style={styles.webLinkText}>{t("attention.more_on_web")}</Text>
+            <Text style={styles.webLinkText}>{t(more ? "attention.older_on_web" : "attention.more_on_web")}</Text>
           </Pressable>
         ) : null}
         <Modal visible={unlockTarget !== null} transparent animationType="fade" onRequestClose={() => setUnlockTarget(null)}>

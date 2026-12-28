@@ -286,7 +286,10 @@
     "push_later_3d": "Om 3 dage",
     "push_failed_title": "Dit svar nåede ikke frem",
     "push_failed_body": "Tryk her for at svare i appen.",
-    "open_document": "Åbn dokumentet"
+    "open_document": "Åbn dokumentet",
+    "correct": "Ret oplysningerne",
+    "per_storage": "Se på hvert lagersted",
+    "older_on_web": "Ældre dokumenter, der kan vente (webside)"
   },
   "metadata": {
     "edit": "Rediger",
@@ -297,14 +300,14 @@
     "document_type": "Dokumenttype",
     "tags": "Tags",
     "tags_hint": "Adskil med kommaer",
-    "confirm": "Bekræft",
     "save": "Gem",
     "looks_fine": "Ser fint ud",
     "invalid_date": "Vælg en gyldig dato.",
     "rejected": "Serveren accepterede ikke en af værdierne. Tjek dine indtastninger.",
     "load_failed": "Dokumentet kunne ikke indlæses.",
     "save_failed": "Dokumentet kunne ikke gemmes. Prøv igen.",
-    "more_on_web": "Flere muligheder på nettet"
+    "more_on_web": "Flere muligheder på nettet",
+    "not_empty": "Et felt kan ikke tømmes her. Indtast en værdi, eller indsæt den gamle igen."
   },
   "folder": {
     "title": "Mappe på telefonen",

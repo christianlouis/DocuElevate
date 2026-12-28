@@ -92,6 +92,7 @@ def test_attention_counts_match_lists(db_session: Session, redis_cache: Mock, de
         with _statements(db) as statements:
             actual = attention_counts(db, request, "alice")
     assert len(statements) == 1
+    assert actual.pop("failed_new") == actual["failed"]  # all of them arrived just now
     assert actual == expected
     assert actual == {
         "failed": 3 if deduplication else 2,

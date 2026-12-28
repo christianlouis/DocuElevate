@@ -12,6 +12,7 @@ and no calls to external services.
 
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import Request
@@ -104,7 +105,12 @@ def invalidate_attention_counts(owner_id: str | None) -> None:
 
 
 def attention_counts(db: Session, request: Request, owner_id: str | None) -> dict[str, int]:
-    """Count failed and undelivered documents in one query, matching apply_status_filter."""
+    """Count failed and undelivered documents in one query, matching apply_status_filter.
+
+    ``failed_new`` are the failed documents that arrived lately.
+    """
+    from app.utils.question_levels import FRESH_DAYS
+
     key = _attention_key(owner_id)
     cached = cache_get(key)
     if cached is not None:
@@ -128,6 +134,7 @@ def attention_counts(db: Session, request: Request, owner_id: str | None) -> dic
                 "has_delivery_failure"
             ),
             func.max(case((running, 1), else_=0)).label("has_in_progress"),
+            func.max(FileRecord.created_at).label("arrived"),
         )
         .select_from(FileProcessingStep)
         .join(FileRecord, FileRecord.id == FileProcessingStep.file_id)
@@ -140,8 +147,13 @@ def attention_counts(db: Session, request: Request, owner_id: str | None) -> dic
     undelivered = (
         (files.c.has_delivery_failure == 1) & (files.c.has_processing_failure == 0) & (files.c.has_in_progress == 0)
     )
-    failed, incomplete = db.query(func.sum(files.c.has_processing_failure), func.count(case((undelivered, 1)))).one()
-    counts = {"failed": int(failed or 0), STATUS_DELIVERY_INCOMPLETE: int(incomplete)}
+    fresh = files.c.arrived >= datetime.now(timezone.utc) - timedelta(days=FRESH_DAYS)
+    failed, failed_new, incomplete = db.query(
+        func.sum(files.c.has_processing_failure),
+        func.count(case(((files.c.has_processing_failure == 1) & fresh, 1))),
+        func.count(case((undelivered, 1))),
+    ).one()
+    counts = {"failed": int(failed or 0), "failed_new": int(failed_new), STATUS_DELIVERY_INCOMPLETE: int(incomplete)}
     cache_set(key, counts, ttl=30)
     return counts
 
@@ -198,7 +210,7 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
         "mails": mails,
         "emergency": emergency,
         "copies_paused": copies_paused,
-        "total": sum(counts.values()) + review_count + paused,
+        "total": counts["failed"] + counts[STATUS_DELIVERY_INCOMPLETE] + review_count + paused,
     }
 
 

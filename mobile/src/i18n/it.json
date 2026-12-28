@@ -286,7 +286,10 @@
     "push_later_3d": "Tra 3 giorni",
     "push_failed_title": "La tua risposta non è arrivata",
     "push_failed_body": "Tocca qui per rispondere nell’app.",
-    "open_document": "Apri il documento"
+    "open_document": "Apri il documento",
+    "correct": "Correggi i dettagli",
+    "per_storage": "Controlla ogni spazio di archiviazione",
+    "older_on_web": "Quelli più vecchi che possono aspettare (pagina web)"
   },
   "metadata": {
     "edit": "Modifica",
@@ -297,14 +300,14 @@
     "document_type": "Tipo di documento",
     "tags": "Tag",
     "tags_hint": "Separa con le virgole",
-    "confirm": "Conferma",
     "save": "Salva",
     "looks_fine": "Va bene",
     "invalid_date": "Scegli una data valida.",
     "rejected": "Il server non ha accettato uno dei valori. Controlla i dati inseriti.",
     "load_failed": "Impossibile caricare il documento.",
     "save_failed": "Impossibile salvare. Riprova.",
-    "more_on_web": "Altre opzioni sul web"
+    "more_on_web": "Altre opzioni sul web",
+    "not_empty": "Qui non puoi svuotare un campo. Inserisci un valore o ripristina quello precedente."
   },
   "folder": {
     "title": "Cartella del telefono",

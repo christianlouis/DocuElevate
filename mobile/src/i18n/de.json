@@ -286,7 +286,10 @@
     "push_later_3d": "In 3 Tagen",
     "push_failed_title": "Deine Antwort kam nicht an",
     "push_failed_body": "Tippe hier und antworte in der App.",
-    "open_document": "Dokument öffnen"
+    "open_document": "Dokument öffnen",
+    "correct": "Angaben korrigieren",
+    "per_storage": "Je Speicher ansehen",
+    "older_on_web": "Ältere, die warten können (Webseite)"
   },
   "metadata": {
     "edit": "Bearbeiten",
@@ -297,14 +300,14 @@
     "document_type": "Dokumentart",
     "tags": "Schlagwörter",
     "tags_hint": "Mit Komma trennen",
-    "confirm": "Bestätigen",
     "save": "Speichern",
     "looks_fine": "Passt so",
     "invalid_date": "Bitte wähle ein gültiges Datum.",
     "rejected": "Der Server hat einen Wert nicht akzeptiert. Bitte prüfe deine Eingaben.",
     "load_failed": "Das Dokument konnte nicht geladen werden.",
     "save_failed": "Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.",
-    "more_on_web": "Mehr Optionen im Web"
+    "more_on_web": "Mehr Optionen im Web",
+    "not_empty": "Ein Feld lässt sich hier nicht leeren. Trag einen Wert ein oder stell den alten wieder her."
   },
   "folder": {
     "title": "Ordner auf dem Handy",

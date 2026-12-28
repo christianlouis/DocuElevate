@@ -12,6 +12,7 @@ import {
   mapReviewGroups,
   mapSummary,
   type AttentionGroup,
+  type AttentionList,
   type AttentionSummary,
 } from "../utils/attention";
 import type { LettersData, Show, Mark, QuestionsData, StartData, TribeData } from "../next/types";
@@ -551,20 +552,38 @@ class DocuElevateAPI {
     );
   }
 
-  /** Documents not delivered everywhere, grouped by destination and cause. */
-  async getAttentionDelivery(page = 1): Promise<AttentionGroup[]> {
-    return mapGroups(
-      await this.request<Parameters<typeof mapGroups>[0]>("GET", `/api/attention/delivery?page=${page}&page_size=50`)
+  /** Documents of this round that were not delivered everywhere, grouped by destination and cause. */
+  async getAttentionDelivery(page = 1): Promise<AttentionList> {
+    const data = await this.request<Parameters<typeof mapGroups>[0] & { more?: unknown }>(
+      "GET",
+      `/api/attention/delivery?page=${page}&page_size=50&asked=true`
     );
+    return { groups: mapGroups(data), more: data?.more === true };
   }
 
-  /** Documents waiting for review, as one group with the given title and hint. */
-  async getAttentionReview(title: string, hint: string): Promise<AttentionGroup[]> {
-    const data = await this.request<Parameters<typeof mapReviewGroups>[0]>(
-      "GET",
-      "/api/review-queue/?status=pending&limit=50"
-    );
-    return mapReviewGroups(data, title, hint);
+  /** Documents of this round to check, each with what is doubtful; `title` and `hint` are shown above them. */
+  async getAttentionReview(title: string, hint: string, lang: string): Promise<AttentionList> {
+    try {
+      const data = await this.request<Parameters<typeof mapReviewGroups>[0] & { more?: unknown }>(
+        "GET",
+        "/api/attention/review",
+        { headers: { "Accept-Language": lang } }
+      );
+      return { groups: mapReviewGroups(data, title, hint), more: data?.more === true };
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
+      // An older server only has the whole queue.
+      const queue = await this.request<Parameters<typeof mapReviewGroups>[0]>(
+        "GET",
+        "/api/review-queue/?status=pending&limit=50"
+      );
+      return { groups: mapReviewGroups(queue, title, hint), more: false };
+    }
+  }
+
+  /** Take a way out of a failed delivery; conversation.ts lets only the known requests through. */
+  async takeWay(send: { path: string; body: Record<string, unknown> }): Promise<void> {
+    await this.request("POST", send.path, { body: send.body });
   }
 
   /**

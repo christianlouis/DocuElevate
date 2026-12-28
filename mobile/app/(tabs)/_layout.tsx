@@ -118,8 +118,8 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <Tabs
-        // The new screens lead from one to the next, so "back" has to follow the way that was taken.
-        {...(isNew && { backBehavior: "history" as const })}
+        // Screens lead from one to the next, so "back" has to follow the way that was taken, not to the first tab.
+        backBehavior="history"
         screenOptions={({ route }) => ({
           tabBarActiveTintColor: isNew ? palette.blue : colors.accent,
           tabBarInactiveTintColor: isNew ? palette.muted : "#9ca3af",

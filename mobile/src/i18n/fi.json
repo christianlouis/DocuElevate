@@ -286,7 +286,10 @@
     "push_later_3d": "3 päivän kuluttua",
     "push_failed_title": "Vastauksesi ei tullut perille",
     "push_failed_body": "Vastaa sovelluksessa napauttamalla tästä.",
-    "open_document": "Avaa asiakirja"
+    "open_document": "Avaa asiakirja",
+    "correct": "Korjaa tiedot",
+    "per_storage": "Tarkista jokainen tallennuspaikka",
+    "older_on_web": "Vanhemmat, joilla ei ole kiirettä (verkkosivu)"
   },
   "metadata": {
     "edit": "Muokkaa",
@@ -297,14 +300,14 @@
     "document_type": "Asiakirjatyyppi",
     "tags": "Avainsanat",
     "tags_hint": "Erota pilkuilla",
-    "confirm": "Vahvista",
     "save": "Tallenna",
     "looks_fine": "Näyttää hyvältä",
     "invalid_date": "Valitse kelvollinen päivämäärä.",
     "rejected": "Palvelin ei hyväksynyt yhtä arvoista. Tarkista antamasi tiedot.",
     "load_failed": "Asiakirjaa ei voitu ladata.",
     "save_failed": "Tallentaminen epäonnistui. Yritä uudelleen.",
-    "more_on_web": "Lisää vaihtoehtoja verkkosovelluksessa"
+    "more_on_web": "Lisää vaihtoehtoja verkkosovelluksessa",
+    "not_empty": "Kenttää ei voi tyhjentää tässä. Anna arvo tai palauta vanha arvo."
   },
   "folder": {
     "title": "Puhelimen kansio",

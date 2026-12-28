@@ -286,7 +286,10 @@
     "push_later_3d": "Om 3 dagar",
     "push_failed_title": "Ditt svar kom inte fram",
     "push_failed_body": "Tryck här för att svara i appen.",
-    "open_document": "Öppna dokumentet"
+    "open_document": "Öppna dokumentet",
+    "correct": "Korrigera uppgifterna",
+    "per_storage": "Gå igenom varje lagringsplats",
+    "older_on_web": "Äldre dokument som kan vänta (webbsida)"
   },
   "metadata": {
     "edit": "Redigera",
@@ -297,14 +300,14 @@
     "document_type": "Dokumenttyp",
     "tags": "Taggar",
     "tags_hint": "Separera med kommatecken",
-    "confirm": "Bekräfta",
     "save": "Spara",
     "looks_fine": "Ser bra ut",
     "invalid_date": "Välj ett giltigt datum.",
     "rejected": "Servern godkände inte ett av värdena. Kontrollera dina uppgifter.",
     "load_failed": "Dokumentet kunde inte laddas.",
     "save_failed": "Det gick inte att spara. Försök igen.",
-    "more_on_web": "Fler alternativ på webben"
+    "more_on_web": "Fler alternativ på webben",
+    "not_empty": "Ett fält kan inte tömmas här. Ange ett värde eller återställ det gamla."
   },
   "folder": {
     "title": "Mapp på telefonen",
