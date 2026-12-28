@@ -25,6 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin, require_login
@@ -43,6 +44,9 @@ from app.tasks.document_split import (
 from app.utils.agent_access import require_content
 from app.utils.audit_service import record_event_from_request
 from app.utils.document_boundaries import DETECTOR_VERSION, extract_page_texts
+from app.utils.file_status import get_files_processing_status
+from app.utils.i18n import translate
+from app.utils.page_turns import PageTurnError, count_pages
 from app.utils.pass_on import address_to, addressees, take_back, takers
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
@@ -55,6 +59,7 @@ from app.utils.split_edit import (
     ranges_of,
     recalc_pending,
     set_person_parts,
+    start_by_hand,
 )
 from app.utils.split_start import queue_split, start_split
 from app.utils.stack_letters import stack_letters
@@ -538,6 +543,56 @@ def get_split_letters(request: Request, file_id: int, db: DbSession) -> dict:
     """
     row, _record, user_id = _reviewable(db, request, file_id)
     return {"status": row.status, "letters": stack_letters(db, request, row, tribe_people(db, user_id))}
+
+
+def _cannot_start(request: Request, key: str) -> HTTPException:
+    from app.api.files import _metadata_locale
+
+    return HTTPException(status.HTTP_409_CONFLICT, translate(key, _metadata_locale(request)))
+
+
+@router.post("/document-splits/{file_id}/start")
+@require_login
+def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
+    """Let a person cut any PDF with several pages, also one that no check took for a stack.
+
+    Only prepares the proposal that the split page (``path``) shows. Nothing is split, and no AI is asked.
+    """
+    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    require_content(request, record)
+    if not _can_apply(db, record, get_current_owner_id(request)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner or an editor can split this document"
+        )
+    proposals = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id)
+    row = proposals.first()
+    if row is None or row.status not in SPLIT_STATUSES:  # a split one just shows its letters
+        processing = get_files_processing_status(db, [file_id])[file_id]["status"] == "processing"
+        if processing or (row is not None and row.status in LOCKED_STATUSES):
+            raise _cannot_start(request, "turn_pages.error_busy")
+        path = source_pdf_path(record)
+        if path is None:
+            raise _cannot_start(request, "split_document.error_no_file")
+        db.rollback()  # nothing is held while the PDF is read
+        try:
+            pages = count_pages(path)
+        except PageTurnError as error:
+            raise _cannot_start(request, f"turn_pages.error_{error.reason}") from None
+        if pages < 2:
+            raise _cannot_start(request, "split_document.error_one_page")
+        row = proposals.with_for_update().first()
+        if row is None:
+            # Version 0: the automatic check has not seen this document yet and may still do so.
+            row = DocumentSplitProposal(file_id=file_id, status="single", detector_version=0)
+            db.add(row)
+        start_by_hand(row, pages)
+        try:
+            db.commit()
+        except IntegrityError:  # a second click was faster and has prepared the same
+            db.rollback()
+    return {"file_id": file_id, "path": f"/files/splits?scan={file_id}&cut=1"}
 
 
 @router.put("/document-splits/{file_id}/parts")

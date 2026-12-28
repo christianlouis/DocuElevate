@@ -115,6 +115,12 @@ A tap on the name opens the list of people to tick; a letter can be for several 
 *That's right* the letter lies with everyone shown and goes to their storage. The owner of the scan stays its owner, can
 open it and can bring it back (`address_to` in `app/utils/pass_on.py`).
 
+**From the page of a document.** *Split into letters* under the paper of any PDF with several pages calls
+`POST /api/document-splits/<id>/start` and opens `/files/splits?scan=<id>&cut=1`, also when no check took the document for
+a stack. The page then asks where the next letter begins, shows every page (none is left out as blank) and leads back to
+the document with *Cancel*. After the split, *View or delete the old version in one piece* leads to the old document,
+where deleting asks about the copies in the storages. Nothing there is deleted by the split itself.
+
 Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
 scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
 admin can correct and approve a member's stack; only its owner or an editor can split it.

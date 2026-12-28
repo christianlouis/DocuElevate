@@ -1,7 +1,8 @@
 """Stack page of the new interface: every page of a scan lies in its letter (#1752).
 
 It shows one stack at a time at the classic address ``/files/splits``. ``?scan=<id>`` names a stack; without it the
-newest open one appears. Changes go through ``/api/document-splits``, exactly as on the classic page.
+newest open one appears. ``&cut=1`` comes from the page of a document that a person wants to split: the page then asks
+where the next letter begins, and leads back to that document instead of on to the next stack. Changes go through ``/api/document-splits``, exactly as on the classic page.
 """
 
 from collections.abc import Iterator
@@ -62,13 +63,14 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
             scan = scan if row.status in SHOWN_STATUSES else None
         except HTTPException:  # not theirs, or gone: show the newest open stack instead, and say nothing about it
             scan = None
+    cutting = scan is not None and request.query_params.get("cut") == "1"
     if scan is None:
         scan = next(_open_stacks(db, request, user_id), None)
     if scan is None:
         return {"me": people[0], "stack": None}
     # One after the other, and from the oldest back to the newest, so that a skipped stack comes round again.
-    following = next(_open_stacks(db, request, user_id, older_than=scan), None)
-    if following is None:
+    following = None if cutting else next(_open_stacks(db, request, user_id, older_than=scan), None)
+    if following is None and not cutting:
         following = next((other for other in _open_stacks(db, request, user_id) if other != scan), None)
 
     row, record, _ = _reviewable(db, request, scan)
@@ -84,6 +86,9 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
             "letters": stack_letters(db, request, row, people) if row.status in SPLIT_STATUSES else [],
             "next": f"/files/splits?scan={following}" if following else "/",
             "has_next": following is not None,
+            "cutting": cutting and item["can_apply"],
+            # It was filed as a whole before, so that copy still lies in the storage next to the new letters.
+            "filed_whole": bool(record.processed_file_path) and item["can_apply"],
         },
     }
 

@@ -11,6 +11,7 @@ from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
 from app.services.matters import direction_of
+from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
@@ -149,6 +150,19 @@ def _scan(db: Session, request: Request, record: FileRecord) -> dict[str, Any] |
     return {"id": int(scan.id), "whole": whole, "title": title, "letters": int(row.part_count or 0)}
 
 
+def _can_split(record: FileRecord, can_edit: bool, state: str, scan: dict[str, Any] | None) -> bool:
+    """Whether to offer cutting the document into letters. An unknown number of pages is checked after the tap."""
+    pdf = _is_pdf(record) or str(record.processed_file_path or "").lower().endswith(".pdf")
+    split = bool(scan and scan["whole"])
+    return (
+        can_edit
+        and pdf
+        and not split
+        and state in ("", "failed")
+        and completeness_detail(record).get("page_count") != 1
+    )
+
+
 def _question(db: Session, request: Request, record: FileRecord, owner_id: str | None) -> str:
     """Return the open question about this letter that the user can answer: ``who``, ``page`` or nothing."""
     if record.assignment_pending:
@@ -178,6 +192,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         state = "reading"
     elif status["status"] == "failed":
         state = "failed"
+    scan = _scan(db, request, record)
     return {
         "me": people[0],
         "file": record,
@@ -194,7 +209,8 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "place": _place(db, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,
         "question": _question(db, request, record, owner_id),
-        "scan": _scan(db, request, record),
+        "scan": scan,
+        "can_split": _can_split(record, can_edit, state, scan),
         "matter": matter_of_letter(db, request, record),
         "ask_path": ASK_PATH,
         "state": state,
