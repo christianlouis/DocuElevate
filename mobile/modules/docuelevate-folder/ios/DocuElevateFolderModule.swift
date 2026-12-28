@@ -65,15 +65,34 @@ public class DocuElevateFolderModule: Module {
     }
 
     // `otherKeys` are the account's other folders: where one lies inside this one, it is left to its own scan.
-    AsyncFunction("scanFolder") { (key: String, otherKeys: [String]) throws -> [[String: Any]] in
+    // `included` and `excluded` are the subfolders that differ from `subfolders`, see SubfolderRules.
+    AsyncFunction("scanFolder") { (
+      key: String, scanId: String, otherKeys: [String], subfolders: Bool, included: [String], excluded: [String]
+    ) throws -> [[String: Any]] in
+      defer { CancelledScans.shared.remove(scanId) }
       guard let root = try FolderStore.resolve(key: key) else { throw FolderError.noFolder }
-      let others = otherKeys.compactMap { other in (try? FolderStore.resolve(key: other))?.standardizedFileURL.path }
+      let rules = SubfolderRules(all: subfolders, included: included, excluded: excluded)
       return try FolderStore.withAccess(root) {
-        try scan(root: root, excluding: Set(others)) { visited, found in
-          // The folder was removed while it was being read.
+        try scan(root: root, excluding: FolderStore.paths(of: otherKeys), rules: rules) { visited, found in
+          // The folder was removed, or its subfolders were chosen anew, while it was being read.
           guard FolderStore.exists(key: key) else { throw FolderError.noFolder }
+          guard !CancelledScans.shared.contains(scanId) else { throw FolderError.cancelled }
           self.sendEvent("scanProgress", ["key": key, "visited": visited, "found": found])
         }
+      }
+    }.runOnQueue(fileQueue)
+
+    AsyncFunction("cancelScan") { (scanId: String) in
+      CancelledScans.shared.insert(scanId)
+    }
+
+    // The folders directly in `relativePath` ("" is the picked folder), for choosing which ones are read.
+    AsyncFunction("listSubfolders") { (
+      key: String, relativePath: String, otherKeys: [String]
+    ) throws -> [[String: Any]] in
+      guard let root = try FolderStore.resolve(key: key) else { throw FolderError.noFolder }
+      return try FolderStore.withAccess(root) {
+        try subfolders(root: root, relativePath: relativePath, separate: FolderStore.paths(of: otherKeys))
       }
     }.runOnQueue(fileQueue)
 
@@ -233,7 +252,19 @@ private final class BackgroundRun {
   }
 }
 
-private enum FolderError: Error { case noFolder, outsideFolder }
+private enum FolderError: Error { case noFolder, outsideFolder, cancelled }
+
+/// Scans the app no longer wants. Scans run on another queue than the call that stops them.
+private final class CancelledScans: @unchecked Sendable {
+  static let shared = CancelledScans()
+
+  private let lock = NSLock()
+  private var ids: Set<String> = []
+
+  func insert(_ id: String) { lock.withLock { _ = ids.insert(id) } }
+  func remove(_ id: String) { lock.withLock { _ = ids.remove(id) } }
+  func contains(_ id: String) -> Bool { lock.withLock { ids.contains(id) } }
+}
 
 private enum FolderStore {
   static func defaultsKey(_ key: String) -> String { "org.docuelevate.folder-source." + key }
@@ -252,6 +283,11 @@ private enum FolderStore {
     let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
     if stale { _ = try? save(url: url, key: key) }
     return url
+  }
+
+  /// Where the folders behind `keys` lie; folders that are gone are left out.
+  static func paths(of keys: [String]) -> Set<String> {
+    Set(keys.compactMap { key in (try? resolve(key: key))?.standardizedFileURL.path })
   }
 
   static func exists(key: String) -> Bool {
@@ -277,11 +313,37 @@ private func inside(root: URL, relativePath: String) throws -> URL {
   return url
 }
 
+/// The visible folders directly in `relativePath`, sorted like in the Files app. `separate` are folders the user added
+/// on their own.
+private func subfolders(root: URL, relativePath: String, separate: Set<String>) throws -> [[String: Any]] {
+  let folder = relativePath.isEmpty ? root : try inside(root: root, relativePath: relativePath)
+  let base = root.standardizedFileURL.path
+  let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey]
+  return try FileManager.default
+    .contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+    .filter { url in
+      guard let values = try? url.resourceValues(forKeys: keys) else { return false }
+      return values.isDirectory == true && values.isPackage != true
+    }
+    .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    .compactMap { url -> [String: Any]? in
+      let path = url.standardizedFileURL.path
+      guard path.hasPrefix(base + "/") else { return nil }
+      return [
+        "path": String(path.dropFirst(base.count + 1)),
+        "name": url.lastPathComponent,
+        "separate": separate.contains(path),
+      ]
+    }
+}
+
 private func scan(
-  root: URL, excluding others: Set<String>, report: (_ visited: Int, _ found: Int) throws -> Void
+  root: URL, excluding others: Set<String>, rules: SubfolderRules,
+  report: (_ visited: Int, _ found: Int) throws -> Void
 ) throws -> [[String: Any]] {
   let keys: [URLResourceKey] = [
-    .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .ubiquitousItemDownloadingStatusKey,
+    .isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey,
+    .ubiquitousItemDownloadingStatusKey,
   ]
   guard let enumerator = FileManager.default.enumerator(
     at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]
@@ -297,16 +359,18 @@ private func scan(
       lastReport = Date()
       try report(visited, entries.count)
     }
-    if !others.isEmpty, others.contains(url.standardizedFileURL.path) {
-      enumerator.skipDescendants()
+    let path = url.standardizedFileURL.path
+    guard path.hasPrefix(base + "/") else { continue }
+    let relative = String(path.dropFirst(base.count + 1))
+    if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+      if others.contains(path) || !rules.reaches(relative) { enumerator.skipDescendants() }
       continue
     }
     guard allowedExtensions.contains(url.pathExtension.lowercased()) else { continue }
+    guard rules.includes(SubfolderRules.parent(of: relative)) else { continue }
     guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
-    let path = url.standardizedFileURL.path
-    guard path.hasPrefix(base + "/") else { continue }
     entries.append([
-      "path": String(path.dropFirst(base.count + 1)),
+      "path": relative,
       "name": url.lastPathComponent,
       "size": values.fileSize ?? 0,
       "modified": (values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000,

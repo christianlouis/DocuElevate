@@ -11,6 +11,13 @@ const module = { exports: {} };
 new Function("module", "exports", "require", js)(module, module.exports, () => ({}));
 const folder = module.exports;
 
+const subfolderJs = ts.transpileModule(
+  await readFile(new URL("../src/services/subfolders.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }
+).outputText;
+const subfolders = {};
+new Function("exports", subfolderJs)(subfolders);
+
 const entry = (path, size = 10, modified = 1) => ({ path, name: path.split("/").pop(), size, modified });
 
 /** In-memory deps; `known` holds checksums the server already has. */
@@ -250,10 +257,11 @@ const runtimeJs = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }
 ).outputText;
 
-/** folderRuntime with a fake phone: `files` per folder id, `confirmed` folder ids. */
-function fakePhone({ appState, files, confirmed, onUpload = () => {} }) {
-  const calls = { uploads: [], runs: [] };
-  const storage = new Map([["folderSources:me", JSON.stringify(Object.keys(files).map((id) => ({ id, name: id })))]]);
+/** folderRuntime with a fake phone: `files` and `rules` per folder id, `confirmed` folder ids. */
+function fakePhone({ appState, files, confirmed, rules = {}, onUpload = () => {}, scanFolder }) {
+  const calls = { uploads: [], runs: [], scans: [], cancelled: [] };
+  const list = Object.keys(files).map((id) => ({ id, name: id, rules: rules[id] }));
+  const storage = new Map([["folderSources:me", JSON.stringify(list)]]);
   for (const id of confirmed) {
     storage.set(folder.folderKey("folderSource:me", id), JSON.stringify({ confirmed: true, seen: {} }));
   }
@@ -267,7 +275,12 @@ function fakePhone({ appState, files, confirmed, onUpload = () => {} }) {
     "@docuelevate/folder-source": {
       folderBridge: () => ({
         getFolder: async () => null,
-        scanFolder: async (key) => paths[key].map((path) => entry(path)),
+        scanFolder: async (key, scanId, _others, ...choice) => {
+          calls.scans.push(choice);
+          await scanFolder?.(scanId);
+          return paths[key].map((path) => entry(path));
+        },
+        cancelScan: async (scanId) => void calls.cancelled.push(scanId),
         hashFile: async (_key, path) => `sha-${path}`,
         copyFile: async (_key, path) => path,
         discardCopy: async () => {},
@@ -295,10 +308,11 @@ function fakePhone({ appState, files, confirmed, onUpload = () => {} }) {
       },
     },
     "./folderSource": folder,
+    "./subfolders": subfolders,
   };
   const runtime = {};
   new Function("exports", "require", runtimeJs)(runtime, (name) => modules[name]);
-  return { runtime, calls, app };
+  return { runtime, calls, app, storage };
 }
 
 test("a background run uploads confirmed folders only", async () => {
@@ -366,4 +380,71 @@ test("the app names the type of every office format a phone folder picks up", as
   const list = swift.match(/allowedExtensions: Set<String> = \[([^\]]+)\]/)[1];
   const source = await readFile(new URL("../src/utils/mimeTypes.ts", import.meta.url), "utf8");
   for (const [, ext] of list.matchAll(/"(\w+)"/g)) assert.match(source, new RegExp(`^  ${ext}: "`, "m"), ext);
+});
+
+const none = { subfolders: false, overrides: {} };
+const all = { subfolders: true, overrides: {} };
+
+test("without a choice every subfolder counts, as before", () => {
+  assert.equal(subfolders.isIncluded(undefined, "a/b"), true);
+  assert.deepEqual(subfolders.nativeRules(undefined), { subfolders: true, included: [], excluded: [] });
+});
+
+test("only this folder: documents directly in it, no subfolder", () => {
+  assert.equal(subfolders.isIncluded(none, subfolders.parentPath("letter.pdf")), true);
+  assert.equal(subfolders.isIncluded(none, subfolders.parentPath("Photos/a.pdf")), false);
+  assert.equal(subfolders.isIncluded(none, "constructor"), false);
+});
+
+test("a ticked or unticked folder takes everything below it along, until a deeper one differs", () => {
+  let rules = subfolders.setIncluded(all, "Work", false);
+  assert.equal(subfolders.isIncluded(rules, "Work/2026"), false);
+  assert.equal(subfolders.isIncluded(rules, "Workshop"), true);
+  rules = subfolders.setIncluded(rules, "Work/2026/Bills", true);
+  assert.equal(subfolders.isIncluded(rules, "Work/2026/Bills/May"), true);
+  assert.equal(subfolders.isIncluded(rules, "Work/2026"), false);
+  assert.equal(subfolders.isMixed(rules, "Work"), true);
+  assert.equal(subfolders.isMixed(rules, "Work/2026/Bills"), false);
+  assert.deepEqual(subfolders.nativeRules(rules), {
+    subfolders: true,
+    included: ["Work/2026/Bills"],
+    excluded: ["Work"],
+  });
+  assert.deepEqual(subfolders.exceptions(rules), ["Work"]);
+  // Ticking the outer folder again leaves no exceptions behind.
+  assert.ok(subfolders.sameRules(subfolders.setIncluded(rules, "Work", true), all));
+});
+
+test("a background run reads only the chosen subfolders", async () => {
+  const { runtime, calls } = fakePhone({
+    appState: "background",
+    files: { one: ["a.pdf"], two: ["b.pdf"] },
+    confirmed: ["one", "two"],
+    rules: { one: { subfolders: false, overrides: { Bills: true, "Bills/Old": false } } },
+  });
+  await runtime.runBackgroundSync();
+  assert.deepEqual(calls.scans, [
+    [false, ["Bills"], ["Bills/Old"]],
+    [true, [], []],
+  ]);
+});
+
+test("choosing anew stops the scan, and the upload after its current file, which stays remembered", async () => {
+  let chosenAnew = false;
+  const phone = fakePhone({
+    appState: "active",
+    files: { one: ["a.pdf", "Photos/b.pdf"] },
+    confirmed: ["one"],
+    scanFolder: () => phone.runtime.cancelScan("me", "one"),
+    onUpload: () => (chosenAnew = true),
+  });
+  const deps = phone.runtime.makeDeps("me", { id: "one" }, () => [], () => false, () => chosenAnew);
+  await folder.syncFolder(deps);
+  assert.deepEqual(phone.calls.cancelled, ["me.one#1"]);
+  assert.deepEqual(phone.calls.uploads, ["a.pdf"]);
+  const { seen } = JSON.parse(phone.storage.get("folderSource:me.one"));
+  assert.deepEqual(Object.keys(seen), ["a.pdf"]);
+  // Nothing is running any more, so there is nothing to stop.
+  await phone.runtime.cancelScan("me", "one");
+  assert.equal(phone.calls.cancelled.length, 1);
 });
