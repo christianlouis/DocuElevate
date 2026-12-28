@@ -78,6 +78,106 @@ _LASTING_CAUSES = frozenset({"sign_in", "too_large", CAUSE_GONE, CAUSE_MAIL_UNCE
 _MAX_ATTACHMENTS = 8
 #: Shorter words of a sender, such as "AG" or "der", are found in almost every letter.
 _SENDER_WORD = 4
+#: English names the AI gives a type, and the text key ``document_type.<key>`` for it.
+_TYPES = {
+    **{
+        key.replace("_", " "): key
+        for key in (
+            "invoice",
+            "contract",
+            "information",
+            "letter",
+            "receipt",
+            "bank_statement",
+            "certificate",
+            "notice",
+            "payment_reminder",
+            "order_confirmation",
+            "delivery_note",
+            "insurance_policy",
+            "report",
+            "photo",
+            "form",
+            "application",
+            "statement",
+            "confirmation",
+            "manual",
+            "offer",
+            "ticket",
+            "payslip",
+            "tax_assessment",
+            "invitation",
+            "newsletter",
+            "advertisement",
+            "cancellation",
+            "credit_note",
+            "medical_report",
+            "power_of_attorney",
+            "laboratory_report",
+            "prescription",
+            "referral",
+            "credit_card_statement",
+            "pension_statement",
+            "rental_agreement",
+            "employment_contract",
+            "purchase_agreement",
+            "tax_return",
+            "tax_document",
+            "tax_certificate",
+            "utility_bill",
+            "warranty",
+            "itinerary",
+            "boarding_pass",
+            "presentation",
+            "article",
+            "brochure",
+            "flyer",
+            "minutes",
+            "birth_certificate",
+            "fine",
+            "price_list",
+            "questionnaire",
+            "resume",
+            "reference_letter",
+            "voucher",
+            "shipping_label",
+            "envelope",
+            "schedule",
+            "list",
+            "drawing",
+            "screenshot",
+            "order",
+            "decision",
+        )
+    },
+    "bill": "invoice",
+    "agreement": "contract",
+    "correspondence": "letter",
+    "reminder": "payment_reminder",
+    "account statement": "bank_statement",
+    "booking confirmation": "confirmation",
+    "quote": "offer",
+    "quotation": "offer",
+    "image": "photo",
+    "photograph": "photo",
+    "pay slip": "payslip",
+    "user manual": "manual",
+    "advertising": "advertisement",
+    "lab report": "laboratory_report",
+    "laboratory results": "laboratory_report",
+    "lab results": "laboratory_report",
+    "lease agreement": "rental_agreement",
+    "lease": "rental_agreement",
+    "sales contract": "purchase_agreement",
+    "meeting minutes": "minutes",
+    "cv": "resume",
+    "curriculum vitae": "resume",
+    "letter of reference": "reference_letter",
+    "guarantee": "warranty",
+    "official notice": "decision",
+    "payment receipt": "receipt",
+    "tax statement": "tax_certificate",
+}
 _NOTION_UNCERTAIN = ("Notion page creation outcome is", "Notion page was created, but")
 _MAIL_UNCERTAIN = ("resend suppressed", "delivery outcome is uncertain")
 _PAPERLESS = "Paperless processing failed"
@@ -107,6 +207,8 @@ class CardDetails:
     parts: list[dict[str, Any]] = field(default_factory=list)
     #: Answers that cannot help in this situation. They stay valid, but no channel offers them.
     futile: set[str] = field(default_factory=set)
+    #: Answer key to a label that fits this situation better than the usual one.
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 def _say(key: str, locale: str | None, **values: Any) -> str:
@@ -148,7 +250,10 @@ def sender_of(record: Any) -> str | None:
 
 @dataclass
 class _Pending:
-    """Why a document waits for a check, and how sure the AI was about all of its details together."""
+    """Why a document waits for a check, and how sure the AI was about all of its details together.
+
+    That number is never shown: it names no detail, and it is often 0 although every detail is right.
+    """
 
     reasons: set[str] = field(default_factory=set)
     confidence: int | None = None
@@ -174,6 +279,22 @@ def _sender_in_text(sender: str, text: str) -> bool:
     return any(word in letters for word in [normalise(sender), *(w for w in words if len(w) >= _SENDER_WORD)] if word)
 
 
+def _has_enough_text(record: FileRecord) -> bool:
+    return len(str(record.ocr_text or "").strip()) >= _ENOUGH_TEXT
+
+
+def type_in_words(record: Any, locale: str | None) -> str:
+    """Return the type of a document in the reader's language. The AI often names it in English."""
+    stored = clean_value(metadata_of(record).get("document_type")) or ""
+    key = _TYPES.get(" ".join(stored.casefold().replace("_", " ").split()))
+    return translate(f"document_type.{key}", locale) if key else stored
+
+
+def nothing_doubtful(record: FileRecord) -> bool:
+    """Whether sender and date stand in the text of the document and its type is known, so there is nothing to ask."""
+    return _has_enough_text(record) and not any(one["doubt"] for one in review_fields(record, False, None))
+
+
 def review_fields(record: FileRecord, unreadable: bool, locale: str | None) -> list[dict[str, str]]:
     """Return sender, date and type of a document, each with what speaks against it."""
     day = document_date(record)
@@ -181,10 +302,10 @@ def review_fields(record: FileRecord, unreadable: bool, locale: str | None) -> l
     values = {
         "absender": sender_of(record) or "",
         "date": day.isoformat() if day else _iso(stored),
-        "document_type": clean_value(metadata_of(record).get("document_type")) or "",
+        "document_type": type_in_words(record, locale),
     }
     text = str(record.ocr_text or "")
-    enough = len(text.strip()) >= _ENOUGH_TEXT
+    enough = _has_enough_text(record)
     in_text = {
         "absender": lambda value: _sender_in_text(value, text),
         "date": lambda value: contains_date(value, text),
@@ -239,12 +360,19 @@ def _checked(record: FileRecord | None, pending: _Pending, locale: str | None) -
         card.fields = [{**one, "doubt": ""} for one in card.fields]
         card.recommended, card.reason = "ok", _say("review.why_photo", locale)
         return card
+    if any(not one["value"] for one in card.fields):  # nobody can say that something missing is right
+        card.labels["ok"] = _say("review.ok_missing_label", locale)
+        card.consequences["ok"] = _say("review.ok_missing", locale)
     doubtful = [one["label"] for one in card.fields if one["doubt"]]
     if not card.reason and doubtful:
         card.recommended = OPEN_WEB
         card.reason = _say("review.why_not_in_text", locale, fields=", ".join(doubtful))
-    elif not card.reason and pending.confidence is not None:
-        card.reason = _say("review.why_unsure", locale, percent=pending.confidence)
+    elif not card.reason and _has_enough_text(record):
+        card.reason = _say("review.why_all_found", locale)
+        if pending.confidence is not None:  # nobody but the AI had a doubt, and it cannot say which
+            card.recommended = "ok"
+    elif not card.reason:
+        card.reason = _say("review.why_little_text", locale)
     return card
 
 
@@ -254,7 +382,7 @@ def _known(record: Any, locale: str | None) -> str:
     return _line(
         _say("sender", locale, value=sender[:80]) if sender else None,
         _say("date", locale, value=date) if date else None,
-        (clean_value(metadata_of(record).get("document_type")) or "")[:60],
+        type_in_words(record, locale)[:60],
     )
 
 
@@ -585,16 +713,3 @@ _BUILDERS = {
 def card_details(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     """Return the extra words of the card for *item*. The reader must be somebody who may answer it."""
     return _BUILDERS[str(item.kind)](db, item, record, locale)
-
-
-def group_card_details(
-    db: Session, items: list[AttentionItem], records: dict[int, FileRecord], locale: str | None
-) -> list[CardDetails]:
-    """Return the extra words of each of *items*, which are all of one kind, with few queries for many reviews."""
-    if items[0].kind != KIND_REVIEW:
-        return [card_details(db, item, records.get(int(item.file_id or 0)), locale) for item in items]
-    reasons = _pending_reasons(db, list(records))
-    return [
-        _checked(records.get(file_id), reasons.get(file_id) or _Pending(), locale)
-        for file_id in (int(item.file_id or 0) for item in items)
-    ]
