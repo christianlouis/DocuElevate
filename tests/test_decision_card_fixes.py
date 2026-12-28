@@ -19,6 +19,7 @@ from tests.test_decision_cards import CARDS, _card, _open, _review, _state, acco
 TEXT = "Stadtwerke Musterstadt, Kundenservice. Rechnung vom 03.11.2026 über Strom. " * 5
 TOO_LARGE = "Upload to NOTION 'My Notion' failed: Notion PDF attachment exceeds the workspace upload limit (6.6 MB, limit 5.0 MB)"
 GOOD = {"absender": "Stadtwerke", "date": "2026-11-03", "document_type": "Invoice"}
+WRONG_DAY = {**GOOD, "date": "2025-01-09"}
 UNCERTAIN = "Notion page creation outcome is unknown; inspect Notion before retrying"
 
 
@@ -111,6 +112,49 @@ def test_a_missing_detail_is_not_called_right(db_session):
     item = _review(db_session, details={"absender": "Stadtwerke", "document_type": "Invoice"}, ocr_text=TEXT)
     left = next(o for o in feed_entry(db_session, item, "en")["options"] if o["key"] == "ok")
     assert left["label"] == "Leave it like this" and "stays empty" in left["consequence"]
+
+
+FOUND = [
+    {"value": "2026-11-05", "shown": "Nov 5, 2026", "meaning": "Printed", "evidence": "Printed <b>05.11.2026</b>"},
+    {"value": "2026-11-03", "shown": "Nov 3, 2026", "meaning": "Received", "evidence": "Received: 03.11.2026"},
+]
+
+
+@pytest.mark.parametrize(
+    ("details", "doubt"), [({"absender": "Stadtwerke"}, "one of these"), (WRONG_DAY, "not in the text")]
+)
+def test_a_doubtful_date_comes_with_suggestions(db_session, monkeypatch, details, doubt):
+    monkeypatch.setattr("app.utils.decision_cards.date_suggestions", lambda record, locale: FOUND)
+    fields = feed_entry(db_session, _review(db_session, details=details, ocr_text=TEXT), "en")["fields"]
+    day = next(one for one in fields if one["key"] == "date")
+    assert day["suggestions"] == FOUND and day["value"] == details.get("date", "")
+    assert all("suggestions" not in one for one in fields if one is not day)
+
+
+def test_a_good_date_needs_no_suggestions(db_session, monkeypatch):
+    monkeypatch.setattr("app.utils.decision_cards.date_suggestions", lambda record, locale: FOUND)
+    fields = feed_entry(db_session, _review(db_session, details=GOOD, ocr_text=TEXT), "en")["fields"]
+    assert not any("suggestions" in one for one in fields)
+
+
+def test_a_suggested_date_is_saved_after_a_tap_and_save(visit, db_session, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("app.utils.decision_cards.date_suggestions", lambda record, locale: FOUND)
+    item = _review(db_session, details={"absender": "Stadtwerke", "document_type": "Invoice"}, ocr_text=TEXT)
+    page = visit()
+    first, second = page.locator("[data-suggest]").all()
+    assert "<b>05.11.2026</b>" in first.inner_text()
+    save = page.locator(".decision-fields [type=submit]")
+    first.click()
+    assert first.get_attribute("aria-pressed") == "true" and save.is_visible()
+    first.click()
+    assert page.locator("input[name=date]").input_value() == "" and not save.is_visible()
+    second.click()
+    save.click()
+    page.mouse.move(0, 0)
+    with page.expect_response("**/metadata"):
+        page.clock.run_for(15000)
+    db_session.expire_all()
+    assert str(document_date(db_session.get(FileRecord, item.file_id))) == "2026-11-03"
 
 
 def test_every_known_type_has_a_name():

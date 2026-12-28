@@ -84,6 +84,13 @@
         <div class="decision-field{% if one.doubt %} is-doubtful{% endif %}">
           <label for="{{ id }}-{{ one.key }}">{{ one.label }}</label>
           {% if one.doubt %}<p id="{{ id }}-{{ one.key }}-doubt">{{ one.doubt }}</p>{% endif %}
+          {% if one.suggestions %}
+          <ul class="decision-suggestions" aria-label="{{ _('decision_cards.review.suggestions') }}">
+            {% for found in one.suggestions %}
+            <li><button type="button" data-suggest="{{ found.value }}" aria-pressed="false"><span class="decision-label">{{ found.shown }}{% if found.meaning %} · {{ found.meaning }}{% endif %}</span>{% if found.evidence %}<span class="decision-effect">„{{ found.evidence }}“</span>{% endif %}</button></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
           <input id="{{ id }}-{{ one.key }}" name="{{ one.key }}" type="{{ 'date' if one.key == 'date' else 'text' }}" value="{{ one.value }}" maxlength="300" autocomplete="off"{% if one.doubt %} aria-describedby="{{ id }}-{{ one.key }}-doubt"{% endif %}>
           {% if one.key == "date" %}<p class="decision-day" role="status" hidden></p>{% endif %}
         </div>
