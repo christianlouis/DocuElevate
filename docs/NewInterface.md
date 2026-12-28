@@ -144,6 +144,8 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   opens the code for the banking app (`/upcoming?pay=<id>`), if the letter names an account.
 - **Stacks** show the first page of each letter found, what it is and which cuts are uncertain. **Split differently**
   opens the page where the cuts are set.
+- When the date is missing or doubtful, the card lists the days that stand in the document, each with its meaning and
+  the passage (`app/utils/date_candidates.py`). A tap fills the field; nothing is stored before **Save**.
 - When a detail is missing, the answer is **Leave it like this** and not **Looks right**.
 - More than three storages are counted at the two delete buttons and named once below them.
 - A photo without a letter on it is not asked for a sender and a date.

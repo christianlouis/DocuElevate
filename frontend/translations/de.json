@@ -5116,6 +5116,8 @@
   "decision_cards.review.field_date": "Datum des Dokuments",
   "decision_cards.review.field_document_type": "Art",
   "decision_cards.review.doubt_missing": "Nicht gefunden. Lass es leer, wenn es keins gibt.",
+  "decision_cards.review.doubt_which_date": "Ich bin nicht sicher. Ist es eins davon? Sonst trag es ein oder lass es leer.",
+  "decision_cards.review.suggestions": "Daten im Dokument",
   "decision_cards.review.doubt_unreadable": "Unsicher, weil der Text kaum lesbar war.",
   "decision_cards.review.doubt_not_in_text": "So steht es nicht im Text des Dokuments.",
   "decision_cards.review.why_not_in_text": "Das steht so nicht im Text des Dokuments: {fields}.",
