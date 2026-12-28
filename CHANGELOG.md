@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.11 (2026-12-28)
+
+### Bug Fixes
+
+- Read date and postage from stamps and suggest possible dates
+  ([#2043](https://github.com/christianlouis/DocuElevate/pull/2043),
+  [`dea17cd`](https://github.com/christianlouis/DocuElevate/commit/dea17cdc39bd4a88e90402284d9edc4dece3e38b))
+
+
 ## v0.278.10 (2026-12-28)
 
 ### Bug Fixes
