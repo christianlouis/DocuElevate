@@ -79,6 +79,28 @@ def check_ranges(ranges: Ranges, page_count: int, droppable: set[int]) -> None:
         raise InvalidParts("page_missing")
 
 
+def start_by_hand(row: DocumentSplitProposal, page_count: int) -> None:
+    """Prepare *row* so that a person can cut a document the check saw as one piece, or could not check.
+
+    A real proposal stays as it is. Otherwise the document starts as one part with every page: a page the check took
+    for blank must not be left out without the person noticing. The caller commits.
+    """
+    data = load_data(row)
+    if row.status in ("proposed", "needs_review") or row.status in LOCKED_STATUSES:
+        return
+    known = int(row.page_count or 0) == page_count
+    droppable = sorted(droppable_pages(data, page_count)) if known else []
+    if not (known and ranges_of(data) and str(row.detail or "").startswith("separator_")):
+        data["parts"] = [{"start_page": 0, "end_page": page_count - 1, "pages": list(range(page_count))}]
+        data["part_count"] = row.part_count = 1
+    data["droppable"] = droppable
+    data["by_hand"] = True
+    data.pop("recalc", None)
+    row.parts = json.dumps(data)
+    row.page_count = page_count
+    row.status = "single"
+
+
 def set_person_parts(row: DocumentSplitProposal, ranges: Ranges) -> None:
     """Store *ranges* as the division a person chose. The caller commits."""
     data = load_data(row)
@@ -95,7 +117,8 @@ def set_person_parts(row: DocumentSplitProposal, ranges: Ranges) -> None:
     row.parts = json.dumps(data)
     row.part_count = len(ranges)
     # A person looked at it, so it is no longer unsure. "single" becomes a proposal again when it is cut.
-    row.status = "proposed"
+    # A document nobody took for a stack is no open question again once its cuts are taken back.
+    row.status = "single" if data.get("by_hand") and len(ranges) == 1 else "proposed"
 
 
 def is_split(db: Session, file_id: int) -> bool:

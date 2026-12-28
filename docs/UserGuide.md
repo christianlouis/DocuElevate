@@ -715,6 +715,8 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 
 **Letters for others in your Tribe.** If you scan the post for everyone, open your scanner or mailbox under **Integrations**, then **Advanced options**, and tick **Give letters to the member of my Tribe they are addressed to**. From then on a new letter that clearly names one other member lies with that person and is filed in their storage. You can still open it. To take it back, open the letter, tap **For** and choose **Bring it back to me**; a copy already in the other storage stays there. Letters that are private, that name several people, or that wait on the split page are left alone. Recognition compares the text with the names and numbers in the Tribe's profiles and uses no AI.
 
+**Split any document.** Did two letters end up in one PDF and nobody asked you? Open the document and tap **Split into letters** below the page. Tap the scissors where the next letter begins, then **Split into … letters** and confirm. The old version in one piece stays, also in your storage. Once the letters have been read, a link on the same page takes you to it, so that you can delete it there or everywhere.
+
 If you answer the question about a scan with **Split is right** (on a card, in the app or with the link in the mail), it is split as proposed a minute later. Until then you can take the answer back. An assistant that answers for you only leaves a note; the scan is not split.
 
 **Don't split** keeps the scan in one piece, **Later** puts it aside. Pages marked "Left out" are separator sheets or blank pages; open one and click **Keep this page** if it belongs to a document. Split scans and their documents are listed under **Split**.

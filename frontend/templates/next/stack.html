@@ -20,11 +20,12 @@
         <span>{{ ui.icon("join", 18) }}{{ _("next.stack.joins") }}</span>
       </p>
       <label class="choice keepwhole" id="stack-whole" hidden><input type="checkbox" id="stack-keep" aria-describedby="stack-keep-hint"><span>{{ _("next.stack.keep_whole") }}<small id="stack-keep-hint">{{ _("next.stack.keep_whole_hint") }}</small></span></label>
-      <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden>{{ _("next.stack.open_whole") }}{{ ui.icon("right", 18) }}</a>
+      <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden><span>{{ _("next.stack.open_whole") }}</span>{{ ui.icon("right", 18) }}</a>
     </div>
     <div class="stackdo">
       <div class="saidline" id="stack-said" role="status"></div>
       <button type="button" class="textbtn" id="stack-undo" hidden>{{ ui.icon("undo", 19) }}{{ _("next.undo") }}</button>
+      {% if stack.cutting %}<button type="button" class="textbtn" id="stack-cancel" hidden>{{ _("splits.cancel") }}</button>{% endif %}
       <button type="button" class="textbtn" id="stack-single" hidden>{{ _("next.stack.one_letter") }}</button>
       {% if stack.has_next %}<a class="textbtn" id="stack-skip" href="{{ stack.next }}" hidden>{{ _("next.stack.skip") }}{{ ui.icon("right", 18) }}</a>{% endif %}
       <button type="button" class="primary" id="stack-done" hidden>{{ _("next.stack.done") }}</button>
@@ -59,6 +60,8 @@
     "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
     "confirm": _("splits.apply_confirm"), "confirmWhole": _("next.stack.confirm_whole"),
     "whoFor": _("next.stack.who_for"), "nowFor": _("next.stack.now_for"),
+    "cutTitle": _("next.stack.cut_title"), "cutText": _("next.stack.cut_text"), "cutInto": _("next.stack.cut_into"),
+    "openWhole": _("next.stack.open_whole"), "oldWhole": _("next.stack.old_whole"),
     "forOne": _("next.stack.for_one"), "forMany": _("next.stack.for_many"),
   },
 } | tojson }}</script>
