@@ -82,7 +82,7 @@ def test_every_kind_of_question_has_its_words():
 @pytest.mark.parametrize(
     ("details", "reason", "why"),
     [
-        (DETAILS, "x", None),
+        (DETAILS, "x", "hardly any text"),
         (DETAILS, "text_unreadable", "hardly be read"),
         ({"absender": "Stadtwerke"}, "x", "No date"),
         ({"date": "2026-11-03"}, "x", "No sender"),
@@ -90,8 +90,8 @@ def test_every_kind_of_question_has_its_words():
 )
 def test_details_are_only_recommended_for_correction_when_something_is_missing(db_session, details, reason, why):
     card = _card(db_session, _review(db_session, details=details, reason=reason))
-    assert card["recommended"] == ("open_web" if why else None)
-    assert (why in card["reason"]) if why else card["reason"] == ""
+    assert card["recommended"] == (None if details == DETAILS and reason == "x" else "open_web")
+    assert why in card["reason"]
     assert all(card["effects"].values())
     if details == DETAILS:
         assert "From Stadtwerke" in card["background"] and "Invoice" in card["background"]

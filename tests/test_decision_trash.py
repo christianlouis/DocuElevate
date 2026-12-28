@@ -109,3 +109,14 @@ def test_only_who_may_delete_it_is_offered_to(client, db_session, monkeypatch):
     db_session.commit()
     html = _open(client)
     assert "data-item=" in html and "Delete document" not in html
+
+
+def test_many_storages_are_named_once(client, db_session):
+    item = _review(db_session)
+    names = [f"Archive {number}" for number in range(1, 5)]
+    for name in names:
+        _filed(db_session, item.file_id, name)
+    html = _open(client)
+    assert "at all 4 storage locations." in html and "copies at the 4 storage locations stay there." in html
+    # Once in the text; the message after the choice is in the button itself.
+    assert html.count(f"Storage locations: {', '.join(names)}.") == 1

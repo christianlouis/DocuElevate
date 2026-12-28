@@ -313,6 +313,20 @@ The command is stricter with `2023-10-01`, the default that `gpt-4o-mini` wrote 
 only when the text or the name of the uploaded file contains that very day. Documents without text are checked too.
 Dates after the next year (expiry dates, misread years) are removed here and from new extractions.
 
+## Postage labels and possible dates
+
+A digital stamp such as `IM 15.12.25 3,45` carries neither the word "date" nor a currency. On a postage label or an
+envelope (at most 50 words) DocuElevate therefore reads date and price from the stamp itself, without the AI, and takes
+the return address as sender instead of the postal company. The price is postage that was already paid, so it never
+creates an open payment. A letter that only shows its stamp keeps its own date and amounts.
+
+`python -m app.utils.postage_backfill` applies this to documents that were processed before. It is a dry run by default;
+`--apply` keeps the old values in `before_postage` and `--revert` restores them. Details a person changed stay.
+
+Where no trustworthy date was found, `app/utils/date_candidates.py` lists the days in the text that could be the date,
+each with its meaning (for example printed, received, sample taken) and the place in the text. Dates of birth,
+deadlines, periods and days after the upload are left out. They are suggestions only and are never stored by themselves.
+
 ## Tax relevance
 
 Cases with `expected.tax` (`{"relevant": true, "year": 2026, "category": "donations"}` or `{"relevant": false}`) are scored apart from the plain fields. A document counts as found only when category and year both match. The report shows precision and recall per category. The dataset has 12 relevant cases across the categories and 4 that are not relevant.
