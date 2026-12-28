@@ -253,7 +253,7 @@ def test_a_photo_is_not_asked_for_a_sender(db_session, client):
     entry = feed_entry(db_session, _review(db_session, details={"image_description": "A wet wall"}), "en")
     assert entry["recommended"] == "ok" and "picture" in entry["reason"]
     assert not any(one["doubt"] for one in entry["fields"])
-    page = _open(client, f"{CARDS}?level=wait")
+    page = _open(client)
     assert "picture without" in page and 'name="absender"' in page and "is-doubtful" not in page
 
 

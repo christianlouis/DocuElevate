@@ -44,7 +44,7 @@ from app.utils.attention_items import (
 )
 from app.utils.decision_cards import group_card_details, sender_of
 from app.utils.features import feature_enabled
-from app.utils.i18n import detect_language, format_date, format_number, translate
+from app.utils.i18n import detect_language, format_date, translate
 from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
@@ -285,59 +285,55 @@ def _tapped_first(groups: list[list[AttentionItem]], first: int | None) -> list[
     return sorted(groups, key=lambda group: group[0].id != first)  # stable
 
 
-def _kinds(counts: Counter[str], locale: str) -> list[dict[str, Any]]:
-    """Return how many questions of each kind are open, the largest number first."""
-    return [
-        {"kind": kind, "label": translate(f"decision_cards.kind.{kind}", locale), "count": count}
-        for kind, count in counts.most_common()
-        if count
-    ]
+def _worth(group: list[AttentionItem], known: dict[int, str]) -> int:
+    """Return the place of a card among those that can wait: first where one answer gets the most done."""
+    if group[0].kind == KIND_DELIVERY:
+        return 0  # a document is missing where the person expects it
+    if len(group) > 1:
+        return 1  # one answer settles many
+    if group[0].kind == KIND_SPLIT:
+        return 2  # letters nobody finds on their own
+    return 3 if int(group[0].file_id or 0) in known else 4  # last what has no sender, mostly photos
 
 
 def decisions_context(
-    db: Session, request: Request, kind: str | None, first: int | None, level: str | None = None
+    db: Session, request: Request, kind: str | None, first: int | None, skip: int = 0
 ) -> dict[str, Any]:
     """Return one round of cards, optionally of one *kind* only or with the question *first* before all others.
 
-    Questions that can wait are left out, unless the person asks for them with the *level* ``wait``.
+    Questions that can wait fill the round up after those that cannot. *skip* leaves out the cards that are already on
+    the page, for the next round below them. How many are left altogether is never said.
     """
     locale = detect_language(request)
     ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
     levels = {int(one.item.id): one.level for one in ranked}
-    waiting = level == LEVEL_WAIT
-    items = [one.item for one in ranked if (one.level == LEVEL_WAIT) is waiting or one.item.id == first]
     kind = kind if kind in KINDS else None
-    chosen = [item for item in items if kind is None or item.kind == kind]
-    counts = Counter(str(item.kind) for item in items)
+    chosen = [one.item for one in ranked if kind is None or one.item.kind == kind]
+    counts = Counter(str(one.item.kind) for one in ranked)
     known = senders(db, chosen)
-    # A group must not carry old questions into the round, so only questions of the same level share a card.
-    groups = [
-        group
-        for one in LEVELS
-        for group in group_items([item for item in chosen if levels[int(item.id)] == one], known, alone=first)
-    ]
-    shown = _tapped_first(groups, first)[:ROUND_SIZE]
+    groups: list[list[AttentionItem]] = []
+    # A group must not carry old questions to the top, so only questions of the same level share a card.
+    for level in LEVELS:
+        same = group_items([item for item in chosen if levels[int(item.id)] == level], known, alone=first)
+        groups += sorted(same, key=lambda group: _worth(group, known)) if level == LEVEL_WAIT else same
+    rest = _tapped_first(groups, first)[skip:]
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
-    again = {**({"kind": kind} if kind else {}), **({"level": LEVEL_WAIT} if waiting else {})}
     cards = []
-    for group in shown:
+    for group in rest[:ROUND_SIZE]:
         card = _group_card(db, group, locale) if len(group) > 1 else _single_card(db, request, group[0], locale)
         cards.append({**card, "level": levels[int(group[0].id)]})
+    again = {"kind": kind, "first": first, "skip": skip + len(cards)}
     return {
         "request": request,
         "cards": cards,
-        "total": len(chosen),
-        "everything": len(items),
-        "kinds": _kinds(counts, locale),
+        "following": min(len(rest) - len(cards), ROUND_SIZE),
+        "kinds": [(one, translate(f"decision_cards.kind.{one}", locale)) for one, _ in counts.most_common()],
         "locale": locale,
-        "number": lambda count: format_number(count, locale),
-        "others": len(items) - counts[kind] if kind else 0,
+        "others": kind is not None and len(ranked) > len(chosen),
         "kind": kind,
         "list_path": list_path,
         "cards_path": CARDS_PATH,
-        "next_path": f"{CARDS_PATH}?{urlencode(again)}" if again else CARDS_PATH,
-        "waiting": waiting,
-        "has_waiting": not waiting and LEVEL_WAIT in levels.values(),
+        "next_path": f"{CARDS_PATH}?{urlencode({key: value for key, value in again.items() if value})}",
     }
