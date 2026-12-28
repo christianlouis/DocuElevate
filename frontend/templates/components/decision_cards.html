@@ -4,6 +4,7 @@
 <div class="decisions" id="decisions" data-total="{{ total }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.round') }}" data-left-one="{{ _('decision_cards.round_one') }}"
      data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
      data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}"
+     data-changed="{{ _('decision_cards.review.changed') }}" data-sent="{{ _('decision_cards.delivery.sent') }}" data-saved="{{ _('decision_cards.review.saved') }}" data-emptied="{{ _('decision_cards.review.emptied') }}"
      data-ticked="{{ _('decision_cards.group.ticked') }}" data-sending="{{ _('decision_cards.group.sending') }}" data-not-ticked="{{ _('decision_cards.group.not_ticked') }}"
      data-still-open="{{ _('decision_cards.group.still_open') }}" data-stays-answered="{{ _('decision_cards.group.stays_answered') }}" data-undo-failed="{{ _('decision_cards.group.undo_failed') }}">
   <header class="decisions-head">
@@ -61,6 +62,13 @@
         {% endfor %}
       </ul>
       {% endif %}
+      {% for problem in card.problems %}
+      <div class="decision-opinion">
+        {% if card.problems|length > 1 and problem.place %}<p><strong>{{ problem.place }}</strong></p>{% endif %}
+        <p><strong>{{ _("decision_cards.delivery.cause") }}</strong> {{ problem.text }}{% if card.tried %} {{ card.tried }}{% endif %}</p>
+        {% if problem.message %}<p class="decision-note">{{ _("decision_cards.delivery.message", message=problem.message) }}</p>{% endif %}
+      </div>
+      {% endfor %}
       {% if card.kind == "matter" and card.reason %}<p class="decision-opinion">{{ card.reason }}</p>{% endif %}
 
       {% if card.rows %}
@@ -81,6 +89,26 @@
       </details>
       {% endif %}
 
+      {% if card.asked %}
+      {% macro detail(one) %}
+        <div class="decision-field{% if one.doubt %} is-doubtful{% endif %}">
+          <label for="{{ id }}-{{ one.key }}">{{ one.label }}</label>
+          {% if one.doubt %}<p id="{{ id }}-{{ one.key }}-doubt">{{ one.doubt }}</p>{% endif %}
+          <input id="{{ id }}-{{ one.key }}" name="{{ one.key }}" type="{{ 'date' if one.key == 'date' else 'text' }}" value="{{ one.value }}" maxlength="300" autocomplete="off"{% if one.doubt %} aria-describedby="{{ id }}-{{ one.key }}-doubt"{% endif %}>
+        </div>
+      {% endmacro %}
+      <form class="decision-fields" data-file="{{ card.file_id }}">
+        {% if card.reason %}<p class="decision-why">{{ card.reason }}</p>{% endif %}
+        {% for one in card.asked %}{{ detail(one) }}{% endfor %}
+        {% if card.others %}
+        <details class="decision-own"><summary>{{ _("decision_cards.review.others") }}</summary>
+          {% for one in card.others %}{{ detail(one) }}{% endfor %}
+        </details>
+        {% endif %}
+        <button type="submit" class="decision-send" hidden>{{ _("decision_cards.review.save") }}</button>
+      </form>
+      {% endif %}
+
       <ul class="decision-options">
         {% for option in card.options %}
         {% set best = option.key == card.recommended %}
@@ -88,11 +116,11 @@
           {% set inner %}<span class="decision-label">{{ option.label }}{% if best %} <span class="decision-best">{{ _("decision_cards.recommended") }}</span>{% endif %}</span>
             {% if option.consequence %}<span class="decision-effect">{{ option.consequence }}</span>{% endif %}{% endset %}
           {% if option.href %}<a class="decision-option{% if best %} is-best{% endif %}" href="{{ option.href }}">{{ inner }}</a>
-          {% else %}<button type="button" class="decision-option{% if best %} is-best{% endif %}" data-answer="{{ option.key }}" data-label="{{ option.label }}">{{ inner }}</button>{% endif %}
+          {% else %}<button type="button" class="decision-option{% if best %} is-best{% endif %}" {% if option.send %}data-send="{{ option.send | tojson | forceescape }}"{% else %}data-answer="{{ option.key }}"{% endif %} data-label="{{ option.label }}">{{ inner }}</button>{% endif %}
         </li>
         {% endfor %}
       </ul>
-      {% if card.reason and card.kind != "matter" %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
+      {% if card.reason and card.kind not in ("matter", "delivery") and not card.asked %}<p class="decision-why"><strong>{{ _("decision_cards.why") }}</strong> {{ card.reason }}</p>{% endif %}
 
       {% if card.kind == "agent_question" %}
       <details class="decision-own">

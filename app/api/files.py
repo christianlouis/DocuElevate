@@ -60,7 +60,8 @@ from app.utils.active_tribe import apply_tribe_view, upload_target
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
-from app.utils.attention import CAUSE_PASSWORD, build_failed_list
+from app.utils.attention import CAUSE_PASSWORD, build_failed_list, close_delivery_questions
+from app.utils.attention_items import KIND_REVIEW, close_for_file
 from app.utils.audit_service import record_change
 from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
@@ -1472,6 +1473,7 @@ def skip_delivery(request: Request, body: SkipDeliveryRequest, db: DbSession) ->
         if updated != len(changed):
             db.rollback()
             raise HTTPException(status_code=409, detail=translate("delivery.busy", _metadata_locale(request)))
+        close_delivery_questions(db, changed, owner)
         db.commit()
         invalidate_attention_counts(owner)
     return {"skipped_ids": changed}
@@ -1609,6 +1611,7 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
         task_ids=task_ids,
         result={"queued": queued, "errors": errors},
     )
+    close_delivery_questions(db, sorted({one["file_id"] for one in queued}), actor)
     db.commit()
     if queued:
         invalidate_attention_counts(get_current_owner_id(request))
@@ -1756,6 +1759,9 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
         fact.amount_cents, fact.currency = money if money else (None, None)
         fact.source = "user"
         invalidate_upcoming_counts(record.owner_id)
+    if pending:
+        # The details were just corrected, so nobody has to be asked about them any more.
+        close_for_file(db, KIND_REVIEW, file_id, actor=reviewer, channel="web")
     db.commit()
     await run_in_threadpool(queue_sidecar_refresh, file_id, db)
     # A reassigned document leaves its old property year file (#1621); the new one is refreshed with it.
@@ -2669,6 +2675,8 @@ def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSess
         if isinstance(exc, HTTPException) and exc.status_code in {400, 404, 409}:
             raise
         raise HTTPException(status_code=503, detail=translate("delivery.queue_failed")) from exc
+    close_delivery_questions(db, [file_id], get_current_owner_id(request))
+    db.commit()
     invalidate_attention_counts(get_current_owner_id(request))
     return result
 

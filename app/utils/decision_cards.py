@@ -2,7 +2,7 @@
 
 The questions, their answers and the permission check stay in :mod:`app.utils.attention_items`; this only adds words for
 a signed-in person. A recommendation always comes with its reason and is only made where something on record supports
-it: a missing detail, a name on the letter, why a storage refused it, a suspicious sender or the word of the assistant
+it: a missing or doubtful detail, a name on the letter, why a storage refused it, a suspicious sender or the word of the assistant
 that asked. For two letters that may belong together it can be the opinion of the AI, which is named as such (see
 :mod:`app.utils.matter_ai`). Nothing here calls the AI, and nothing is ever answered without the person.
 """
@@ -10,6 +10,7 @@ that asked. For two letters that may belong together it can be the opinion of th
 from __future__ import annotations
 
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,7 +30,7 @@ from app.models import (
     UserIntegration,
     UserProfile,
 )
-from app.utils.attention import CAUSE_OTHER, classify_delivery_failure
+from app.utils.attention import CAUSE_GONE, CAUSE_OTHER, classify_delivery_failure, short_delivery_error
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
@@ -45,16 +46,27 @@ from app.utils.attention_items import (
     document_name,
     options_of,
 )
-from app.utils.default_tree import REVIEW_REASON as REASON_NO_DATE
 from app.utils.document_summary import destination_label
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.letter_questions import likely_people
+from app.utils.metadata_learning import normalise
+from app.utils.metadata_prompt import contains_date
 from app.utils.protection import clean_value, document_date, metadata_of
 from app.utils.split_edit import load_data, ranges_of
 from app.utils.tribe_inbox import members
 from app.utils.tribe_people import Person, readable_name
 
 REASON_UNREADABLE = "text_unreadable"
+#: With less text than this, a detail that is not in it proves nothing.
+_ENOUGH_TEXT = 200
+#: Shorter words of a sender, such as "AG" or "der", are found in almost every letter.
+_SENDER_WORD = 4
+CAUSE_UNCERTAIN = "uncertain"
+"""The storage did not confirm the document, so it may be there already."""
+_NOTION_UNCERTAIN = ("Notion page creation outcome is", "Notion page was created, but")
+_PAPERLESS = "Paperless processing failed"
+#: Written by :func:`app.utils.pdf_delivery.size_message`.
+_SIZES = re.compile(r"\((?P<size>\d+(?:\.\d+)?) MB, limit (?P<limit>\d+(?:\.\d+)?) MB\)")
 
 
 @dataclass
@@ -67,7 +79,12 @@ class CardDetails:
     consequences: dict[str, str] = field(default_factory=dict)
     #: Key of the recommended answer, always with a ``reason``.
     recommended: str | None = None
+    #: Why an answer is recommended, or what is wrong when none is.
     reason: str = ""
+    #: The details a review asks about: ``key``, ``label``, ``value`` as stored and ``doubt``, empty for a good one.
+    fields: list[dict[str, str]] = field(default_factory=list)
+    #: What went wrong at each storage: ``place``, ``cause``, ``text`` and the storage's own ``message``.
+    problems: list[dict[str, str]] = field(default_factory=list)
 
 
 def _say(key: str, locale: str | None, **values: Any) -> str:
@@ -107,22 +124,95 @@ def sender_of(record: Any) -> str | None:
     return clean_value(details.get("absender")) or clean_value(details.get("sender"))
 
 
-def _pending_reasons(db: Session, file_ids: list[int]) -> dict[int, set[str]]:
+@dataclass
+class _Pending:
+    """Why a document waits for a check, and how sure the AI was about all of its details together."""
+
+    reasons: set[str] = field(default_factory=set)
+    confidence: int | None = None
+
+
+def _pending_reasons(db: Session, file_ids: list[int]) -> dict[int, _Pending]:
     """Return why each document waits for a check."""
-    reasons: dict[int, set[str]] = {}
-    for row in db.query(DocumentReviewItem.file_id, DocumentReviewItem.reason).filter(
-        DocumentReviewItem.file_id.in_(file_ids), DocumentReviewItem.status == "pending"
-    ):
-        reasons.setdefault(int(row.file_id), set()).add(str(row.reason))
-    return reasons
+    found: dict[int, _Pending] = {}
+    for row in db.query(
+        DocumentReviewItem.file_id, DocumentReviewItem.reason, DocumentReviewItem.confidence_score
+    ).filter(DocumentReviewItem.file_id.in_(file_ids), DocumentReviewItem.status == "pending"):
+        pending = found.setdefault(int(row.file_id), _Pending())
+        pending.reasons.add(str(row.reason))
+        if row.confidence_score is not None:
+            pending.confidence = int(row.confidence_score)
+    return found
+
+
+def _sender_in_text(sender: str, text: str) -> bool:
+    """Whether the name, or one longer word of it, stands in the letter. Logos are often read without the rest."""
+    letters = normalise(text)
+    words = [normalise(word) for word in sender.split()]
+    return any(word in letters for word in [normalise(sender), *(w for w in words if len(w) >= _SENDER_WORD)] if word)
+
+
+def review_fields(record: FileRecord, unreadable: bool, locale: str | None) -> list[dict[str, str]]:
+    """Return sender, date and type of a document, each with what speaks against it."""
+    day = document_date(record)
+    stored = clean_value(metadata_of(record).get("date"))
+    values = {
+        "absender": sender_of(record) or "",
+        "date": day.isoformat() if day else _iso(stored),
+        "document_type": clean_value(metadata_of(record).get("document_type")) or "",
+    }
+    text = str(record.ocr_text or "")
+    enough = len(text.strip()) >= _ENOUGH_TEXT
+    in_text = {
+        "absender": lambda value: _sender_in_text(value, text),
+        "date": lambda value: contains_date(value, text),
+    }
+
+    def doubt(key: str, value: str) -> str:
+        if not value:
+            return "missing"
+        if unreadable:
+            return "unreadable"
+        return "not_in_text" if enough and key in in_text and not in_text[key](value) else ""
+
+    fields = []
+    for key, value in values.items():
+        why = doubt(key, value)
+        fields.append(
+            {
+                "key": key,
+                "label": _say(f"review.field_{key}", locale),
+                "value": value,
+                "doubt": _say(f"review.doubt_{why}", locale) if why else "",
+            }
+        )
+    return fields
+
+
+def _iso(value: str | None) -> str:
+    """Return a stored date for a date field, or nothing when it is not a calendar date."""
+    try:
+        return dt.date.fromisoformat((value or "")[:10]).isoformat()
+    except ValueError:
+        return ""
 
 
 def _review(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
-    reasons = _pending_reasons(db, [int(record.id)]).get(int(record.id), set()) if record is not None else set()
-    return _review_card(record, reasons, locale)
+    pending = _pending_reasons(db, [int(record.id)]).get(int(record.id)) if record is not None else None
+    card = _review_card(record, pending or _Pending(), locale)
+    if record is None:
+        return card
+    card.fields = review_fields(record, REASON_UNREADABLE in (pending or _Pending()).reasons, locale)
+    doubtful = [one["label"] for one in card.fields if one["doubt"]]
+    if not card.reason and doubtful:
+        card.recommended = OPEN_WEB
+        card.reason = _say("review.why_not_in_text", locale, fields=", ".join(doubtful))
+    elif not card.reason and pending and pending.confidence is not None:
+        card.reason = _say("review.why_unsure", locale, percent=pending.confidence)
+    return card
 
 
-def _review_card(record: FileRecord | None, reasons: set[str], locale: str | None) -> CardDetails:
+def _review_card(record: FileRecord | None, pending: _Pending, locale: str | None) -> CardDetails:
     card = CardDetails(consequences={key: _say(f"review.{key}", locale) for key in ("ok", OPEN_WEB)})
     if record is None:
         return card
@@ -136,9 +226,9 @@ def _review_card(record: FileRecord | None, reasons: set[str], locale: str | Non
     )
     missing = (
         "unreadable"
-        if REASON_UNREADABLE in reasons
+        if REASON_UNREADABLE in pending.reasons
         else "no_date"
-        if REASON_NO_DATE in reasons or not date
+        if not date
         else "no_sender"
         if not sender
         else None
@@ -196,25 +286,57 @@ def _delivery(db: Session, item: AttentionItem, record: FileRecord | None, local
     labels = [destination_label(step.removeprefix("upload_to_"), names) for step in steps]
     if any(labels):
         card.background = _say("delivery.known", locale, places=", ".join(dict.fromkeys(filter(None, labels))))
+    known = dict(zip(steps, labels, strict=True))
     failed = (
-        db.query(FileProcessingStep.error_message)
+        db.query(FileProcessingStep.step_name, FileProcessingStep.error_message)
         .filter(
             FileProcessingStep.file_id == item.file_id,
             FileProcessingStep.step_name.in_(steps),
             FileProcessingStep.status == "failure",
         )
+        .order_by(FileProcessingStep.step_name)
         .all()
     )
-    causes = {classify_delivery_failure(row.error_message) for row in failed}
     paused = {f"upload_to_user_integration_{key}" for key, row in own.items() if row.paused_at}
-    if paused & set(steps):
-        causes.add("sign_in")
+    for row in failed:
+        step = str(row.step_name)
+        card.problems.append(_problem(str(row.error_message or ""), known[step] or "", step in paused, locale))
+    causes = {problem["cause"] for problem in card.problems}
     # Sending again changes nothing while the storage refuses the sign-in or the size.
-    cause = next((one for one in ("sign_in", "too_large", CAUSE_OTHER, "unreachable") if one in causes), CAUSE_OTHER)
-    if cause != CAUSE_OTHER:
-        card.recommended = "retry" if cause == "unreachable" else OPEN_WEB
-        card.reason = _say(f"delivery.why_{cause}", locale)
+    if causes & {"sign_in", "too_large"}:
+        card.recommended = OPEN_WEB
+    elif causes == {"unreachable"}:
+        card.recommended = "retry"
+    card.reason = " ".join(dict.fromkeys(problem["text"] for problem in card.problems))
     return card
+
+
+def _problem(error: str, place: str, paused: bool, locale: str | None) -> dict[str, str]:
+    """Return what kept a document from reaching *place*: ``cause``, ``text`` in plain words and the ``message``."""
+    if not place:
+        # A step of a destination that is not the owner's any more may name one of another account.
+        return {"place": "", "cause": CAUSE_GONE, "text": _say("delivery.why_gone", locale), "message": ""}
+    message = short_delivery_error(error)
+    cause = "sign_in" if paused else classify_delivery_failure(error)
+    values: dict[str, str] = {}
+    if any(words in error for words in _NOTION_UNCERTAIN):
+        cause, key = CAUSE_UNCERTAIN, "uncertain"
+    elif cause == "too_large" and (sizes := _SIZES.search(error)):
+        key = "too_large_sizes"
+        values = {name: format_number(float(sizes[name]), locale or "en")[:-1] for name in ("size", "limit")}
+    elif cause != CAUSE_OTHER:
+        key = cause
+    elif message.startswith(_PAPERLESS):
+        # Until December 2026 the reason of Paperless was not kept.
+        key = "paperless" if message != _PAPERLESS else "paperless_silent"
+    else:
+        key = "other" if message else "unknown"
+    return {
+        "place": place,
+        "cause": cause,
+        "text": _say(f"delivery.why_{key}", locale, place=place, message=message, **values),
+        "message": message,
+    }
 
 
 def _fact_due(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
@@ -360,6 +482,6 @@ def group_card_details(
         return [card_details(db, item, records.get(int(item.file_id or 0)), locale) for item in items]
     reasons = _pending_reasons(db, list(records))
     return [
-        _review_card(records.get(file_id), reasons.get(file_id, set()), locale)
+        _review_card(records.get(file_id), reasons.get(file_id) or _Pending(), locale)
         for file_id in (int(item.file_id or 0) for item in items)
     ]

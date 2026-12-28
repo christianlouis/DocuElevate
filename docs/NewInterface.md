@@ -124,6 +124,15 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 
 - `app/utils/decision_cards.py` adds what each answer does, what is known and, where something on record supports it, a
   recommendation with its reason. It uses no AI. A new kind of question needs a builder there; a test checks this.
+- **Are the details right?** The card shows sender, date and type and marks the doubtful ones: not found, not in the text
+  of the document, or hardly readable. The AI gives only one figure for all details together, so these checks compare
+  the stored values with the text. The person corrects a detail on the card; **Save** uses
+  `PATCH /api/files/{id}/metadata`, which also closes the question.
+- **Not filed:** the card shows the cause in plain words, the message of the storage and only the ways that can help
+  (`app/views/decision_delivery.py`). A document that is too large can be made smaller, split, or sent as a link, and a
+  way that failed already is not offered again. When Notion did not confirm a page, the card asks to look there first.
+  A question about several storages shows each cause and leads to the list of failed deliveries.
+- A document opened from a card leads back to its question.
 - The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
   the person follows a link or leaves the page. A failed answer opens the card again.
 - Questions of the same owner, kind, answers and sender share one card (`app/utils/question_groups.py`, #1931), at most

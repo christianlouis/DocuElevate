@@ -124,7 +124,7 @@ def test_sending_again_is_only_recommended_when_it_can_help(db_session, error, r
     db_session.commit()
     card = _card(db_session, ai.produce_delivery(db_session, letter, step))
     assert "My Dropbox" in card["background"]
-    assert card["recommended"] == recommended and bool(card["reason"]) == bool(recommended)
+    assert card["recommended"] == recommended and card["reason"]
 
 
 def test_a_bill_says_that_nothing_is_paid(db_session):
@@ -201,7 +201,7 @@ def test_the_page_shows_all_cards_or_one_kind(client, db_session, interface):
     html = _open(client, interface=interface)
     assert ("/static/next/app.css" in html) is (interface == "next")
     assert html.count("data-item=") == 2 and "2 questions left in this round" in html
-    assert html.count(">Recommended<") == 1 and "No date was found" in html
+    assert "Not found. Leave it empty" in html and 'href="/files/1"' in html
     assert "&lt;b&gt;Counts&lt;/b&gt;" in html and "<b>Counts</b>" not in html
     only = _open(client, f"{CARDS}?kind=review", interface=interface)
     assert only.count("data-item=") == 1 and 'href="/attention/review"' in only

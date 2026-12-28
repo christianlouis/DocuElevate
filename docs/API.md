@@ -901,7 +901,9 @@ Each item has `level` (`now`, `important` or `wait`, see [Decision cards](NewInt
 `still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
 For a decision card each option also has `consequence` (one sentence about what the answer does), and the item has
 `background` (what is known, such as sender and date), `recommended` (the `key` of one option or `null`) and `reason`
-(set whenever `recommended` is).
+(set whenever `recommended` is; it can also say what is wrong without a recommendation). A question about details has
+`fields` (`key`, `label`, `value` and `doubt`, empty when nothing speaks against the value), one about a failed delivery
+has `problems` (`place`, `cause`, `text` and the storage's own `message`).
 `thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
 level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date within each level,
 `first=<id>` puts one question before all others, `limit` shortens the list; `total` counts all of the chosen level.
