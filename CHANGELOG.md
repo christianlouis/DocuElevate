@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.15 (2026-12-28)
+
+### Bug Fixes
+
+- Take the sender of a postage label from the printed return address
+  ([#2048](https://github.com/christianlouis/DocuElevate/pull/2048),
+  [`cee4fb1`](https://github.com/christianlouis/DocuElevate/commit/cee4fb1fe117069e35d817f748fa43cf876b1288))
+
+
 ## v0.278.14 (2026-12-28)
 
 ### Bug Fixes
