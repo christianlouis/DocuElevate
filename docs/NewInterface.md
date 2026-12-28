@@ -168,8 +168,9 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 - Only the first two levels are counted, mailed and pushed, and never more than 20 at once. A question
   that nobody answers can wait once its document is no longer new, and then stops coming back.
 - The page always shows a round of 20: when fewer questions of the first two levels are open, those that can wait fill
-  it up, marked **Can wait**. **Load the next 20** puts the next round below the cards that are still open (`?skip=<n>`)
-  and clears the answered ones away. The page never says how many questions are open altogether.
+  it up, marked **Can wait**. **Load the next 20** puts the next round below the cards that are still open (`?shown=<ids>`)
+  and clears the answered ones away. The page names the questions it already shows, so what arrives in the meantime
+  comes first in the next round and nothing is left out. The page never says how many questions are open altogether.
 - Order of what can wait: failed filings, cards that settle many questions with one answer, stacks, letters with a known
   sender, and last what has no sender, such as photos.
 - Order within the other levels: what is due, by its date; then questions about matters, because only five are open at once and

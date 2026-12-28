@@ -34,10 +34,11 @@ def decision_cards(
     db: Session = Depends(get_db),
     kind: str | None = Query(default=None, max_length=20),
     first: int | None = Query(default=None, ge=1),
-    skip: int = Query(default=0, ge=0, le=100_000),
+    shown: str = Query(default="", max_length=40_000, pattern=r"^(\d{1,12}(,\d{1,12})*)?$"),
 ) -> HTMLResponse:
     """Show the open questions as decision cards. Both interfaces have a page of this name with the same cards."""
-    return templates.TemplateResponse("decisions.html", decisions_context(db, request, kind, first, skip))
+    on_page = {int(number) for number in shown.split(",") if number}
+    return templates.TemplateResponse("decisions.html", decisions_context(db, request, kind, first, on_page))
 
 
 @router.get("/attention/delivery", include_in_schema=False)

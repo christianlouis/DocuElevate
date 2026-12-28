@@ -6,6 +6,7 @@ is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
+from collections.abc import Collection
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -297,26 +298,28 @@ def _worth(group: list[AttentionItem], known: dict[int, str]) -> int:
 
 
 def decisions_context(
-    db: Session, request: Request, kind: str | None, first: int | None, skip: int = 0
+    db: Session, request: Request, kind: str | None, first: int | None, shown: Collection[int] = ()
 ) -> dict[str, Any]:
     """Return one round of cards, optionally of one *kind* only or with the question *first* before all others.
 
-    Questions that can wait fill the round up after those that cannot. *skip* leaves out the cards that are already on
-    the page, for the next round below them. How many are left altogether is never said.
+    Questions that can wait fill the round up after those that cannot. *shown* are the questions that are already on the
+    page, for the next round below them. They are named and not counted, because the list changes in the meantime: what
+    has just arrived comes first in the next round. How many are left altogether is never said.
     """
     locale = detect_language(request)
     ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
     levels = {int(one.item.id): one.level for one in ranked}
     kind = kind if kind in KINDS else None
     chosen = [one.item for one in ranked if kind is None or one.item.kind == kind]
+    fresh = [item for item in chosen if item.id not in shown]
     counts = Counter(str(one.item.kind) for one in ranked)
-    known = senders(db, chosen)
+    known = senders(db, fresh)
     groups: list[list[AttentionItem]] = []
     # A group must not carry old questions to the top, so only questions of the same level share a card.
     for level in LEVELS:
-        same = group_items([item for item in chosen if levels[int(item.id)] == level], known, alone=first)
+        same = group_items([item for item in fresh if levels[int(item.id)] == level], known, alone=first)
         groups += sorted(same, key=lambda group: _worth(group, known)) if level == LEVEL_WAIT else same
-    rest = _tapped_first(groups, first)[skip:]
+    rest = _tapped_first(groups, first)
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
@@ -324,7 +327,8 @@ def decisions_context(
     for group in rest[:ROUND_SIZE]:
         card = _group_card(db, group, locale) if len(group) > 1 else _single_card(db, request, group[0], locale)
         cards.append({**card, "level": levels[int(group[0].id)]})
-    again = {"kind": kind, "first": first, "skip": skip + len(cards)}
+    on_page = sorted({*shown, *(int(item.id) for group in rest[:ROUND_SIZE] for item in group)})
+    again = {"kind": kind, "first": first, "shown": ",".join(map(str, on_page))}
     return {
         "request": request,
         "cards": cards,
@@ -335,5 +339,5 @@ def decisions_context(
         "kind": kind,
         "list_path": list_path,
         "cards_path": CARDS_PATH,
-        "next_path": f"{CARDS_PATH}?{urlencode({key: value for key, value in again.items() if value})}",
+        "next_path": f"{CARDS_PATH}?{urlencode({key: value for key, value in again.items() if value}, safe=',')}",
     }
