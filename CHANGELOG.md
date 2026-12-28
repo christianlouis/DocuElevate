@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.13 (2026-12-28)
+
+### Features
+
+- Split any document from its own page
+  ([#2042](https://github.com/christianlouis/DocuElevate/pull/2042),
+  [`ed84042`](https://github.com/christianlouis/DocuElevate/commit/ed840425e5e6ea2b415c1d9c74ddff2dee7efa11))
+
+
 ## v0.278.12 (2026-12-28)
 
 ### Features
