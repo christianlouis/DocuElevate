@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.3 (2026-12-28)
+
+### Features
+
+- Put everything needed for a decision on every question
+  ([#2033](https://github.com/christianlouis/DocuElevate/pull/2033),
+  [`6f79093`](https://github.com/christianlouis/DocuElevate/commit/6f790931b5068179488dfc6b4d86a783d5e809ce))
+
+
 ## v0.278.2 (2026-12-28)
 
 ### Features
