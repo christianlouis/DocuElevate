@@ -1,8 +1,9 @@
-"""Many similar questions, one answer (#1931).
+"""One answer for many questions (#1931).
 
-Open questions of the same kind, with the same answers and about letters of the same sender form a group. Every item of
-a group is answered and reopened through :mod:`app.utils.attention_items`, one by one, so the permission check, the
-action and the way back are those of a single question. Only kinds whose answers can be taken back form groups.
+Every question is answered and reopened through :mod:`app.utils.attention_items`, one by one, so the permission check,
+the action and the way back are those of a single question. Only kinds whose answers can be taken back are allowed. The
+page of the cards does not use this: each document has a card of its own there, because nobody can say whether details
+are right without seeing them.
 """
 
 from __future__ import annotations
@@ -26,14 +27,13 @@ from app.utils.attention_items import (
     answer_question,
     can_answer,
     document_name,
-    options_of,
     undo_answer,
 )
 from app.utils.decision_cards import sender_of
 
 logger = logging.getLogger(__name__)
 
-#: How many questions one request answers or reopens at most, and so how many one card holds.
+#: How many questions one request answers or reopens at most.
 MAX_GROUP = 200
 
 
@@ -52,34 +52,10 @@ class GroupResult:
 
 
 def senders(db: Session, items: Iterable[AttentionItem]) -> dict[int, str]:
-    """Return who sent the documents of those *items* that can form a group, by document id."""
+    """Return who sent the documents of those *items* whose answers can be taken back, by document id."""
     wanted = {int(item.file_id) for item in items if item.file_id and item.kind in REVERSIBLE_KINDS}
     rows = db.query(FileRecord.id, FileRecord.ai_metadata).filter(FileRecord.id.in_(wanted)).all() if wanted else []
     return {int(row.id): sender for row in rows if (sender := sender_of(row))}
-
-
-def group_items(
-    items: list[AttentionItem], sender_by_file: dict[int, str], *, alone: int | None = None
-) -> list[list[AttentionItem]]:
-    """Put similar *items* together, in the order of their first item; everything else stays a list of one.
-
-    Similar means: same owner, kind, answers and sender. A document without a known sender is similar to nothing. The
-    question *alone* (a tapped notification) keeps its own card. A list holds at most :data:`MAX_GROUP` items.
-    """
-    groups: list[list[AttentionItem]] = []
-    current: dict[tuple[Any, ...], list[AttentionItem]] = {}
-    for item in items:
-        sender = sender_by_file.get(int(item.file_id)) if item.file_id else None
-        if sender is None or item.kind not in REVERSIBLE_KINDS or item.id == alone:
-            groups.append([item])
-            continue
-        answers = frozenset(option["key"] for option in options_of(item))
-        key = (item.owner_id, item.kind, answers, " ".join(sender.casefold().split()))
-        if key not in current or len(current[key]) == MAX_GROUP:
-            current[key] = []
-            groups.append(current[key])
-        current[key].append(item)
-    return groups
 
 
 def _each(

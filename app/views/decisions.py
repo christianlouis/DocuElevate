@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import Request
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
@@ -36,19 +36,16 @@ from app.utils.attention_items import (
     KINDS,
     OPEN_WEB,
     context_of,
-    describe,
     document_name,
-    later_options,
     visible_items,
-    web_url,
     without_later,
 )
-from app.utils.decision_cards import group_card_details, sender_of
+from app.utils.decision_cards import sender_of
 from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, format_date, translate
 from app.utils.matter_rules import passage
-from app.utils.question_groups import group_items, senders
-from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
+from app.utils.question_groups import senders
+from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, rank_questions
 from app.utils.trash import retention_days
 from app.utils.trashed_copies import find_places
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role, has_file_role
@@ -69,6 +66,8 @@ LIST_PATHS = {
 
 DELIVERY_PATH = LIST_PATHS[KIND_DELIVERY]
 
+#: So many storages are named at each button of the way out; more are counted there.
+_MAX_PLACES = 3
 _MAY_BE_JUNK = frozenset({KIND_REVIEW, KIND_SPLIT, KIND_DELIVERY, KIND_FACT_DUE})
 """Questions about one document of one's own, which may turn out not to be worth an answer."""
 
@@ -189,11 +188,14 @@ def _trash(db: Session, request: Request, item: AttentionItem, locale: str) -> d
         return None
     found = find_places(db, [record])
     places, days = ", ".join(found.names), retention_days()
+    many = len(found.names) > _MAX_PLACES  # then they are counted at both buttons and named once below
 
     def way(label: str, said: str, note: str = "", copies: bool = False) -> dict[str, Any]:
         return {
             "label": translate(label, locale),
-            "note": translate(note, locale, places=places) if note else "",
+            "note": translate(f"{note}_many" if many else note, locale, places=places, count=len(found.names))
+            if note
+            else "",
             "send": {
                 "path": f"/api/files/{record.id}?copies={str(copies).lower()}",
                 "method": "DELETE",
@@ -202,6 +204,8 @@ def _trash(db: Session, request: Request, item: AttentionItem, locale: str) -> d
         }
 
     text = [translate("decision_cards.trash.text", locale, days=days)]
+    if many:
+        text.append(translate("decision_cards.trash.places", locale, places=places))
     if found.staying:
         text.append(translate("delete_document.staying", locale, places=", ".join(found.staying)))
     if found.others:
@@ -215,10 +219,10 @@ def _trash(db: Session, request: Request, item: AttentionItem, locale: str) -> d
             way(
                 "delete_document.everywhere",
                 "decision_cards.trash.said_everywhere",
-                "delete_document.everywhere_text",
+                "decision_cards.trash.everywhere",
                 copies=True,
             ),
-            way("delete_document.only_here", here, "delete_document.only_here_text"),
+            way("delete_document.only_here", here, "decision_cards.trash.only_here"),
         ],
     }
 
@@ -235,66 +239,13 @@ def _may_edit(db: Session, request: Request, item: AttentionItem) -> bool:
     )
 
 
-def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[str, Any]:
-    """Return what the template shows of many similar questions.
-
-    A document that would be recommended for a closer look on its own card starts without a tick.
-    """
-    first, kind = items[0], str(items[0].kind)
-    query = db.query(FileRecord)
-    if kind != KIND_REVIEW:  # only there the details are compared with the text
-        query = query.options(defer(FileRecord.ocr_text))
-    records = {int(record.id): record for record in query.filter(FileRecord.id.in_([i.file_id for i in items]))}
-    rows = []
-    for item, details in zip(items, group_card_details(db, items, records, locale), strict=True):
-        record = records.get(int(item.file_id or 0))
-        if record is None:
-            continue  # went to the trash a moment ago
-        rows.append(
-            {
-                "id": item.id,
-                "file_id": int(record.id),
-                "title": document_name(record),
-                "background": details.background,
-                "note": details.reason,
-                "ticked": details.recommended != OPEN_WEB,
-                "look": _look(kind, int(record.id), web_url(item)),
-            }
-        )
-    options = [
-        # The words of the first question need not fit the others.
-        {**option, "label": translate(f"attention_items.option.{option['key']}", locale)}
-        for option in without_later(describe(db, first, locale)[1])
-        if option["key"] != OPEN_WEB
-    ]
-    sender = next((name for record in records.values() if (name := sender_of(record))), "")
-    return {
-        "id": first.id,
-        "kind": kind,
-        "rows": rows,
-        "ticked": sum(row["ticked"] for row in rows),
-        "question": translate(f"decision_cards.group.question_{kind}", locale, count=len(rows), sender=sender[:80]),
-        "options": [
-            {**option, "consequence": translate(f"decision_cards.group.{option['key']}", locale)} for option in options
-        ],
-        "later": later_options(locale),
-    }
-
-
-def _tapped_first(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
-    """Put the question *first* (a tapped notification) before all others; the rest is in order already."""
-    return sorted(groups, key=lambda group: group[0].id != first)  # stable
-
-
-def _worth(group: list[AttentionItem], known: dict[int, str]) -> int:
-    """Return the place of a card among those that can wait: first where one answer gets the most done."""
-    if group[0].kind == KIND_DELIVERY:
+def _worth(item: AttentionItem, known: dict[int, str]) -> int:
+    """Return the place of a question among those that can wait: first where an answer gets the most done."""
+    if item.kind == KIND_DELIVERY:
         return 0  # a document is missing where the person expects it
-    if len(group) > 1:
-        return 1  # one answer settles many
-    if group[0].kind == KIND_SPLIT:
-        return 2  # letters nobody finds on their own
-    return 3 if int(group[0].file_id or 0) in known else 4  # last what has no sender, mostly photos
+    if item.kind == KIND_SPLIT:
+        return 1  # letters nobody finds on their own
+    return 2 if int(item.file_id or 0) in known else 3  # last what has no sender, mostly photos
 
 
 def decisions_context(
@@ -314,25 +265,20 @@ def decisions_context(
     fresh = [item for item in chosen if item.id not in shown]
     counts = Counter(str(one.item.kind) for one in ranked)
     known = senders(db, fresh)
-    groups: list[list[AttentionItem]] = []
-    # A group must not carry old questions to the top, so only questions of the same level share a card.
-    for level in LEVELS:
-        same = group_items([item for item in fresh if levels[int(item.id)] == level], known, alone=first)
-        groups += sorted(same, key=lambda group: _worth(group, known)) if level == LEVEL_WAIT else same
-    rest = _tapped_first(groups, first)
+    # Stable, so within one place the order of the levels stays. A tapped notification comes before all others.
+    fresh.sort(key=lambda item: _worth(item, known) if levels[int(item.id)] == LEVEL_WAIT else -1)
+    fresh.sort(key=lambda item: item.id != first)
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
-    cards = []
-    for group in rest[:ROUND_SIZE]:
-        card = _group_card(db, group, locale) if len(group) > 1 else _single_card(db, request, group[0], locale)
-        cards.append({**card, "level": levels[int(group[0].id)]})
-    on_page = sorted({*shown, *(int(item.id) for group in rest[:ROUND_SIZE] for item in group)})
+    page = fresh[:ROUND_SIZE]
+    cards = [{**_single_card(db, request, item, locale), "level": levels[int(item.id)]} for item in page]
+    on_page = sorted({*shown, *(int(item.id) for item in page)})
     again = {"kind": kind, "first": first, "shown": ",".join(map(str, on_page))}
     return {
         "request": request,
         "cards": cards,
-        "following": min(len(rest) - len(cards), ROUND_SIZE),
+        "following": min(len(fresh) - len(cards), ROUND_SIZE),
         "kinds": [(one, translate(f"decision_cards.kind.{one}", locale)) for one, _ in counts.most_common()],
         "locale": locale,
         "others": kind is not None and len(ranked) > len(chosen),

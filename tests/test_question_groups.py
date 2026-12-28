@@ -1,8 +1,8 @@
-"""Many similar questions answered at once (#1931): grouping, partial failure, the way back, and the card."""
+"""Many similar questions answered at once over the API (#1931): partial failure and the way back. Cards are never put together."""
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
 
 import pytest
 
@@ -10,8 +10,6 @@ from app.config import settings
 from app.models import AttentionItem, DocumentReviewItem, DocumentSplitProposal, FileRecord
 from app.utils import attention_items as ai
 from app.utils import question_groups as groups
-from tests.browser import launch_browser
-from tests.live_app import live_app
 from tests.next_pages import make_letter, make_tribe, signed_in
 
 CARDS = "/attention/cards"
@@ -51,41 +49,6 @@ def _states(db, ids) -> list[str]:
 
 def _reviews(db) -> list[str]:
     return [row.status for row in db.query(DocumentReviewItem).order_by(DocumentReviewItem.id)]
-
-
-def _grouped(db, **options) -> list[list[int]]:
-    items = ai.visible_items(db, "anna", limit=None)
-    return [[int(i.id) for i in group] for group in groups.group_items(items, groups.senders(db, items), **options)]
-
-
-# -- grouping ------------------------------------------------------------------
-
-
-def test_only_the_same_sender_and_kind_belong_together(db_session):
-    a, b = _review(db_session, "a"), _review(db_session, "b", sender="  STADTWERKE ")
-    other = _review(db_session, "c", sender="Versicherung")
-    nobody = [_review(db_session, "d", sender=None), _review(db_session, "e", sender=None)]
-    delivery = []
-    for title in ("f", "g"):
-        letter = make_letter(db_session, "anna", title, ai_metadata='{"absender": "Stadtwerke"}')
-        delivery.append(int(ai.produce_delivery(db_session, letter, "upload_to_dropbox").id))
-    db_session.commit()
-    found = _grouped(db_session)
-    assert [b, a] in found
-    assert all([single] in found for single in (other, *nobody, *delivery))
-
-
-def test_owners_are_never_mixed(db_session, monkeypatch):
-    _review(db_session, "a"), _review(db_session, "b", owner="ben")
-    monkeypatch.setattr(settings, "multi_user_enabled", False)  # one person sees both
-    assert [len(group) for group in _grouped(db_session)] == [1, 1]
-
-
-def test_a_group_is_limited_and_one_question_can_stay_alone(db_session, monkeypatch):
-    ids = [_review(db_session, str(n)) for n in range(5)]
-    monkeypatch.setattr(groups, "MAX_GROUP", 2)
-    assert [len(group) for group in _grouped(db_session)] == [2, 2, 1]
-    assert [ids[2]] in _grouped(db_session, alone=ids[2])
 
 
 # -- answering and taking back -------------------------------------------------
@@ -168,30 +131,23 @@ def test_nobody_else_sees_answers_or_reopens_the_group(client, db_session):
     assert _states(db_session, ids) == ["answered"] * 2
 
 
-# -- the card ------------------------------------------------------------------
+# -- the page ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("interface", ["next", "classic"])
-def test_the_page_shows_one_card_for_the_group(client, db_session, interface):
-    _review(db_session, "<b>First</b>", sender="Stadt & Werke")
-    second = _review(db_session, "Second", sender="Stadt & Werke", date=None)
-    _review(db_session, "Alone", sender="Versicherung")
+def test_every_document_has_its_own_card(client, db_session, interface):
+    """Details, stacks and due dates of one sender are never put together: each is decided by looking at it."""
+    ids = [
+        _review(db_session, "<b>First</b>"),
+        _review(db_session, "Second"),
+        _scan(db_session, "A"),
+        _scan(db_session, "B"),
+    ]
     with signed_in(client, "anna", interface=interface):
         html = client.get(CARDS).text
-        assert (
-            html.count("data-group ") == 1
-            and html.count("data-item=") == 1
-            and "2 questions left in this round" in html
-        )
-        assert "Is the information for these 2 documents from Stadt &amp; Werke right?" in html
-        assert "&lt;b&gt;First&lt;/b&gt;" in html and "<b>First</b>" not in html
-        assert html.index("data-item=") < html.index(
-            "data-group "
-        )  # the newest letter comes first, not the largest group
-        # The one without a date is not ticked, and the card says why.
-        assert "ticked: 1 of 2" in html and "No date was found" in html
-        alone = client.get(f"{CARDS}?first={second}").text
-    assert f'data-item="{second}"' in alone and "data-group " not in alone
+    assert sorted(int(number) for number in re.findall(r'data-item="(\d+)"', html)) == sorted(ids)
+    assert "4 questions left in this round" in html
+    assert "&lt;b&gt;First&lt;/b&gt;" in html and "<b>First</b>" not in html
 
 
 def test_the_newest_letter_comes_first_however_often_a_question_came_back(client, db_session):
@@ -205,111 +161,3 @@ def test_the_newest_letter_comes_first_however_often_a_question_came_back(client
     with signed_in(client, "anna"):
         html = client.get(CARDS).text
     assert sorted((newest, middle, oldest), key=lambda i: html.index(f'data-item="{i}"')) == [newest, middle, oldest]
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with launch_browser() as started:
-        yield started
-
-
-@pytest.fixture
-def page(client, browser):
-    with signed_in(client, "anna"), live_app(client) as address:
-        context = browser.new_context(base_url=address)
-        page = context.new_page()
-        problems = []
-        page.on("pageerror", lambda error: problems.append(str(error)))
-        yield page
-        assert problems == []
-        context.close()
-
-
-def test_undo_goes_away_when_the_scans_are_split(page, db_session, monkeypatch):
-    ids = [_scan(db_session, title) for title in ("First", "Second")]
-    monkeypatch.setattr("app.utils.split_start.undo_seconds", lambda: 1)
-    page.goto(CARDS)
-    card = page.locator("[data-group]")
-    with patch("app.tasks.split_on_ingest.split_incoming_document.apply_async") as queue:
-        card.locator('[data-answer="correct"]').click()
-        card.get_by_text("Scans split in a minute: 2").wait_for()
-    assert queue.call_count == 2 and _states(db_session, ids) == ["answered"] * 2
-    card.locator("[data-undo]").wait_for(state="hidden")
-
-
-def test_the_group_is_answered_with_one_click_and_reopened(page, db_session):
-    ids = [_review(db_session, title) for title in ("First", "Second", "Third")]
-    page.goto(CARDS)
-    card = page.locator("[data-group]")
-    card.locator("summary").click()
-    card.locator(f'input[value="{ids[0]}"]').uncheck()
-    assert card.locator("summary").inner_text().endswith("ticked: 2 of 3")
-    card.locator('[data-answer="ok"]').click()
-    card.get_by_text("Questions answered: 2").wait_for()
-    assert card.get_by_text("Not ticked, still open: 1").is_visible()
-    assert page.locator("#decisions-left").inner_text() == ""
-    assert page.locator("#decisions-more a").is_visible()
-    assert _states(db_session, ids) == ["open", "answered", "answered"]
-    card.locator("[data-undo]").click()
-    card.locator(".decision-open").wait_for()
-    assert page.locator("#decisions-left").inner_text() == "1 question left in this round"
-    assert _states(db_session, ids) == ["open"] * 3
-
-
-def test_without_a_tick_there_is_nothing_to_answer(page, db_session):
-    _review(db_session, "First"), _review(db_session, "Second")
-    page.goto(CARDS)
-    card = page.locator("[data-group]")
-    card.locator("summary").click()
-    card.locator("[data-all]").uncheck()
-    assert card.locator('[data-answer="ok"]').is_disabled()
-    card.locator("[data-all]").check()
-    assert card.locator("li input:checked").count() == 2 and card.locator('[data-answer="ok"]').is_enabled()
-
-
-def test_the_card_names_what_did_not_work(page, db_session, monkeypatch):
-    good, bad = _review(db_session, "Good"), _review(db_session, "<i>Bad</i>")
-    real = ai._ACTIONS[ai.KIND_REVIEW]
-
-    def action(db, item, *rest):
-        if item.id == bad:
-            raise ai.NotFound(item.id)
-        return real(db, item, *rest)
-
-    monkeypatch.setitem(ai._ACTIONS, ai.KIND_REVIEW, action)
-    page.goto(CARDS)
-    page.locator('[data-group] [data-answer="ok"]').click()
-    page.locator(".decision-rest li").wait_for()
-    assert page.locator(".decision-rest li").all_inner_texts() == ["<i>Bad</i>"]
-    assert page.locator("#decisions-more a").is_visible()
-    assert _states(db_session, [good, bad]) == ["answered", "open"]
-
-
-def test_a_request_that_fails_opens_the_card_again(page, db_session):
-    _review(db_session, "First"), _review(db_session, "Second")
-    page.goto(CARDS)
-    page.route("**/item-groups/answer", lambda route: route.fulfill(status=500, body="{}"))
-    page.locator('[data-group] [data-answer="ok"]').click()
-    page.get_by_text("Your answer was not saved.").wait_for()
-    assert page.locator(".decision-open").is_visible()
-    assert page.locator("#decisions-left").inner_text() == "1 question left in this round"
-
-
-@pytest.mark.parametrize("interface", ["next", "classic"])
-@pytest.mark.parametrize("width", [320, 1280])
-def test_the_card_fits_and_can_be_tapped(client, browser, db_session, interface, width):
-    long = "Donaudampfschifffahrtsgesellschaftskapitänsversicherungsbestätigung"
-    _review(db_session, long, date=None), _review(db_session, "Second")
-    with signed_in(client, "anna", "de", interface), live_app(client) as address:
-        page = browser.new_context(viewport={"width": width, "height": 800}).new_page()
-        page.goto(address + CARDS)
-        assert page.locator(".decision-group li").first.is_visible()  # open, because one is not ticked
-        too_wide = page.locator(".decisions *").evaluate_all(
-            "all => all.filter(e => e.getBoundingClientRect().right > innerWidth).map(e => e.className)"
-        )
-        assert too_wide == []
-        heights = page.locator(".decisions :is(a:not([tabindex]), button, summary, label)").evaluate_all(
-            "all => all.filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)"
-        )
-        assert heights and min(heights) >= 43.5
-        page.context.close()

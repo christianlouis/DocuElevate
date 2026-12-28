@@ -13,6 +13,7 @@ from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
 from app.utils.ai_quality import quality_info
 from app.utils.attention_items import KIND_REVIEW, close_for_file
+from app.utils.decision_cards import nothing_doubtful
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.metadata_learning import record_corrections
 from app.utils.metadata_prompt import filename_date
@@ -239,6 +240,8 @@ def enqueue_low_confidence_review(
     )
     if not unreadable and (confidence is None or confidence >= threshold):
         return None
+    if not unreadable and nothing_doubtful(file_record):
+        return None  # the AI had a doubt it cannot name, and there is no detail a person could correct
     existing = (
         db.query(DocumentReviewItem)
         .filter(DocumentReviewItem.file_id == file_record.id, DocumentReviewItem.status == "pending")
