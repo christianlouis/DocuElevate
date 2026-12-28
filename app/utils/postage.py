@@ -29,7 +29,10 @@ _STAMP_RE = re.compile(
 _FIRST_YEAR = 2000
 #: A label or an envelope holds two addresses and the stamp. With more words it is a letter that shows its stamp.
 _LABEL_WORDS = 50
-_CARRIERS = ("deutsche post", "dhl")
+#: The return address is printed on one line above the recipient: "Erika Muster, Lindenweg 3, 12345 Musterstadt".
+_RETURN_ADDRESS_RE = re.compile(
+    r"^[ \t]*(?P<name>[^\W\d_][^,\n]{2,80}?)[ \t]*,[^\n]{3,80},[ \t]*\d{5}[ \t]+[^\W\d_][^\n,]{1,60}$", re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,18 @@ def is_postage_label(text: str | None) -> bool:
     return len(re.findall(r"[^\W\d_]{2,}", text or "")) <= _LABEL_WORDS
 
 
+def return_address_name(text: str | None) -> str | None:
+    """Return the name on the one-line return address of a label, or None without exactly one such name."""
+    names = {" ".join(match["name"].split()) for match in _RETURN_ADDRESS_RE.finditer(text or "")}
+    return names.pop() if len(names) == 1 else None
+
+
+def _same_name(one: str, other: object) -> bool:
+    """Whether both names share a word that is long enough to mean something."""
+    words = [set(re.findall(r"[^\W\d_]{4,}", str(name or "").casefold())) for name in (one, other)]
+    return bool(words[0] & words[1])
+
+
 def apply_postage(metadata: dict[str, Any], text: str | None) -> bool:
     """Take date, price and sender of a postage label from its stamp; return whether *metadata* changed.
 
@@ -82,13 +97,14 @@ def apply_postage(metadata: dict[str, Any], text: str | None) -> bool:
     filename = metadata.get("filename")
     if postage is None or not is_postage_label(text) or postage.day > dt.date.today() + dt.timedelta(days=31):
         return False
-    before = (filename, metadata.get("monetary_amounts"), metadata.get("correspondent"))
+    before = (filename, metadata.get("monetary_amounts"), metadata.get("correspondent"), metadata.get("absender"))
     if isinstance(filename, str) and filename and filename_date(filename) != postage.day.isoformat():
         metadata["filename"] = f"{postage.day.isoformat()}_{strip_date(filename)}".rstrip("_")
     metadata["monetary_amounts"] = [postage.amount]
-    # The carrier printed the stamp, but the letter comes from the person or company above the address.
-    sender = metadata.get("absender")
-    carrier = str(metadata.get("correspondent") or "").strip().lower().startswith(_CARRIERS)
-    if carrier and isinstance(sender, str) and sender.strip().lower() not in ("", "unknown", "unbekannt"):
-        metadata["correspondent"] = sender
-    return before != (metadata.get("filename"), metadata["monetary_amounts"], metadata.get("correspondent"))
+    # The letter comes from the person or company of the return address. The AI often named the carrier, which printed the
+    # stamp, or the recipient. A shorter or longer form of the same name stays.
+    sender = return_address_name(text)
+    if sender and not _same_name(sender, metadata.get("correspondent")):
+        metadata["correspondent"] = metadata["absender"] = sender
+    after = (metadata.get("filename"), metadata["monetary_amounts"], metadata.get("correspondent"))
+    return before != (*after, metadata.get("absender"))
