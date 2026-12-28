@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.12 (2026-12-28)
+
+### Features
+
+- Suggest dates from the document when the date is doubtful
+  ([#2045](https://github.com/christianlouis/DocuElevate/pull/2045),
+  [`0c8c0f1`](https://github.com/christianlouis/DocuElevate/commit/0c8c0f139baefc69b2c7153bc6f43b82ba2d96f3))
+
+
 ## v0.278.11 (2026-12-28)
 
 ### Bug Fixes
