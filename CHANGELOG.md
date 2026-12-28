@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.8 (2026-12-28)
+
+### Bug Fixes
+
+- Keep the original mail and history of a document that cannot be deleted
+  ([#2038](https://github.com/christianlouis/DocuElevate/pull/2038),
+  [`f0b9ed1`](https://github.com/christianlouis/DocuElevate/commit/f0b9ed1527c6b36499ac5985b724e266677fc04b))
+
+- Leave no question out when the next 20 cards are loaded
+  ([#2039](https://github.com/christianlouis/DocuElevate/pull/2039),
+  [`8037732`](https://github.com/christianlouis/DocuElevate/commit/80377324d49150b0664d5c5eca58d71f2450eae7))
+
+
 ## v0.278.7 (2026-12-28)
 
 ### Bug Fixes
