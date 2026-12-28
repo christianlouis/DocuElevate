@@ -14,7 +14,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import or_
+from sqlalchemy import Column, delete, or_, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
@@ -171,11 +172,35 @@ def _users_of(db: Session, files: list[dict[Path, set[str]]]) -> dict[Path, set[
     return users
 
 
+def _blocking_references() -> list[Column]:
+    """Columns that name a document and have no rule of their own for its deletion.
+
+    PostgreSQL refuses to delete the document while such a row exists.  Read from the models, so a new table is covered.
+    """
+    files = FileRecord.__table__
+    return [
+        column
+        for table in FileRecord.metadata.sorted_tables
+        for column in table.columns
+        if any(key.references(files) and not key.ondelete for key in column.foreign_keys)
+    ]
+
+
+def _release_references(db: Session, file_id: int) -> None:
+    """Remove what belongs to a document (review questions, shares, links, comments) and unlink the rest."""
+    for column in _blocking_references():
+        # On the tables, not the models: those would leave out twins that are in the trash themselves.
+        if column.nullable:
+            db.execute(update(column.table).where(column == file_id).values({column.name: None}))
+        else:
+            db.execute(delete(column.table).where(column == file_id))
+
+
 def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     """Remove trashed *records* for good, together with their files in the working folder.  Commits.
 
-    A file that another document uses stays.  When a file cannot be removed, its document stays in the trash, so the
-    next purge tries again.  Returns the ids that are gone.
+    A file that another document uses stays.  When a file or the row cannot be removed, that document stays in the trash
+    and the others still go; the next purge tries again.  Returns the ids that are gone.
     """
     if not records:
         return []
@@ -202,6 +227,7 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
             with db.begin_nested():
                 for table in (MatterDocument, DocumentReference, MetadataCorrection, TrashedCopy):
                     db.query(table).filter(table.file_id == file_id).delete(synchronize_session=False)
+                _release_references(db, file_id)
                 db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone
                 for path in own_files[file_id]:
@@ -209,6 +235,11 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
                         path.unlink(missing_ok=True)
         except OSError as exc:
             logger.warning("Could not remove the files of document %d, it stays: %s", file_id, type(exc).__name__)
+            continue
+        except IntegrityError as exc:
+            # Without this the rows of documents whose files are already gone would come back.
+            constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+            logger.error("Could not delete document %d, it stays: %s still refers to it", file_id, constraint)
             continue
         for path in own_files[file_id]:
             users[path].discard(file_id)
