@@ -5116,6 +5116,8 @@
   "decision_cards.review.field_date": "Date on the letter",
   "decision_cards.review.field_document_type": "Type",
   "decision_cards.review.doubt_missing": "Not found. Leave it empty if there is none.",
+  "decision_cards.review.doubt_which_date": "I am not sure. Is it one of these? Otherwise enter it, or leave it empty.",
+  "decision_cards.review.suggestions": "Dates in the document",
   "decision_cards.review.doubt_unreadable": "Uncertain, because the text could hardly be read.",
   "decision_cards.review.doubt_not_in_text": "It does not appear like this in the text of the document.",
   "decision_cards.review.why_not_in_text": "This does not appear like this in the text of the document: {fields}.",

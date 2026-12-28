@@ -51,6 +51,7 @@ from app.utils.attention_items import (
     is_sensitive,
     options_of,
 )
+from app.utils.date_candidates import date_suggestions
 from app.utils.document_summary import destination_label
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.letter_questions import likely_people
@@ -195,7 +196,8 @@ class CardDetails:
     #: Why an answer is recommended, or what is wrong when none is.
     reason: str = ""
     #: The details a review asks about: ``key``, ``label``, ``value`` as stored and ``doubt``, empty for a good one.
-    fields: list[dict[str, str]] = field(default_factory=list)
+    #: A doubtful date also has ``suggestions``, the days that stand in the document.
+    fields: list[dict[str, Any]] = field(default_factory=list)
     #: What went wrong at each storage: ``place``, ``cause``, ``text`` and the storage's own ``message``.
     problems: list[dict[str, str]] = field(default_factory=list)
     #: More facts for the decision, one per line, e.g. the letters of a stack or the attachments of a mail.
@@ -292,7 +294,7 @@ def nothing_doubtful(record: FileRecord) -> bool:
     return _has_enough_text(record) and not any(one["doubt"] for one in review_fields(record, False, None))
 
 
-def review_fields(record: FileRecord, unreadable: bool, locale: str | None) -> list[dict[str, str]]:
+def review_fields(record: FileRecord, unreadable: bool, locale: str | None) -> list[dict[str, Any]]:
     """Return sender, date and type of a document, each with what speaks against it."""
     day = document_date(record)
     stored = clean_value(metadata_of(record).get("date"))
@@ -357,6 +359,11 @@ def _checked(record: FileRecord | None, pending: _Pending, locale: str | None) -
         card.fields = [{**one, "doubt": ""} for one in card.fields]
         card.recommended, card.reason = "ok", _say("review.why_photo", locale)
         return card
+    for one in card.fields:
+        if one["key"] == "date" and one["doubt"] and (found := date_suggestions(record, locale)):
+            one["suggestions"] = found
+            if not one["value"]:
+                one["doubt"] = _say("review.doubt_which_date", locale)
     if any(not one["value"] for one in card.fields):  # nobody can say that something missing is right
         card.labels["ok"] = _say("review.ok_missing_label", locale)
         card.consequences["ok"] = _say("review.ok_missing", locale)

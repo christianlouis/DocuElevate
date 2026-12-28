@@ -132,6 +132,7 @@
     const card = button?.closest('.decision');
     if (!card) return;
     if ('undo' in button.dataset) takeBack(card);
+    else if (button.dataset.suggest) suggest(button);
     else if (button.dataset.send) {
       const words = texts.chosen.replace('{answer}', () => button.dataset.label);
       choose(card, null, words, { said: texts.sent, ...JSON.parse(button.dataset.send) });
@@ -159,7 +160,17 @@
       const words = input.parentElement.querySelector('.decision-day');
       words.textContent = input.value ? inWords(input.value, 'full') : '';
       words.hidden = !input.value;
+      input.parentElement.querySelectorAll('[data-suggest]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.suggest === input.value));
+      });
     });
+  }
+
+  /** Put a suggested day into its field; a second tap takes it out again. Nothing is saved before "Save". */
+  function suggest(button) {
+    const input = button.closest('.decision-field').querySelector('input');
+    input.value = input.value === button.dataset.suggest ? input.defaultValue : button.dataset.suggest;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   page.addEventListener('input', (event) => {
