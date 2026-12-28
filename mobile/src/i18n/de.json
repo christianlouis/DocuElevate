@@ -449,6 +449,7 @@
     "tribe_manage": "Im Web verwalten",
     "interface": "Neue Oberfläche",
     "interface_text": "Gilt auch im Web. Du kannst jederzeit zurück.",
+    "to_new": "Neue Ansicht",
     "crashed_title": "Die neue Oberfläche ist abgestürzt.",
     "crashed_text": "Du siehst jetzt die bisherige. Deinen Briefen ist nichts passiert.",
     "crashed_retry": "Nochmal versuchen",

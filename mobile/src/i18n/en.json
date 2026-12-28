@@ -449,6 +449,7 @@
     "tribe_manage": "Manage on the web",
     "interface": "New interface",
     "interface_text": "Also applies on the web. You can go back at any time.",
+    "to_new": "New view",
     "crashed_title": "The new interface crashed.",
     "crashed_text": "You now see the previous one. Nothing happened to your letters.",
     "crashed_retry": "Try again",

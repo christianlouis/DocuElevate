@@ -11,7 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import { View, type ColorValue } from "react-native";
 import { BrandMark } from "../../src/components/BrandMark";
-import { InterfaceNotice } from "../../src/components/InterfaceNotice";
+import { InterfaceNotice, ToNewInterface } from "../../src/components/InterfaceNotice";
 import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useAuth } from "../../src/context/AuthContext";
 import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
@@ -127,6 +127,7 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
           headerStyle: { backgroundColor: isNew ? "#ffffff" : colors.accent },
           headerTintColor: isNew ? palette.ink : "#ffffff",
           headerTitleStyle: { fontWeight: "700" },
+          ...(!isNew && CLASSIC_TABS.includes(route.name) && { headerRight: () => <ToNewInterface /> }),
           ...(isNew && {
             headerRight: route.name === "profile" ? undefined : () => <ProfileButton />,
             headerLeft: WITH_BACK.includes(route.name) ? () => <BackButton /> : undefined,

@@ -214,6 +214,17 @@ export function Paper({
   );
 }
 
+/** Marks the picture of a document that has an open question. */
+export function Seal() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
+  return (
+    <View style={styles.seal}>
+      <Ionicons name="help" size={16} color={palette.ink} />
+    </View>
+  );
+}
+
 /** Opens the profile; it stands where the web interface has the account menu. */
 export function ProfileButton() {
   const styles = useStyles();
@@ -272,6 +283,19 @@ const useStyles = themed(({ next: palette }) => ({
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
+  },
+  seal: {
+    position: "absolute",
+    right: -11,
+    bottom: -7,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 3,
+    borderColor: "#fff",
+    backgroundColor: palette.yellow,
+    alignItems: "center",
+    justifyContent: "center",
   },
   profile: { minWidth: 44, minHeight: 44, marginHorizontal: 10, alignItems: "center", justifyContent: "center" },
 }));

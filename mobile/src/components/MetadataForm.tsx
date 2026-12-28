@@ -6,10 +6,11 @@
 
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import { themed } from "../context/BrandContext";
 import { t } from "../i18n";
 import { isIsoDate, toIsoDate, type MetadataFields } from "../utils/metadata";
-import { LabeledInput, colors } from "./FormControls";
+import { LabeledInput } from "./FormControls";
 
 interface Props {
   value: MetadataFields;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function MetadataForm({ value, onChange, editable = true }: Props): React.ReactElement {
+  const styles = useStyles();
   const [picking, setPicking] = useState(false);
   const set = (key: keyof MetadataFields) => (text: string) => onChange({ ...value, [key]: text });
   const pickerDate = isIsoDate(value.date) ? new Date(`${value.date}T12:00:00`) : new Date();
@@ -70,19 +72,19 @@ export default function MetadataForm({ value, onChange, editable = true }: Props
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 14 },
-  dateField: { gap: 6 },
-  label: { fontSize: 14, fontWeight: "600", color: "#374151" },
+const useStyles = themed(({ next: palette }) => ({
+  form: { gap: 16 },
+  dateField: { gap: 7 },
+  label: { fontSize: 15, fontWeight: "600", color: palette.ink },
   dateButton: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    minHeight: 48,
+    borderWidth: 1.5,
+    borderColor: palette.edge,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    minHeight: 52,
     justifyContent: "center",
     backgroundColor: "#fff",
   },
-  dateText: { fontSize: 16, color: colors.text },
-  datePlaceholder: { fontSize: 16, color: "#9ca3af" },
-});
+  dateText: { fontSize: 17, color: palette.ink },
+  datePlaceholder: { fontSize: 17, color: palette.muted },
+}));

@@ -1,10 +1,11 @@
-/** Says on the previous screens that a new one crashed, and offers to try again (#1759). */
+/** On the previous screens: says that a new one crashed and offers to try again (#1759), and the way to the new ones. */
 
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { themed } from "../context/BrandContext";
 import { useInterface } from "../context/InterfaceContext";
 import { t } from "../i18n";
+import { userMessage } from "../utils/errors";
 
 export function InterfaceNotice() {
   const styles = useStyles();
@@ -24,6 +25,41 @@ export function InterfaceNotice() {
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** Leads from the previous screens to the new ones; stands in their header, like the button of the web pages. */
+export function ToNewInterface() {
+  const styles = useStyles();
+  const { switchable, crashed, name, choose } = useInterface();
+  const [busy, setBusy] = useState(false);
+  // After a crash the notice above offers the way back in.
+  if (!switchable || crashed || name === "next") return null;
+
+  async function go() {
+    setBusy(true);
+    try {
+      await choose("next");
+    } catch (err: unknown) {
+      Alert.alert(t("common.error"), userMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Pressable
+      style={[styles.toNew, busy && styles.busy]}
+      onPress={() => void go()}
+      disabled={busy}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy, busy }}
+    >
+      <Text style={styles.toNewText} maxFontSizeMultiplier={1.3}>
+        {t("next.to_new")}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -48,5 +84,15 @@ const useStyles = themed(({ accent }) => ({
   text: { color: "#374151", fontSize: 15, lineHeight: 21, marginTop: 4 },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 20, marginTop: 6 },
   button: { minHeight: 44, justifyContent: "center" },
+  toNew: {
+    minHeight: 34,
+    justifyContent: "center",
+    marginRight: 12,
+    paddingHorizontal: 13,
+    borderRadius: 17,
+    backgroundColor: "#ffffff",
+  },
+  toNewText: { color: accent, fontSize: 15, fontWeight: "600" },
+  busy: { opacity: 0.6 },
   link: { color: accent, fontSize: 16, fontWeight: "600" },
 }));

@@ -25,6 +25,7 @@ import {
 } from "react-native";
 import { themed, useColors } from "../context/BrandContext";
 import { getLanguage, t, useLocale } from "../i18n";
+import { Button, counted, Seal } from "../next/ui";
 import api from "../services/api";
 import { captureDocument, ensureLocalUri, pickFiles, pickPhotos, type PickedDocument } from "../services/documentInput";
 import { onNotificationAnswer } from "../services/notificationAnswers";
@@ -56,7 +57,7 @@ export interface AttentionFeedProps {
 
 export default function AttentionFeed({ first, tapped, onChange, onSupported }: AttentionFeedProps) {
   const styles = useStyles();
-  const { accent } = useColors();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { lang } = useLocale();
   const [list, setList] = useState<QuestionList | null>(null);
@@ -196,10 +197,14 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
 
   if (!supported) return null;
   const question = list?.questions[0];
-  const waiting = (list?.total ?? 0) - 1;
 
   return (
     <View style={styles.feed}>
+      {list ? (
+        <Text style={styles.heading} accessibilityRole="header">
+          {list.total > 0 ? counted("next.question", list.total) : t("attention.feed_empty")}
+        </Text>
+      ) : null}
       {turns.map((turn) => (
         <View key={turn.key}>
           {turn.question ? (
@@ -215,7 +220,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
               <Text style={styles.replyText}>{turn.reply}</Text>
             </View>
           ) : turn.question ? null : (
-            <ActivityIndicator style={styles.sending} color={accent} accessibilityLabel={t("attention.sending")} />
+            <ActivityIndicator style={styles.sending} color={palette.blue} accessibilityLabel={t("attention.sending")} />
           )}
         </View>
       ))}
@@ -223,28 +228,18 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
       {loadError ? (
         <View style={styles.bubble}>
           <Text style={styles.replyText}>{loadError}</Text>
-          <Pressable style={styles.quiet} onPress={() => void load()} accessibilityRole="button">
-            <Text style={styles.quietText}>{t("common.retry")}</Text>
+          <Pressable style={styles.link} onPress={() => void load()} accessibilityRole="button">
+            <Text style={styles.linkText}>{t("common.retry")}</Text>
           </Pressable>
         </View>
       ) : null}
-      {!list && !loadError ? <ActivityIndicator color={accent} style={styles.sending} /> : null}
+      {!list && !loadError ? <ActivityIndicator color={palette.blue} style={styles.sending} /> : null}
 
       {question ? (
         <Appear key={question.id}>
           <QuestionBubble question={question} busy={busy} onAnswer={answer} onOpen={open} />
           {answerError ? <Text style={styles.error}>{answerError}</Text> : null}
-          {waiting > 0 ? (
-            <Text style={styles.waiting}>
-              {waiting === 1 ? t("attention.one_more") : t("attention.many_more", { count: String(waiting) })}
-            </Text>
-          ) : null}
         </Appear>
-      ) : null}
-      {list && !question && list.total === 0 ? (
-        <View style={styles.bubble}>
-          <Text style={styles.replyText}>{t("attention.feed_empty")}</Text>
-        </View>
       ) : null}
 
       <Pressable
@@ -252,7 +247,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
         onPress={chooseDocument}
         accessibilityRole="button"
       >
-        <Ionicons name="camera-outline" size={20} color={accent} />
+        <Ionicons name="camera-outline" size={22} color={palette.blue} />
         <Text style={styles.sendText}>{t("attention.send_document")}</Text>
       </Pressable>
     </View>
@@ -280,7 +275,7 @@ function QuestionBubble({
 
   return (
     <View>
-      <View style={styles.bubble}>
+      <View style={styles.card}>
         {fromAssistant ? (
           <Text style={styles.note}>
             {question.agentName
@@ -288,13 +283,7 @@ function QuestionBubble({
               : t("attention.asked_by_assistant")}
           </Text>
         ) : null}
-        <Text style={styles.questionText} accessibilityRole="header">
-          {question.text}
-        </Text>
-        {question.background ? <Text style={styles.known}>{question.background}</Text> : null}
-        {since && !Number.isNaN(since.getTime()) ? (
-          <Text style={styles.note}>{t("attention.still_open", { date: since.toLocaleDateString(lang) })}</Text>
-        ) : null}
+        <View style={styles.matter}>
         {question.thumbnail && question.fileId !== null ? (
           <Pressable
             onPress={() => onOpen(question)}
@@ -304,13 +293,20 @@ function QuestionBubble({
             <Thumbnail fileId={question.fileId} />
           </Pressable>
         ) : null}
-      </View>
+          <View style={styles.matterText}>
+            <Text style={styles.questionText} accessibilityRole="header">
+              {question.text}
+            </Text>
+            {question.background ? <Text style={styles.known}>{question.background}</Text> : null}
+            {since && !Number.isNaN(since.getTime()) ? (
+              <Text style={styles.note}>{t("attention.still_open", { date: since.toLocaleDateString(lang) })}</Text>
+            ) : null}
+          </View>
+        </View>
 
       <View style={styles.answers}>
         {question.webOnly ? (
-          <Pressable style={styles.answer} onPress={() => onOpen(question)} accessibilityRole="link">
-            <Text style={styles.answerText}>{t("attention.answer_on_web")}</Text>
-          </Pressable>
+          <Button title={t("attention.answer_on_web")} onPress={() => onOpen(question)} />
         ) : (
           question.answers.map((option) => (
             <Pressable
@@ -340,6 +336,7 @@ function QuestionBubble({
         {question.reason && !question.webOnly ? (
           <Text style={styles.consequence}>{t("attention.why", { reason: question.reason })}</Text>
         ) : null}
+      </View>
       </View>
 
       {fromAssistant && !question.webOnly && writing ? (
@@ -427,7 +424,12 @@ function Thumbnail({ fileId }: { fileId: number }) {
   }, [fileId]);
 
   if (!source || failed) return null;
-  return <Image source={source} style={styles.thumbnail} resizeMode="contain" onError={() => setFailed(true)} />;
+  return (
+    <View style={styles.picture}>
+      <Image source={source} style={styles.thumbnail} resizeMode="cover" onError={() => setFailed(true)} />
+      <Seal />
+    </View>
+  );
 }
 
 /** Let the next question slide in, unless the phone is set to reduce motion. */
@@ -452,110 +454,138 @@ function Appear({ children }: { children: React.ReactNode }) {
   return <Animated.View style={{ opacity: progress, transform: [{ translateY }] }}>{children}</Animated.View>;
 }
 
-const useStyles = themed(({ accent, accentSoft }) => ({
-  feed: { marginBottom: 20 },
+const useStyles = themed(({ next: palette }) => ({
+  feed: { backgroundColor: palette.sky, paddingHorizontal: 14, paddingTop: 26, paddingBottom: 20 },
+  heading: {
+    color: palette.ink,
+    fontSize: 31,
+    lineHeight: 37,
+    fontWeight: "700",
+    letterSpacing: -1,
+    textAlign: "center",
+    marginBottom: 20,
+  },
   bubble: {
     alignSelf: "flex-start",
     maxWidth: "92%",
     backgroundColor: "#fff",
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    padding: 14,
-    marginBottom: 8,
+    borderRadius: 18,
+    borderBottomLeftRadius: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 10,
   },
-  past: { backgroundColor: "#f3f4f6" },
-  pastText: { fontSize: 14, color: "#4b5563", lineHeight: 20 },
-  replyText: { fontSize: 15, color: "#111827", lineHeight: 21 },
-  questionText: { fontSize: 17, color: "#111827", lineHeight: 24, fontWeight: "600" },
-  note: { fontSize: 13, color: "#4b5563", marginVertical: 2, lineHeight: 18 },
-  thumbnail: {
-    width: 150,
-    height: 200,
-    marginTop: 10,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "#d1d5db",
-    backgroundColor: "#f9fafb",
-  },
+  past: { opacity: 0.75 },
+  pastText: { fontSize: 15, color: palette.muted, lineHeight: 21 },
+  replyText: { fontSize: 16, color: palette.ink, lineHeight: 22 },
   mine: {
     alignSelf: "flex-end",
     maxWidth: "85%",
-    backgroundColor: accent,
-    borderRadius: 16,
-    borderBottomRightRadius: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
-  mineText: { fontSize: 15, color: "#fff", lineHeight: 21 },
-  sending: { alignSelf: "flex-start", margin: 12 },
-  answers: { gap: 8, marginBottom: 8 },
-  option: {
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: "#d1d5db",
+    backgroundColor: palette.blue,
+    borderRadius: 18,
+    borderBottomRightRadius: 5,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    minHeight: 48,
+    marginBottom: 10,
+  },
+  mineText: { fontSize: 16, color: "#fff", lineHeight: 22 },
+  sending: { alignSelf: "center", margin: 14 },
+  card: {
+    padding: 18,
+    borderRadius: 26,
+    backgroundColor: "#fff",
+    shadowColor: "#0c4873",
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 4,
+  },
+  matter: { flexDirection: "row", alignItems: "center", marginBottom: 18 },
+  matterText: { flex: 1 },
+  questionText: { fontSize: 20, color: palette.ink, lineHeight: 26, fontWeight: "700", letterSpacing: -0.4 },
+  note: { fontSize: 14, color: palette.muted, marginVertical: 4, lineHeight: 19 },
+  known: { fontSize: 15, color: palette.muted, marginTop: 6, lineHeight: 21 },
+  picture: { marginLeft: 4, marginRight: 24 },
+  thumbnail: {
+    width: 84,
+    aspectRatio: 1 / Math.SQRT2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: "#fff",
+    transform: [{ rotate: "-4deg" }],
+  },
+  answers: { gap: 10 },
+  option: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: palette.line,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    minHeight: 52,
     justifyContent: "center",
   },
-  optionBest: { borderColor: accent, backgroundColor: accentSoft },
+  optionBest: { borderColor: palette.blue, backgroundColor: palette.pale },
   optionTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
-  optionLabel: { flexShrink: 1, color: "#111827", fontWeight: "600", fontSize: 16 },
+  optionLabel: { flexShrink: 1, color: palette.ink, fontWeight: "700", fontSize: 17, letterSpacing: -0.2 },
   best: {
     overflow: "hidden",
-    borderRadius: 10,
+    borderRadius: 11,
     paddingHorizontal: 9,
     paddingVertical: 2,
-    backgroundColor: accent,
-    color: "#fff",
-    fontSize: 12,
+    backgroundColor: palette.yellow,
+    color: palette.ink,
+    fontSize: 13,
     fontWeight: "600",
   },
-  consequence: { fontSize: 14, color: "#4b5563", marginTop: 2, lineHeight: 19 },
-  known: { fontSize: 14, color: "#4b5563", marginTop: 4, lineHeight: 20 },
+  consequence: { fontSize: 15, color: palette.muted, marginTop: 3, lineHeight: 20 },
   answer: {
-    backgroundColor: accent,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: accent,
+    alignSelf: "stretch",
+    backgroundColor: palette.blue,
+    borderRadius: 15,
     paddingHorizontal: 18,
-    minHeight: 44,
+    minHeight: 50,
+    alignItems: "center",
     justifyContent: "center",
   },
-  answerText: { color: "#fff", fontWeight: "600", fontSize: 15 },
+  answerText: { color: "#fff", fontWeight: "600", fontSize: 17 },
   pressed: { opacity: 0.6 },
-  words: { gap: 8, marginBottom: 8, alignItems: "flex-start" },
+  words: { gap: 10, marginTop: 14 },
   input: {
-    alignSelf: "stretch",
     backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 66,
-    fontSize: 16,
+    borderWidth: 1.5,
+    borderColor: palette.edge,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 80,
+    fontSize: 17,
+    color: palette.ink,
     textAlignVertical: "top",
   },
-  later: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 },
-  laterLabel: { fontSize: 13, color: "#4b5563" },
-  quiet: { minHeight: 44, justifyContent: "center" },
-  quietText: { fontSize: 14, color: accent, fontWeight: "600" },
-  waiting: { fontSize: 13, color: "#4b5563", marginTop: 4 },
-  error: { color: "#b91c1c", fontSize: 14, marginVertical: 6, lineHeight: 20 },
+  later: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 14 },
+  laterLabel: { fontSize: 15, color: palette.skyText, marginLeft: 4 },
+  quiet: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: "rgba(255, 255, 255, 0.75)",
+  },
+  quietText: { fontSize: 15, color: palette.ink, fontWeight: "600" },
+  link: { minHeight: 44, justifyContent: "center" },
+  linkText: { fontSize: 16, color: palette.blue, fontWeight: "600" },
+  error: { color: palette.danger, fontSize: 15, marginTop: 10, lineHeight: 21 },
   send: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    minHeight: 48,
-    marginTop: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: accent,
+    minHeight: 50,
+    marginTop: 18,
+    borderRadius: 15,
     backgroundColor: "#fff",
   },
-  sendText: { color: accent, fontSize: 15, fontWeight: "600" },
+  sendText: { color: palette.blue, fontSize: 17, fontWeight: "600" },
 }));
