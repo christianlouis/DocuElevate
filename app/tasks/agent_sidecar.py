@@ -276,6 +276,21 @@ def withdraw_agent_sidecars() -> dict[str, int]:
     return {"queued": len(jobs)}
 
 
+def rewrite_month_index(record: FileRecord, integration_id: int) -> None:
+    """Write the month index of *record* again after its copy left the destination, so it is not listed any more."""
+    with SessionLocal() as db:
+        loaded = _load_destination(db, integration_id)
+        if loaded is None:
+            return
+        integration, raw_cfg = loaded
+        itype = str(integration.integration_type)
+        year, month = index_month(record)
+        cfg, creds = _index_config(itype, raw_cfg), _credentials(integration)
+        text = build_month_index(db, integration_id, year, month, raw_cfg)
+    if cfg is not None and not find_blocked_integration_host(itype, cfg):
+        _upload_text(itype, cfg, creds, f"{year:04d}-{month:02d}.md", text, "copy-removal")
+
+
 def queue_sidecar_refresh(file_id: int, db: Session | None = None, *, index: bool = True) -> int:
     """Queue a rewrite of the companion files of *file_id* after a correction; return how many were queued.
 

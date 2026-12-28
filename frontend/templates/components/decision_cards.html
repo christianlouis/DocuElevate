@@ -148,7 +148,10 @@
 
       {% if card.trash %}
       <div class="decision-trash">
-        <button type="button" data-send="{{ card.trash.send | tojson | forceescape }}" data-label="{{ _('decision_cards.trash.label') }}">{{ _("decision_cards.trash.label") }}</button>
+        {% for way in card.trash.ways %}
+        <button type="button" data-send="{{ way.send | tojson | forceescape }}" data-label="{{ way.label }}">{{ way.label }}</button>
+        {% if way.note %}<p class="decision-note">{{ way.note }}</p>{% endif %}
+        {% endfor %}
         <p class="decision-note">{{ card.trash.text }}</p>
       </div>
       {% endif %}

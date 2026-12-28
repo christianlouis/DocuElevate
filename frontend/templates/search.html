@@ -390,7 +390,6 @@
     enterTag: {{ _("search.bulk_enter_tag") | tojson }},
     confirmTags: {{ _("search.bulk_confirm_tags") | tojson }},
     updatingTags: {{ _("search.bulk_updating_tags") | tojson }},
-    confirmDelete: {{ _("search.bulk_confirm_delete") | tojson }},
     deleting: {{ _("search.bulk_deleting") | tojson }},
     routeAction: {{ _("search.bulk_route_action") | tojson }},
     clearRouteAction: {{ _("search.bulk_clear_route_action") | tojson }},
@@ -951,13 +950,13 @@
     .catch(function(error) { setBulkStatus(error.message, true); });
   }
 
-  function bulkDeleteSearchResults() {
+  async function bulkDeleteSearchResults() {
     const fileIds = requireBulkSelection();
     if (!fileIds) return;
-    const warning = formatSearchMessage(searchI18n.confirmDelete, {count: fileIds.length});
-    if (!confirm(warning)) return;
+    const choice = await window.askDelete(fileIds.map(Number));
+    if (!choice) return;
     setBulkStatus(searchI18n.deleting, false);
-    fetch('/api/files/bulk-delete', {
+    fetch(`/api/files/bulk-delete?copies=${choice.copies}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fileIds)
@@ -1166,4 +1165,5 @@
     }
   })();
 </script>
+{% include "components/delete_dialog.html" %}
 {% endblock %}

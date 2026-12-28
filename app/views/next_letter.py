@@ -23,6 +23,7 @@ from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
 from app.utils.split_edit import is_split
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
+from app.utils.trash import retention_days
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.ui_interface import NEXT, resolve_interface
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
@@ -183,6 +184,8 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "fields": _fields(db, record, detect_language(request)),
         "can_edit": can_edit,
         "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
+        "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,
+        "trash_days": retention_days(),
         "can_send_letter": role == "owner" and bool(record.processed_file_path),
         "persons": addressed or [one for one in (owner,) if one],
         "can_bring_back": role == "owner" and any(user_id != record.owner_id for user_id in for_ids),

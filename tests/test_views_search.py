@@ -150,7 +150,7 @@ class TestSearchPage:
         assert "/api/files/bulk-reprocess" in text
         assert "/api/files/bulk-delete" in text
         assert "Enter the destination pipeline ID" not in text
-        assert "This cannot be undone from search results" in text
+        assert "Delete everywhere" in text
 
     def test_search_page_text_quality_options(self, client):
         """GET /search contains text quality filter with expected options."""

@@ -1,0 +1,12 @@
+/* The question before deleting a document (components/delete_choice.html), in the classic and the new interface. */
+.delete-dialog { margin: auto; width: calc(100% - 32px); max-width: 455px; max-height: 90dvh; padding: 24px; border: 0; border-radius: 12px; background: #fff; color: #1f2937; box-shadow: 0 12px 52px #0e285536; }
+.delete-dialog::backdrop { background: #0b24475c; }
+.delete-dialog h2 { margin-bottom: 12px; font-size: 1.25rem; font-weight: 700; }
+.delete-choice > p { margin-bottom: 16px; }
+.delete-choice [data-choices] button { display: block; width: 100%; min-height: 48px; margin-bottom: 10px; padding: 12px 16px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.delete-choice [data-choices] button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.delete-choice b { display: block; font-weight: 650; }
+.delete-choice span { display: block; margin-top: 2px; font-size: .9em; overflow-wrap: anywhere; }
+.delete-choice .delete-note { margin: 4px 0 10px; font-size: .9em; overflow-wrap: anywhere; }
+.delete-choice .delete-cancel { min-height: 44px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.delete-choice [hidden] { display: none !important; }

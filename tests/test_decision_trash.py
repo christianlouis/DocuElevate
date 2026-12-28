@@ -1,11 +1,12 @@
 """A document that is not worth keeping goes to the trash right from its question."""
 
 from datetime import datetime
+from unittest.mock import patch
 
 import pytest
 
 from app.config import settings
-from app.models import FileProcessingStep, FileRecord, FileShare, UserIntegration
+from app.models import FileProcessingStep, FileRecord, FileShare, TrashedCopy, UserIntegration
 from app.utils.trash import with_trashed
 from tests.test_decision_cards import _open, _review, browser, visit  # noqa: F401 - browser and visit are fixtures
 from tests.test_decision_yardstick import _delivery, _due, _scan, accounts  # noqa: F401 - accounts is a fixture
@@ -27,25 +28,58 @@ def test_the_document_goes_to_the_trash_when_nobody_takes_it_back(visit, db_sess
     assert button.is_visible() and _deleted_at(db_session, file_id) is None
     button.click()
     page.mouse.move(0, 0)
-    with page.expect_response(f"**/api/files/{file_id}"):
+    with page.expect_response(f"**/api/files/{file_id}?*"):
         page.clock.run_for(15000)
     page.get_by_text("It is in the trash now.").wait_for()
     assert _deleted_at(db_session, file_id) is not None
 
 
-def test_the_card_says_which_copies_stay(client, db_session):
+def _filed(db, file_id: int, name: str, kind: str = "NOTION", status: str = "success", owner: str = "anna") -> None:
+    place = UserIntegration(owner_id=owner, direction="DESTINATION", integration_type=kind, name=name, config="{}")
+    db.add(place)
+    db.flush()
+    step = f"upload_to_user_integration_{place.id}"
+    db.add(FileProcessingStep(file_id=file_id, step_name=step, status=status))
+    db.commit()
+
+
+def test_the_card_says_what_happens_to_the_copies(client, db_session):
     item = _review(db_session)
-    assert "stay there" not in _open(client) and "for 30 days" in _open(client)
-    for name, status in (("My Notion", "success"), ("Broken place", "failure")):
-        place = UserIntegration(
-            owner_id="anna", direction="DESTINATION", integration_type="NOTION", name=name, config="{}"
-        )
-        db_session.add(place)
-        db_session.flush()
-        step = f"upload_to_user_integration_{place.id}"
-        db_session.add(FileProcessingStep(file_id=item.file_id, step_name=step, status=status))
-    db_session.commit()
-    assert "Copies that already lie in My Notion stay there." in _open(client)
+    html = _open(client)
+    assert "Delete document" in html and "Delete everywhere" not in html and "for 30 days" in html
+    _filed(db_session, item.file_id, "Broken place", status="failure")
+    _filed(db_session, item.file_id, "My mail", kind="EMAIL")
+    html = _open(client)
+    assert "Delete everywhere" not in html and "Broken place" not in html
+    assert "DocuElevate cannot delete copies in My mail, they stay there." in html
+    _filed(db_session, item.file_id, "My Notion")
+    html = _open(client)
+    assert "Delete document" not in html
+    assert "In DocuElevate and in My Notion." in html and "Copies in My Notion stay there." in html
+    _filed(db_session, item.file_id, "Notion of Ben", owner="ben")
+    html = _open(client)
+    assert "Other people keep the copies they received." in html and "Notion of Ben" not in html
+
+
+@pytest.mark.parametrize(
+    ("button", "said", "rows"),
+    [
+        ("Delete everywhere", "and the copies in My Notion are being deleted", 1),
+        ("Delete only in DocuElevate", "It is in the trash now.", 0),
+    ],
+)
+def test_the_choice_on_the_card_is_carried_out(visit, db_session, button, said, rows):  # noqa: F811
+    file_id = _review(db_session, "Test PDF").file_id
+    _filed(db_session, file_id, "My Notion")
+    page = visit()
+    with patch("app.tasks.trashed_copies.settle_trashed_copies.apply_async") as queued:
+        page.get_by_role("button", name=button).click()
+        page.mouse.move(0, 0)
+        with page.expect_response(f"**/api/files/{file_id}?*"):
+            page.clock.run_for(15000)
+        page.get_by_text(said).wait_for()
+    assert _deleted_at(db_session, file_id) is not None
+    assert db_session.query(TrashedCopy).count() == rows == queued.call_count
 
 
 @pytest.mark.parametrize(

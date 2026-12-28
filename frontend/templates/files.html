@@ -872,18 +872,6 @@
   </nav>
   {% endif %}
 
-  <!-- Delete confirmation modal -->
-  <div id="deleteModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
-    <div class="modal-content">
-      <div class="modal-title" id="deleteModalTitle">{{ _("files.delete_modal_title") }}</div>
-      <p>{{ _("files.delete_modal_message") }}</p>
-      <div class="modal-buttons">
-        <button type="button" id="cancelDelete" class="modal-btn modal-btn-cancel" style="min-height:44px;min-width:80px;">{{ _("files.delete_modal_cancel") }}</button>
-        <button type="button" id="confirmDelete" class="modal-btn modal-btn-delete" style="min-height:44px;min-width:80px;">{{ _("files.delete_modal_confirm") }}</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Preview side-panel modal -->
   <div id="previewOverlay" class="preview-overlay" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
     <div class="preview-panel">
@@ -925,7 +913,6 @@
       pinSavedSearchAria: {{ _("files.js_pin_saved_search_aria") | tojson }},
       unpinSavedSearchAria: {{ _("files.js_unpin_saved_search_aria") | tojson }},
       selectFilesDelete: {{ _("files.js_select_files_delete") | tojson }},
-      confirmDeleteFiles: {{ _("files.js_confirm_delete_files") | tojson }},
       failedDeleteFiles: {{ _("files.js_failed_delete_files") | tojson }},
       errorDeletingFiles: {{ _("files.js_error_deleting_files") | tojson }},
       selectFilesReprocess: {{ _("files.js_select_files_reprocess") | tojson }},
@@ -946,16 +933,10 @@
       resetZoom: {{ _("files.js_reset_zoom") | tojson }},
     };
 
-    // Modal functionality
-    const deleteModal = document.getElementById('deleteModal');
-    const cancelDelete = document.getElementById('cancelDelete');
-    const confirmDelete = document.getElementById('confirmDelete');
-    let currentFileId = null;
-
-    function showDeleteModal(fileId, event) {
+    async function showDeleteModal(fileId, event) {
       if (event) event.stopPropagation();
-      currentFileId = fileId;
-      deleteModal.style.display = 'flex';
+      const choice = await window.askDelete([fileId]);
+      if (choice) deleteFile(fileId, choice.copies);
     }
 
     function viewFileDetail(fileId, event) {
@@ -1144,24 +1125,8 @@
       }
     });
 
-    cancelDelete.addEventListener('click', () => {
-      deleteModal.style.display = 'none';
-    });
-
-    confirmDelete.addEventListener('click', () => {
-      deleteFile(currentFileId);
-      deleteModal.style.display = 'none';
-    });
-
-    // Close modal if clicking outside of it
-    window.addEventListener('click', (event) => {
-      if (event.target === deleteModal) {
-        deleteModal.style.display = 'none';
-      }
-    });
-
-    function deleteFile(fileId) {
-      fetch(`/api/files/${fileId}`, {
+    function deleteFile(fileId, copies) {
+      fetch(`/api/files/${fileId}?copies=${copies}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json'
@@ -1440,18 +1405,17 @@
       return Array.from(checkboxes).map(cb => parseInt(cb.value));
     }
 
-    function bulkDelete() {
+    async function bulkDelete() {
       const fileIds = getSelectedFileIds();
       if (fileIds.length === 0) {
         alert(__i18n.selectFilesDelete);
         return;
       }
 
-      if (!confirm(__i18n.confirmDeleteFiles.replace('{count}', fileIds.length))) {
-        return;
-      }
+      const choice = await window.askDelete(fileIds);
+      if (!choice) return;
 
-      fetch('/api/files/bulk-delete', {
+      fetch(`/api/files/bulk-delete?copies=${choice.copies}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1745,4 +1709,5 @@
   </script>
 </div>
 {% include "components/trash_undo.html" %}
+{% include "components/delete_dialog.html" %}
 {% endblock %}

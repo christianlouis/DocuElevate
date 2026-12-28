@@ -1131,6 +1131,13 @@ Reprocess a specific file with forced Cloud OCR, regardless of embedded text qua
 Move multiple file records to the trash in a single request. They stay restorable until the trash
 retention (`TRASH_RETENTION_DAYS`, default 30 days) has passed. `DELETE /api/files/{file_id}` works the same way for one record.
 
+With the query parameter `copies=true` (default `false`) both also delete the copies at the owner's own storage
+destinations. A worker does that about 20 seconds later; restoring the document brings the copies back.
+
+**POST** `/api/files/copies` with `{"file_ids": [1, 2]}` says beforehand what that means:
+`{"places": ["My Dropbox"], "staying": ["My mail"], "others": false}`. `places` are destinations the copies can be
+deleted from, `staying` those where they stay, `others` tells whether somebody else received a copy.
+
 **Request body**: JSON array of file IDs
 
 ```bash
@@ -1160,11 +1167,16 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 ### Trash
 
 **GET** `/api/trash` lists your documents in the trash (newest first, at most 500) with `deleted_at` and `purge_after`.
+`copies` lists what happened at each destination: `place`, `state` (`open`, `working`, `removed`, `missing`, `kept`,
+`failed`) and for `kept` a `reason` (`changed`, `unclear`, `shared`, `no_trash`, `blocked`). `copies_left` names the
+destinations where copies can still be deleted.
+
+**POST** `/api/trash/copies` with `{"file_ids": [1, 2]}` deletes those copies, or tries again after a failure.
 
 **POST** `/api/trash/restore` with `{"file_ids": [1, 2]}` puts documents back.
 
 **POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files in `WORKDIR` (a file that another document uses stays). It needs
-`ALLOW_FILE_DELETE` and refuses documents under legal hold (`409`). Only documents in your own trash are accepted;
+`ALLOW_FILE_DELETE` and refuses documents under legal hold or whose copies are still being deleted (`409`). Only documents in your own trash are accepted;
 any other ID returns `404`.
 
 **Error Responses**:

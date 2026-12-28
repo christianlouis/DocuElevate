@@ -59,3 +59,6 @@
   .targets .cell { height: 140px; }
   .targets .slip { width: 38%; }
 }
+
+/* The letter is on its way to the trash. */
+.split[inert] { opacity: .35; }

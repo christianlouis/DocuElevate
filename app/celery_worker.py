@@ -108,6 +108,7 @@ from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  #
 from app.tasks.text_layer_backfill import add_text_layer, replace_delivered_copy  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
 from app.tasks.trash_purge import purge_trash  # noqa: F401
+from app.tasks.trashed_copies import settle_trashed_copies  # noqa: F401
 
 # Import new send tasks
 from app.tasks.upload_to_dropbox import upload_to_dropbox  # noqa: F401
