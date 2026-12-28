@@ -1175,7 +1175,7 @@ destinations where copies can still be deleted.
 
 **POST** `/api/trash/restore` with `{"file_ids": [1, 2]}` puts documents back.
 
-**POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files in `WORKDIR` (a file that another document uses stays). It needs
+**POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files in `WORKDIR` (a file that another document uses stays), and with their comments, annotations, shares, links and review questions. It needs
 `ALLOW_FILE_DELETE` and refuses documents under legal hold or whose copies are still being deleted (`409`). Only documents in your own trash are accepted;
 any other ID returns `404`.
 

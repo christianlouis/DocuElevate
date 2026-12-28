@@ -1,3 +1,8 @@
+## 2026-12-28 - Documents could not be deleted for good on PostgreSQL
+**Vulnerability:** A document with a review question, share, link, comment, annotation or twin stayed in the trash for ever: the foreign key refused the delete, "Delete now" answered 500, and one such document would have stopped the whole nightly purge.
+**Learning:** The tests ran on SQLite, which does not enforce foreign keys. A delete that works there says nothing about production.
+**Prevention:** `trash._release_references` reads every reference without a deletion rule from the models. `tests/test_trash_references.py` runs with enforced foreign keys, on SQLite and on PostgreSQL.
+
 ## 2026-12-24 - Files of deleted documents stayed on disk (#1972)
 **Vulnerability:** Deleting a document for good removed the database row, but not its original, processed and working file in `WORKDIR`, although the API docs promised it.
 **Learning:** "Deleted" has to be checked on disk, not only in the database. Tests looked at the row alone.
