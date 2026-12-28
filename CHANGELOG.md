@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.14 (2026-12-28)
+
+### Bug Fixes
+
+- Say why a document is stuck and offer only what can help
+  ([#2044](https://github.com/christianlouis/DocuElevate/pull/2044),
+  [`da5137b`](https://github.com/christianlouis/DocuElevate/commit/da5137bab4a5b382570dd676595a749fdd8a8f1e))
+
+
 ## v0.278.13 (2026-12-28)
 
 ### Features
