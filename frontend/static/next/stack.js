@@ -12,6 +12,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const sheets = new Map(); // page number -> its button, kept so that a picture is loaded once
   const DECIDED = 'stack-decided'; // the last decision, for the page of the next stack
+  const opened = stack.parts; // the division this page was opened with, for "Cancel"
   const history = []; // earlier divisions, newest last
   let busy = false;
   // Whom the letters are for: the people to choose from (the owner of the scan first), what the pages say, and what
@@ -33,7 +34,9 @@
 
   // ── What the stack allows ──────────────────────────────────────────────
   const isSplit = () => stack.status === 'applying' || stack.status === 'applied';
-  const isJudged = () => !isSplit() && (stack.review === 'correct' || stack.review === 'wrong');
+  // Whoever comes from the page of a document wants to cut it now, whatever was decided about it before.
+  const isJudged = () => !stack.cutting && !isSplit() && (stack.review === 'correct' || stack.review === 'wrong');
+  const reading = () => stack.letters.length < stack.parts.length || stack.letters.some((letter) => !letter.title);
   const canEdit = () => !isSplit() && !isJudged() && !stack.recalculating;
 
   /** Letters and left-out pages in page order. */
@@ -219,20 +222,27 @@
     else if (stack.review === 'wrong') words = [text.staysOne, text.staysOneText];
     else if (stack.review === 'correct') words = [text.noted, text.notedText];
     else if (stack.apply_failed) words = [heading, text.applyFailed];
+    else if (stack.cutting) words = [parts > 1 ? heading : text.cutTitle, text.cutText];
     [title.textContent, document.getElementById('stack-text').textContent] = words;
 
     const editable = canEdit();
-    show('stack-legend', editable && stack.page_count > 1);
+    const cutting = editable && stack.cutting;
+    show('stack-legend', editable && stack.page_count > 1 && !cutting);
     show('stack-undo', isJudged() || (editable && history.length > 0));
-    show('stack-single', editable && parts > 1);
-    show('stack-done', editable);
+    show('stack-single', editable && parts > 1 && !cutting);
+    show('stack-done', editable && (parts > 1 || !cutting));
+    if (document.getElementById('stack-cancel')) show('stack-cancel', cutting);
     ['stack-done', 'stack-single'].forEach((id) => { document.getElementById(id).disabled = asking; });
     if (document.getElementById('stack-skip')) show('stack-skip', editable);
     show('stack-whole', stack.can_keep_whole && (isSplit() || (editable && parts > 1)));
-    show('stack-open', stack.status === 'applied' && stack.keep_whole);
+    // The old version in one piece can be deleted, but only once every letter has been read from it.
+    const old = stack.filed_whole && !stack.keep_whole;
+    show('stack-open', stack.status === 'applied' && (stack.keep_whole || (old && !reading())));
+    document.querySelector('#stack-open span').textContent = old ? text.oldWhole : text.openWhole;
     document.getElementById('stack-keep').checked = stack.keep_whole;
     show('stack-next', !editable && !stack.recalculating);
-    document.getElementById('stack-done').textContent = parts > 1 ? text.done : text.oneLetter;
+    document.getElementById('stack-done').textContent = cutting ? fill(text.cutInto, { count: parts })
+      : parts > 1 ? text.done : text.oneLetter;
     drawViewer();
   }
 
@@ -266,7 +276,7 @@
       if (sessionStorage.getItem(key)) return;
       sessionStorage.setItem(key, '1');
     } catch { return; }
-    if (calm.matches || !canEdit()) return;
+    if (calm.matches || stack.cutting || !canEdit()) return;
     const board = list.parentElement.getBoundingClientRect();
     const x = board.left + board.width / 2;
     const y = Math.min(innerHeight * 0.58, board.top + board.height / 2);
@@ -362,6 +372,14 @@
     }
     window.ui.notice(document.body.dataset.undone);
     if (document.getElementById('stack-undo').hidden) title.focus();
+  }
+
+  /** Back to the document, with the division as it was. */
+  async function cancel() {
+    if (busy) return;
+    const changed = JSON.stringify(stack.parts) !== JSON.stringify(opened);
+    if (changed && !await saveParts(opened, false)) return;
+    location.assign(`/files/${encodeURIComponent(stack.file_id)}`);
   }
 
   /** The box shows the new state at once; it falls back when the choice cannot be stored. */
@@ -502,7 +520,6 @@
 
   /** Ask again, ever more slowly, until the worker is done and every letter has been read. */
   async function watch() {
-    const reading = () => stack.letters.length < stack.parts.length || stack.letters.some((letter) => !letter.title);
     const waiting = () => stack.recalculating || stack.status === 'applying' || (stack.status === 'applied' && reading());
     for (let wait = 2000, spent = 0; waiting() && spent < 15 * 60 * 1000; spent += wait, wait = Math.min(wait * 1.3, 15000)) {
       await new Promise((resolve) => { setTimeout(resolve, wait); });
@@ -538,6 +555,7 @@
   });
   document.getElementById('view-cut').addEventListener('click', viewerTool);
   document.getElementById('stack-undo').addEventListener('click', undo);
+  document.getElementById('stack-cancel')?.addEventListener('click', cancel);
   document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));
   document.getElementById('stack-keep').addEventListener('change', keepWhole);
   document.getElementById('stack-done').addEventListener('click', done);

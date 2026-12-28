@@ -1406,6 +1406,10 @@ Whom the pages of a scan that is not split yet name. Returns `people` (`id`, `na
 
 The letters a split scan became. Same rights as a verdict. Returns `status` and `letters`, each with `part` (its place in `parts`, from 0), `file_id`, `title` (empty until the letter has been read), `people` (`name` and `color`; only people in your own Tribes), `waiting` (still needs a person), `missing` (number of missing pages), `missing_page` (its number, when exactly one is known to be missing) and `path`. Letters you may not see are left out.
 
+**POST** `/api/document-splits/{file_id}/start`
+
+Prepare any PDF with two or more pages for a split by hand, also one that no check took for a stack. For the owner and editors (`403` otherwise). Returns `file_id` and `path`, the address of the split page. A document that counted as one piece starts as one part with all pages; an open proposal stays as it is. Uses no AI and splits nothing. `409` with a sentence for the person when the document is being processed, has no readable PDF or only one page.
+
 **PUT** `/api/document-splits/{file_id}/parts`
 
 Store a division made by hand: `{"parts": [{"start": 1, "end": 2}, {"start": 3, "end": 6}]}` (1-based, in page order). Same rights as a verdict. `422` when ranges overlap or a page is missing; only pages the check itself left out (blank pages, separator sheets) may be missing. Nothing is split yet.

@@ -10,6 +10,7 @@
   <script src="/static/js/emergency-document.js"></script>
   <link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">
   <script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
+  <script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
@@ -426,6 +427,10 @@
         <button type="button" class="action-btn btn-secondary" style="margin-bottom:0.75rem;" data-turn-pages>
           <i class="fas fa-rotate-right" aria-hidden="true"></i> {{ _("turn_pages.button") }}
         </button>
+        <button type="button" class="action-btn btn-secondary" style="margin-bottom:0.75rem;" data-split-document="{{ file.id }}" data-failed="{{ _('turn_pages.failed') }}">
+          <i class="fas fa-scissors" aria-hidden="true"></i> {{ _("split_document.button") }}
+        </button>
+        <p style="color:#b91c1c;margin-bottom:0.75rem;" role="alert" data-split-error hidden></p>
         {% include "components/turn_pages.html" %}
         {% endif %}
 

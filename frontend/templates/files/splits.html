@@ -490,6 +490,12 @@ function splitReview() {
         const response = await fetch('/api/document-splits?' + params.toString(), { credentials: 'same-origin' });
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
+        const wanted = new URLSearchParams(location.search).get('scan');
+        if (reset && this.review === 'open' && /^\d+$/.test(wanted || '')) {
+          // Opened from the page of a document: that one comes first, also when nobody took it for a stack.
+          const one = await fetch('/api/document-splits/' + wanted, { credentials: 'same-origin' });
+          if (one.ok) data.items = [await one.json(), ...data.items.filter((item) => String(item.file_id) !== wanted)];
+        }
         const fresh = data.items.map((item) => Object.assign({ expanded: false, panel: '', history: [] }, item));
         this.items = reset ? fresh : this.items.concat(fresh);
         this.total = data.total;
