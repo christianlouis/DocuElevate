@@ -94,7 +94,13 @@ to, and counts as new for seven days. A letter that is addressed to somebody els
 whose own date is more than 90 days ago was only scanned or imported now, so it is not counted as new (`is_new()` in
 `app/utils/shelf.py`; needs PostgreSQL 16 or SQLite). A compartment with new letters opens the list limited to them. You
 only see letters you may open, so private letters of others are neither shown
-nor counted. Below are the open questions, one card per kind.
+nor counted.
+
+The heading names the one thing to start with, and the button below it opens exactly that (`_lead()` in
+`app/views/next_start.py`): open questions first, then payments and dates that are due, then the first of the other cards.
+It counts only what stands behind the button, so an unreadable letter is never called a question. **To do** lists
+everything, one card per kind. Every card says on its button what a tap does; a new kind needs a text
+`next.start.act.<kind>`. The iPhone app gets the same heading, button and words from `/api/mobile/start` (`lead`).
 
 ## Stack page
 

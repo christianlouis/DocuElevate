@@ -13,7 +13,7 @@ import { t, useLocale } from "../i18n";
 import api from "../services/api";
 import { webUrl } from "../utils/webLinks";
 import { answers } from "./answers";
-import type { StartCard, StartData } from "./types";
+import type { StartCard, StartData, StartLead } from "./types";
 import { Button, counted, guarded, LoadError, Loading, Paper, personColor, Seal, useScreenData } from "./ui";
 
 /** Work lists that the app has itself; every other card opens its page on the web. */
@@ -25,7 +25,9 @@ async function loadStart(): Promise<StartData> {
   return api.getStart();
 }
 
-function heading({ greeting_name: name, letters, open_total: open }: StartData): string {
+function heading({ greeting_name: name, letters, open_total, lead }: StartData): string {
+  if (lead) return lead.heading;
+  const open = lead === null ? 0 : open_total; // a server without `lead` counts everything as a question
   const key = !letters && !open ? "welcome" : open === 0 ? "done" : open === 1 ? "question_one" : "question_many";
   return t(`next.${key}${name ? "_name" : ""}`, { name, count: String(open) });
 }
@@ -57,6 +59,12 @@ function StartScreen() {
     }
   }
 
+  function openLead({ key, path }: StartLead) {
+    const card = data?.cards.find((one) => one.key === key && one.path === path);
+    if (card) openCard(card);
+    else router.push({ pathname: "/(tabs)/attention", params: { list: "" } });
+  }
+
   if (!data) return error ? <LoadError message={error} onRetry={() => void reload()} /> : <Loading />;
   const alone = data.compartments.length === 1;
   return (
@@ -76,6 +84,7 @@ function StartScreen() {
               : t("next.week_none")}
         </Text>
         {!data.letters && <Button title={t("next.add_long")} onPress={() => router.navigate("/(tabs)/")} />}
+        {data.lead && <Button title={data.lead.action} onPress={() => data.lead && openLead(data.lead)} />}
         <TribeNote about="list" onSky />
         <View style={styles.shelf}>
           {data.compartments.map(({ person, letters, total, new: fresh }) => {
@@ -159,6 +168,7 @@ function StartScreen() {
                     {text}
                   </Text>
                 )}
+                {!!card.action && <Text style={styles.cardAction}>{card.action}</Text>}
               </View>
               <Ionicons name="chevron-forward" size={20} color={palette.muted} />
             </Pressable>
@@ -212,6 +222,7 @@ const useStyles = themed(({ next: palette }) => ({
   cardPaper: { width: 44, transform: [{ rotate: "-4deg" }] },
   symbol: { width: 48, height: 48, borderRadius: 16, backgroundColor: palette.pale, alignItems: "center", justifyContent: "center" },
   cardText: { flex: 1 },
+  cardAction: { color: palette.blue, fontSize: 15, fontWeight: "700", marginTop: 6 },
   cardTitle: { color: palette.ink, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
   cardMore: { color: palette.muted, fontSize: 15, marginTop: 3 },
 }));
