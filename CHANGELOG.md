@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.2 (2026-12-28)
+
+### Features
+
+- **mobile**: Give "Needs you" and its lists the new look
+  ([#2032](https://github.com/christianlouis/DocuElevate/pull/2032),
+  [`f13c47d`](https://github.com/christianlouis/DocuElevate/commit/f13c47db1552711e02e91800040e4e8afbbc3935))
+
+
 ## v0.278.1 (2026-12-28)
 
 ### Bug Fixes
