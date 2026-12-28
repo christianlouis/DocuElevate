@@ -12,6 +12,10 @@ export interface Answer {
   label: string;
   /** One sentence about what the answer does; missing on older servers. */
   consequence?: string;
+  /** A way out of a failed delivery: the request that takes it, instead of an answer to the question. */
+  send?: { path: string; body: Record<string, unknown> };
+  /** A way out that is a page of the server, such as the connections. */
+  href?: string;
 }
 
 /** One open question of GET /api/attention/items. */
@@ -25,7 +29,10 @@ export interface Question {
   background: string;
   /** Key of the recommended answer, only together with a reason. */
   recommended: string | null;
+  /** Why an answer is recommended, or what is wrong when none is. */
   reason: string;
+  /** More facts for the decision, one per line, such as the letters of a stack. */
+  lines: string[];
   /** "Remind me later": these answers hide the question for a while. */
   later: Answer[];
   /** Page on the server where the matter can be fixed. */
@@ -63,6 +70,32 @@ function mapAnswers(raw: unknown): Answer[] {
   return answers;
 }
 
+/** The only requests a way out may lead to; everything else the server names is ignored. */
+const WAY_PATH = /^\/api\/files\/(\d+\/redeliver|skip-delivery)$/;
+
+/** The ways out of a failed delivery with the buttons of the web card, or null when there are none to offer. */
+function mapWays(raw: unknown): { text: string | null; answers: Answer[]; recommended: unknown; tried: string } | null {
+  const ways = raw as { question?: unknown; options?: unknown; recommended?: unknown; tried?: unknown } | null | undefined;
+  if (!Array.isArray(ways?.options)) return null;
+  const answers: Answer[] = [];
+  for (const option of ways.options as Record<string, unknown>[]) {
+    const [answer] = mapAnswers([option]);
+    if (!answer) continue;
+    const send = option.send as { path?: unknown; body?: unknown } | undefined;
+    const href = textOrNull(option.href);
+    if (send) {
+      if (typeof send.path !== "string" || !WAY_PATH.test(send.path) || !send.body || typeof send.body !== "object") continue;
+      answer.send = { path: send.path, body: send.body as Record<string, unknown> };
+    } else if (href) {
+      answer.href = href;
+    }
+    answers.push(answer);
+  }
+  return answers.length
+    ? { text: textOrNull(ways.question), answers, recommended: ways.recommended, tried: textOrNull(ways.tried) ?? "" }
+    : null;
+}
+
 function positiveId(value: unknown): number | null {
   const id = typeof value === "string" && value.trim() ? Number(value) : value;
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
@@ -79,18 +112,22 @@ export function mapQuestions(raw: { total?: unknown; items?: unknown } | null | 
     const id = positiveId(item?.id);
     const text = textOrNull(item?.question);
     if (id === null || text === null) continue;
-    const answers = mapAnswers(item.options).filter((answer) => !REPLACED_BY_LATER.has(answer.key));
-    const reason = textOrNull(item.reason) ?? "";
-    const recommended = reason && answers.some((answer) => answer.key === item.recommended) ? item.recommended : null;
+    const ways = mapWays(item.ways);
+    const answers = ways?.answers ?? mapAnswers(item.options).filter((answer) => !REPLACED_BY_LATER.has(answer.key));
+    const reason = [textOrNull(item.reason), ways?.tried].filter(Boolean).join(" ");
+    const best = ways ? ways.recommended : item.recommended;
+    const recommended = reason && answers.some((answer) => answer.key === best) ? best : null;
     questions.push({
       id,
       kind: textOrNull(item.kind) ?? "",
       fileId: positiveId(item.file_id),
-      text,
+      text: ways?.text ?? text,
       answers,
-      background: textOrNull(item.background) ?? "",
+      // The question about one storage names it already.
+      background: ways ? "" : textOrNull(item.background) ?? "",
       recommended: recommended as string | null,
-      reason: recommended ? reason : "",
+      reason,
+      lines: Array.isArray(item.lines) ? item.lines.filter((line): line is string => typeof line === "string" && !!line) : [],
       later: mapAnswers(item.later),
       url: textOrNull(item.url) ?? "/",
       thumbnail: item.thumbnail === true,
@@ -104,9 +141,13 @@ export function mapQuestions(raw: { total?: unknown; items?: unknown } | null | 
 }
 
 /** Where "fix it" leads: a screen of the app where there is one, else the web page. */
-export function openTarget(question: Question): { screen: "edit" | "file"; fileId: number } | { url: string } {
+export function openTarget(
+  question: Question
+): { screen: "edit" | "file"; fileId: number } | { screen: "delivery" } | { url: string } {
   if (question.fileId !== null && question.kind === "review") return { screen: "edit", fileId: question.fileId };
-  if (question.fileId !== null && (question.kind === "delivery" || question.kind === "fact_due")) {
+  // The list has buttons for every storage; the document itself has none.
+  if (question.kind === "delivery") return { screen: "delivery" };
+  if (question.fileId !== null && question.kind === "fact_due") {
     return { screen: "file", fileId: question.fileId };
   }
   return { url: question.url };

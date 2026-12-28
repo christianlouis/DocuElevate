@@ -76,6 +76,15 @@ export function fieldsFromDocument(doc: RawDocument | null | undefined): Metadat
   };
 }
 
+/** True when the user emptied a field that had a value; the server cannot store that. */
+export function hasClearedField(initial: MetadataFields, edited: MetadataFields): boolean {
+  return (Object.keys(initial) as (keyof MetadataFields)[]).some((key) =>
+    key === "tags"
+      ? parseTags(initial.tags).length > 0 && parseTags(edited.tags).length === 0
+      : initial[key].trim() !== "" && edited[key].trim() === ""
+  );
+}
+
 /**
  * Build the request body from what the user changed.
  *

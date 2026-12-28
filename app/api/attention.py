@@ -53,7 +53,8 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
     """Counts of failed documents and of the questions of the current round, by kind, for the signed-in owner.
 
     Questions that can wait are not counted (:mod:`app.utils.question_levels`). ``other`` counts those that no other
-    number contains (splits, people, due dates).
+    number contains (splits, people, due dates). ``failed_new`` are the failed documents that arrived lately, the only
+    ones a badge should count.
     """
     from app.utils.attention_feed import UNCOUNTED_KINDS
     from app.utils.attention_items import KIND_AGENT_QUESTION, KIND_DELIVERY, KIND_MAIL, KIND_REVIEW
@@ -61,8 +62,10 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
 
     owner_id = get_current_owner_id(request)
     kinds = Counter(str(item.kind) for item in current_round(db, owner_id))
+    failed = attention_counts(db, request, owner_id)
     return {
-        "failed": attention_counts(db, request, owner_id)["failed"],
+        "failed": failed["failed"],
+        "failed_new": failed.get("failed_new", failed["failed"]),
         "delivery": kinds[KIND_DELIVERY],
         "review": kinds[KIND_REVIEW],
         "questions": kinds[KIND_AGENT_QUESTION],
@@ -115,20 +118,35 @@ def attention_delivery(
     db: DbSession,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1),
+    asked: Annotated[bool, Query(description="Only the documents of the current round of questions")] = False,
 ) -> dict[str, Any]:
-    """Undelivered documents grouped by destination and cause, one page of documents at a time."""
+    """Undelivered documents grouped by destination and cause, one page of documents at a time.
+
+    With *asked* the list holds what ``delivery`` of the summary counts, and ``more`` says whether others exist.
+    """
+    from app.utils.attention_items import KIND_DELIVERY
+    from app.utils.question_levels import current_round
+
     page_size = min(page_size, MAX_PAGE_SIZE)
     locale = detect_language(request)
-    delivery = build_delivery_list(db, request, get_current_owner_id(request))
+    owner_id = get_current_owner_id(request)
+    delivery = build_delivery_list(db, request, owner_id)
+    now = (
+        {int(i.file_id) for i in current_round(db, owner_id) if i.kind == KIND_DELIVERY and i.file_id}
+        if asked
+        else None
+    )
     rows = [
         (destination, group, doc)
         for destination in delivery["destinations"]
         for group in destination["causes"]
         for doc in group["documents"]
+        if now is None or doc["id"] in now
     ]
     selected: dict[tuple[str, str], dict[str, Any]] = {}
     for destination, group, doc in _page(rows, page, page_size):
         key = (destination["key"], group["cause"])
+        file_ids = [one for one in group["file_ids"] if now is None or one in now]
         entry = selected.setdefault(
             key,
             {
@@ -136,9 +154,9 @@ def attention_delivery(
                 "title": translate(f"delivery_list.{group['cause']}", locale),
                 "hint": translate(f"delivery_list.{group['cause']}_hint", locale),
                 "actions": _delivery_actions(group["cause"]),
-                "count": group["count"],
+                "count": len(file_ids),
                 # The whole group, not only this page, so that one tap can answer all of it.
-                "file_ids": group["file_ids"],
+                "file_ids": file_ids,
                 "destination": {
                     "id": destination["integration_id"],
                     "name": destination["label"],
@@ -151,10 +169,51 @@ def attention_delivery(
         error = short_delivery_error(doc["error"]) if group["cause"] == "other" else ""
         entry["files"].append({**_file_entry(doc), "error": error})
     return {
-        "total": delivery["total"],
+        "total": delivery["total"] if now is None else len({doc["id"] for _, _, doc in rows}),
+        "more": now is not None
+        and any(
+            doc["id"] not in now for one in delivery["destinations"] for g in one["causes"] for doc in g["documents"]
+        ),
         "page": page,
         "page_size": page_size,
         "groups": list(selected.values()),
+    }
+
+
+@router.get("/review")
+@require_login
+def attention_review(request: Request, db: DbSession) -> dict[str, Any]:
+    """Documents to check in the current round, each with what is doubtful about it.
+
+    ``total`` is the ``review`` of the summary; ``more`` says whether others can wait.
+    """
+    from app.models import FileRecord
+    from app.utils.attention_items import KIND_REVIEW, document_name, visible_items
+    from app.utils.decision_cards import card_details
+    from app.utils.question_levels import ROUND_SIZE, rank_questions
+    from app.utils.question_levels import asked as asked_now
+
+    locale = detect_language(request)
+    ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
+    items = [item for item in asked_now(ranked)[:ROUND_SIZE] if item.kind == KIND_REVIEW]
+    rows = []
+    for item in items:
+        record = db.get(FileRecord, item.file_id)
+        if record is None:
+            continue
+        rows.append(
+            {
+                "question_id": item.id,
+                "file_id": record.id,
+                "filename": document_name(record),
+                "created_at": record.created_at,
+                "why": card_details(db, item, record, locale).reason,
+            }
+        )
+    return {
+        "total": len(rows),
+        "more": sum(one.item.kind == KIND_REVIEW for one in ranked) > len(items),
+        "items": rows,
     }
 
 
@@ -177,10 +236,15 @@ def list_attention_items(
         Literal["round", "wait", "all"], Query(description="The current round, what can wait, or everything")
     ] = "round",
 ) -> dict[str, Any]:
-    """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585)."""
+    """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585).
+
+    ``ways`` of a failed delivery are the ways out that can help, each with the request that takes it; ``null`` when
+    several storages are concerned.
+    """
     from app.utils.attention_feed import feed_entry, in_order
-    from app.utils.attention_items import visible_items
+    from app.utils.attention_items import KIND_DELIVERY, visible_items
     from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
+    from app.views.decision_delivery import ways_out
 
     ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
     levels = {int(one.item.id): one.level for one in ranked}
@@ -193,11 +257,13 @@ def list_attention_items(
         items = can_wait if level == "wait" else [one.item for one in ranked]
     items = in_order(items, levels, oldest=order == "oldest", first=first)
     locale = detect_language(request)
-    return {
-        "total": len(items),
-        "can_wait": len(can_wait),
-        "items": [{**feed_entry(db, item, locale), "level": levels[int(item.id)]} for item in items[:limit]],
-    }
+    entries = []
+    for item in items[:limit]:
+        entry = {**feed_entry(db, item, locale), "level": levels[int(item.id)]}
+        if item.kind == KIND_DELIVERY:
+            entry["ways"] = ways_out(db, request, item, entry["problems"], locale)
+        entries.append(entry)
+    return {"total": len(items), "can_wait": len(can_wait), "items": entries}
 
 
 def _answer_channel(request: Request) -> str:

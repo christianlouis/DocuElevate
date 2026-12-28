@@ -286,7 +286,10 @@
     "push_later_3d": "Za 3 dny",
     "push_failed_title": "Vaše odpověď nedorazila",
     "push_failed_body": "Klepněte sem a odpovězte v aplikaci.",
-    "open_document": "Otevřít dokument"
+    "open_document": "Otevřít dokument",
+    "correct": "Opravit údaje",
+    "per_storage": "Zobrazit každé úložiště",
+    "older_on_web": "Starší dokumenty, které mohou počkat (webová stránka)"
   },
   "metadata": {
     "edit": "Upravit",
@@ -297,14 +300,14 @@
     "document_type": "Typ dokumentu",
     "tags": "Štítky",
     "tags_hint": "Oddělte čárkami",
-    "confirm": "Potvrdit",
     "save": "Uložit",
     "looks_fine": "Vše je v pořádku",
     "invalid_date": "Vyberte platné datum.",
     "rejected": "Server nepřijal jednu z hodnot. Zkontrolujte zadané údaje.",
     "load_failed": "Dokument se nepodařilo načíst.",
     "save_failed": "Uložení se nezdařilo. Zkuste to prosím znovu.",
-    "more_on_web": "Další možnosti na webu"
+    "more_on_web": "Další možnosti na webu",
+    "not_empty": "Toto pole nelze vyprázdnit. Zadejte hodnotu nebo vraťte původní."
   },
   "folder": {
     "title": "Složka v telefonu",

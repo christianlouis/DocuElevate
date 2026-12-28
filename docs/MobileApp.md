@@ -159,10 +159,12 @@ The *Needs you* tab asks one open question at a time, the oldest first. A tapped
 - After an answer the app says what happened ("Done, sent again to Dropbox.") and asks the next question.
 - *Later* asks the same question again tomorrow, in 3 days or in a week.
 - Questions of assistants can also be answered in your own words. Decisions about tax entries are made on the web page, which shows what they do.
-- *Open the document* leads to the document in the app; matters without a screen in the app open on the web.
+- What is wrong stands in the question, also when no answer is recommended. A letter that did not reach one storage has the same ways out as on the web, for example sending it in parts, and never *Try again* where that cannot help.
+- *Correct the details* opens the form with one button: *Looks fine* while nothing is changed, *Save* as soon as something is. The way back leads to where you came from.
+- Matters without a screen in the app open on the web.
 - *Send a document* scans, or takes photos and files, and uploads them without leaving the conversation.
 
-The lists of failed, undelivered and unreviewed documents are below. The app reads the questions from `GET /api/attention/items?order=oldest` and answers with `POST /api/attention/items/{id}/answer`.
+The lists of failed, undelivered and unreviewed documents are below. The last two hold the documents of the current round with what is doubtful or went wrong; older ones that can wait are on the web page. The number on the tab counts the current round and what failed in the last 14 days. The app reads the questions from `GET /api/attention/items?order=oldest` and answers with `POST /api/attention/items/{id}/answer`.
 
 ### Managing registered devices
 

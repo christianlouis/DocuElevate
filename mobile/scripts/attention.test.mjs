@@ -16,19 +16,24 @@ async function loadTs(path) {
 const attention = await loadTs("../src/utils/attention.ts");
 
 test("summary clamps bad values to non-negative integers", () => {
-  assert.deepEqual(attention.mapSummary({ failed: 3, delivery: -1, review: "x", questions: 2, other: 5, mails: 1 }), {
+  assert.deepEqual(attention.mapSummary({ failed: 3, failed_new: 2, delivery: -1, review: "x", questions: 2, other: 5, mails: 1 }), {
     failed: 3,
+    failedNew: 2,
     delivery: 0,
     review: 0,
     questions: 2,
     other: 5,
     mails: 1,
   });
-  assert.deepEqual(attention.mapSummary(null), { failed: 0, delivery: 0, review: 0, questions: 0, other: 0, mails: 0 });
+  assert.deepEqual(attention.mapSummary(null), { failed: 0, failedNew: 0, delivery: 0, review: 0, questions: 0, other: 0, mails: 0 });
 });
 
-test("badge is the sum of all counts and 0 without a summary", () => {
-  assert.equal(attention.badgeTotal({ failed: 1, delivery: 2, review: 4, questions: 8, other: 16, mails: 32 }), 63);
+test("older servers do not tell what failed lately", () => {
+  assert.equal(attention.mapSummary({ failed: 3 }).failedNew, 3);
+});
+
+test("the badge counts what is asked now and what failed lately, not the backlog", () => {
+  assert.equal(attention.badgeTotal({ failed: 900, failedNew: 1, delivery: 2, review: 4, questions: 8, other: 16, mails: 32 }), 63);
   assert.equal(attention.badgeTotal(null), 0);
 });
 
@@ -95,6 +100,12 @@ test("review items become one group named by the caller", () => {
   assert.equal(groups[0].title, "Check");
   assert.equal(groups[0].files[0].filename, "scan.pdf");
   assert.deepEqual(attention.mapReviewGroups({ items: [] }, "a", "b"), []);
+});
+
+test("the list of this round names the question and what is doubtful", () => {
+  const items = [{ question_id: 4, file_id: 9, filename: "Letter", created_at: "2026-12-01", why: "No date." }];
+  const [{ files }] = attention.mapReviewGroups({ items }, "Check", "Hint");
+  assert.deepEqual(files, [{ id: 9, filename: "Letter", created_at: "2026-12-01", error: "No date.", questionId: 4 }]);
 });
 
 test("action keys map to app buttons, retry and reprocess collapse, unknown keys are ignored", () => {

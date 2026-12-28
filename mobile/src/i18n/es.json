@@ -286,7 +286,10 @@
     "push_later_3d": "Dentro de 3 días",
     "push_failed_title": "No llegó tu respuesta",
     "push_failed_body": "Toca aquí para responder en la app.",
-    "open_document": "Abrir el documento"
+    "open_document": "Abrir el documento",
+    "correct": "Corrige los datos",
+    "per_storage": "Revisa cada almacenamiento",
+    "older_on_web": "Los más antiguos pueden esperar (página web)"
   },
   "metadata": {
     "edit": "Editar",
@@ -297,14 +300,14 @@
     "document_type": "Tipo de documento",
     "tags": "Etiquetas",
     "tags_hint": "Separar con comas",
-    "confirm": "Confirmar",
     "save": "Guardar",
     "looks_fine": "Está bien",
     "invalid_date": "Elige una fecha válida.",
     "rejected": "El servidor no aceptó uno de los valores. Revisa los datos que has introducido.",
     "load_failed": "No se pudo cargar el documento.",
     "save_failed": "No se pudo guardar. Inténtalo de nuevo.",
-    "more_on_web": "Más opciones en la web"
+    "more_on_web": "Más opciones en la web",
+    "not_empty": "No puedes dejar un campo vacío aquí. Introduce un valor o vuelve a poner el anterior."
   },
   "folder": {
     "title": "Carpeta del teléfono",

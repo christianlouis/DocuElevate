@@ -123,12 +123,42 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
     summary = client.get("/api/attention/summary").json()
     assert summary == {
         "failed": 0,
+        "failed_new": 0,
         "delivery": 1,
         "review": 1,
         "questions": 0,
         "other": 0,
         "mails": 0,
     }
+    # The app's lists hold exactly what the summary counts, and say that others can wait.
+    asked = client.get("/api/attention/delivery?asked=true").json()
+    assert [group["file_ids"] for group in asked["groups"]] == [[sent.id]]
+    assert (asked["total"], asked["more"], data["more"]) == (1, True, False)
+    checks = client.get("/api/attention/review").json()
+    assert [row["file_id"] for row in checks["items"]] == [reviewed.id] and not checks["more"]
+    assert checks["items"][0]["why"] and checks["items"][0]["question_id"]
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_the_list_of_checks_never_shows_letters_of_others(client: TestClient, db_session: Session) -> None:
+    theirs = _file(db_session, "secret.pdf", "x", step="upload_to_dropbox", owner="bob")
+    review = DocumentReviewItem(file_id=theirs.id, status="pending", reason="low", confidence_score=1)
+    db_session.add(review)
+    db_session.flush()
+    produce_review(db_session, theirs, review)
+    db_session.commit()
+    answer = client.get("/api/attention/review")
+    assert answer.json() == {"total": 0, "more": False, "items": []} and "secret" not in answer.text
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_only_what_failed_lately_is_new(client: TestClient, db_session: Session) -> None:
+    for name, days in (("new.pdf", 1), ("old.pdf", 60)):
+        file = _file(db_session, name, "x", step="extract_text")
+        file.created_at = datetime.now(timezone.utc) - timedelta(days=days)
+    db_session.commit()
+    summary = client.get("/api/attention/summary").json()
+    assert (summary["failed"], summary["failed_new"]) == (2, 1)
 
 
 @pytest.mark.usefixtures("signed_in")

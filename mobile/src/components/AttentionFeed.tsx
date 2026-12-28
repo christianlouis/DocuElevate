@@ -28,7 +28,7 @@ import { getLanguage, t, useLocale } from "../i18n";
 import api from "../services/api";
 import { captureDocument, ensureLocalUri, pickFiles, pickPhotos, type PickedDocument } from "../services/documentInput";
 import { onNotificationAnswer } from "../services/notificationAnswers";
-import { DISMISS, OPEN_WEB, OWN_WORDS, openTarget, type Question, type QuestionList } from "../utils/conversation";
+import { DISMISS, OPEN_WEB, OWN_WORDS, openTarget, type Answer, type Question, type QuestionList } from "../utils/conversation";
 import { ApiError, userMessage } from "../utils/errors";
 import { webUrl } from "../utils/webLinks";
 
@@ -127,7 +127,13 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
         const url = webUrl(api.getBaseUrl(), target.url);
         if (url) void Linking.openURL(url);
       } else if (target.screen === "edit") {
-        router.push({ pathname: "/(tabs)/metadata-edit", params: { id: String(target.fileId) } });
+        router.push({
+          pathname: "/(tabs)/metadata-edit",
+          // Empty values, because the screen keeps the parameters of the document before.
+          params: { id: String(target.fileId), item: "", question: String(question.id), why: question.reason },
+        });
+      } else if (target.screen === "delivery") {
+        router.push({ pathname: "/(tabs)/attention", params: { list: "delivery", item: "", at: String(Date.now()) } });
       } else {
         router.push({ pathname: "/(tabs)/file-detail", params: { id: String(target.fileId) } });
       }
@@ -135,8 +141,22 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
     [router]
   );
 
+  /** Show the letter itself; whoever only hands a letter on may not be able to open it. */
+  const look = useCallback(
+    (question: Question) => {
+      if (question.fileId === null || question.kind === "assign_person") open(question);
+      else router.push({ pathname: "/(tabs)/file-detail", params: { id: String(question.fileId) } });
+    },
+    [open, router]
+  );
+
   const answer = useCallback(
-    async (question: Question, key: string, label: string, text?: string) => {
+    async (question: Question, key: string, label: string, text?: string, way?: Answer) => {
+      if (way?.href) {
+        const url = webUrl(api.getBaseUrl(), way.href);
+        if (url) void Linking.openURL(url);
+        return;
+      }
       if (key === OPEN_WEB) {
         open(question);
         return;
@@ -144,8 +164,12 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
       setBusy(key);
       setAnswerError(null);
       try {
-        const reply = await api.answerQuestion(question.id, key, getLanguage(), text);
-        settle(question, text ?? label, reply);
+        if (way?.send) {
+          await api.takeWay(way.send);
+          settle(question, label, way.consequence ?? null);
+        } else {
+          settle(question, text ?? label, await api.answerQuestion(question.id, key, getLanguage(), text));
+        }
       } catch (err: unknown) {
         // Settled elsewhere in the meantime, for example by mail: go on with the next one.
         if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
@@ -232,7 +256,7 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
 
       {question ? (
         <Appear key={question.id}>
-          <QuestionBubble question={question} busy={busy} onAnswer={answer} onOpen={open} />
+          <QuestionBubble question={question} busy={busy} onAnswer={answer} onOpen={open} onLook={look} />
           {answerError ? <Text style={styles.error}>{answerError}</Text> : null}
           {waiting > 0 ? (
             <Text style={styles.waiting}>
@@ -264,18 +288,22 @@ function QuestionBubble({
   busy,
   onAnswer,
   onOpen,
+  onLook,
 }: {
   question: Question;
   busy: string | null;
-  onAnswer: (question: Question, key: string, label: string, text?: string) => Promise<void>;
+  onAnswer: (question: Question, key: string, label: string, text?: string, way?: Answer) => Promise<void>;
   onOpen: (question: Question) => void;
+  onLook: (question: Question) => void;
 }) {
   const styles = useStyles();
   const [writing, setWriting] = useState(false);
   const [words, setWords] = useState("");
   const { lang } = useLocale();
   const fromAssistant = question.kind === "agent_question";
-  const opensWeb = "url" in openTarget(question);
+  const target = openTarget(question);
+  const openLabel =
+    "url" in target ? null : { edit: "attention.correct", delivery: "attention.per_storage", file: "attention.open_document" }[target.screen];
   const since = question.stillOpenSince ? new Date(question.stillOpenSince) : null;
 
   return (
@@ -292,12 +320,18 @@ function QuestionBubble({
           {question.text}
         </Text>
         {question.background ? <Text style={styles.known}>{question.background}</Text> : null}
+        {question.lines.map((line, index) => (
+          <Text key={index} style={styles.known}>
+            {line}
+          </Text>
+        ))}
+        {question.reason && !question.recommended ? <Text style={styles.known}>{question.reason}</Text> : null}
         {since && !Number.isNaN(since.getTime()) ? (
           <Text style={styles.note}>{t("attention.still_open", { date: since.toLocaleDateString(lang) })}</Text>
         ) : null}
         {question.thumbnail && question.fileId !== null ? (
           <Pressable
-            onPress={() => onOpen(question)}
+            onPress={() => onLook(question)}
             accessibilityRole="imagebutton"
             accessibilityLabel={t("attention.show_document")}
           >
@@ -321,13 +355,13 @@ function QuestionBubble({
                 (pressed || busy !== null) && styles.pressed,
               ]}
               disabled={busy !== null}
-              onPress={() => void onAnswer(question, option.key, option.label)}
-              accessibilityRole="button"
+              onPress={() => void onAnswer(question, option.key, option.label, undefined, option)}
+              accessibilityRole={option.href ? "link" : "button"}
               accessibilityState={{ disabled: busy !== null, busy: busy === option.key }}
             >
               <View style={styles.optionTop}>
                 <Text style={styles.optionLabel}>
-                  {option.key === OPEN_WEB && !opensWeb ? t("attention.open_document") : option.label}
+                  {option.key === OPEN_WEB && openLabel ? t(openLabel) : option.label}
                 </Text>
                 {option.key === question.recommended ? (
                   <Text style={styles.best}>{t("attention.recommended")}</Text>
@@ -337,7 +371,7 @@ function QuestionBubble({
             </Pressable>
           ))
         )}
-        {question.reason && !question.webOnly ? (
+        {question.reason && question.recommended && !question.webOnly ? (
           <Text style={styles.consequence}>{t("attention.why", { reason: question.reason })}</Text>
         ) : null}
       </View>

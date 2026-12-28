@@ -52,3 +52,11 @@ test("dates must be real calendar days", () => {
   assert.equal(m.isIsoDate("28.02.2026"), false);
   assert.equal(m.toIsoDate(new Date(2026, 0, 5)), "2026-01-05");
 });
+
+test("an emptied field is noticed, because the server cannot store it", () => {
+  const start = m.fieldsFromDocument({ title: "Bill", sender: "ACME", tags: ["a"] });
+  assert.equal(m.hasClearedField(start, start), false);
+  assert.equal(m.hasClearedField(start, { ...start, sender: " " }), true);
+  assert.equal(m.hasClearedField(start, { ...start, tags: "," }), true);
+  assert.equal(m.hasClearedField(start, { ...start, date: "" }), false);
+});

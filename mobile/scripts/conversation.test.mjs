@@ -59,7 +59,8 @@ test("a card says what an answer does and recommends one only with a reason", ()
   assert.equal(question.answers[0].consequence, "Gilt als geprüft.");
   assert.deepEqual([question.background, question.recommended, question.reason], ["Von A", "ok", "Darum"]);
   assert.equal(map({}).recommended, null);
-  assert.equal(map({ recommended: "gone", reason: "Darum" }).recommended, null);
+  const unsure = map({ recommended: "gone", reason: "Darum" });
+  assert.deepEqual([unsure.recommended, unsure.reason], [null, "Darum"]); // what is wrong shows in any case
   const older = conversation.mapQuestions({ items: [review] }).questions[0];
   assert.deepEqual([older.background, older.recommended, older.reason], ["", null, ""]);
 });
@@ -73,9 +74,41 @@ test("broken lists are empty lists", () => {
 test("fixing something opens the app where it has a screen, else the web page", () => {
   const target = (patch) => conversation.openTarget(conversation.mapQuestions({ items: [{ ...review, ...patch }] }).questions[0]);
   assert.deepEqual(target({}), { screen: "edit", fileId: 3 });
-  assert.deepEqual(target({ kind: "delivery" }), { screen: "file", fileId: 3 });
+  assert.deepEqual(target({ kind: "delivery" }), { screen: "delivery" });
   assert.deepEqual(target({ kind: "assign_person", url: "/tribe/a/inbox" }), { url: "/tribe/a/inbox" });
   assert.deepEqual(target({ kind: "review", file_id: null, url: "/" }), { url: "/" });
+});
+
+test("a failed delivery offers the ways out that can help, and only known requests", () => {
+  const send = { path: "/api/files/3/redeliver", body: { destination: "upload_to_notion", mode: "split" } };
+  const ways = {
+    question: "Nicht bei Notion",
+    options: [
+      { key: "split", label: "Aufteilen", consequence: "Kommt in Teilen an.", send },
+      { key: "connect", label: "Neu anmelden", href: "/integrations" },
+      { key: "evil", label: "x", send: { path: "/api/files/3", body: {} } },
+      { key: "retry", label: "Nochmal versuchen" },
+    ],
+    recommended: "split",
+    tried: "Verkleinern hat nicht gereicht.",
+  };
+  const map = (more) =>
+    conversation.mapQuestions({ items: [{ ...review, kind: "delivery", reason: "Zu groß.", background: "Notion", ...more }] }).questions[0];
+  const question = map({ ways });
+  assert.deepEqual(question.answers.map((a) => a.key), ["split", "connect", "retry"]);
+  assert.deepEqual(question.answers[0].send, send);
+  assert.equal(question.answers[1].href, "/integrations");
+  assert.deepEqual(
+    [question.text, question.background, question.recommended, question.reason],
+    ["Nicht bei Notion", "", "split", "Zu groß. Verkleinern hat nicht gereicht."]
+  );
+  assert.deepEqual(map({ ways: null }).answers.map((a) => a.key), ["ok", "open_web"]);
+});
+
+test("more facts are lines of text", () => {
+  const lines = (value) => conversation.mapQuestions({ items: [{ ...review, lines: value }] }).questions[0].lines;
+  assert.deepEqual(lines(["Brief 1", 3, ""]), ["Brief 1"]);
+  assert.deepEqual(lines(undefined), []);
 });
 
 test("a push opens its question, then its list, then its document", () => {

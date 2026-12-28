@@ -8,6 +8,8 @@
 /** Counts returned by GET /api/attention/summary. */
 export interface AttentionSummary {
   failed: number;
+  /** Failed documents that arrived lately; the same as `failed` on older servers. */
+  failedNew: number;
   delivery: number;
   review: number;
   /** Questions of AI assistants, answered on the web page (#1563). */
@@ -26,7 +28,9 @@ export interface AttentionFile {
   created_at: string | null;
   /** Review queue item, set only for documents of the review list. */
   itemId?: number;
-  /** What the destination answered, when the group title does not explain it. */
+  /** The open question about a document of the review list, on servers that name it. */
+  questionId?: number;
+  /** What the destination answered, or what is doubtful about a document to check. */
   error?: string;
 }
 
@@ -88,10 +92,13 @@ function toCount(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
+type RawSummary = Partial<Record<Exclude<keyof AttentionSummary, "failedNew"> | "failed_new", unknown>>;
+
 /** Clamp the server's counts to non-negative integers. */
-export function mapSummary(raw: Partial<Record<keyof AttentionSummary, unknown>> | null | undefined): AttentionSummary {
+export function mapSummary(raw: RawSummary | null | undefined): AttentionSummary {
   return {
     failed: toCount(raw?.failed),
+    failedNew: toCount(raw?.failed_new ?? raw?.failed),
     delivery: toCount(raw?.delivery),
     review: toCount(raw?.review),
     questions: toCount(raw?.questions),
@@ -100,10 +107,10 @@ export function mapSummary(raw: Partial<Record<keyof AttentionSummary, unknown>>
   };
 }
 
-/** Sum shown as the tab badge. */
+/** Sum shown as the tab badge: the questions of this round and what failed lately, never the backlog. */
 export function badgeTotal(summary: AttentionSummary | null): number {
   if (!summary) return 0;
-  return summary.failed + summary.delivery + summary.review + summary.questions + summary.other + summary.mails;
+  return summary.failedNew + summary.delivery + summary.review + summary.questions + summary.other + summary.mails;
 }
 
 function mapFile(raw: RawFile): AttentionFile | null {
@@ -150,10 +157,20 @@ interface RawReviewItem {
   id?: unknown;
   file_id?: unknown;
   created_at?: unknown;
+  /** Only of /api/attention/review, which lists the current round with what is doubtful. */
+  question_id?: unknown;
+  filename?: unknown;
+  why?: unknown;
   file?: { document_title?: unknown; original_filename?: unknown } | null;
 }
 
-/** Map GET /api/review-queue/ into one group; the caller supplies the translated title and hint. */
+/** One work list of the server; `more` says that others can wait. */
+export interface AttentionList {
+  groups: AttentionGroup[];
+  more: boolean;
+}
+
+/** Map GET /api/attention/review, or /api/review-queue/ of older servers, into one group; the caller supplies the translated title and hint. */
 export function mapReviewGroups(
   raw: { items?: RawReviewItem[] } | null | undefined,
   title: string,
@@ -161,9 +178,10 @@ export function mapReviewGroups(
 ): AttentionGroup[] {
   const files: AttentionFile[] = [];
   for (const item of raw?.items ?? []) {
-    const name = item.file?.document_title || item.file?.original_filename;
-    const file = mapFile({ id: item.file_id, filename: name, created_at: item.created_at });
+    const name = item.filename || item.file?.document_title || item.file?.original_filename;
+    const file = mapFile({ id: item.file_id, filename: name, created_at: item.created_at, error: item.why });
     if (file) {
+      if (Number.isInteger(item.question_id)) file.questionId = item.question_id as number;
       if (Number.isInteger(item.id)) file.itemId = item.id as number;
       files.push(file);
     }
