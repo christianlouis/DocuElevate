@@ -14,7 +14,7 @@ import api from "../services/api";
 import { webUrl } from "../utils/webLinks";
 import { answers } from "./answers";
 import type { StartCard, StartData } from "./types";
-import { Button, counted, guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
+import { Button, counted, guarded, LoadError, Loading, Paper, personColor, Seal, useScreenData } from "./ui";
 
 /** Work lists that the app has itself; every other card opens its page on the web. */
 const LISTS: Record<string, string> = { review: "review", delivery: "delivery", failed: "failed" };
@@ -141,9 +141,7 @@ function StartScreen() {
               {card.file_id ? (
                 <View>
                   <Paper fileId={card.file_id} width={120} style={styles.cardPaper} />
-                  <View style={styles.seal}>
-                    <Ionicons name="help" size={16} color={palette.ink} />
-                  </View>
+                  <Seal />
                 </View>
               ) : (
                 <View style={styles.symbol}>
@@ -212,19 +210,6 @@ const useStyles = themed(({ next: palette }) => ({
     borderRadius: 20,
   },
   cardPaper: { width: 44, transform: [{ rotate: "-4deg" }] },
-  seal: {
-    position: "absolute",
-    right: -11,
-    bottom: -7,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 3,
-    borderColor: "#fff",
-    backgroundColor: palette.yellow,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   symbol: { width: 48, height: 48, borderRadius: 16, backgroundColor: palette.pale, alignItems: "center", justifyContent: "center" },
   cardText: { flex: 1 },
   cardTitle: { color: palette.ink, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },

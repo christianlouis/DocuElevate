@@ -428,6 +428,8 @@ When a user selects a language on mobile the choice is:
 The app has the start page, the question page and the Tribe compartments of the [new interface](NewInterface.md) beside
 its previous screens. It follows the same switch as the web: `UI_INTERFACE_MODE` for the instance, and
 **Profile > New interface** for the account, which also changes the web. Switching needs no new sign-in.
+The previous screens have a *New view* button in their header that does the same. *Needs you*, its lists and the form
+for correcting details look the same in both.
 
 **Ways back**
 

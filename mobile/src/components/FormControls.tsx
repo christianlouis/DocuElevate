@@ -16,12 +16,12 @@ import {
 } from "react-native";
 
 export const colors = {
-  text: "#111827",
-  textMuted: "#6b7280",
-  border: "#d1d5db",
-  background: "#f9fafb",
-  error: "#b91c1c",
-  errorSoft: "#fef2f2",
+  text: "#102543",
+  textMuted: "#4a5e78",
+  border: "#dce5ef",
+  background: "#ffffff",
+  error: "#a3271c",
+  errorSoft: "#fdecea",
 };
 
 /** Text input with a visible label above it (placeholders vanish while typing). */
@@ -32,7 +32,7 @@ export function LabeledInput({ label, ...props }: TextInputProps & { label: stri
       <Text style={styles.label}>{label}</Text>
       <TextInput
         style={styles.input}
-        placeholderTextColor="#9ca3af"
+        placeholderTextColor={colors.textMuted}
         accessibilityLabel={label}
         {...props}
       />
@@ -53,7 +53,7 @@ export function ChoiceRow({
   kind?: "checkbox" | "radio";
 }): React.ReactElement {
   const styles = useStyles();
-  const { accent } = useColors();
+  const { next: palette } = useColors();
   const icon =
     kind === "radio"
       ? checked
@@ -70,7 +70,7 @@ export function ChoiceRow({
       accessibilityState={{ checked }}
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={24} color={checked ? accent : colors.textMuted} />
+      <Ionicons name={icon} size={24} color={checked ? palette.blue : colors.textMuted} />
       <Text style={styles.choiceText}>{label}</Text>
     </Pressable>
   );
@@ -126,42 +126,42 @@ export function ErrorBox({ message }: { message: string }): React.ReactElement |
   );
 }
 
-const useStyles = themed(({ accent }) => ({
-  field: { gap: 6 },
-  label: { fontSize: 14, fontWeight: "600", color: "#374151" },
+const useStyles = themed(({ next: palette }) => ({
+  field: { gap: 7 },
+  label: { fontSize: 15, fontWeight: "600", color: palette.ink },
   input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderColor: palette.edge,
+    borderRadius: 15,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 16,
-    color: colors.text,
+    fontSize: 17,
+    color: palette.ink,
     backgroundColor: "#ffffff",
-    minHeight: 48,
+    minHeight: 52,
   },
   choiceRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 4 },
-  choiceText: { flex: 1, fontSize: 15, color: colors.text, lineHeight: 21 },
+  choiceText: { flex: 1, fontSize: 16, color: palette.ink, lineHeight: 22 },
   button: {
-    backgroundColor: accent,
-    borderRadius: 10,
-    minHeight: 50,
+    backgroundColor: palette.blue,
+    borderRadius: 15,
+    minHeight: 52,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
   },
   buttonDisabled: { opacity: 0.5 },
   pressed: { opacity: 0.85 },
-  buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  buttonText: { color: "#ffffff", fontSize: 17, fontWeight: "600" },
   linkButton: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  linkText: { color: accent, fontSize: 15 },
+  linkText: { color: palette.blue, fontSize: 16, fontWeight: "600" },
   errorBox: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
     backgroundColor: colors.errorSoft,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: 15,
+    padding: 14,
   },
-  errorText: { flex: 1, color: colors.error, fontSize: 14, lineHeight: 20 },
+  errorText: { flex: 1, color: colors.error, fontSize: 15, lineHeight: 21 },
 }));

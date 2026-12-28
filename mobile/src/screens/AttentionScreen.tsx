@@ -9,8 +9,8 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -27,20 +27,31 @@ import {
 import { themed, useColors } from "../context/BrandContext";
 import AttentionFeed from "../components/AttentionFeed";
 import { useAttention } from "../context/AttentionContext";
+import { useInterface } from "../context/InterfaceContext";
 import { useLocale, t } from "../i18n";
+import { BackButton, Button, Paper } from "../next/ui";
 import api from "../services/api";
-import { badgeTotal, groupActions, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
+import {
+  badgeTotal,
+  groupActions,
+  listFromNotificationData,
+  removeFile,
+  type AttentionAction,
+  type AttentionFile,
+  type AttentionGroup,
+  type AttentionKind,
+} from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
-const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color?: string }[] = [
-  { kind: "failed", icon: "close-circle-outline", color: "#b91c1c" },
-  { kind: "delivery", icon: "cloud-offline-outline", color: "#b45309" },
+const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { kind: "failed", icon: "alert-circle-outline" },
+  { kind: "delivery", icon: "cloud-offline-outline" },
   { kind: "review", icon: "eye-outline" },
 ];
 
 export default function AttentionScreen() {
   const styles = useStyles();
-  const { accent } = useColors();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { list, item, at } = useLocalSearchParams<{ list?: string; item?: string; at?: string }>();
   const firstQuestion = item && /^\d+$/.test(item) ? Number(item) : undefined;
@@ -111,6 +122,20 @@ export default function AttentionScreen() {
       if (kindRef.current) void loadList(kindRef.current);
     }, [loadList])
   );
+
+  // Inside a list the arrow of the header leads back to the overview.
+  const navigation = useNavigation();
+  const isNew = useInterface().name === "next";
+  useLayoutEffect(() => {
+    const color = isNew ? undefined : "#ffffff";
+    navigation.setOptions({
+      headerLeft: kind
+        ? () => <BackButton onPress={() => setKind(null)} color={color} />
+        : isNew
+          ? () => <BackButton />
+          : undefined,
+    });
+  }, [navigation, kind, isNew]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -250,115 +275,127 @@ export default function AttentionScreen() {
     }
   }, [finish, password, unlockTarget]);
 
-  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />;
+  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={palette.blue} />;
 
   if (kind) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={refreshControl}>
-        <Pressable
-          style={styles.back}
-          onPress={() => setKind(null)}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <Ionicons name="chevron-back" size={18} color={accent} />
-          <Text style={styles.backText}>{t(`attention.${kind}`)}</Text>
-        </Pressable>
-        {loading ? <ActivityIndicator size="large" color={accent} style={{ marginTop: 32 }} /> : null}
-        {error ? (
-          <View style={styles.centerBlock}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryButton} onPress={() => void loadList(kind)}>
-              <Text style={styles.retryText}>{t("common.retry")}</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        {!loading && !error && groups.length === 0 ? <CalmEmpty /> : null}
-        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
-        {groups.map((group) => (
-          <View key={group.key} style={styles.card}>
-            {group.destination ? <Text style={styles.destination}>{group.destination}</Text> : null}
-            <Text style={styles.groupTitle}>{group.title}</Text>
-            {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
-            {groupActions(group).length ? (
-              <View style={styles.actionRow}>
-                {groupActions(group).map((action) => {
-                  const running = busy === `${group.key}:${action}`;
-                  const label = t(`attention.action_${action}_all`, { count: String(group.fileIds.length) });
-                  return (
-                    <Pressable
-                      key={action}
-                      style={[styles.actionButton, action === "skip" && styles.actionSecondary, busy !== null && styles.pressed]}
-                      disabled={busy !== null}
-                      onPress={() => onGroupAction(group, action)}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: busy !== null, busy: running }}
-                      accessibilityLabel={group.destination ? `${label}: ${group.destination}` : label}
-                    >
-                      {running ? (
-                        <ActivityIndicator size="small" color={action === "skip" ? "#374151" : "#fff"} />
-                      ) : (
-                        <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>{label}</Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-            {group.files.map((file) => (
-              <View key={file.id} style={styles.fileBlock}>
-                <Pressable
-                  style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
-                  onPress={() => openFile(file)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("files.view_details", { filename: file.filename })}
-                >
-                  <Text style={styles.fileName} numberOfLines={1}>
-                    {file.filename}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
-                </Pressable>
-                {file.error ? (
-                  <Text style={styles.fileError} numberOfLines={3}>
-                    {file.error}
-                  </Text>
-                ) : null}
-                {group.actions.length ? (
-                  <View style={styles.actionRow}>
-                    {group.actions.map((action) => {
-                      const running = busy === `${file.id}:${group.key}:${action}`;
-                      return (
-                        <Pressable
-                          key={action}
-                          style={[styles.actionButton, action === "skip" && styles.actionSecondary, running && styles.pressed]}
-                          disabled={running}
-                          onPress={() => onAction(file, group, action)}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: running }}
-                          accessibilityLabel={`${t(`attention.action_${action}`)}: ${file.filename}`}
-                        >
+      <ScrollView style={styles.container} refreshControl={refreshControl}>
+        <View style={styles.head}>
+          <Text style={styles.heading} accessibilityRole="header">
+            {t(`attention.${kind}`)}
+          </Text>
+        </View>
+        <View style={styles.content}>
+          {loading ? <ActivityIndicator size="large" color={palette.blue} style={{ marginTop: 32 }} /> : null}
+          {error ? (
+            <View style={styles.centerBlock}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Button title={t("common.retry")} onPress={() => void loadList(kind)} />
+            </View>
+          ) : null}
+          {!loading && !error && groups.length === 0 ? <CalmEmpty /> : null}
+          {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+          {groups.map((group) => (
+            <View key={group.key} style={styles.group}>
+              {group.destination ? <Text style={styles.destination}>{group.destination}</Text> : null}
+              <Text style={styles.groupTitle}>{group.title}</Text>
+              {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
+              {groupActions(group).length ? (
+                <View style={styles.actionRow}>
+                  {groupActions(group).map((action) => {
+                    const running = busy === `${group.key}:${action}`;
+                    const label = t(`attention.action_${action}_all`, { count: String(group.fileIds.length) });
+                    return (
+                      <Pressable
+                        key={action}
+                        style={[
+                          styles.actionButton,
+                          action === "skip" && styles.actionSecondary,
+                          busy !== null && styles.pressed,
+                        ]}
+                        disabled={busy !== null}
+                        onPress={() => onGroupAction(group, action)}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: busy !== null, busy: running }}
+                        accessibilityLabel={group.destination ? `${label}: ${group.destination}` : label}
+                      >
+                        {running ? (
+                          <ActivityIndicator size="small" color={action === "skip" ? palette.blue : "#fff"} />
+                        ) : (
                           <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
-                            {t(`attention.action_${action}`)}
+                            {label}
                           </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ))}
-        {(kind === "delivery" && groups.length > 0) || more ? (
-          <Pressable
-            style={styles.webLink}
-            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/${kind}`)}
-            accessibilityRole="link"
-          >
-            <Text style={styles.webLinkText}>{t(more ? "attention.older_on_web" : "attention.more_on_web")}</Text>
-          </Pressable>
-        ) : null}
-        <Modal visible={unlockTarget !== null} transparent animationType="fade" onRequestClose={() => setUnlockTarget(null)}>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {group.files.map((file) => (
+                <View key={file.id} style={styles.card}>
+                  <Pressable
+                    style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
+                    onPress={() => openFile(file)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("files.view_details", { filename: file.filename })}
+                  >
+                    <Paper fileId={file.id} width={120} style={styles.thumb} />
+                    <Text style={styles.fileName} numberOfLines={2}>
+                      {file.filename}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+                  </Pressable>
+                  {file.error ? (
+                    <Text style={styles.fileError} numberOfLines={3}>
+                      {file.error}
+                    </Text>
+                  ) : null}
+                  {group.actions.length ? (
+                    <View style={styles.actionRow}>
+                      {group.actions.map((action) => {
+                        const running = busy === `${file.id}:${group.key}:${action}`;
+                        return (
+                          <Pressable
+                            key={action}
+                            style={[
+                              styles.actionButton,
+                              action === "skip" && styles.actionSecondary,
+                              running && styles.pressed,
+                            ]}
+                            disabled={running}
+                            onPress={() => onAction(file, group, action)}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: running }}
+                            accessibilityLabel={`${t(`attention.action_${action}`)}: ${file.filename}`}
+                          >
+                            <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
+                              {t(`attention.action_${action}`)}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+          {(kind === "delivery" && groups.length > 0) || more ? (
+            <Pressable
+              style={styles.webLink}
+              onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/${kind}`)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.webLinkText}>{t(more ? "attention.older_on_web" : "attention.more_on_web")}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Modal
+          visible={unlockTarget !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setUnlockTarget(null)}
+        >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <Text style={styles.groupTitle}>{t("attention.unlock_title")}</Text>
@@ -405,128 +442,181 @@ export default function AttentionScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={refreshControl}>
+    <ScrollView style={styles.container} refreshControl={refreshControl}>
       {hasFeed ? (
-        <>
-          <AttentionFeed
-            first={firstQuestion}
-            tapped={`${at ?? ""}:${feedKey}`}
-            onChange={() => void refresh()}
-            onSupported={setHasFeed}
-          />
+        <AttentionFeed
+          first={firstQuestion}
+          tapped={`${at ?? ""}:${feedKey}`}
+          onChange={() => void refresh()}
+          onSupported={setHasFeed}
+        />
+      ) : null}
+      <View style={styles.content}>
+        {hasFeed ? (
           <Text style={styles.listsTitle} accessibilityRole="header">
             {t("attention.lists")}
           </Text>
-        </>
-      ) : null}
-      {!hasFeed && summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
-      {ROWS.map(({ kind: rowKind, icon, color }) => {
-        const count = summary?.[rowKind] ?? 0;
-        return (
+        ) : null}
+        {!hasFeed && summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
+        {ROWS.map(({ kind: rowKind, icon }) => {
+          const count = summary?.[rowKind] ?? 0;
+          return (
+            <Pressable
+              key={rowKind}
+              style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
+              onPress={() => void openKind(rowKind)}
+              disabled={count === 0}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(`attention.${rowKind}`)}: ${count}`}
+            >
+              <View style={[styles.symbol, rowKind === "failed" && count > 0 && styles.symbolFailed]}>
+                <Ionicons
+                  name={count ? icon : "checkmark"}
+                  size={24}
+                  color={!count ? palette.muted : rowKind === "failed" ? palette.danger : palette.blue}
+                />
+              </View>
+              <Text style={[styles.rowLabel, count === 0 && styles.rowLabelDone]}>{t(`attention.${rowKind}`)}</Text>
+              {count > 0 ? (
+                <>
+                  <Text style={styles.count}>{count.toLocaleString(lang)}</Text>
+                  <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+                </>
+              ) : null}
+            </Pressable>
+          );
+        })}
+        {!hasFeed && summary?.questions ? (
+          // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
           <Pressable
-            key={rowKind}
             style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
-            onPress={() => void openKind(rowKind)}
-            disabled={count === 0}
-            accessibilityRole="button"
-            accessibilityLabel={`${t(`attention.${rowKind}`)}: ${count}`}
+            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/questions`)}
+            accessibilityRole="link"
+            accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
           >
-            <Ionicons name={icon} size={24} color={count ? color ?? accent : "#9ca3af"} style={styles.rowIcon} />
-            <Text style={[styles.rowLabel, count === 0 && styles.rowLabelDone]}>{t(`attention.${rowKind}`)}</Text>
-            <Text style={[styles.count, count === 0 && styles.rowLabelDone]}>{count}</Text>
+            <View style={styles.symbol}>
+              <Ionicons name="chatbubble-ellipses-outline" size={24} color={palette.blue} />
+            </View>
+            <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
+            <Text style={styles.count}>{summary.questions.toLocaleString(lang)}</Text>
+            <Ionicons name="chevron-forward" size={20} color={palette.muted} />
           </Pressable>
-        );
-      })}
-      {!hasFeed && summary?.questions ? (
-        // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
-        <Pressable
-          style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
-          onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/questions`)}
-          accessibilityRole="link"
-          accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
-        >
-          <Ionicons name="chatbubble-ellipses-outline" size={24} color={accent} style={styles.rowIcon} />
-          <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
-          <Text style={styles.count}>{summary.questions}</Text>
-        </Pressable>
-      ) : null}
+        ) : null}
+      </View>
     </ScrollView>
   );
 }
 
 function CalmEmpty() {
   const styles = useStyles();
+  const { next: palette } = useColors();
   return (
     <View style={styles.centerBlock}>
-      <Ionicons name="checkmark-circle-outline" size={48} color="#047857" style={{ marginBottom: 12 }} />
+      <View style={styles.done}>
+        <Ionicons name="checkmark" size={34} color={palette.blue} />
+      </View>
       <Text style={styles.emptyText}>{t("attention.nothing_title")}</Text>
       <Text style={styles.emptyHint}>{t("attention.nothing_hint")}</Text>
     </View>
   );
 }
 
-const useStyles = themed(({ accent }) => ({
-  container: { flex: 1, backgroundColor: "#f9fafb" },
-  content: { padding: 16 },
-  listsTitle: { fontSize: 14, fontWeight: "700", color: "#4b5563", marginBottom: 8 },
+const useStyles = themed(({ next: palette }) => ({
+  container: { flex: 1, backgroundColor: "#fff" },
+  content: { gap: 12, padding: 14, paddingBottom: 28 },
+  listsTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, color: palette.ink, marginLeft: 4, marginTop: 6 },
   summaryRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 10,
-    minHeight: 56,
+    gap: 16,
+    minHeight: 78,
+    paddingVertical: 12,
+    paddingLeft: 14,
+    paddingRight: 12,
+    borderWidth: 1.5,
+    borderColor: palette.line,
+    borderRadius: 20,
   },
-  pressed: { opacity: 0.7 },
-  rowIcon: { marginRight: 12 },
-  rowLabel: { flex: 1, fontSize: 16, color: "#111827", fontWeight: "600" },
-  rowLabelDone: { color: "#9ca3af" },
-  count: { fontSize: 18, fontWeight: "700", color: "#111827" },
-  back: { flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 },
-  backText: { fontSize: 17, fontWeight: "700", color: accent, marginLeft: 4 },
-  card: { backgroundColor: "#fff", borderRadius: 10, padding: 14, marginBottom: 12 },
-  destination: { fontSize: 12, color: "#6b7280", marginBottom: 2 },
-  groupTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  hint: { fontSize: 13, color: "#4b5563", marginTop: 4, marginBottom: 6, lineHeight: 18 },
-  fileBlock: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#e5e7eb" },
-  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 10 },
-  actionButton: {
-    backgroundColor: accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    minHeight: 44,
+  pressed: { opacity: 0.6 },
+  symbol: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: palette.pale,
+    alignItems: "center",
     justifyContent: "center",
   },
-  actionSecondary: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#d1d5db" },
-  actionText: { color: "#fff", fontWeight: "600", fontSize: 14 },
-  actionSecondaryText: { color: "#374151", fontWeight: "600", fontSize: 14 },
-  actionError: { color: "#b91c1c", fontSize: 14, marginVertical: 8, lineHeight: 20 },
-  webLink: { minHeight: 44, justifyContent: "center", alignItems: "center" },
-  webLinkText: { color: accent, fontSize: 14, textDecorationLine: "underline" },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 24 },
-  modalCard: { backgroundColor: "#fff", borderRadius: 12, padding: 16 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    marginTop: 8,
-    marginBottom: 8,
-    fontSize: 16,
+  symbolFailed: { backgroundColor: "#fdecea" },
+  rowLabel: { flex: 1, fontSize: 17, color: palette.ink, fontWeight: "700", letterSpacing: -0.2 },
+  rowLabelDone: { color: palette.muted, fontWeight: "500" },
+  count: { fontSize: 20, fontWeight: "700", color: palette.ink },
+  head: { paddingHorizontal: 18, paddingVertical: 24, backgroundColor: palette.sky },
+  heading: { color: palette.ink, fontSize: 31, lineHeight: 37, fontWeight: "700", letterSpacing: -1 },
+  group: { gap: 12, marginBottom: 18 },
+  destination: {
+    alignSelf: "flex-start",
+    overflow: "hidden",
+    marginLeft: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 13,
+    backgroundColor: palette.pale,
+    color: palette.ink,
+    fontSize: 14,
+    fontWeight: "600",
   },
-  fileRow: {
-    flexDirection: "row",
+  groupTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    color: palette.ink,
+    marginHorizontal: 4,
+  },
+  hint: { fontSize: 16, color: palette.muted, marginTop: -6, marginHorizontal: 4, lineHeight: 22 },
+  card: { gap: 12, padding: 14, borderWidth: 1.5, borderColor: palette.line, borderRadius: 20 },
+  thumb: { width: 42, transform: [{ rotate: "-4deg" }] },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionButton: {
+    flexGrow: 1,
     alignItems: "center",
-    minHeight: 44,
+    backgroundColor: palette.blue,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    minHeight: 46,
+    justifyContent: "center",
   },
-  fileError: { fontSize: 12, color: "#4b5563", lineHeight: 17, marginBottom: 8 },
-  fileName: { flex: 1, fontSize: 14, color: accent },
-  centerBlock: { alignItems: "center", paddingVertical: 32 },
-  errorText: { color: "#374151", fontSize: 15, textAlign: "center", marginBottom: 16, lineHeight: 21 },
-  retryButton: { backgroundColor: accent, borderRadius: 8, paddingHorizontal: 24, paddingVertical: 10 },
-  retryText: { color: "#fff", fontWeight: "600" },
-  emptyText: { fontSize: 16, color: "#374151", marginBottom: 8 },
-  emptyHint: { fontSize: 13, color: "#6b7280", textAlign: "center", paddingHorizontal: 32 },
+  actionSecondary: { backgroundColor: palette.pale },
+  actionText: { color: "#fff", fontWeight: "600", fontSize: 16, textAlign: "center" },
+  actionSecondaryText: { color: palette.blue, fontWeight: "600", fontSize: 16, textAlign: "center" },
+  actionError: { color: palette.danger, fontSize: 15, marginHorizontal: 4, lineHeight: 21 },
+  webLink: { minHeight: 44, justifyContent: "center", alignItems: "center" },
+  webLinkText: { color: palette.blue, fontSize: 16, fontWeight: "600" },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(16, 37, 67, 0.45)", justifyContent: "center", padding: 20 },
+  modalCard: { gap: 14, backgroundColor: "#fff", borderRadius: 26, padding: 20 },
+  input: {
+    borderWidth: 1.5,
+    borderColor: palette.edge,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    minHeight: 50,
+    fontSize: 17,
+    color: palette.ink,
+  },
+  fileRow: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 60, paddingLeft: 4 },
+  fileError: { fontSize: 14, color: palette.muted, lineHeight: 19, marginHorizontal: 4 },
+  fileName: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: "600", color: palette.ink },
+  centerBlock: { alignItems: "center", gap: 14, paddingVertical: 36 },
+  errorText: { color: palette.ink, fontSize: 17, textAlign: "center", lineHeight: 24 },
+  done: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: palette.pale,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyText: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5, color: palette.ink },
+  emptyHint: { fontSize: 16, lineHeight: 22, color: palette.muted, textAlign: "center", paddingHorizontal: 32 },
 }));

@@ -15,7 +15,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, View
 import { WebView } from "react-native-webview";
 import { themed, useColors } from "../context/BrandContext";
 import MetadataForm from "../components/MetadataForm";
-import { ErrorBox, PrimaryButton, colors } from "../components/FormControls";
+import { ErrorBox, PrimaryButton } from "../components/FormControls";
 import { useAttention } from "../context/AttentionContext";
 import { t, useLocale } from "../i18n";
 import api from "../services/api";
@@ -26,7 +26,7 @@ import { buildPatch, fieldsFromDocument, hasClearedField, isIsoDate, type Metada
 
 export default function MetadataEditScreen() {
   const styles = useStyles();
-  const { accent } = useColors();
+  const { next: palette } = useColors();
   const { id, item, question, why } = useLocalSearchParams<{
     id: string;
     item?: string;
@@ -80,43 +80,44 @@ export default function MetadataEditScreen() {
     router.back();
   }, [refresh, router]);
 
-  const save = useCallback(
-    async () => {
-      if (!initial || !fields) return;
-      if (fields.date.trim() && !isIsoDate(fields.date.trim())) {
-        setFormError(t("metadata.invalid_date"));
-        return;
+  const save = useCallback(async () => {
+    if (!initial || !fields) return;
+    if (fields.date.trim() && !isIsoDate(fields.date.trim())) {
+      setFormError(t("metadata.invalid_date"));
+      return;
+    }
+    if (hasClearedField(initial, fields)) {
+      setFormError(t("metadata.not_empty"));
+      return;
+    }
+    const patch = buildPatch(initial, fields);
+    setSaving(true);
+    setFormError("");
+    try {
+      if (itemId) {
+        await api.resolveReviewItem(itemId, patch);
+      } else if (patch) {
+        await api.patchFileMetadata(fileId, patch); // closes the question as well
+      } else if (questionId) {
+        await api.answerQuestion(questionId, "ok", lang);
       }
-      if (hasClearedField(initial, fields)) {
-        setFormError(t("metadata.not_empty"));
-        return;
-      }
-      const patch = buildPatch(initial, fields);
-      setSaving(true);
-      setFormError("");
-      try {
-        if (itemId) {
-          await api.resolveReviewItem(itemId, patch);
-        } else if (patch) {
-          await api.patchFileMetadata(fileId, patch); // closes the question as well
-        } else if (questionId) {
-          await api.answerQuestion(questionId, "ok", lang);
-        }
+      done();
+    } catch (err: unknown) {
+      // Settled elsewhere in the meantime, for example by mail.
+      if (!patch && questionId && err instanceof ApiError && (err.status === 409 || err.status === 404)) {
         done();
-      } catch (err: unknown) {
-        // Settled elsewhere in the meantime, for example by mail.
-        if (!patch && questionId && err instanceof ApiError && (err.status === 409 || err.status === 404)) {
-          done();
-          return;
-        }
-        // A 422 means a value was refused; keep everything the user typed.
-        setFormError(err instanceof ApiError && err.status === 422 ? t("metadata.rejected") : userMessage(err, "metadata.save_failed"));
-      } finally {
-        setSaving(false);
+        return;
       }
-    },
-    [done, fields, fileId, initial, itemId, lang, questionId]
-  );
+      // A 422 means a value was refused; keep everything the user typed.
+      setFormError(
+        err instanceof ApiError && err.status === 422
+          ? t("metadata.rejected")
+          : userMessage(err, "metadata.save_failed")
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [done, fields, fileId, initial, itemId, lang, questionId]);
 
   if (loadError) {
     return (
@@ -131,7 +132,7 @@ export default function MetadataEditScreen() {
   if (!fields || !initial) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={accent} />
+        <ActivityIndicator size="large" color={palette.blue} />
       </View>
     );
   }
@@ -140,8 +141,13 @@ export default function MetadataEditScreen() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("common.back")}>
-        <Ionicons name="arrow-back" size={20} color={accent} />
+      <Pressable
+        style={styles.back}
+        onPress={() => router.back()}
+        accessibilityRole="button"
+        accessibilityLabel={t("common.back")}
+      >
+        <Ionicons name="chevron-back" size={22} color={palette.ink} />
         <Text style={styles.backText}>{asked ? t("attention.review") : t("metadata.edit")}</Text>
       </Pressable>
       <Text style={styles.fileName} numberOfLines={2}>
@@ -166,7 +172,7 @@ export default function MetadataEditScreen() {
           onPress={() => void Sharing.shareAsync(docUri.uri, { mimeType: docUri.mimeType }).catch(() => undefined)}
           accessibilityRole="button"
         >
-          <Ionicons name="document-text-outline" size={18} color={accent} />
+          <Ionicons name="document-text-outline" size={18} color={palette.blue} />
           <Text style={styles.linkText}>{t("file_detail.open_document")}</Text>
         </Pressable>
       ) : null}
@@ -193,19 +199,27 @@ export default function MetadataEditScreen() {
   );
 }
 
-const useStyles = themed(({ accent }) => ({
-  scroll: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, paddingBottom: 48, gap: 14 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.background },
-  errorText: { color: colors.text, fontSize: 15, textAlign: "center", marginBottom: 16 },
-  back: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 6 },
-  backText: { fontSize: 15, color: accent, fontWeight: "600" },
-  fileName: { fontSize: 13, color: colors.textMuted },
-  why: { fontSize: 15, color: colors.text, lineHeight: 21 },
-  preview: { height: 280, borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
+const useStyles = themed(({ next: palette }) => ({
+  scroll: { flex: 1, backgroundColor: "#fff" },
+  content: { padding: 16, paddingTop: 6, paddingBottom: 48, gap: 16 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#fff" },
+  errorText: { color: palette.ink, fontSize: 17, lineHeight: 24, textAlign: "center", marginBottom: 16 },
+  back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, gap: 6 },
+  backText: { fontSize: 17, color: palette.ink, fontWeight: "600" },
+  fileName: { fontSize: 15, color: palette.muted, marginTop: -10 },
+  why: {
+    padding: 14,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: palette.pale,
+    fontSize: 16,
+    color: palette.ink,
+    lineHeight: 22,
+  },
+  preview: { height: 300, borderRadius: 20, overflow: "hidden", borderWidth: 1.5, borderColor: palette.line },
   webview: { flex: 1 },
   openDoc: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   buttons: { gap: 10, marginTop: 6 },
   link: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  linkText: { color: accent, fontSize: 14, textDecorationLine: "underline" },
+  linkText: { color: palette.blue, fontSize: 16, fontWeight: "600" },
 }));

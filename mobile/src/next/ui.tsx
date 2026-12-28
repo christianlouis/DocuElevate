@@ -214,6 +214,17 @@ export function Paper({
   );
 }
 
+/** Marks the picture of a document that has an open question. */
+export function Seal() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
+  return (
+    <View style={styles.seal}>
+      <Ionicons name="help" size={16} color={palette.ink} />
+    </View>
+  );
+}
+
 /** Opens the profile; it stands where the web interface has the account menu. */
 export function ProfileButton() {
   const styles = useStyles();
@@ -231,7 +242,8 @@ export function ProfileButton() {
   );
 }
 
-export function BackButton() {
+/** `onPress` and `color` are for a view inside a screen, whose way back is not the way to the screen before. */
+export function BackButton({ onPress, color }: { onPress?: () => void; color?: string }) {
   const styles = useStyles();
   const { next: palette } = useColors();
   const router = useRouter();
@@ -239,11 +251,11 @@ export function BackButton() {
   return (
     <Pressable
       style={styles.profile}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace(home))}
+      onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace(home)))}
       accessibilityRole="button"
       accessibilityLabel={t("common.back")}
     >
-      <Ionicons name="chevron-back" size={26} color={palette.ink} />
+      <Ionicons name="chevron-back" size={26} color={color ?? palette.ink} />
     </Pressable>
   );
 }
@@ -272,6 +284,19 @@ const useStyles = themed(({ next: palette }) => ({
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
+  },
+  seal: {
+    position: "absolute",
+    right: -11,
+    bottom: -7,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 3,
+    borderColor: "#fff",
+    backgroundColor: palette.yellow,
+    alignItems: "center",
+    justifyContent: "center",
   },
   profile: { minWidth: 44, minHeight: 44, marginHorizontal: 10, alignItems: "center", justifyContent: "center" },
 }));
