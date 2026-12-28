@@ -49,7 +49,7 @@ from app.utils.logging import log_task_progress
 from app.utils.page_turns import stored_turns
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
-from app.utils.split_edit import ranges_of
+from app.utils.split_edit import dropped_pages, ranges_of
 from app.utils.split_start import seconds_left
 from app.utils.upcoming import invalidate_upcoming_counts
 
@@ -61,8 +61,10 @@ STATUS_APPLYING = "applying"
 STALLED_AFTER = timedelta(minutes=20)
 
 
-def write_parts(pdf_path: str, parts: list[tuple[int, int]], out_dir: str, stem: str) -> list[tuple[str, str]]:
-    """Write one PDF per ``(first, last)`` page range (0-based, inclusive).
+def write_parts(
+    pdf_path: str, parts: list[tuple[int, int]], out_dir: str, stem: str, dropped: set[int] | None = None
+) -> list[tuple[str, str]]:
+    """Write one PDF per ``(first, last)`` page range (0-based, inclusive), without the *dropped* pages.
 
     Returns ``(path, filename)`` pairs in document order.
     """
@@ -79,7 +81,8 @@ def write_parts(pdf_path: str, parts: list[tuple[int, int]], out_dir: str, stem:
         for index, (first, last) in enumerate(parts, start=1):
             writer = PdfWriter()
             for page in range(first, last + 1):
-                writer.add_page(reader.pages[page])
+                if not dropped or page not in dropped:
+                    writer.add_page(reader.pages[page])
             name = f"{safe_stem}_part{index:02d}of{total:02d}.pdf"
             path = os.path.join(out_dir, name)
             with open(path, "wb") as out:
@@ -224,7 +227,7 @@ def _write_manual_parts(file_id: int) -> bool:
         try:
             if path is None:
                 raise FileNotFoundError("no PDF with the reviewed pages")
-            written = write_parts(path, ranges, out_dir, stem)
+            written = write_parts(path, ranges, out_dir, stem, dropped_pages(data))
         except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
             logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
             shutil.rmtree(out_dir, ignore_errors=True)

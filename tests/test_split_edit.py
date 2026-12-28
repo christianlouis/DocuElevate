@@ -123,6 +123,21 @@ class TestDivision:
         with pytest.raises(InvalidParts, match=reason):
             check_ranges(ranges, 6, {2})
 
+    @pytest.mark.parametrize(
+        ("ranges", "dropped", "reason"),
+        [
+            ([(0, 2), (3, 5)], {3, 4, 5}, "empty_part"),
+            ([(0, 2), (3, 5)], {6}, "bad_page"),
+            ([(0, 1), (4, 5)], {2}, "page_missing"),
+        ],
+    )
+    def test_bad_dropped_pages_are_refused(self, ranges, dropped, reason):
+        with pytest.raises(InvalidParts, match=reason):
+            check_ranges(ranges, 6, set(), dropped)
+
+    def test_dropped_pages_may_lie_inside_or_outside_a_part(self):
+        check_ranges([(0, 2), (4, 5)], 6, set(), {1, 3})
+
     def test_left_out_page_stays_droppable_after_it_was_joined(self):
         row = DocumentSplitProposal(status="needs_review", page_count=4, parts=_json([(0, 1), (3, 3)]))
         set_person_parts(row, [(0, 3)])
@@ -149,6 +164,17 @@ class TestEditApi:
         assert item["parts"] == _body((1, 1), (2, 2), (4, 6))["parts"]
         assert item["edited"] is True and item["droppable"] == [3] and item["part_count"] == 3
         assert db_session.query(FileRecord).count() == 1
+
+    def test_a_page_can_be_thrown_away_and_taken_back(self, client, db_session, scan, multi_user):
+        url, parts = f"/api/document-splits/{scan.id}/parts", _body((1, 2), (4, 4), (5, 6))
+        with _as("alice"):
+            assert client.get(url.removesuffix("/parts")).json()["dropped"] == []
+            item = client.put(url, json={**parts, "dropped": [6]}).json()
+            assert item["dropped"] == [6] and item["parts"] == parts["parts"]
+            for bad in ([4], [7], [0]):
+                assert client.put(url, json={**parts, "dropped": bad}).status_code == 422
+            assert load_data(_row(db_session, scan))["dropped"] == [5]
+            assert client.put(url, json=parts).json()["dropped"] == []
 
     def test_no_page_can_get_lost(self, client, db_session, scan, multi_user):
         with _as("alice"):
@@ -206,6 +232,18 @@ class TestApply:
         assert first.kwargs["split_parent_id"] == scan.id and first.kwargs["owner_id"] == "alice"
         row = _row(db_session, scan)
         assert row.status == "applied" and row.review == "correct" and row.reviewed_by == "alice"
+
+    def test_dropped_pages_go_into_no_letter(self, client, db_session, scan, multi_user, worker):
+        from app.tasks.split_on_ingest import split_incoming_document
+
+        with _as("alice"), patch("app.tasks.split_on_ingest.split_incoming_document.delay"):
+            body = {**_body((1, 2), (4, 6)), "dropped": [2, 5]}
+            assert client.post(f"/api/document-splits/{scan.id}/apply", json=body).status_code == 202
+        split_incoming_document.run(scan.id)
+
+        letters = [PdfReader(call.args[0]).pages for call in worker.call_args_list]
+        assert [[page.extract_text().strip()[-1] for page in pages] for pages in letters] == [["1"], ["4", "6"]]
+        assert len(PdfReader(scan.original_file_path).pages) == 6
 
     def test_split_scans_are_listed_with_their_visible_documents(self, client, db_session, scan, multi_user):
         _row(db_session, scan).status = "applied"

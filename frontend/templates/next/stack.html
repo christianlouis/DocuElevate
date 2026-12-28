@@ -19,6 +19,7 @@
         <span>{{ ui.icon("cut", 18) }}{{ _("next.stack.cuts") }}</span>
         <span>{{ ui.icon("join", 18) }}{{ _("next.stack.joins") }}</span>
       </p>
+      <button type="button" class="textbtn" id="stack-blank" hidden></button>
       <label class="choice keepwhole" id="stack-whole" hidden><input type="checkbox" id="stack-keep" aria-describedby="stack-keep-hint"><span>{{ _("next.stack.keep_whole") }}<small id="stack-keep-hint">{{ _("next.stack.keep_whole_hint") }}</small></span></label>
       <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden><span>{{ _("next.stack.open_whole") }}</span>{{ ui.icon("right", 18) }}</a>
     </div>
@@ -35,6 +36,8 @@
   <div class="board"><ol class="letters" id="letters" aria-label="{{ _('next.stack.letters') }}"></ol></div>
 </div>
 <template id="icon-cut">{{ ui.icon("cut", 32) }}</template>
+<template id="icon-trash">{{ ui.icon("trash", 22) }}</template>
+<template id="icon-undo">{{ ui.icon("undo", 22) }}</template>
 <template id="icon-pen">{{ ui.icon("pen", 15) }}</template>
 <template id="icon-join">{{ ui.icon("join", 32) }}</template>
 <script type="application/json" id="stack-data">{{ {
@@ -46,6 +49,10 @@
     "letter": _("next.stack.letter"), "page": _("splits.page_title_n"), "range": _("next.stack.page_range"),
     "view": _("next.stack.view"), "cut": _("splits.cut_before"), "join": _("next.stack.join"),
     "dropped": _("next.stack.dropped"), "keep": _("next.stack.keep"), "keepPage": _("next.stack.keep_page"),
+    "dropPage": _("next.stack.drop_page"), "wasDropped": _("next.stack.was_dropped"),
+    "wereDropped": _("next.stack.were_dropped"), "without": _("next.stack.without"),
+    "blankOne": _("next.stack.blank_one"), "blankMany": _("next.stack.blank_many"),
+    "leftOne": _("next.stack.left_one"), "leftMany": _("next.stack.left_many"),
     "nobody": _("next.stack.nobody"), "reading": _("next.stack.reading"),
     "missingPage": _("next.stack.missing_page"), "missingOne": _("next.stack.missing_one"),
     "missingMany": _("next.stack.missing_many"),
@@ -72,11 +79,13 @@
 {% call ui.viewer() %}
 <div class="viewcut" id="view-tools" hidden>
   <p id="view-letter" aria-live="polite"></p>
+  <button type="button" class="outline" id="view-drop" hidden></button>
   <button type="button" class="outline" id="view-cut"></button>
 </div>
 {% endcall %}
 {% call ui.dialog("confirm", _("next.stack.confirm_title")) %}
 <p id="confirm-text"></p>
+<p id="confirm-dropped" hidden></p>
 <ul id="confirm-people" hidden></ul>
 <p class="hint" id="confirm-hint" hidden>{{ _("next.stack.for_hint") }}</p>
 <button type="button" class="primary" id="confirm-yes">{{ _("splits.apply_yes") }}</button>
