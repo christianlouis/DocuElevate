@@ -46,6 +46,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.postage import apply_postage
 from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
 from app.utils.protection import apply_automatic_level
@@ -524,6 +525,8 @@ def extract_metadata_with_gpt(
         # Drop placeholder dates such as "0000-00-00", and dates whose year the text does not contain
         # (models write a default such as 2023-10-01 when a document has no date).
         normalize_metadata(metadata, ai_input)
+        if image_description is not None:  # then ai_input holds no digits of the text that was read
+            apply_postage(metadata, cleaned_text)
         # Own topic folders (#1609): only a name from the list or "Sonstiges"; no list, no field.
         normalize_topic(metadata, topics)
         # Recommended structure (#1617): only places from the tree; no structure, no field.

@@ -12,6 +12,8 @@ import json
 import re
 from typing import Any
 
+from app.utils.postage import apply_postage
+
 METADATA_SYSTEM_PROMPT = "You are an intelligent document classifier."
 
 # Shared by the metadata prompt and the classification of existing documents (#1577).
@@ -131,6 +133,12 @@ def build_metadata_prompt(
         "- **Missing Date**: Never invent a date, never use today's date or a default date such as the first "
         "of a month, and never use placeholders such as 0000-00-00 or YYYY-MM-DD. If the text does not "
         "state a date with a year, leave the date out of the filename.\n"
+        "- **Short Years**: A numeric date with a two-digit year, such as 15.12.25, states a year: German dates are "
+        "day.month.year, so this is 2025-12-15.\n"
+        "- **Postage**: On an envelope or postage label the date and price next to the stamp (for example "
+        '"IM 15.12.25 3,45") are the document date and a monetary amount in EUR. Postage is already paid and is never '
+        "a payment_due. The postal company that carried the letter is neither absender nor correspondent; the return "
+        "address is.\n"
         "- **Document Parties**: Extract sender and recipient only from document-level authorship or "
         "addressing. Do not use a report title, scope, or arbitrary person from a table as a party.\n"
         "- **Facts**: Only include facts the text states. Write dates as YYYY-MM-DD. Resolve a relative "
@@ -254,7 +262,8 @@ def date_supported_by_text(iso_date: str, text: str) -> bool:
     """Return True when the year of ``iso_date`` (``YYYY-MM-DD``) is evidenced in the document text.
 
     The year counts as evidenced when it appears as a four-digit number, or as the two-digit year of a numeric
-    date such as ``31.10.15``, ``31-10-15`` or ``15-10-31``. Models without a real date in the text tend to
+    date such as ``31.10.15``, ``31-10-15`` or ``15-10-31``. The year comes first only with hyphens: ``15.11.25`` is a
+    day in 2025, not in 2015. Models without a real date in the text tend to
     write a default instead (seen in production: thousands of documents dated 2023-10-01, the training cut-off
     of the model that wrote them), and such a date has no year anywhere in the text.
     """
@@ -262,7 +271,7 @@ def date_supported_by_text(iso_date: str, text: str) -> bool:
     if re.search(rf"(?<!\d){year}(?!\d)", text):
         return True
     yy = re.escape(year[2:])
-    numeric_date = rf"(?<!\d)\d{{1,2}}[./-]\d{{1,2}}[./-]{yy}(?!\d)|(?<!\d){yy}[./-]\d{{1,2}}[./-]\d{{1,2}}(?!\d)"
+    numeric_date = rf"(?<!\d)\d{{1,2}}[./-]\d{{1,2}}[./-]{yy}(?!\d)|(?<!\d){yy}-\d{{1,2}}-\d{{1,2}}(?!\d)"
     return re.search(numeric_date, text) is not None
 
 
@@ -314,6 +323,7 @@ def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dic
     * When the document ``text`` is given, a date whose year the text does not contain is removed too,
       because the model invented it.
     * A date after the next year is removed: it is an expiry date or a misread year.
+    * A postage label gets the date and the price of its stamp (:func:`app.utils.postage.apply_postage`).
 
     A document without a trustworthy date is then filed under its title alone instead of under a fake date.
     """
@@ -326,4 +336,5 @@ def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dic
         if iso_date and in_far_future(iso_date):
             cleaned = strip_date(cleaned)
         metadata["filename"] = cleaned
+    apply_postage(metadata, text)
     return metadata

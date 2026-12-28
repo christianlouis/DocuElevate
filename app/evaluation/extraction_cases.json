@@ -728,6 +728,19 @@
         "kommunikationsart": "Sonstiges",
         "language": "en"
       }
+    },
+    {
+      "id": "postage-label-de",
+      "note": "Registered letter label: short year next to the stamp; the carrier is not the sender.",
+      "text": "A0 0128 0000 00 0000 1234\nIM 15.12.25 3,45\nGOGREEN PLUS\nR\nEINSCHREIBEN  EINWURF\nErika Muster, Lindenweg 3, 12345 Musterstadt\n\nStadt Beispielhausen\nPostfach 1000\n54321 Beispielhausen",
+      "expected": {
+        "date": "2025-12-15",
+        "absender": "Erika Muster",
+        "correspondent": "Muster",
+        "empfaenger": "Stadt Beispielhausen",
+        "language": "de",
+        "facts": []
+      }
     }
   ]
 }
