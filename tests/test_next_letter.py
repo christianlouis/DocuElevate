@@ -1,11 +1,13 @@
 """Page of one letter in the new interface (#1757): what it shows to whom, and correcting it with the real API."""
 
+import io
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
+from PIL import Image
 
 from app.config import settings
 from app.models import DocumentFact, FileProcessingStep, FileRecord, FileShare, MetadataCorrection, UserProfile
@@ -225,6 +227,12 @@ class TestCorrections:
         assert json.loads(get(db_session, FileRecord, file_id).ai_metadata) == METADATA
 
 
+def _paper(width: int) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (width, round(width * 1.414)), "white").save(out, "PNG")
+    return out.getvalue()
+
+
 def show(client, browser, file_id: int, calls: list | None = None, **options):
     """Open the page with the real app behind it. *calls* collects every change."""
 
@@ -282,6 +290,30 @@ class TestInTheBrowser:
             assert not page.problems
         fact = get(db_session, DocumentFact, fact_id)
         assert (fact.amount_cents, fact.due_date) == (8420, date(2026, 1, 15))
+
+    @pytest.mark.parametrize("size", [(1280, 800), (390, 800)])
+    def test_the_large_view_can_zoom(self, client, db_session, tribe, browser, size):
+        file_id = letter(db_session)
+        with signed_in(client, "anna"):
+            page = show(client, browser, file_id, viewport={"width": size[0], "height": size[1]})
+            page.route(
+                "**/pages/*/thumbnail*", lambda route: route.fulfill(body=_paper(1000), content_type="image/png")
+            )
+            page.locator("#letter-paper").click()
+            page.wait_for_function("document.querySelector('#viewer img').style.width")
+            picture, stage = page.locator("#viewer img"), page.locator("#viewer .large")
+            whole, room = picture.bounding_box(), stage.bounding_box()
+            assert whole["height"] == pytest.approx(room["height"], abs=2) or whole["width"] == pytest.approx(
+                room["width"], abs=2
+            )
+            page.locator('#viewer [data-zoom="in"]').click()
+            assert picture.bounding_box()["width"] == pytest.approx(whole["width"] * 1.5, rel=0.01)
+            assert page.evaluate(
+                "viewer.scrollWidth <= viewer.clientWidth && viewer.scrollHeight <= viewer.clientHeight"
+            )
+            page.keyboard.press("0")
+            assert picture.bounding_box()["width"] == pytest.approx(whole["width"], rel=0.01)
+            assert not page.problems
 
     def test_title_and_a_wrong_amount(self, client, db_session, tribe, browser):
         file_id = letter(db_session)

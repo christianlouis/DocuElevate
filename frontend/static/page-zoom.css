@@ -1,0 +1,6 @@
+/* The page of a document in a large view, with zoom (js/page-zoom.js). The view around it sets size and colours. */
+.page-stage { display: flex; overflow: hidden; overscroll-behavior: contain; cursor: zoom-in; touch-action: pan-x pan-y; user-select: none; }
+.page-stage.is-zoomed { overflow: auto; cursor: grab; }
+.page-stage.is-zoomed:active { cursor: grabbing; }
+.page-stage img { flex: none; max-width: none; height: auto; margin: auto; background: #fff; pointer-events: none; }
+.page-stage img:not([src]) { visibility: hidden; }

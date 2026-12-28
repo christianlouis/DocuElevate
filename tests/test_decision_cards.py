@@ -306,8 +306,8 @@ def test_what_the_ai_thinks_stands_above_the_answers(client, db_session):
 def test_a_letter_nobody_may_see_is_not_on_the_card(client, db_session):
     make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben"}, admin="anna")
     old, new, item = _pair(db_session, protection="E")
-    html = _open(client)  # no picture of a sensitive letter, as on every card; its owner may read why it is asked
-    assert "Audit papers" in html and "charged twice" in html and f"/files/{old}/pages/1" not in html
+    html = _open(client)  # its owner sees a sensitive letter with its picture, like any other
+    assert "Audit papers" in html and "charged twice" in html and f"/files/{old}/pages/1" in html
     db_session.get(FileRecord, old).owner_id = "ben"
     db_session.get(FileRecord, old).is_private = True
     db_session.commit()

@@ -245,7 +245,7 @@
     if ('undo' in button.dataset) (group ? takeGroupBack : takeBack)(card);
     else if (button.dataset.send) {
       const words = texts.chosen.replace('{answer}', () => button.dataset.label);
-      choose(card, null, words, { ...JSON.parse(button.dataset.send), said: texts.sent });
+      choose(card, null, words, { said: texts.sent, ...JSON.parse(button.dataset.send) });
     } else if (button.dataset.answer) {
       const pattern = 'skip' in button.dataset ? texts.skipped : texts.chosen;
       const words = pattern.replace('{answer}', () => button.dataset.label);
@@ -259,11 +259,19 @@
   const inputs = (form) => [...form.querySelectorAll('input')];
   const changed = (form) => inputs(form).filter((input) => input.value.trim() !== input.defaultValue);
 
+  const inWords = (day, dateStyle) => new Date(`${day}T12:00:00`).toLocaleDateString(texts.locale, { dateStyle });
+
   /** With a correction there is one thing to do: save it. Without one, "that is right" is the answer. */
   function showSave(form) {
     const any = changed(form).length > 0;
     form.querySelector('[type="submit"]').hidden = !any;
     part(form.closest('.decision'), 'options').hidden = any;
+    // The browser decides whether the field starts with the day or the month, so the date is written out below it.
+    inputs(form).filter((input) => input.type === 'date').forEach((input) => {
+      const words = input.parentElement.querySelector('.decision-day');
+      words.textContent = input.value ? inWords(input.value, 'full') : '';
+      words.hidden = !input.value;
+    });
   }
 
   page.addEventListener('input', (event) => {
@@ -278,8 +286,7 @@
     if (!edits.length) return;
     const words = edits.map((input) => {
       const value = input.value.trim();
-      const shown = input.type === 'date' && value
-        ? new Date(`${value}T12:00:00`).toLocaleDateString(texts.locale, { dateStyle: 'medium' }) : value;
+      const shown = input.type === 'date' && value ? inWords(value, 'medium') : value;
       return `${input.labels[0].textContent}: ${shown || texts.emptied}`;
     });
     choose(form.closest('.decision'), null, texts.changed.replace('{details}', () => words.join(', ')), {

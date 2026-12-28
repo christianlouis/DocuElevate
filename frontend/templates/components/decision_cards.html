@@ -41,10 +41,10 @@
           <h2 id="{{ id }}" tabindex="-1">{{ card.question }}</h2>
           {% if card.background %}<p class="decision-known">{{ card.background }}</p>{% endif %}
           {% if card.still_open_since %}<p class="decision-note">{{ _("decision_cards.back_again") }}</p>{% endif %}
-          {% if card.look and not card.letters %}<a class="decision-link" href="{{ card.look }}">{{ _("decision_cards.look") }}</a>{% endif %}
+          {% if card.look and not card.letters %}<a class="decision-link" href="{{ card.look }}"{% if card.kind != "split" %} data-view="{{ card.file_id }}" data-view-title="{{ card.document or '' }}"{% endif %}>{{ _("decision_cards.look") }}</a>{% endif %}
         </div>
         {% if card.thumbnail and card.look and not card.letters %}
-        <a class="decision-page" href="{{ card.look }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
+        <a class="decision-page" href="{{ card.look }}" data-view="{{ card.file_id }}" data-view-title="{{ card.document or '' }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
         {% endif %}
       </div>
 
@@ -52,9 +52,9 @@
       <ul class="decision-letters">
         {% for letter in card.letters %}
         <li>
-          {% if letter.thumbnail %}<a class="decision-page" href="/files/{{ letter.id }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ letter.id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>{% endif %}
+          <a class="decision-page" href="/files/{{ letter.id }}" data-view="{{ letter.id }}" data-view-title="{{ letter.title }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ letter.id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
           <div class="decision-words">
-            <a class="decision-link" href="/files/{{ letter.id }}">{{ letter.title }}</a>
+            <a class="decision-link" href="/files/{{ letter.id }}" data-view="{{ letter.id }}" data-view-title="{{ letter.title }}">{{ letter.title }}</a>
             <p class="decision-note">{{ [letter.sender, letter.date] | select | join(" · ") }}</p>
             {% if letter.passage %}<p class="decision-passage">{{ letter.passage.before }}<mark>{{ letter.passage.number }}</mark>{{ letter.passage.after }}</p>{% endif %}
           </div>
@@ -72,7 +72,7 @@
       {% if card.parts and card.thumbnail %}
       <ol class="decision-letters decision-parts">
         {% for part in card.parts %}
-        <li><span class="decision-page"><img src="/api/files/{{ card.file_id }}/pages/{{ part.start }}/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></span>
+        <li><a class="decision-page" href="{{ card.look }}" data-view="{{ card.file_id }}" data-view-page="{{ part.start }}" data-view-title="{{ card.document or '' }}" aria-label="{{ _('decision_cards.viewer.part', title=part.text) }}"><img src="/api/files/{{ card.file_id }}/pages/{{ part.start }}/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
           <span class="decision-words">{{ part.text }}</span></li>
         {% endfor %}
       </ol>
@@ -93,7 +93,7 @@
               <span><span class="decision-title">{{ row.title }}</span>
                 {% if row.background %}<span class="decision-effect">{{ row.background }}</span>{% endif %}
                 {% if row.note %}<span class="decision-effect">{{ row.note }}</span>{% endif %}</span></label>
-            <a class="decision-link" href="{{ row.look }}" aria-label="{{ _('decision_cards.group.look', title=row.title) }}">{{ _("decision_cards.group.look_short") }}</a>
+            <a class="decision-link" href="{{ row.look }}"{% if card.kind != "split" %} data-view="{{ row.file_id }}" data-view-title="{{ row.title }}"{% endif %} aria-label="{{ _('decision_cards.group.look', title=row.title) }}">{{ _("decision_cards.group.look_short") }}</a>
           </li>
           {% endfor %}
         </ul>
@@ -106,6 +106,7 @@
           <label for="{{ id }}-{{ one.key }}">{{ one.label }}</label>
           {% if one.doubt %}<p id="{{ id }}-{{ one.key }}-doubt">{{ one.doubt }}</p>{% endif %}
           <input id="{{ id }}-{{ one.key }}" name="{{ one.key }}" type="{{ 'date' if one.key == 'date' else 'text' }}" value="{{ one.value }}" maxlength="300" autocomplete="off"{% if one.doubt %} aria-describedby="{{ id }}-{{ one.key }}-doubt"{% endif %}>
+          {% if one.key == "date" %}<p class="decision-day" role="status" hidden></p>{% endif %}
         </div>
       {% endmacro %}
       <form class="decision-fields" data-file="{{ card.file_id }}">
@@ -145,6 +146,13 @@
       </details>
       {% endif %}
 
+      {% if card.trash %}
+      <div class="decision-trash">
+        <button type="button" data-send="{{ card.trash.send | tojson | forceescape }}" data-label="{{ _('decision_cards.trash.label') }}">{{ _("decision_cards.trash.label") }}</button>
+        <p class="decision-note">{{ card.trash.text }}</p>
+      </div>
+      {% endif %}
+
       <p class="decision-error" role="alert" hidden></p>
       <div class="decision-skip">
         <span>{{ _("decision_cards.skip") }}</span>
@@ -174,4 +182,26 @@
   </div>
   {% if has_waiting %}<p class="decisions-waiting">{{ _("decision_cards.can_wait") }} <a class="decision-link" href="{{ cards_path }}?level=wait">{{ _("decision_cards.can_wait_link") }}</a></p>
   {% elif waiting %}<p class="decisions-waiting"><a class="decision-link" href="{{ cards_path }}">{{ _("decision_cards.back_to_round") }}</a></p>{% endif %}
+
+  {# The document of a card, large and over the cards (decision-viewer.js). #}
+  <dialog id="decision-viewer" class="decision-viewer" aria-labelledby="decision-viewer-title" data-page="{{ _('splits.page_title_n') }}">
+    <div class="decision-viewer-bar">
+      <h2 id="decision-viewer-title" data-viewer="title"></h2>
+      <button type="button" class="decision-viewer-close" data-viewer="close">{{ _("next.close") }}</button>
+    </div>
+    <div class="decision-stage page-stage"><img alt=""></div>
+    <div class="decision-viewer-bar">
+      <div class="decision-viewer-set" data-viewer="pages">
+        <button type="button" data-viewer="back" aria-label="{{ _('splits.viewer_prev') }}">‹</button>
+        <span data-viewer="page" role="status"></span>
+        <button type="button" data-viewer="next" aria-label="{{ _('splits.viewer_next') }}">›</button>
+      </div>
+      <div class="decision-viewer-set">
+        <button type="button" data-zoom="out" aria-label="{{ _('files.js_zoom_out') }}">−</button>
+        <span data-zoom="level"></span>
+        <button type="button" data-zoom="in" aria-label="{{ _('files.js_zoom_in') }}">+</button>
+      </div>
+      <a class="decision-link" data-viewer="letter" href="/files">{{ _("decision_cards.viewer.letter") }}</a>
+    </div>
+  </dialog>
 </div>

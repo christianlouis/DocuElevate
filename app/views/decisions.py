@@ -13,8 +13,16 @@ from urllib.parse import urlencode
 from fastapi import Request
 from sqlalchemy.orm import Session, defer
 
-from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentFact, DocumentReference, FileRecord
-from app.utils.attention_feed import feed_entry
+from app.config import settings
+from app.models import (
+    FILE_SHARE_ROLE_EDITOR,
+    AttentionItem,
+    DocumentFact,
+    DocumentReference,
+    FileProcessingStep,
+    FileRecord,
+)
+from app.utils.attention_feed import destination_names, feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
@@ -30,7 +38,6 @@ from app.utils.attention_items import (
     context_of,
     describe,
     document_name,
-    is_sensitive,
     later_options,
     visible_items,
     web_url,
@@ -42,7 +49,8 @@ from app.utils.i18n import detect_language, format_date, format_number, translat
 from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
-from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+from app.utils.trash import retention_days
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role, has_file_role
 from app.views.decision_delivery import ways_out
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
 from app.views.start_tasks import MAIL_ADDRESS_PATH
@@ -59,6 +67,9 @@ LIST_PATHS = {
 """Where the same kind of question can be worked through as a list."""
 
 DELIVERY_PATH = LIST_PATHS[KIND_DELIVERY]
+
+_MAY_BE_JUNK = frozenset({KIND_REVIEW, KIND_SPLIT, KIND_DELIVERY, KIND_FACT_DUE})
+"""Questions about one document of one's own, which may turn out not to be worth an answer."""
 
 
 def _look(kind: str, file_id: int, url: str) -> str:
@@ -109,7 +120,6 @@ def _two_letters(db: Session, request: Request, item: AttentionItem, locale: str
                 "title": document_name(record),
                 "sender": sender_of(record),
                 "date": format_date(day, locale) if day else None,
-                "thumbnail": not is_sensitive(record),
                 "passage": passage(str(record.ocr_text or ""), keys),
             }
         )
@@ -129,6 +139,7 @@ def _single_card(db: Session, request: Request, item: AttentionItem, locale: str
         card["options"].append(_other_cut(card["url"], locale))
     if item.kind == KIND_FACT_DUE and (paying := _pay(db, item, locale)):
         card["options"].insert(0, paying)
+    card["trash"] = _trash(db, request, item, locale)
     if item.kind == KIND_REVIEW and _may_edit(db, request, item):
         # The details are corrected on the card, so nobody is sent to the document for that.
         card["options"] = [option for option in card["options"] if option["key"] != OPEN_WEB]
@@ -168,6 +179,33 @@ def _pay(db: Session, item: AttentionItem, locale: str) -> dict[str, Any] | None
     }
 
 
+def _trash(db: Session, request: Request, item: AttentionItem, locale: str) -> dict[str, Any] | None:
+    """Return the way out for a document that is not worth keeping, if the reader may delete it (#1706)."""
+    if item.kind not in _MAY_BE_JUNK or not settings.allow_file_delete:
+        return None
+    record = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id == item.file_id).first()
+    if record is None or record.legal_hold or get_file_role(record, get_current_owner_id(request), db) != "owner":
+        return None
+    delivered = db.query(FileProcessingStep.step_name).filter(
+        FileProcessingStep.file_id == record.id,
+        FileProcessingStep.step_name.startswith("upload_to_"),
+        FileProcessingStep.status.in_(("success", "warning")),
+    )
+    places = destination_names(db, item, [str(row.step_name) for row in delivered.order_by(FileProcessingStep.id)])
+    days = retention_days()
+    text = translate("decision_cards.trash.text", locale, days=days)
+    if places:
+        text += " " + translate("decision_cards.trash.copies", locale, places=places)
+    return {
+        "text": text,
+        "send": {
+            "path": f"/api/files/{record.id}",
+            "method": "DELETE",
+            "said": translate("decision_cards.trash.said", locale, days=days),
+        },
+    }
+
+
 def _shown(one: dict[str, str], locale: str) -> str:
     return format_date(date.fromisoformat(one["value"]), locale) if one["key"] == "date" else one["value"]
 
@@ -198,6 +236,7 @@ def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[st
         rows.append(
             {
                 "id": item.id,
+                "file_id": int(record.id),
                 "title": document_name(record),
                 "background": details.background,
                 "note": details.reason,

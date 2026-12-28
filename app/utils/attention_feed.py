@@ -29,6 +29,7 @@ from app.utils.attention_items import (
     STATE_OPEN,
     context_of,
     describe,
+    document_name,
     is_sensitive,
     item_to_dict,
     options_of,
@@ -48,7 +49,9 @@ UNCOUNTED_KINDS = frozenset({KIND_SPLIT, KIND_ASSIGN, KIND_FACT_DUE, KIND_EMERGE
 def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str, Any]:
     """The item for a signed-in person, in their language.
 
-    ``thumbnail`` tells whether a picture of the first page may be shown (not for private or sensitive documents),
+    ``thumbnail`` tells whether to show a picture of the first page. The reader is signed in and may open the document,
+    so that includes private and sensitive ones; mails, links and notifications never carry a picture. Whoever only
+    decides who gets a letter may not be able to open it and sees a sensitive one without its picture.
     ``web_only`` that the answer is given on the web page, which shows what it does to a tax entry. ``consequence`` of
     every answer, ``background``, ``recommended`` and ``reason`` are what a decision card shows around the question.
     """
@@ -63,6 +66,7 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
             for option in options
             if option["key"] not in card.futile
         ],
+        "document": document_name(record) if record is not None else "",
         "background": card.background,
         "recommended": card.recommended,
         "reason": card.reason,
@@ -71,7 +75,7 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
         "lines": card.lines,
         "parts": card.parts[:MAX_PARTS],
         "created_at": item.created_at.isoformat() if item.created_at else None,
-        "thumbnail": record is not None and not is_sensitive(record),
+        "thumbnail": record is not None and (item.kind != KIND_ASSIGN or not is_sensitive(record)),
         "web_only": item.kind == KIND_AGENT_QUESTION and bool(context_of(item).get("tax_item_id")),
     }
 
@@ -88,7 +92,7 @@ def in_order(
     return sorted(items, key=lambda item: item.id != first)  # stable
 
 
-def _destinations(db: Session, item: AttentionItem, steps: list[str]) -> str:
+def destination_names(db: Session, item: AttentionItem, steps: list[str]) -> str:
     """The names of the owner's destinations behind *steps*."""
     own = {
         int(row.id): str(row.name)
@@ -116,7 +120,7 @@ def confirmation(
         steps = [str(step) for step in result.get("queued") or []]
         if not steps:
             return say("delivery_failed")
-        names = _destinations(db, item, steps)
+        names = destination_names(db, item, steps)
         return say("delivery", destination=names) if names else say("delivery_unnamed")
     if item.kind == KIND_ASSIGN:
         name = next((option.get("label", "") for option in options_of(item) if option["key"] == answer_key), "")

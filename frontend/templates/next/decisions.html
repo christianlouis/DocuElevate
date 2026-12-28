@@ -5,4 +5,4 @@
 {% block content %}
 <div class="page slim">{% include "components/decision_cards.html" %}</div>
 {% endblock %}
-{% block js %}<script src="/static/js/decision-cards.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}<script src="/static/js/decision-cards.js?v={{ version | urlencode }}" defer></script><script src="/static/js/decision-viewer.js?v={{ version | urlencode }}" defer></script>{% endblock %}
