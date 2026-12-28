@@ -671,8 +671,13 @@ function settingsApp() {
         this.filterSettings();
       }
 
+      // Links such as /admin/settings/ai#category-ai-services open at that category.
+      const linked = categories.find(category => window.location.hash === '#category-' + this.slugOf(category));
+      if (linked && !query && !(this.commonCount[linked] > 0)) this.showAdvanced = true;
+
       // Set up intersection observer for active category tracking
       this.$nextTick(() => {
+        if (linked) this.scrollToCategory(linked);
         const observer = new IntersectionObserver((entries) => {
           for (const entry of entries) {
             if (entry.isIntersecting) {
@@ -747,13 +752,17 @@ function settingsApp() {
       this.openCategories[category] = !this.openCategories[category];
     },
 
+    /** Name of a category as it stands in the id of its section. */
+    slugOf(category) {
+      return category.toLowerCase().replace(/ /g, '-').replace(/\//g, '-');
+    },
+
     /** Scroll to a category section. */
     scrollToCategory(category) {
       this.activeCategory = category;
       // Open the category if closed
       this.openCategories[category] = true;
-      const slug = category.toLowerCase().replace(/ /g, '-').replace(/\//g, '-');
-      const el = document.getElementById('category-' + slug);
+      const el = document.getElementById('category-' + this.slugOf(category));
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }

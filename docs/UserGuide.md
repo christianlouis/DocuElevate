@@ -795,7 +795,14 @@ Documents in the trash do not show up in lists, search, counts or the MCP and AP
 
 **Admin → Documents in progress** (`/admin/queue`) answers the question "where is my document?". It lists your own documents in three groups:
 
-- **Needs you**: documents that got stuck in the last 24 hours, with the reason and the matching button. A locked PDF asks for its password, a failed step can be tried again, and a document that did not reach every destination can be filed again. **All documents that are stuck** opens the full work list.
+- **Needs you**: documents that got stuck in the last 24 hours. Each one says in plain words why, and shows only the buttons that can help:
+  - For text recognition and AI it names the service (for example Microsoft Azure or Tesseract on your own server), what went wrong there, and the service's own message.
+  - A locked PDF asks for its password. A damaged, mislabelled or oversized file needs a new upload, so there is no **Try again**, but you can move the entry to the trash.
+  - A refused key or a missing setting leads to the settings. A document the AI refused can be read with the next AI level, if there is one.
+  - **Try again** appears when a service was unreachable or busy, or when one more attempt can really change something. It disappears when DocuElevate has already tried three times by itself with the same error.
+  - A storage that did not get the document offers what fits: make it smaller, split it, send only a link, connect the storage again, try again, or leave it out.
+  - Older entries may not have a stored reason. The page says so; after one more attempt the reason is there.
+  - **All documents that are stuck** opens the full work list.
 - **In progress**: the current step in plain words, how long it has taken, and which of the five parts (arrived, read the text, understand the content, give it a name, file it) the document has reached. When nothing has happened to a waiting document for an hour, a button starts it again.
 - **Just finished**: documents that arrived in the last 24 hours, with the places they were filed at. For a duplicate there is a link to the first copy, and a stack scan says into how many documents it was split.
 

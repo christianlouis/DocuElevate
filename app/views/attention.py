@@ -10,6 +10,7 @@ from app.utils.agent_questions import open_questions
 from app.utils.attention import build_delivery_list, build_failed_list
 from app.utils.attention_items import later_options
 from app.utils.i18n import detect_language
+from app.utils.stuck_documents import reason_texts
 from app.utils.user_scope import get_current_owner_id
 from app.views import next_failed
 from app.views.base import APIRouter, get_db, require_login, templates
@@ -60,12 +61,18 @@ def failed_documents(request: Request, db: Session = Depends(get_db)) -> Respons
     if page is not None:
         return page
     failed = build_failed_list(db, request, get_current_owner_id(request))
+    failures = {
+        document["id"]: {"step": document["step"], "error": document["error"], "cause": group["cause"]}
+        for group in failed["groups"]
+        for document in group["documents"]
+    }
     return templates.TemplateResponse(
         "attention/failed.html",
         {
             "request": request,
             "ai_quality": failed["ai_quality"],
             "failed": failed,
+            "reasons": reason_texts(db, failures, detect_language(request)),
             "allow_file_delete": settings.allow_file_delete,
         },
     )

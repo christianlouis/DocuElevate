@@ -106,10 +106,14 @@
             <p class="mt-2 text-sm" role="alert" x-text="unlockError"></p>
           {% endif %}
         {% else %}
-          <p>{{ _("attention.cause_" ~ failure.cause ~ "_hint") }}</p>
+          <p>{{ failure_reason.text if failure_reason else _("attention.cause_" ~ failure.cause ~ "_hint") }}</p>
+          {% if failure_reason %}
+            {% import "components/failure_reason.html" as why with context %}
+            {{ why.details(failure_reason) }}
+          {% endif %}
         {% endif %}
         <p class="mt-2 text-xs">{{ _("file_summary.step") }} <code>{{ failure.step }}</code></p>
-        {% if not password_failure or not failure.error.startswith("This PDF is password-protected.") %}
+        {% if not failure_reason and (not password_failure or not failure.error.startswith("This PDF is password-protected.")) %}
         <p class="mt-1 whitespace-pre-wrap break-all text-xs">{{ failure.error }}</p>
         {% endif %}
       {% endcall %}

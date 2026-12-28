@@ -27,6 +27,7 @@ from app.utils.default_tree import config_for_file_id as filing_config_for_file_
 from app.utils.default_tree import normalize as normalize_filing
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
+from app.utils.failure_reasons import describe_ai_failure
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.i18n import translate
@@ -49,7 +50,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
 from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
 from app.utils.protection import apply_automatic_level
-from app.utils.provider_limits import ProviderQuotaError
+from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
 from app.utils.split_edit import is_split
 from app.utils.summary_ai import LANGUAGE_NAMES
 from app.utils.tax_items import parse_tax, replace_ai_items
@@ -336,6 +337,21 @@ def _describe_pictures(
     return description, original_name
 
 
+def _note_unreachable(task, file_id: int | None, error: Exception, provider: str, model: str) -> None:
+    """Keep which AI did not answer and why; after the last attempt the step counts as failed."""
+    limit = settings.provider_limits_max_retries if isinstance(error, ProviderQuotaError) else task.max_retries
+    # A full local budget only waits, however long it takes.
+    last = not isinstance(error, ProviderQuotaExceeded) and task.request.retries >= limit
+    log_task_progress(
+        task.request.id,
+        "extract_metadata_with_gpt",
+        "failure" if last else "in_progress",
+        "AI provider classification failed" if last else "The AI provider did not answer, trying again later",
+        file_id=file_id,
+        detail=describe_ai_failure(error, provider, model),
+    )
+
+
 @celery.task(base=ProviderTaskWithRetry, bind=True)
 def extract_metadata_with_gpt(
     self,
@@ -383,6 +399,8 @@ def extract_metadata_with_gpt(
     input_name = os.path.basename(filename)
     if allow_text_repair:
         filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
+    # Some PDFs contain halves of character pairs. They cannot be sent to any AI or stored as they are.
+    cleaned_text = cleaned_text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
     # A disposable repair filename must never become the name used for delivery.
     embed_options = {"fallback_name": input_name} if os.path.basename(filename) != input_name else {}
     # A waiting document of a Tribe's shared intake: the people it is for decide, and only its text names them.
@@ -424,6 +442,7 @@ def extract_metadata_with_gpt(
         return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = (own or {}).get("model") or model_for(level)
+    provider_name = (own or {}).get("provider") or (settings.ai_provider or "openai").lower()
     # Photos and drawings give OCR nothing to read: describe the pictures instead (off by default).
     ai_input = cleaned_text
     image_description = None
@@ -517,7 +536,8 @@ def extract_metadata_with_gpt(
                 "failure",
                 "Invalid JSON in response",
                 file_id=file_id,
-                detail=f"Could not parse valid JSON after {AI_JSON_MAX_ATTEMPTS} attempts.",
+                detail=f"Could not parse valid JSON after {AI_JSON_MAX_ATTEMPTS} attempts. "
+                + describe_ai_failure(None, provider_name, model),
             )
             return {}
 
@@ -603,6 +623,8 @@ def extract_metadata_with_gpt(
             or status == 429
             or (isinstance(status, int) and status >= 500)
         ):
+            # Without this note a person would only see that the step took too long.
+            _note_unreachable(self, file_id, e, provider_name, model)
             raise
         logger.error("[%s] AI provider classification failed (%s)", task_id, type(e).__name__)
         log_task_progress(
@@ -611,6 +633,6 @@ def extract_metadata_with_gpt(
             "failure",
             "AI provider classification failed",
             file_id=file_id,
-            detail=type(e).__name__,
+            detail=describe_ai_failure(e, provider_name, model),
         )
         return {}

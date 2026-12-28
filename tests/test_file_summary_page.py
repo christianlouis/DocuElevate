@@ -49,7 +49,7 @@ def document(db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
         ("invalid_pdf_stream <script>alert(1)</script>", "Damaged or invalid PDFs", "upload it again"),
         ("parser safety limit", "PDFs too complex to read", "Print them to a new PDF"),
         ("pdf_not_found", "Missing files", "Upload it again"),
-        ("a different problem", "Other processing errors", "Trying again often helps"),
+        ("a different problem", "Other processing errors", "This step stopped with an error."),
     ],
 )
 def test_failure_at_top(

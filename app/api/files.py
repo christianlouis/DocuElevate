@@ -2507,8 +2507,12 @@ def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
     }
 
 
-def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session, *, backlog: bool = False) -> dict:
+def _queue_upload_retry(
+    file_record: FileRecord, subtask_name: str, db: Session, *, backlog: bool = False, confirmed_missing: bool = False
+) -> dict:
     """Queue one upload step again for an already processed file, without OCR or AI work.
+
+    ``confirmed_missing``: a person looked in Notion and says that the page is not there.
 
     Raises ``HTTPException`` when the destination or the processed file is not
     available, or when a personal destination already has the document.
@@ -2546,7 +2550,7 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session,
         if parts and all(part.status == "accepted" for part in parts):
             raise HTTPException(status_code=409, detail="This document was already delivered to this destination")
 
-    if not backlog:
+    if not backlog and not confirmed_missing:
         step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=subtask_name).first()
         if step and _notion_delivery_uncertain(step):
             raise HTTPException(status_code=409, detail=translate("delivery.notion_uncertain"))
@@ -2768,6 +2772,9 @@ def retry_subtask(
         ...,
         description="Name of the subtask to retry (e.g., 'upload_to_dropbox', 'extract_metadata_with_gpt')",
     ),
+    confirmed_missing: bool = Query(
+        default=False, description="You checked in Notion that the page of an unconfirmed upload does not exist"
+    ),
 ):
     """
     Retry a specific failed subtask for a file.
@@ -2797,7 +2804,7 @@ def retry_subtask(
         if subtask_name in _PIPELINE_RETRY_STEPS:
             result = _retry_pipeline_step(file_record, subtask_name, db)
         else:
-            result = _queue_upload_retry(file_record, subtask_name, db)
+            result = _queue_upload_retry(file_record, subtask_name, db, confirmed_missing=confirmed_missing)
             from app.utils.attention_items import KIND_DELIVERY, close_for_file
 
             close_for_file(db, KIND_DELIVERY, file_id, actor=get_current_owner_id(request), channel="web")

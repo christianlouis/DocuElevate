@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models import AttentionItem, FileProcessingStep, FileRecord, UserIntegration
 from app.utils.attention import CAUSE_GONE
 from app.utils.attention_items import document_name, failed_steps
-from app.utils.decision_cards import CAUSE_UNCERTAIN
+from app.utils.decision_cards import CAUSE_MAIL_UNCERTAIN, CAUSE_UNCERTAIN
 from app.utils.i18n import translate
 from app.utils.tribe_usage import count_pages
 
@@ -68,8 +68,24 @@ def ways_out(
     step = db.query(FileProcessingStep).filter_by(file_id=item.file_id, step_name=steps[0], status="failure").first()
     if step is None:
         return None
-    problem = problems[0]
+    place, title = problems[0]["place"], document_name(record)
+    key, values = ("question", {"title": title, "place": place}) if place else ("question_gone", {"title": title})
+    return {
+        "question": translate(f"decision_cards.delivery.{key}", locale, **values),
+        "background": "",
+        **ways_for_step(db, request, step, problems[0], locale),
+    }
+
+
+def ways_for_step(
+    db: Session, request: Request, step: FileProcessingStep, problem: dict[str, str], locale: str
+) -> dict[str, Any]:
+    """Return what can help one failed delivery: ``options``, the ``recommended`` one and what was ``tried``.
+
+    An option without ``send`` and ``href`` is "retry": each page sends it in its own way.
+    """
     place, cause = problem["place"], problem["cause"]
+    file_id, name = int(step.file_id), str(step.step_name)
 
     def say(key: str, **values: Any) -> str:
         return translate(f"decision_cards.delivery.{key}", locale, **values)
@@ -82,25 +98,19 @@ def ways_out(
     if cause == "too_large":
         ways, recommended = _smaller_ways(db, request, step)
         for mode in ways:
-            send = {"path": f"/api/files/{item.file_id}/redeliver", "body": {"destination": steps[0], "mode": mode}}
+            send = {"path": f"/api/files/{file_id}/redeliver", "body": {"destination": name, "mode": mode}}
             options.append(way(mode, send=send))
         if step.delivery_override in ("shrink", "split"):
             reason = say(f"tried_{step.delivery_override}")
     elif cause == "sign_in":
         options.append(way("connect", href="/integrations#destinations"))
         recommended = "connect"
-    if cause not in ("too_large", CAUSE_GONE):
+    if cause not in ("too_large", CAUSE_GONE, CAUSE_MAIL_UNCERTAIN):
         options.append(way("retry", "missing" if cause == CAUSE_UNCERTAIN else None))
         recommended = "retry" if cause == "unreachable" else recommended
-    skip = {"path": "/api/files/skip-delivery", "body": {"destination": steps[0], "file_ids": [int(record.id)]}}
-    options.append(way("skip", "there" if cause == CAUSE_UNCERTAIN else None, send=skip))
+    skip = {"path": "/api/files/skip-delivery", "body": {"destination": name, "file_ids": [file_id]}}
+    there = cause in (CAUSE_UNCERTAIN, CAUSE_MAIL_UNCERTAIN)
+    options.append(way("skip", "there" if there else None, send=skip))
     if not recommended and len(options) == 1:
         recommended = "skip"
-    title = document_name(record)
-    return {
-        "question": say("question", title=title, place=place) if place else say("question_gone", title=title),
-        "background": "",
-        "options": options,
-        "recommended": recommended,
-        "tried": reason,
-    }
+    return {"options": options, "recommended": recommended, "tried": reason}

@@ -68,15 +68,18 @@ _ENOUGH_TEXT = 200
 MAX_PARTS = 12
 #: Below this the AI was not sure that a letter starts and ends there.
 _UNSURE_CUT = 0.6
+CAUSE_UNCERTAIN = "uncertain"
+"""The storage did not confirm the document, so it may be there already."""
+CAUSE_MAIL_UNCERTAIN = "uncertain_mail"
+"""The same for a mail server. DocuElevate never sends such a mail twice."""
 #: Causes that sending the same document again does not change.
-_LASTING_CAUSES = frozenset({"sign_in", "too_large", CAUSE_GONE})
+_LASTING_CAUSES = frozenset({"sign_in", "too_large", CAUSE_GONE, CAUSE_MAIL_UNCERTAIN})
 #: How many files of a waiting mail a card names.
 _MAX_ATTACHMENTS = 8
 #: Shorter words of a sender, such as "AG" or "der", are found in almost every letter.
 _SENDER_WORD = 4
-CAUSE_UNCERTAIN = "uncertain"
-"""The storage did not confirm the document, so it may be there already."""
 _NOTION_UNCERTAIN = ("Notion page creation outcome is", "Notion page was created, but")
+_MAIL_UNCERTAIN = ("resend suppressed", "delivery outcome is uncertain")
 _PAPERLESS = "Paperless processing failed"
 #: Written by :func:`app.utils.pdf_delivery.size_message`.
 _SIZES = re.compile(r"\((?P<size>\d+(?:\.\d+)?) MB, limit (?P<limit>\d+(?:\.\d+)?) MB\)")
@@ -370,7 +373,7 @@ def _delivery(db: Session, item: AttentionItem, record: FileRecord | None, local
     paused = {f"upload_to_user_integration_{key}" for key, row in own.items() if row.paused_at}
     for row in failed:
         step = str(row.step_name)
-        card.problems.append(_problem(str(row.error_message or ""), known[step] or "", step in paused, locale))
+        card.problems.append(delivery_problem(str(row.error_message or ""), known[step] or "", step in paused, locale))
     causes = {problem["cause"] for problem in card.problems}
     # Sending again changes nothing while the storage refuses the sign-in or the size.
     if causes & {"sign_in", "too_large"}:
@@ -385,7 +388,7 @@ def _delivery(db: Session, item: AttentionItem, record: FileRecord | None, local
     return card
 
 
-def _problem(error: str, place: str, paused: bool, locale: str | None) -> dict[str, str]:
+def delivery_problem(error: str, place: str, paused: bool, locale: str | None) -> dict[str, str]:
     """Return what kept a document from reaching *place*: ``cause``, ``text`` in plain words and the ``message``."""
     if not place:
         # A step of a destination that is not the owner's any more may name one of another account.
@@ -395,6 +398,8 @@ def _problem(error: str, place: str, paused: bool, locale: str | None) -> dict[s
     values: dict[str, str] = {}
     if any(words in error for words in _NOTION_UNCERTAIN):
         cause, key = CAUSE_UNCERTAIN, "uncertain"
+    elif any(words in error for words in _MAIL_UNCERTAIN):
+        cause, key = CAUSE_MAIL_UNCERTAIN, "uncertain_mail"
     elif cause == "too_large" and (sizes := _SIZES.search(error)):
         key = "too_large_sizes"
         values = {name: format_number(float(sizes[name]), locale or "en")[:-1] for name in ("size", "limit")}
