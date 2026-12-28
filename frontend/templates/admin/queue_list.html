@@ -1,11 +1,34 @@
 {# The list on /admin/queue. The page includes it, and static/js/queue-page.js loads it again to refresh. #}
 {% import "components/ui.html" as ui %}
+{% import "components/failure_reason.html" as why with context %}
 {% macro since(minutes) -%}
   {%- if minutes < 1 %}{{ _("progress.since_now") }}
   {%- elif minutes < 60 %}{{ _("progress.since_minutes", count=minutes) }}
   {%- elif minutes < 2880 %}{{ _("progress.since_hours", count=(minutes // 60)) }}
   {%- else %}{{ _("progress.since_days", count=(minutes // 1440)) }}{% endif -%}
 {%- endmacro %}
+{# Why a document is stuck, and only what can help. The words come from app/utils/stuck_documents.py. #}
+{% macro problem(doc, one, number) %}
+<div class="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700" data-problem="{{ one.kind }}">
+  <p class="break-words">{% if one.place %}<strong>{{ one.place }}:</strong> {% endif %}{{ one.text }}</p>
+  {{ why.details(one) }}
+  {% if one.ways %}
+    <ul class="mt-3 space-y-2">
+      {% for way in one.ways %}
+        {% set attrs = {"data-key": way.key ~ "-" ~ doc.id ~ "-" ~ number, "data-way": way.key} %}
+        {% if way.send %}
+          {% set _ignored = attrs.update({"data-path": way.send.path, "data-method": way.send.method, "data-done": way.done}) %}
+          {% if way.send.body %}{% set _ignored = attrs.update({"data-body": way.send.body | tojson | forceescape}) %}{% endif %}
+        {% endif %}
+        <li class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <span class="shrink-0">{{ ui.button(way.label, variant="primary" if way.key == one.recommended else "secondary", size="sm", href=way.href, attrs=attrs) }}</span>
+          <span class="text-xs text-gray-600">{{ way.consequence }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endmacro %}
 {% macro document(doc) %}
 <li class="py-4 last:pb-0" data-document="{{ doc.id }}">
   <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -32,18 +55,9 @@
           </p>
           {% if doc.can_restart %}<p class="mt-1">{{ _("progress.stuck_hint") }}</p>{% endif %}
         {% elif doc.status == "failed" %}
-          <p class="font-medium">
-            {% if doc.needs_password %}{{ _("progress.needs_password") }}
-            {% elif doc.stage %}{{ _("progress.failed_at", step=_("file_processing.stage_" ~ doc.stage)) }}
-            {% else %}{{ _("progress.failed") }}{% endif %}
-          </p>
-          {% if not doc.needs_password %}<p class="mt-1">{{ _("attention.cause_" ~ doc.cause ~ "_hint") }}</p>{% endif %}
-          {% if doc.error %}<p class="mt-1 break-words text-xs text-gray-500">{{ doc.error }}</p>{% endif %}
+          <p class="font-medium">{{ _("progress.failed_at", step=_("file_processing.stage_" ~ doc.stage)) if doc.stage else _("progress.failed") }}</p>
         {% elif doc.status == "delivery_incomplete" %}
           <p class="font-medium">{{ _("progress.not_delivered") }}</p>
-          {% for place in doc.destinations %}
-            <p class="mt-1 break-words">{{ place.label }}{% if place.error %}: {{ place.error }}{% endif %}</p>
-          {% endfor %}
         {% elif doc.status == "duplicate" %}
           <p>{{ _("progress.duplicate") }}
             {% if doc.duplicate_of %}<a class="text-blue-600 hover:underline dark:text-blue-400" href="/files/{{ doc.duplicate_of }}">{{ _("progress.duplicate_open") }}</a>{% endif %}
@@ -56,20 +70,16 @@
       </div>
     </div>
     <div class="flex flex-wrap gap-2 sm:justify-end">
-      {% if doc.needs_password %}
-        {{ ui.button(_("progress.enter_password"), href="/files/" ~ doc.id, size="sm", icon="fas fa-unlock") }}
-      {% elif doc.can_restart %}
+      {% if doc.can_restart %}
         {{ ui.button(_("attention.retry"), size="sm", icon="fas fa-rotate-right",
-                     attrs={"data-restart": doc.id, "data-key": "restart-" ~ doc.id}) }}
-      {% elif doc.destinations %}
-        {{ ui.button(_("progress.deliver_again"), size="sm", icon="fas fa-rotate-right",
-                     attrs={"data-deliver": doc.id, "data-steps": doc.destinations | map(attribute="step") | join(","),
-                            "data-key": "deliver-" ~ doc.id}) }}
+                     attrs={"data-path": "/api/files/" ~ doc.id ~ "/reprocess", "data-method": "POST",
+                            "data-done": _("progress.restarted"), "data-key": "restart-" ~ doc.id}) }}
       {% endif %}
       {{ ui.button(_("attention.open"), variant="secondary", size="sm", href="/files/" ~ doc.id,
                    attrs={"data-key": "open-" ~ doc.id}) }}
     </div>
   </div>
+  {% for one in doc.problems %}{{ problem(doc, one, loop.index) }}{% endfor %}
   <p class="mt-2 hidden break-words text-sm" role="status" data-message></p>
 </li>
 {% endmacro %}

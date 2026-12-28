@@ -14,19 +14,16 @@ from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
-from app.utils.attention import (
-    CAUSE_OTHER,
-    CAUSE_PASSWORD,
-    CAUSE_TOO_COMPLEX,
-    classify_delivery_failure,
-    failure_details,
-    short_delivery_error,
-)
+from app.utils.ai_quality import quality_info
+from app.utils.attention import failure_details
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE, destination_key, normalize_stage_name
 from app.utils.document_summary import destination_label
+from app.utils.failure_reasons import explain_failures
 from app.utils.file_queries import contains_text
 from app.utils.file_status import get_files_processing_status
+from app.utils.i18n import detect_language
 from app.utils.start_page import own_files
+from app.utils.stuck_documents import delivery_problems, processing_problem
 
 RECENT = timedelta(hours=24)
 # Nothing has happened for this long: offer to start the document again. Shorter waits are normal in a full queue.
@@ -179,13 +176,42 @@ def _position(steps: list[Any]) -> tuple[str, Any | None]:
     return _STAGES[position][0], None
 
 
-def _destination_names(db: Session, owner_id: str | None) -> dict[int, str]:
+def _destinations(db: Session, owner_id: str | None) -> tuple[dict[int, str], set[str]]:
+    """Return the names of the person's storages, and the steps of those that are paused."""
     if not owner_id:
-        return {}
-    rows = db.query(UserIntegration.id, UserIntegration.name, UserIntegration.integration_type).filter_by(
-        owner_id=owner_id, direction=IntegrationDirection.DESTINATION
+        return {}, set()
+    rows = (
+        db.query(UserIntegration.id, UserIntegration.name, UserIntegration.integration_type, UserIntegration.paused_at)
+        .filter_by(owner_id=owner_id, direction=IntegrationDirection.DESTINATION)
+        .all()
     )
-    return {row.id: row.name or row.integration_type for row in rows}
+    names = {row.id: row.name or row.integration_type for row in rows}
+    return names, {f"upload_to_user_integration_{row.id}" for row in rows if row.paused_at}
+
+
+def _stopped_in_conversion(db: Session, statuses: dict[int, dict[str, Any]]) -> set[int]:
+    """Return the waiting documents that never became a PDF. The other steps would wait for it forever."""
+    waiting = [file_id for file_id, status in statuses.items() if status["status"] == "pending"]
+    if not waiting:
+        return set()
+    steps: dict[int, dict[str, str]] = defaultdict(dict)
+    for row in db.query(FileProcessingStep.file_id, FileProcessingStep.step_name, FileProcessingStep.status).filter(
+        FileProcessingStep.file_id.in_(waiting)
+    ):
+        steps[row.file_id][row.step_name] = row.status
+    return {
+        file_id
+        for file_id, own in steps.items()
+        if "failure" in (own.get("convert_to_pdf"), own.get("detect_file_type"))
+        and not any(own.get(step) in _RESOLVED for step in ("check_text", "extract_text", "process_with_ocr"))
+    }
+
+
+def _statuses(db: Session, files: list[Any]) -> dict[int, dict[str, Any]]:
+    statuses = get_files_processing_status(db, [file.id for file in files])
+    for file_id in _stopped_in_conversion(db, statuses):
+        statuses[file_id] = {**statuses[file_id], "status": "failed"}
+    return statuses
 
 
 def _describe(
@@ -195,8 +221,12 @@ def _describe(
     files: list[Any],
     statuses: dict[int, dict[str, Any]],
     now: datetime,
+    locale: str,
 ) -> list[dict[str, Any]]:
-    """Build one row per document: its name, where it is, since when, and what can be done."""
+    """Build one row per document: its name, where it is, since when, and what can be done.
+
+    What is stuck gets ``problems``, each with its reason in plain words and only the ways out that can help.
+    """
     if not files:
         return []
     ids = [file.id for file in files]
@@ -210,7 +240,14 @@ def _describe(
     ).filter(FileProcessingStep.file_id.in_(ids)):
         steps[step.file_id].append(step)
     failures = failure_details(db, [i for i in ids if statuses[i]["status"] == "failed"])
-    names = _destination_names(db, owner_id)
+    reasons = explain_failures(db, failures)
+    stuck = [i for i in ids if statuses[i]["status"] in ("failed", STATUS_DELIVERY_INCOMPLETE)]
+    records = {
+        record.id: record
+        for record in own_files(db.query(FileRecord), request, owner_id).filter(FileRecord.id.in_(stuck))
+    }
+    quality = quality_info(db, [records[i] for i in failures if i in records])
+    names, paused = _destinations(db, owner_id)
     parts = dict(
         own_files(db.query(FileRecord.split_parent_id, func.count(FileRecord.id)), request, owner_id)
         .filter(FileRecord.split_parent_id.in_(ids))
@@ -256,27 +293,21 @@ def _describe(
             }
         elif status["status"] == "failed":
             failure = failures.get(file.id, {})
-            cause = failure.get("cause", CAUSE_OTHER)
-            row |= {
-                "cause": cause,
-                "stage": _stage(failure.get("step", "")),
-                "error": short_delivery_error(failure.get("error", "")) if cause == CAUSE_OTHER else "",
-                "needs_password": cause == CAUSE_PASSWORD,
-                "can_restart": cause in (CAUSE_OTHER, CAUSE_TOO_COMPLEX),
-            }
+            row["stage"] = _stage(failure.get("step", ""))
+            if file.id in records:
+                problem = processing_problem(records[file.id], reasons.get(file.id), quality.get(file.id), locale)
+                row["problems"] = [problem]
         elif status["status"] == STATUS_DELIVERY_INCOMPLETE:
-            failed = [item for item in status["destinations"] if item["status"] == "failure"]
-            row["destinations"] = [
-                {
-                    "step": item["step_name"],
-                    "label": label,
-                    "cause": classify_delivery_failure(item["error"]),
-                    "error": short_delivery_error(item["error"] or ""),
-                }
-                for item in failed
+            failed = {item["step_name"]: item for item in status["destinations"] if item["status"] == "failure"}
+            row["problems"] = delivery_problems(
+                db,
+                request,
+                file.id,
                 # Without an own name the destination belongs to somebody else or is gone.
-                if (label := destination_label(item["destination"], names))
-            ]
+                {step: destination_label(item["destination"], names) or "" for step, item in failed.items()},
+                paused,
+                locale,
+            )
         else:
             row["places"] = sorted(
                 label
@@ -310,14 +341,15 @@ def build_progress(
     and its total (a lower bound when ``at_least`` is set), and ``others`` counts running documents of other accounts.
     """
     now = now or datetime.now(timezone.utc)
+    locale = detect_language(request)
     term = (search or "").strip()
     if term:
         files = _search(db, request, owner_id, term)
-        statuses = get_files_processing_status(db, [file.id for file in files])
-        return {"search": term, "found": _describe(db, request, owner_id, files, statuses, now)}
+        statuses = _statuses(db, files)
+        return {"search": term, "found": _describe(db, request, owner_id, files, statuses, now, locale)}
 
     files = _candidates(db, request, owner_id, now)
-    statuses = get_files_processing_status(db, [file.id for file in files])
+    statuses = _statuses(db, files)
     grouped: dict[str, list[Any]] = {ATTENTION: [], WORKING: [], DONE: []}
     for file in files:
         section = _section(statuses[file.id]["status"])
@@ -330,7 +362,7 @@ def build_progress(
         group.sort(key=lambda file: (_aware(file.created_at) or now, file.id), reverse=True)
     capped = len(files) == CANDIDATE_LIMIT
     shown = [file for group in grouped.values() for file in group[:ROWS_PER_SECTION]]
-    rows = {row["id"]: row for row in _describe(db, request, owner_id, shown, statuses, now)}
+    rows = {row["id"]: row for row in _describe(db, request, owner_id, shown, statuses, now, locale)}
     return {
         "search": "",
         "sections": [

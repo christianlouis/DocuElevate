@@ -1082,9 +1082,12 @@ def _act_delivery(db: Session, item: AttentionItem, key: str, actor: str | None,
 
     record = _file_of(db, item)
     queued, failed = [], []
-    for step in failed_steps(db, item) or context_of(item).get("steps") or []:
+    steps = failed_steps(db, item) or context_of(item).get("steps") or []
+    # The card about one storage says "It is missing there: send again" when Notion did not confirm the page.
+    checked = len(steps) == 1 and channel in ("web", "app")
+    for step in steps:
         try:
-            _queue_upload_retry(record, str(step), db)
+            _queue_upload_retry(record, str(step), db, confirmed_missing=checked)
             queued.append(step)
         except HTTPException:
             failed.append(step)

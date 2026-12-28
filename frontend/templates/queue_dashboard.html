@@ -21,8 +21,7 @@
   {% if progress.search %}{{ ui.button(_("progress.search_clear"), variant="secondary", href="/admin/queue") }}{% endif %}
 </form>
 
-<div id="progressList" data-error="{{ _('attention.action_error') }}" data-restarted="{{ _('progress.restarted') }}"
-     data-delivering="{{ _('progress.delivering') }}">
+<div id="progressList" data-error="{{ _('attention.action_error') }}">
   {% include "admin/queue_list.html" %}
 </div>
 <p id="progressStale" class="mb-6 hidden text-sm text-red-700" role="status">{{ _("progress.stale") }}</p>

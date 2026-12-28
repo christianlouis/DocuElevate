@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.ai_quality import quality_info
-from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
+from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE
 from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
 from app.utils.pdf_security import (
@@ -76,7 +76,8 @@ _DELIVERY_MARKERS = {
 }
 
 
-def _classify(error_message: str | None, markers: dict[str, tuple[str, ...]]) -> str:
+def find_cause(error_message: str | None, markers: dict[str, tuple[str, ...]]) -> str:
+    """Return the first cause of *markers* with a phrase that occurs in the message."""
     message = (error_message or "").casefold()
     for cause, phrases in markers.items():
         # A status code must stand alone: "401" also occurs inside timestamps and document names.
@@ -90,12 +91,12 @@ def _classify(error_message: str | None, markers: dict[str, tuple[str, ...]]) ->
 
 def classify_failure(error_message: str | None) -> str:
     """Return the processing cause for a PDF error message or error code."""
-    return _classify(error_message, _PROCESSING_MARKERS)
+    return find_cause(error_message, _PROCESSING_MARKERS)
 
 
 def classify_delivery_failure(error_message: str | None) -> str:
     """Return the delivery cause for a destination error."""
-    return _classify(error_message, _DELIVERY_MARKERS)
+    return find_cause(error_message, _DELIVERY_MARKERS)
 
 
 def short_delivery_error(error: str) -> str:
@@ -236,7 +237,9 @@ def failure_details(db: Session, file_ids: list[int]) -> dict[int, dict[str, str
         if current and current["cause"] != CAUSE_OTHER:
             continue
         cause = classify_failure(error_message)
-        if current is None or cause != CAUSE_OTHER:
+        # Side jobs such as the search index can fail too, but they are not why a document is stuck.
+        by_side_job = current is not None and current["step"] not in PROCESSING_STATUS_STEPS
+        if current is None or cause != CAUSE_OTHER or (by_side_job and step_name in PROCESSING_STATUS_STEPS):
             details[file_id] = {"step": step_name, "error": error_message or "", "cause": cause}
     return details
 

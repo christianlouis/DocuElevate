@@ -74,6 +74,7 @@ def _choose(page, name: str, path: str) -> None:
 @pytest.mark.parametrize(("name", "copies"), [("Delete everywhere", 1), ("Delete only in DocuElevate", 0)])
 def test_one_document_in_the_list(visit, letters, db_session, name, copies):
     page = visit("/files")
+    page.wait_for_load_state("networkidle")  # the list shares the database connection of the test
     page.evaluate(f"void showDeleteModal({letters[0]})")
     dialog = page.locator("#delete-dialog")
     dialog.get_by_role("button", name="Delete everywhere").wait_for()

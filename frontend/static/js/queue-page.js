@@ -13,13 +13,14 @@
   }
 
   // The server's message is only shown as text. Without one the page's own sentence is used.
-  async function post(url, fallback, body) {
-    const options = { method: 'POST' };
-    if (body) Object.assign(options, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function send(url, method, body, fallback) {
+    const options = { method };
+    if (body) Object.assign(options, { headers: { 'Content-Type': 'application/json' }, body });
     const response = await fetch(url, options);
     if (response.ok) return;
     const data = await response.json().catch(() => ({}));
-    throw new Error(typeof data.detail === 'string' ? data.detail : fallback);
+    const detail = data.detail?.message ?? data.detail;
+    throw new Error(typeof detail === 'string' ? detail : fallback);
   }
 
   function start(list) {
@@ -52,26 +53,22 @@
     }
 
     list.addEventListener('click', async (event) => {
-      const button = event.target.closest('button[data-restart], button[data-deliver]');
+      const button = event.target.closest('button[data-path]');
       if (!button || button.disabled) return;
-      const message = button.closest('li').querySelector('[data-message]');
-      button.disabled = true;
+      const { path, method, body, done } = button.dataset;
+      const message = button.closest('li[data-document]').querySelector('[data-message]');
+      // One answer settles this problem, so its other buttons must not be pressed as well.
+      const buttons = (button.closest('[data-problem]') || button.parentElement).querySelectorAll('button');
+      buttons.forEach((one) => { one.disabled = true; });
       busy += 1;
       let failed = false;
       try {
-        if (button.dataset.restart) {
-          await post(`/api/files/${button.dataset.restart}/reprocess`, list.dataset.error);
-        } else {
-          for (const step of button.dataset.steps.split(',')) {
-            const url = `/api/files/${button.dataset.deliver}/retry-subtask?subtask_name=${encodeURIComponent(step)}`;
-            await post(url, list.dataset.error);
-          }
-        }
-        message.textContent = button.dataset.restart ? list.dataset.restarted : list.dataset.delivering;
+        await send(path, method, body, list.dataset.error);
+        message.textContent = done;
       } catch (error) {
         failed = true;
         message.textContent = error instanceof TypeError ? list.dataset.error : error.message;
-        button.disabled = false;
+        buttons.forEach((one) => { one.disabled = false; });
       }
       message.classList.toggle('text-red-700', failed);
       message.classList.toggle('text-green-700', !failed);

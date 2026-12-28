@@ -104,8 +104,8 @@ class TestSections:
     def test_locked_pdf_asks_for_the_password_and_not_for_a_retry(self, db_session: Session) -> None:
         _document(db_session, "locked.pdf", {"check_text": "failure"}, error="This PDF is password-protected.")
         (row,) = _rows(_progress(db_session), "attention")
-        assert row["needs_password"] is True
-        assert row["can_restart"] is False
+        (problem,) = row["problems"]
+        assert [(way["key"], way.get("href")) for way in problem["ways"]] == [("password", f"/files/{row['id']}")]
 
     def test_failed_destination_is_listed_by_its_own_name(self, db_session: Session) -> None:
         place = UserIntegration(
@@ -120,7 +120,9 @@ class TestSections:
         step = f"upload_to_user_integration_{place.id}"
         _document(db_session, "bill.pdf", {**_DONE, step: "failure"}, error="Upload to X 'Archiv' failed: no space")
         (row,) = _rows(_progress(db_session), "attention")
-        assert row["destinations"] == [{"step": step, "label": "Archiv", "cause": "other", "error": "no space"}]
+        (problem,) = row["problems"]
+        assert (problem["place"], problem["kind"], problem["message"]) == ("Archiv", "other", "no space")
+        assert [way["key"] for way in problem["ways"]] == ["retry", "skip"]
 
     def test_old_problem_stays_in_the_work_list_only(self, db_session: Session) -> None:
         _document(db_session, "old.pdf", {"check_text": "failure"}, minutes=60 * 30)
@@ -182,7 +184,10 @@ class TestPage:
     def _admin(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("app.auth.get_current_user", lambda request: _ADMIN)
 
-    def test_list_part_has_the_actions_and_escapes_names(self, client: TestClient, db_session: Session) -> None:
+    def test_list_part_has_the_actions_and_escapes_names(
+        self, client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("app.tasks.batch_tasks._reprocess_source_path", lambda record: "/there.pdf")
         recent = {"created_at": datetime.now(timezone.utc)}
         locked = _document(db_session, "<b>x</b>.pdf", {"check_text": "failure"}, error="password-protected", **recent)
         broken = _document(db_session, "y.pdf", {"extract_text": "failure"}, error="boom", **recent)
@@ -190,8 +195,8 @@ class TestPage:
         assert response.status_code == 200
         assert "<html" not in response.text
         assert "&lt;b&gt;x&lt;/b&gt;.pdf" in response.text and "<b>x</b>" not in response.text
-        assert f'data-restart="{broken.id}"' in response.text
-        assert f'data-restart="{locked.id}"' not in response.text
+        assert f'data-path="/api/files/{broken.id}/reprocess"' in response.text
+        assert f'data-path="/api/files/{locked.id}/reprocess"' not in response.text
         assert "Enter password" in response.text
 
     def test_empty_page_and_empty_search(self, client: TestClient) -> None:

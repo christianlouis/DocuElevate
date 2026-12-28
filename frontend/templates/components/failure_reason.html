@@ -1,0 +1,13 @@
+{# Why the processing of a document stopped: the words of app/utils/stuck_documents.py. Import "with context". #}
+{% macro details(reason) %}
+  {% if reason.services %}
+    <ul class="mt-2 space-y-1">
+      {% for service in reason.services %}
+        <li class="break-words"><span class="font-medium">{{ service.name }}:</span> {{ service.why }}
+          {% if service.message %}<span class="block text-xs">{{ _("failure_reason.message", message=service.message) }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% for note in reason.notes %}<p class="mt-1">{{ note }}</p>{% endfor %}
+  {% if reason.message %}<p class="mt-1 break-words text-xs">{{ _("failure_reason.message", message=reason.message) }}</p>{% endif %}
+{% endmacro %}
