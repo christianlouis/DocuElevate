@@ -261,8 +261,6 @@
     "feed_empty": "Er is nu niets dat je aandacht nodig heeft.",
     "recommended": "Aanbevolen",
     "why": "Waarom: {reason}",
-    "one_more": "Daarna volgt nog één vraag.",
-    "many_more": "Daarna volgen nog {count} vragen.",
     "later": "Later:",
     "still_open": "Open sinds {date}",
     "asked_by": "{name} vraagt:",
@@ -286,7 +284,10 @@
     "push_later_3d": "Over 3 dagen",
     "push_failed_title": "Je antwoord is niet aangekomen",
     "push_failed_body": "Tik hier om in de app te antwoorden.",
-    "open_document": "Document openen"
+    "open_document": "Document openen",
+    "correct": "Gegevens corrigeren",
+    "per_storage": "Bekijk elke opslaglocatie",
+    "older_on_web": "Oudere documenten die kunnen wachten (webpagina)"
   },
   "metadata": {
     "edit": "Bewerken",
@@ -297,14 +298,14 @@
     "document_type": "Documenttype",
     "tags": "Tags",
     "tags_hint": "Scheid met komma's",
-    "confirm": "Bevestigen",
     "save": "Opslaan",
     "looks_fine": "Ziet er goed uit",
     "invalid_date": "Kies een geldige datum.",
     "rejected": "De server heeft een van de waarden niet geaccepteerd. Controleer je invoer.",
     "load_failed": "Het document kon niet worden geladen.",
     "save_failed": "Opslaan is niet gelukt. Probeer het opnieuw.",
-    "more_on_web": "Meer opties op het web"
+    "more_on_web": "Meer opties op het web",
+    "not_empty": "Je kunt een veld hier niet leegmaken. Vul een waarde in of zet de oude terug."
   },
   "folder": {
     "title": "Map op je telefoon",
@@ -449,6 +450,7 @@
     "tribe_manage": "Beheren op het web",
     "interface": "Nieuwe interface",
     "interface_text": "Geldt ook op het web. Je kunt altijd terug.",
+    "to_new": "Nieuwe weergave",
     "crashed_title": "De nieuwe interface is vastgelopen.",
     "crashed_text": "Je ziet nu de vorige interface. Er is niets met je brieven gebeurd.",
     "crashed_retry": "Opnieuw proberen",

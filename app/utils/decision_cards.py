@@ -85,6 +85,8 @@ class CardDetails:
     fields: list[dict[str, str]] = field(default_factory=list)
     #: What went wrong at each storage: ``place``, ``cause``, ``text`` and the storage's own ``message``.
     problems: list[dict[str, str]] = field(default_factory=list)
+    #: More facts for the decision, one per line, e.g. the letters of a stack or the attachments of a mail.
+    lines: list[str] = field(default_factory=list)
 
 
 def _say(key: str, locale: str | None, **values: Any) -> str:

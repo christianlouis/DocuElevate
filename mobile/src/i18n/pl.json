@@ -261,8 +261,6 @@
     "feed_empty": "Nic nie wymaga teraz Twojej uwagi.",
     "recommended": "Zalecane",
     "why": "Dlaczego: {reason}",
-    "one_more": "Potem czeka jeszcze jedno pytanie.",
-    "many_more": "Liczba kolejnych pytań: {count}.",
     "later": "Później:",
     "still_open": "Oczekuje od {date}",
     "asked_by": "{name} pyta:",
@@ -286,7 +284,10 @@
     "push_later_3d": "Za 3 dni",
     "push_failed_title": "Twoja odpowiedź nie dotarła",
     "push_failed_body": "Dotknij tutaj, aby odpowiedzieć w aplikacji.",
-    "open_document": "Otwórz dokument"
+    "open_document": "Otwórz dokument",
+    "correct": "Popraw dane",
+    "per_storage": "Sprawdź każde miejsce przechowywania",
+    "older_on_web": "Starsze dokumenty, które mogą poczekać (strona internetowa)"
   },
   "metadata": {
     "edit": "Edytuj",
@@ -297,14 +298,14 @@
     "document_type": "Rodzaj dokumentu",
     "tags": "Tagi",
     "tags_hint": "Oddziel przecinkami",
-    "confirm": "Potwierdź",
     "save": "Zapisz",
     "looks_fine": "Wszystko się zgadza",
     "invalid_date": "Wybierz prawidłową datę.",
     "rejected": "Serwer nie zaakceptował jednej z wartości. Sprawdź wpisane dane.",
     "load_failed": "Nie udało się wczytać dokumentu.",
     "save_failed": "Nie udało się zapisać. Spróbuj ponownie.",
-    "more_on_web": "Więcej opcji w wersji internetowej"
+    "more_on_web": "Więcej opcji w wersji internetowej",
+    "not_empty": "Nie można tutaj wyczyścić pola. Wpisz wartość lub przywróć poprzednią."
   },
   "folder": {
     "title": "Folder na telefonie",
@@ -449,6 +450,7 @@
     "tribe_manage": "Zarządzaj w przeglądarce",
     "interface": "Nowy interfejs",
     "interface_text": "Dotyczy też wersji przeglądarkowej. Możesz w każdej chwili wrócić do poprzedniego interfejsu.",
+    "to_new": "Nowy widok",
     "crashed_title": "Nowy interfejs przestał działać.",
     "crashed_text": "Widzisz teraz poprzedni interfejs. Twoje listy są bezpieczne.",
     "crashed_retry": "Spróbuj ponownie",

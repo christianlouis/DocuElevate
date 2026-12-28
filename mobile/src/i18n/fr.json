@@ -261,8 +261,6 @@
     "feed_empty": "Rien ne nécessite votre attention pour le moment.",
     "recommended": "Recommandé",
     "why": "Pourquoi : {reason}",
-    "one_more": "Il restera une question.",
-    "many_more": "Il restera {count} questions.",
     "later": "Plus tard :",
     "still_open": "Ouvert depuis {date}",
     "asked_by": "{name} demande :",
@@ -286,7 +284,10 @@
     "push_later_3d": "Dans 3 jours",
     "push_failed_title": "Votre réponse n’est pas arrivée",
     "push_failed_body": "Appuyez ici pour répondre dans l’application.",
-    "open_document": "Ouvrir le document"
+    "open_document": "Ouvrir le document",
+    "correct": "Corriger les informations",
+    "per_storage": "Consulter chaque espace de stockage",
+    "older_on_web": "Les plus anciens peuvent attendre (page web)"
   },
   "metadata": {
     "edit": "Modifier",
@@ -297,14 +298,14 @@
     "document_type": "Type de document",
     "tags": "Tags",
     "tags_hint": "Séparez-les par des virgules",
-    "confirm": "Confirmer",
     "save": "Enregistrer",
     "looks_fine": "Ça semble correct",
     "invalid_date": "Veuillez choisir une date valide.",
     "rejected": "Le serveur a refusé l’une des valeurs. Vérifiez vos saisies.",
     "load_failed": "Impossible de charger le document.",
     "save_failed": "L’enregistrement a échoué. Veuillez réessayer.",
-    "more_on_web": "Plus d’options sur le Web"
+    "more_on_web": "Plus d’options sur le Web",
+    "not_empty": "Impossible de laisser ce champ vide. Saisissez une valeur ou rétablissez l’ancienne."
   },
   "folder": {
     "title": "Dossier du téléphone",
@@ -449,6 +450,7 @@
     "tribe_manage": "Gérer sur le web",
     "interface": "Nouvelle interface",
     "interface_text": "Cela vaut aussi sur le Web. Vous pouvez revenir en arrière à tout moment.",
+    "to_new": "Nouvelle vue",
     "crashed_title": "La nouvelle interface a planté.",
     "crashed_text": "Vous voyez maintenant la version précédente. Vos lettres n’ont pas été affectées.",
     "crashed_retry": "Réessayer",

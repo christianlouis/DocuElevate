@@ -261,8 +261,6 @@
     "feed_empty": "Nothing needs you right now.",
     "recommended": "Recommended",
     "why": "Why: {reason}",
-    "one_more": "Then there is one more question.",
-    "many_more": "Then there are {count} more questions.",
     "later": "Later:",
     "still_open": "Open since {date}",
     "asked_by": "{name} asks:",
@@ -286,7 +284,10 @@
     "push_later_3d": "In 3 days",
     "push_failed_title": "Your answer did not arrive",
     "push_failed_body": "Tap here to answer in the app.",
-    "open_document": "Open the document"
+    "open_document": "Open the document",
+    "correct": "Correct the details",
+    "per_storage": "Look at each storage",
+    "older_on_web": "Older ones that can wait (web page)"
   },
   "metadata": {
     "edit": "Edit",
@@ -297,14 +298,14 @@
     "document_type": "Document type",
     "tags": "Tags",
     "tags_hint": "Separate with commas",
-    "confirm": "Confirm",
     "save": "Save",
     "looks_fine": "Looks fine",
     "invalid_date": "Please choose a valid date.",
     "rejected": "The server did not accept one of the values. Please check your entries.",
     "load_failed": "The document could not be loaded.",
     "save_failed": "Saving did not work. Please try again.",
-    "more_on_web": "More options on the web"
+    "more_on_web": "More options on the web",
+    "not_empty": "A field cannot be emptied here. Enter a value or put the old one back."
   },
   "folder": {
     "title": "Phone folder",

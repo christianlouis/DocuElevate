@@ -114,6 +114,18 @@ def test_a_date_set_by_hand_counts_more_than_the_file_name(db_session):
 # -- a letter that did not reach a storage -------------------------------------
 
 
+def test_the_app_gets_the_same_ways_out_as_the_card(client, db_session):
+    item = _failed(db_session, TOO_LARGE)
+    with signed_in(client, "anna"):
+        [entry] = client.get("/api/attention/items").json()["items"]
+    ways = {option["key"]: option for option in entry["ways"]["options"]}
+    assert "retry" not in ways and "6.6" in entry["reason"]
+    assert ways["link"]["send"]["path"] == f"/api/files/{item.file_id}/redeliver"
+    assert ways["skip"]["send"]["path"] == "/api/files/skip-delivery"
+    with signed_in(client, "ben"):
+        assert client.get("/api/attention/items").json()["items"] == []
+
+
 def _failed(db, error, *, kind="NOTION", name="My Notion", override=None, owner="anna", config=None) -> AttentionItem:
     base = {"attach_pdf": True, "document_url_base": "https://docs.example.com"}
     place = UserIntegration(

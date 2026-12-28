@@ -242,7 +242,8 @@ export function ProfileButton() {
   );
 }
 
-export function BackButton() {
+/** `onPress` and `color` are for a view inside a screen, whose way back is not the way to the screen before. */
+export function BackButton({ onPress, color }: { onPress?: () => void; color?: string }) {
   const styles = useStyles();
   const { next: palette } = useColors();
   const router = useRouter();
@@ -250,11 +251,11 @@ export function BackButton() {
   return (
     <Pressable
       style={styles.profile}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace(home))}
+      onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace(home)))}
       accessibilityRole="button"
       accessibilityLabel={t("common.back")}
     >
-      <Ionicons name="chevron-back" size={26} color={palette.ink} />
+      <Ionicons name="chevron-back" size={26} color={color ?? palette.ink} />
     </Pressable>
   );
 }

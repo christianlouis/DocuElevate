@@ -63,6 +63,7 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
         "reason": card.reason,
         "fields": card.fields,
         "problems": card.problems,
+        "lines": card.lines,
         "created_at": item.created_at.isoformat() if item.created_at else None,
         "thumbnail": record is not None and not is_sensitive(record),
         "web_only": item.kind == KIND_AGENT_QUESTION and bool(context_of(item).get("tax_item_id")),

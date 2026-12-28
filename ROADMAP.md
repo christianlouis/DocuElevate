@@ -187,16 +187,6 @@ are switched off by default.
 Generated from GitHub. Status and priority are the labels on the issue.
 
 <!-- generated:milestones -->
-### Kernjob
-
-Open: 2 in progress, 1 ready.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
-| #1914 | Keep the original when an old document is processed again | in progress | medium |
-| #1964 | Stop the embedding backfill from retrying documents without text | ready | low |
-
 ### Trennung
 
 Epic: #1142. Open: 1 blocked, 1 needs decision.
@@ -208,24 +198,15 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Alltag
 
-Epic: #1930. Open: 1 ready, 1 needs concept.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1932 | Measure how often DocuElevate was right on real documents | ready | high |
-| #1933 | Count which optional features are used and propose what to switch off | needs concept | medium |
+Epic: #1930. Open: only the epic.
 
 ### Vorgänge
 
-Epic: #1934. Open: 1 in progress.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1970 | Close reminders of invoices whose payment was linked earlier | in progress | low |
+Epic: #1934. Open: only the epic.
 
 ### Vollständig
 
-Epic: #1946. Open: 2 blocked, 2 needs decision, 1 needs concept.
+Epic: #1946. Open: 2 blocked, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -233,18 +214,16 @@ Epic: #1946. Open: 2 blocked, 2 needs decision, 1 needs concept.
 | #1951 | Fetch missing documents from customer portals with the browser extension | blocked | medium |
 | #1949 | Put a number on paper originals that are kept | needs decision | medium |
 | #1950 | Advise whether a paper original should be kept | needs decision | medium |
-| #1947 | Learn regular mail and notice when it is missing | needs concept | high |
 
 ### Antworten
 
-Epic: #1941. Open: 2 blocked, 1 needs decision, 1 needs concept.
+Epic: #1941. Open: 2 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1944 | Collect the documents a letter asks for and attach them to the reply | blocked | medium |
 | #1945 | File a sent letter and its proof in the matter | blocked | medium |
 | #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
-| #1943 | Draft a reply, a cancellation or an objection from a letter | needs concept | high |
 
 ### Geld zurück
 
@@ -266,12 +245,12 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 1 in progress, 1 ready.
+Open: 2 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1826 | Leave database dumps and temporary files out of the file backup | in progress | medium |
 | #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
+| #2021 | Make each scheduled database dump only once | ready | low |
 
 ### Kontext für Agenten
 
@@ -283,10 +262,7 @@ Epic: #1583. Open: 1 blocked.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: .
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
+Epic: #1624. Open: only the epic.
 
 ### Mitglieder an Bord
 
@@ -317,11 +293,12 @@ Epic: #1532. Open: 1 blocked.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 1 in progress, 1 blocked.
+Epic: #1761. Open: 1 in progress, 1 ready, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
+| #2010 | Translate the pages that still contain fixed English text | ready | medium |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 
 ### SaaS

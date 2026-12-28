@@ -9,8 +9,8 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -27,10 +27,20 @@ import {
 import { themed, useColors } from "../context/BrandContext";
 import AttentionFeed from "../components/AttentionFeed";
 import { useAttention } from "../context/AttentionContext";
+import { useInterface } from "../context/InterfaceContext";
 import { useLocale, t } from "../i18n";
-import { Button, Paper } from "../next/ui";
+import { BackButton, Button, Paper } from "../next/ui";
 import api from "../services/api";
-import { badgeTotal, groupActions, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
+import {
+  badgeTotal,
+  groupActions,
+  listFromNotificationData,
+  removeFile,
+  type AttentionAction,
+  type AttentionFile,
+  type AttentionGroup,
+  type AttentionKind,
+} from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
 const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -52,6 +62,8 @@ export default function AttentionScreen() {
   const [hasFeed, setHasFeed] = useState(true);
   const [feedKey, setFeedKey] = useState(0);
   const [groups, setGroups] = useState<AttentionGroup[]>([]);
+  /** Others of this kind can wait; they are on the web page. */
+  const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,11 +78,12 @@ export default function AttentionScreen() {
       try {
         const data =
           target === "failed"
-            ? await api.getAttentionFailed()
+            ? { groups: await api.getAttentionFailed(), more: false }
             : target === "delivery"
               ? await api.getAttentionDelivery()
-              : await api.getAttentionReview(t("attention.review_title"), t("attention.review_hint"));
-        setGroups(data);
+              : await api.getAttentionReview(t("attention.review_title"), t("attention.review_hint"), lang);
+        setGroups(data.groups);
+        setMore(data.more);
         setError(null);
       } catch (err: unknown) {
         setError(userMessage(err, "attention.load_failed"));
@@ -99,6 +112,31 @@ export default function AttentionScreen() {
     else if (at) void Promise.resolve().then(() => setKind(null));
   }, [list, at, openKind]);
 
+  // Coming back from a document: what was settled there is no longer on the list.
+  const kindRef = useRef(kind);
+  useEffect(() => {
+    kindRef.current = kind;
+  }, [kind]);
+  useFocusEffect(
+    useCallback(() => {
+      if (kindRef.current) void loadList(kindRef.current);
+    }, [loadList])
+  );
+
+  // Inside a list the arrow of the header leads back to the overview.
+  const navigation = useNavigation();
+  const isNew = useInterface().name === "next";
+  useLayoutEffect(() => {
+    const color = isNew ? undefined : "#ffffff";
+    navigation.setOptions({
+      headerLeft: kind
+        ? () => <BackButton onPress={() => setKind(null)} color={color} />
+        : isNew
+          ? () => <BackButton />
+          : undefined,
+    });
+  }, [navigation, kind, isNew]);
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setFeedKey((key) => key + 1);
@@ -109,8 +147,17 @@ export default function AttentionScreen() {
   const openFile = useCallback(
     (file: AttentionFile) => {
       // Review items open the edit form; other documents open their details.
-      if (file.itemId !== undefined) {
-        router.push({ pathname: "/(tabs)/metadata-edit", params: { id: String(file.id), item: String(file.itemId) } });
+      if (file.questionId !== undefined || file.itemId !== undefined) {
+        router.push({
+          pathname: "/(tabs)/metadata-edit",
+          // Empty values, because the screen keeps the parameters of the document before.
+          params: {
+            id: String(file.id),
+            item: file.questionId === undefined ? String(file.itemId) : "",
+            question: String(file.questionId ?? ""),
+            why: file.error ?? "",
+          },
+        });
       } else {
         router.push({ pathname: "/(tabs)/file-detail", params: { id: String(file.id) } });
       }
@@ -233,113 +280,122 @@ export default function AttentionScreen() {
   if (kind) {
     return (
       <ScrollView style={styles.container} refreshControl={refreshControl}>
-        <Pressable
-          style={styles.head}
-          onPress={() => setKind(null)}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <View style={styles.back}>
-            <Ionicons name="chevron-back" size={24} color={palette.ink} />
-          </View>
-          <Text style={styles.heading}>{t(`attention.${kind}`)}</Text>
-        </Pressable>
-        <View style={styles.content}>
-        {loading ? <ActivityIndicator size="large" color={palette.blue} style={{ marginTop: 32 }} /> : null}
-        {error ? (
-          <View style={styles.centerBlock}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Button title={t("common.retry")} onPress={() => void loadList(kind)} />
-          </View>
-        ) : null}
-        {!loading && !error && groups.length === 0 ? <CalmEmpty /> : null}
-        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
-        {groups.map((group) => (
-          <View key={group.key} style={styles.group}>
-            {group.destination ? <Text style={styles.destination}>{group.destination}</Text> : null}
-            <Text style={styles.groupTitle}>{group.title}</Text>
-            {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
-            {groupActions(group).length ? (
-              <View style={styles.actionRow}>
-                {groupActions(group).map((action) => {
-                  const running = busy === `${group.key}:${action}`;
-                  const label = t(`attention.action_${action}_all`, { count: String(group.fileIds.length) });
-                  return (
-                    <Pressable
-                      key={action}
-                      style={[styles.actionButton, action === "skip" && styles.actionSecondary, busy !== null && styles.pressed]}
-                      disabled={busy !== null}
-                      onPress={() => onGroupAction(group, action)}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: busy !== null, busy: running }}
-                      accessibilityLabel={group.destination ? `${label}: ${group.destination}` : label}
-                    >
-                      {running ? (
-                        <ActivityIndicator size="small" color={action === "skip" ? palette.blue : "#fff"} />
-                      ) : (
-                        <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>{label}</Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-            {group.files.map((file) => (
-              <View key={file.id} style={styles.card}>
-                <Pressable
-                  style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
-                  onPress={() => openFile(file)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("files.view_details", { filename: file.filename })}
-                >
-                  <Paper fileId={file.id} width={120} style={styles.thumb} />
-                  <Text style={styles.fileName} numberOfLines={2}>
-                    {file.filename}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={20} color={palette.muted} />
-                </Pressable>
-                {file.error ? (
-                  <Text style={styles.fileError} numberOfLines={3}>
-                    {file.error}
-                  </Text>
-                ) : null}
-                {group.actions.length ? (
-                  <View style={styles.actionRow}>
-                    {group.actions.map((action) => {
-                      const running = busy === `${file.id}:${group.key}:${action}`;
-                      return (
-                        <Pressable
-                          key={action}
-                          style={[styles.actionButton, action === "skip" && styles.actionSecondary, running && styles.pressed]}
-                          disabled={running}
-                          onPress={() => onAction(file, group, action)}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: running }}
-                          accessibilityLabel={`${t(`attention.action_${action}`)}: ${file.filename}`}
-                        >
-                          <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
-                            {t(`attention.action_${action}`)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ))}
-        {kind === "delivery" && groups.length > 0 ? (
-          <Pressable
-            style={styles.webLink}
-            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/delivery`)}
-            accessibilityRole="link"
-          >
-            <Text style={styles.webLinkText}>{t("attention.more_on_web")}</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.head}>
+          <Text style={styles.heading} accessibilityRole="header">
+            {t(`attention.${kind}`)}
+          </Text>
         </View>
-        <Modal visible={unlockTarget !== null} transparent animationType="fade" onRequestClose={() => setUnlockTarget(null)}>
+        <View style={styles.content}>
+          {loading ? <ActivityIndicator size="large" color={palette.blue} style={{ marginTop: 32 }} /> : null}
+          {error ? (
+            <View style={styles.centerBlock}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Button title={t("common.retry")} onPress={() => void loadList(kind)} />
+            </View>
+          ) : null}
+          {!loading && !error && groups.length === 0 ? <CalmEmpty /> : null}
+          {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+          {groups.map((group) => (
+            <View key={group.key} style={styles.group}>
+              {group.destination ? <Text style={styles.destination}>{group.destination}</Text> : null}
+              <Text style={styles.groupTitle}>{group.title}</Text>
+              {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
+              {groupActions(group).length ? (
+                <View style={styles.actionRow}>
+                  {groupActions(group).map((action) => {
+                    const running = busy === `${group.key}:${action}`;
+                    const label = t(`attention.action_${action}_all`, { count: String(group.fileIds.length) });
+                    return (
+                      <Pressable
+                        key={action}
+                        style={[
+                          styles.actionButton,
+                          action === "skip" && styles.actionSecondary,
+                          busy !== null && styles.pressed,
+                        ]}
+                        disabled={busy !== null}
+                        onPress={() => onGroupAction(group, action)}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: busy !== null, busy: running }}
+                        accessibilityLabel={group.destination ? `${label}: ${group.destination}` : label}
+                      >
+                        {running ? (
+                          <ActivityIndicator size="small" color={action === "skip" ? palette.blue : "#fff"} />
+                        ) : (
+                          <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
+                            {label}
+                          </Text>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {group.files.map((file) => (
+                <View key={file.id} style={styles.card}>
+                  <Pressable
+                    style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
+                    onPress={() => openFile(file)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("files.view_details", { filename: file.filename })}
+                  >
+                    <Paper fileId={file.id} width={120} style={styles.thumb} />
+                    <Text style={styles.fileName} numberOfLines={2}>
+                      {file.filename}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+                  </Pressable>
+                  {file.error ? (
+                    <Text style={styles.fileError} numberOfLines={3}>
+                      {file.error}
+                    </Text>
+                  ) : null}
+                  {group.actions.length ? (
+                    <View style={styles.actionRow}>
+                      {group.actions.map((action) => {
+                        const running = busy === `${file.id}:${group.key}:${action}`;
+                        return (
+                          <Pressable
+                            key={action}
+                            style={[
+                              styles.actionButton,
+                              action === "skip" && styles.actionSecondary,
+                              running && styles.pressed,
+                            ]}
+                            disabled={running}
+                            onPress={() => onAction(file, group, action)}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: running }}
+                            accessibilityLabel={`${t(`attention.action_${action}`)}: ${file.filename}`}
+                          >
+                            <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
+                              {t(`attention.action_${action}`)}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+          {(kind === "delivery" && groups.length > 0) || more ? (
+            <Pressable
+              style={styles.webLink}
+              onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/${kind}`)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.webLinkText}>{t(more ? "attention.older_on_web" : "attention.more_on_web")}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Modal
+          visible={unlockTarget !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setUnlockTarget(null)}
+        >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <Text style={styles.groupTitle}>{t("attention.unlock_title")}</Text>
@@ -388,64 +444,64 @@ export default function AttentionScreen() {
   return (
     <ScrollView style={styles.container} refreshControl={refreshControl}>
       {hasFeed ? (
-          <AttentionFeed
-            first={firstQuestion}
-            tapped={`${at ?? ""}:${feedKey}`}
-            onChange={() => void refresh()}
-            onSupported={setHasFeed}
-          />
+        <AttentionFeed
+          first={firstQuestion}
+          tapped={`${at ?? ""}:${feedKey}`}
+          onChange={() => void refresh()}
+          onSupported={setHasFeed}
+        />
       ) : null}
       <View style={styles.content}>
-      {hasFeed ? (
-        <Text style={styles.listsTitle} accessibilityRole="header">
-          {t("attention.lists")}
-        </Text>
-      ) : null}
-      {!hasFeed && summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
-      {ROWS.map(({ kind: rowKind, icon }) => {
-        const count = summary?.[rowKind] ?? 0;
-        return (
+        {hasFeed ? (
+          <Text style={styles.listsTitle} accessibilityRole="header">
+            {t("attention.lists")}
+          </Text>
+        ) : null}
+        {!hasFeed && summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
+        {ROWS.map(({ kind: rowKind, icon }) => {
+          const count = summary?.[rowKind] ?? 0;
+          return (
+            <Pressable
+              key={rowKind}
+              style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
+              onPress={() => void openKind(rowKind)}
+              disabled={count === 0}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(`attention.${rowKind}`)}: ${count}`}
+            >
+              <View style={[styles.symbol, rowKind === "failed" && count > 0 && styles.symbolFailed]}>
+                <Ionicons
+                  name={count ? icon : "checkmark"}
+                  size={24}
+                  color={!count ? palette.muted : rowKind === "failed" ? palette.danger : palette.blue}
+                />
+              </View>
+              <Text style={[styles.rowLabel, count === 0 && styles.rowLabelDone]}>{t(`attention.${rowKind}`)}</Text>
+              {count > 0 ? (
+                <>
+                  <Text style={styles.count}>{count.toLocaleString(lang)}</Text>
+                  <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+                </>
+              ) : null}
+            </Pressable>
+          );
+        })}
+        {!hasFeed && summary?.questions ? (
+          // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
           <Pressable
-            key={rowKind}
             style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
-            onPress={() => void openKind(rowKind)}
-            disabled={count === 0}
-            accessibilityRole="button"
-            accessibilityLabel={`${t(`attention.${rowKind}`)}: ${count}`}
+            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/questions`)}
+            accessibilityRole="link"
+            accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
           >
-            <View style={[styles.symbol, rowKind === "failed" && count > 0 && styles.symbolFailed]}>
-              <Ionicons
-                name={count ? icon : "checkmark"}
-                size={24}
-                color={!count ? palette.muted : rowKind === "failed" ? palette.danger : palette.blue}
-              />
+            <View style={styles.symbol}>
+              <Ionicons name="chatbubble-ellipses-outline" size={24} color={palette.blue} />
             </View>
-            <Text style={[styles.rowLabel, count === 0 && styles.rowLabelDone]}>{t(`attention.${rowKind}`)}</Text>
-            {count > 0 ? (
-              <>
-                <Text style={styles.count}>{count.toLocaleString(lang)}</Text>
-                <Ionicons name="chevron-forward" size={20} color={palette.muted} />
-              </>
-            ) : null}
+            <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
+            <Text style={styles.count}>{summary.questions.toLocaleString(lang)}</Text>
+            <Ionicons name="chevron-forward" size={20} color={palette.muted} />
           </Pressable>
-        );
-      })}
-      {!hasFeed && summary?.questions ? (
-        // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
-        <Pressable
-          style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
-          onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/questions`)}
-          accessibilityRole="link"
-          accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
-        >
-          <View style={styles.symbol}>
-            <Ionicons name="chatbubble-ellipses-outline" size={24} color={palette.blue} />
-          </View>
-          <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
-          <Text style={styles.count}>{summary.questions.toLocaleString(lang)}</Text>
-          <Ionicons name="chevron-forward" size={20} color={palette.muted} />
-        </Pressable>
-      ) : null}
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -494,23 +550,8 @@ const useStyles = themed(({ next: palette }) => ({
   rowLabel: { flex: 1, fontSize: 17, color: palette.ink, fontWeight: "700", letterSpacing: -0.2 },
   rowLabelDone: { color: palette.muted, fontWeight: "500" },
   count: { fontSize: 20, fontWeight: "700", color: palette.ink },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 22,
-    backgroundColor: palette.sky,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heading: { flex: 1, color: palette.ink, fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.8 },
+  head: { paddingHorizontal: 18, paddingVertical: 24, backgroundColor: palette.sky },
+  heading: { color: palette.ink, fontSize: 31, lineHeight: 37, fontWeight: "700", letterSpacing: -1 },
   group: { gap: 12, marginBottom: 18 },
   destination: {
     alignSelf: "flex-start",
@@ -524,7 +565,14 @@ const useStyles = themed(({ next: palette }) => ({
     fontSize: 14,
     fontWeight: "600",
   },
-  groupTitle: { fontSize: 20, lineHeight: 26, fontWeight: "700", letterSpacing: -0.4, color: palette.ink, marginHorizontal: 4 },
+  groupTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    color: palette.ink,
+    marginHorizontal: 4,
+  },
   hint: { fontSize: 16, color: palette.muted, marginTop: -6, marginHorizontal: 4, lineHeight: 22 },
   card: { gap: 12, padding: 14, borderWidth: 1.5, borderColor: palette.line, borderRadius: 20 },
   thumb: { width: 42, transform: [{ rotate: "-4deg" }] },
