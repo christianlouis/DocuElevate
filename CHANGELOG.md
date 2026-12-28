@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.5 (2026-12-28)
+
+### Features
+
+- Delete a document at the storages too, or only in DocuElevate
+  ([#2035](https://github.com/christianlouis/DocuElevate/pull/2035),
+  [`f61fca2`](https://github.com/christianlouis/DocuElevate/commit/f61fca20a16209e1c55c0c289c9f187c3d142d96))
+
+
 ## v0.278.4 (2026-12-28)
 
 ### Features
