@@ -102,6 +102,7 @@ def _mail(db, tmp_path, monkeypatch, *names, reason="unknown_sender") -> Attenti
 
 SITUATIONS = {
     "review": lambda db, tmp, patch: _review(db),
+    "review, nothing doubtful": lambda db, tmp, patch: _review(db, ocr_text="Stadtwerke, 03.11.2026. " * 20),
     "review, nothing found": lambda db, tmp, patch: _review(db, details={}),
     "review, photo": lambda db, tmp, patch: _review(db, details={"image_description": "A wet wall"}),
     "split": lambda db, tmp, patch: _scan(db, {"start_page": 0, "end_page": 1}, {"start_page": 2, "end_page": 2}),

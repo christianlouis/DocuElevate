@@ -168,30 +168,9 @@ def test_nothing_is_left_out_when_questions_come_and_go_between_two_rounds(clien
     assert len(everything) == 1003 and sorted(seen) == sorted(everything)
 
 
-def test_a_new_question_of_a_group_on_the_page_comes_in_the_next_round(client, db_session):
-    twins = [_review(db_session, name, sender="Twin") for name in ("One", "Two")]
-    others = [_review(db_session, f"Other {number}", arrived=1, sender=f"S {number}") for number in range(ROUND_SIZE)]
-    with signed_in(client, "anna"):
-        html = client.get(CARDS).text
-        assert html.count("data-group ") == 1 and len(_shown(html)) == ROUND_SIZE - 1
-        third = _review(db_session, "Three", sender="Twin")
-        following = client.get(_next(html)).text
-    assert _shown(following) == [third.id, others[0].id] and "data-group " not in following
-    assert not any(f'value="{item.id}"' in following for item in twins)
-
-
-def test_an_old_letter_does_not_join_the_group_of_its_sender(client, db_session):
-    _review(db_session, "New one"), _review(db_session, "New two")
-    ancient = _review(db_session, "Ancient", arrived=300)
-    with signed_in(client, "anna"):
-        html = client.get(CARDS).text
-    assert html.count("data-group ") == 1 and _shown(html) == [ancient.id]
-
-
 def test_what_can_wait_fills_the_round_up_with_the_most_useful_first(client, db_session):
     photo = _review(db_session, "Photo", arrived=100, sender="unknown")
     single = _review(db_session, "Single", arrived=200, sender="Someone")
-    twins = [_review(db_session, name, arrived=300, sender="Twin") for name in ("Twin one", "Twin two")]
     filing = _review(db_session, "Not filed", arrived=400, sender="Other")
     filing.kind = ai.KIND_DELIVERY
     fresh = _review(db_session, "Fresh", sender="New")
@@ -199,8 +178,8 @@ def test_what_can_wait_fills_the_round_up_with_the_most_useful_first(client, db_
     with signed_in(client, "anna"):
         html = client.get(CARDS).text
     order = [int(number) for number in re.findall(r'aria-labelledby="decision-(\d+)"', html)]
-    assert order == [fresh.id, filing.id, twins[1].id, single.id, photo.id]
-    assert "5 questions left in this round" in html and 'data-more="false"' in html
+    assert order == [fresh.id, filing.id, single.id, photo.id]
+    assert "4 questions left in this round" in html and 'data-more="false"' in html
 
 
 def test_the_page_never_says_how_many_are_open(client, db_session):

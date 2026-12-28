@@ -5,8 +5,12 @@ from unittest.mock import patch
 
 import pytest
 
+from app.api.review_queue import enqueue_low_confidence_review
 from app.models import AttentionItem, DocumentReviewItem, FileProcessingStep, FileRecord, UserIntegration
 from app.utils import attention_items as ai
+from app.utils.attention_feed import feed_entry
+from app.utils.decision_cards import _TYPES, type_in_words
+from app.utils.i18n import translate
 from app.utils.protection import document_date
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, signed_in
@@ -14,6 +18,7 @@ from tests.test_decision_cards import CARDS, _card, _open, _review, _state, acco
 
 TEXT = "Stadtwerke Musterstadt, Kundenservice. Rechnung vom 03.11.2026 über Strom. " * 5
 TOO_LARGE = "Upload to NOTION 'My Notion' failed: Notion PDF attachment exceeds the workspace upload limit (6.6 MB, limit 5.0 MB)"
+GOOD = {"absender": "Stadtwerke", "date": "2026-11-03", "document_type": "Invoice"}
 UNCERTAIN = "Notion page creation outcome is unknown; inspect Notion before retrying"
 
 
@@ -45,16 +50,71 @@ def test_the_doubtful_details_are_named(db_session, details, text, reason, doubt
     card = _card(db_session, _review(db_session, details=details, reason=reason, ocr_text=text))
     found = {one["key"]: one["doubt"] for one in card["fields"] if one["doubt"]}
     assert set(found) == set(doubtful) and all(words in found[key] for key, words in doubtful.items())
-    assert (card["recommended"] == "open_web") is bool(doubtful) and bool(card["reason"]) is bool(doubtful)
+    assert (card["recommended"] == "open_web") is bool(doubtful) and card["reason"]
 
 
-def test_without_a_doubtful_detail_the_card_says_how_sure_the_ai_was(db_session):
-    details = {"absender": "Stadtwerke", "date": "2026-11-03", "document_type": "Invoice"}
-    item = _review(db_session, details=details, ocr_text=TEXT)
-    db_session.query(DocumentReviewItem).update({"confidence_score": 50})
+@pytest.mark.parametrize(
+    ("text", "recommended", "why"), [(TEXT, "ok", "stand in the text"), ("short", None, "hardly any")]
+)
+def test_without_a_doubtful_detail_the_card_says_what_to_do(client, db_session, text, recommended, why):
+    """A percentage names no detail, so nobody can act on it. What was read is on the card either way."""
+    item = _review(db_session, details=GOOD, ocr_text=text)
+    db_session.query(DocumentReviewItem).update({"confidence_score": 0})
     db_session.commit()
     card = _card(db_session, item)
-    assert "50% sure" in card["reason"] and card["recommended"] is None
+    assert why in card["reason"] and "%" not in card["reason"] and card["recommended"] == recommended
+    with signed_in(client, "anna", "de"):
+        html = client.get(CARDS).text
+    assert "Stadtwerke" in html and "Rechnung" in html and "Invoice" not in html
+
+
+@pytest.mark.parametrize(
+    ("details", "text", "reason", "asked"),
+    [
+        (GOOD, TEXT, None, False),
+        (GOOD, "short", None, True),
+        ({**GOOD, "absender": "Telekom"}, TEXT, None, True),
+        ({**GOOD, "date": "2025-01-09"}, TEXT, None, True),
+        ({**GOOD, "document_type": "Unknown"}, TEXT, None, True),
+        (GOOD, TEXT, "text_unreadable", True),
+    ],
+)
+def test_a_new_document_is_only_asked_about_when_a_detail_is_doubtful(db_session, details, text, reason, asked):
+    letter = make_letter(db_session, "anna", "Bill", ai_metadata=json.dumps(details), ocr_text=text)
+    repair = {"text_repair": {"ran": True, "result": "failed"}} if reason else {}
+    metadata = {**details, "confidence_score": 0, **repair}
+    item = enqueue_low_confidence_review(db_session, db_session.get(FileRecord, letter), metadata, 70)
+    assert (item is not None) is asked
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [
+        ("Invoice", "Rechnung"),
+        ("bank_statement", "Kontoauszug"),
+        ("Rechnung", "Rechnung"),
+        ("Laboratory Report", "Laborbefund"),
+        ("Zebra", "Zebra"),
+        (None, ""),
+    ],
+)
+def test_the_type_is_in_the_language_of_the_reader(stored, shown):
+    record = FileRecord(ai_metadata=json.dumps({"document_type": stored}))
+    assert type_in_words(record, "de") == shown
+
+
+def test_a_missing_detail_is_not_called_right(db_session):
+    options = {
+        o["key"]: o for o in feed_entry(db_session, _review(db_session, details=GOOD, ocr_text=TEXT), "en")["options"]
+    }
+    assert "like this" not in options["ok"]["label"]
+    item = _review(db_session, details={"absender": "Stadtwerke", "document_type": "Invoice"}, ocr_text=TEXT)
+    left = next(o for o in feed_entry(db_session, item, "en")["options"] if o["key"] == "ok")
+    assert left["label"] == "Leave it like this" and "stays empty" in left["consequence"]
+
+
+def test_every_known_type_has_a_name():
+    assert all(translate(f"document_type.{key}", "de") != f"document_type.{key}" for key in _TYPES.values())
 
 
 def test_a_missing_date_is_filled_in_on_the_card(visit, db_session):  # noqa: F811

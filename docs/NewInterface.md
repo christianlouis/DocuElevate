@@ -144,6 +144,8 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   opens the code for the banking app (`/upcoming?pay=<id>`), if the letter names an account.
 - **Stacks** show the first page of each letter found, what it is and which cuts are uncertain. **Split differently**
   opens the page where the cuts are set.
+- When a detail is missing, the answer is **Leave it like this** and not **Looks right**.
+- More than three storages are counted at the two delete buttons and named once below them.
 - A photo without a letter on it is not asked for a sender and a date.
 - A waiting mail names its files. Without one, the card recommends to reject it.
 - The daily mail and the page behind its links say the same as the card, except about private documents. Notifications
@@ -157,14 +159,16 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 - **Delete document** moves a document that is not worth keeping to the trash, like everywhere else. The card says for
   how long it can be brought back. When copies can be deleted too, there are two buttons instead: **Delete everywhere**
   and **Delete only in DocuElevate**. The page of a letter has **Delete** with the same question. Only the owner sees it,
-  and not for a document under legal hold. Cards for many questions, for two letters and for whom a letter is do not have it.
+  and not for a document under legal hold. Cards for two letters and for whom a letter is do not have it.
 - A document opened from a card leads back to its question.
 - The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
   the person follows a link or leaves the page. A failed answer opens the card again.
-- Questions of the same owner, kind, answers and sender share one card (`app/utils/question_groups.py`, #1931), at most
-  200 of them. Only kinds whose answers can be taken back form groups: details to check, stacks and due dates. A
-  document whose own card would recommend a closer look starts without a tick. The answer of a group is sent at once,
-  and **Undo** reopens the questions on the server.
+- Every document has a card of its own, also when several come from the same sender. The API can still answer many
+  questions at once (`app/utils/question_groups.py`, see [API](API.md)).
+- A check without a doubtful detail never shows a percentage. When sender and date stand in the text, the card says so
+  and recommends **Looks right**. When there is hardly any text, it asks to compare the details with the picture.
+  A new document is not asked about at all when its sender and date stand in its text and its type is known.
+- The type of a document is shown in the language of the reader, also when the AI stored it in English.
 - Every question has one of three levels (`app/utils/question_levels.py`), worked out when it is needed and never stored:
   - **Now:** it has a date, a letter waits for its person, a mail is held back, or the emergency folder needs an answer.
   - **Important:** the document arrived in the last 14 days, or in the last 30 days with a letter date of the last 90;
@@ -177,11 +181,10 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   it up, marked **Can wait**. **Load the next 20** puts the next round below the cards that are still open (`?shown=<ids>`)
   and clears the answered ones away. The page names the questions it already shows, so what arrives in the meantime
   comes first in the next round and nothing is left out. The page never says how many questions are open altogether.
-- Order of what can wait: failed filings, cards that settle many questions with one answer, stacks, letters with a known
+- Order of what can wait: failed filings, stacks, letters with a known
   sender, and last what has no sender, such as photos.
 - Order within the other levels: what is due, by its date; then questions about matters, because only five are open at once and
-  others wait for them; then the letter that arrived last. A group stands where its newest letter would, and holds
-  questions of one level only.
+  others wait for them; then the letter that arrived last.
 - A bar that stays in sight says how many questions are left in this round. The links above it show one kind only.
 - **Split is right** splits the scan (`app/utils/split_start.py`). Parts that were filed or delivered cannot be fetched
   back, so the worker waits a minute, and **Undo** calls the split off until shortly before. When the split fails, the

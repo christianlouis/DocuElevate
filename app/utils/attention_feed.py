@@ -62,7 +62,11 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
         **item_to_dict(item, locale),
         "question": question,
         "options": [
-            {**option, "consequence": card.consequences.get(option["key"], "")}
+            {
+                **option,
+                "label": card.labels.get(option["key"], option["label"]),
+                "consequence": card.consequences.get(option["key"], ""),
+            }
             for option in options
             if option["key"] not in card.futile
         ],
