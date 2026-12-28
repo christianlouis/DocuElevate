@@ -22,6 +22,7 @@
     <meta name="csrf-token" content="{{ csrf_token | default('', true) }}">
     {% if not brand.icon_url %}<link rel="icon" href="/static/favicon.ico">{% endif %}
     <link rel="stylesheet" href="/static/next/frame.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/page-zoom.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/app.css?v={{ version | urlencode }}">
     {% block css %}{% endblock %}
     {% include "components/brand_head.html" %}
@@ -44,6 +45,7 @@
     {% block dialogs %}{% endblock %}
 
     <script src="/static/next/frame.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/page-zoom.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/app.js?v={{ version | urlencode }}" defer></script>
     {% block js %}{% endblock %}
   </body>

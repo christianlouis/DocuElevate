@@ -911,8 +911,8 @@ has `problems` (`place`, `cause`, `text` and the storage's own `message`). `line
 (the passage of the letter with the date, the files of a waiting mail, the letters of a stack), and `parts` the first 12
 letters of a stack (`start`, `end`, `text`, `unsure`). An answer that cannot help is left out of `options`: `retry`, for
 example, while every storage refuses the sign-in.
-`thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
-level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date within each level,
+`thumbnail` tells whether a picture of the document may be shown (for a question about who gets a letter not when it is private or
+from protection level D1 on), `document` is its name, `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date within each level,
 `first=<id>` puts one question before all others, `limit` shortens the list; `total` counts all of the chosen level.
 Questions about documents in the trash are left out.
 
@@ -1416,7 +1416,7 @@ Take back a letter that is addressed to somebody else. Only for the owner (`403`
 
 **GET** `/api/files/{file_id}/pages/{page}/thumbnail?width=200`
 
-Page `page` (1-based) of the PDF the split check read, rendered with `pdftoppm` as PNG (`width` 60–1200). Goes through the owner filter.
+Page `page` (1-based) of the PDF the split check read, rendered with `pdftoppm` as PNG (`width` 60–2400). Goes through the owner filter.
 
 #### Merging single-page scans (`/files/merges`)
 

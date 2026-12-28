@@ -145,6 +145,12 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 - The yardstick for every question: all there is to know stands on it, every answer says what it does, and no answer is
   offered that cannot help. `tests/test_decision_yardstick.py` checks this for each kind in its situations; add a line
   there for a new kind or situation.
+- A click on the picture or on **Look at the letter** opens the document large over the cards (`decision-viewer.js`):
+  turn the pages, zoom (buttons, double click, two fingers, `+` and `-`), move around, close. What was typed stays.
+  Private and sensitive documents have a picture too, because only a signed-in person who may open them sees the card.
+- **Delete document** moves a document that is not worth keeping to the trash, like everywhere else. The card says for
+  how long it can be brought back, and which storages keep the copies they already have. Only the owner sees it, and not
+  for a document under legal hold. Cards for many questions, for two letters and for whom a letter is do not have it.
 - A document opened from a card leads back to its question.
 - The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
   the person follows a link or leaves the page. A failed answer opens the card again.

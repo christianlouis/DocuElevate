@@ -72,12 +72,11 @@ def test_question_and_answers_are_in_the_readers_language(client: TestClient, db
     assert german["options"][0]["consequence"].startswith("Die Angaben gelten als geprüft.")
 
 
-def test_no_picture_of_private_or_sensitive_documents(client: TestClient, db: Session) -> None:
-    plain = _review(db, "a.pdf").id
-    private = _review(db, "b.pdf", is_private=True).id
-    sensitive = _review(db, "c.pdf", protection_level="D1").id
-    shown = {i["id"]: i["thumbnail"] for i in _get(client)["items"]}
-    assert shown == {plain: True, private: False, sensitive: False}
+def test_a_signed_in_person_sees_a_picture_of_every_document_they_may_open(client: TestClient, db: Session) -> None:
+    mine = [_review(db, "a.pdf"), _review(db, "b.pdf", is_private=True), _review(db, "c.pdf", protection_level="D1")]
+    _review(db, "d.pdf", owner="emma", is_private=True)
+    shown = {i["id"]: (i["thumbnail"], i["document"]) for i in _get(client)["items"]}
+    assert shown == {item.id: (True, f"Titel {name}.pdf") for item, name in zip(mine, "abc", strict=True)}
 
 
 def test_trashed_documents_ask_nothing(client: TestClient, db: Session) -> None:

@@ -4,6 +4,7 @@
   'post': 'M3 6.5 12 2l9 4.5V20H3z M3 7l9 6 9-6M3 20l6-9m12 9-6-9',
   'find': 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
   'people': 'M15 20v-1.6A4.4 4.4 0 0 0 10.6 14H6.4A4.4 4.4 0 0 0 2 18.4V20m20 0v-1.6a4.4 4.4 0 0 0-3.8-4.3M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7',
+  'minus': 'M5 12h14',
   'plus': 'M5 12h14M12 5v14',
   'down': 'm6 9 6 6 6-6',
   'right': 'm9 6 6 6-6 6',
@@ -92,11 +93,16 @@
     <h2 id="viewer-title">{{ _("next.viewer") }}</h2>
     <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
   </div>
-  <div class="large"><img alt=""></div>
+  <div class="large page-stage"><img alt=""></div>
   <div class="turn">
     <button type="button" class="round" data-turn="-1" aria-label="{{ _('splits.viewer_prev') }}">{{ icon("left") }}</button>
     <span role="status"></span>
     <button type="button" class="round" data-turn="1" aria-label="{{ _('splits.viewer_next') }}">{{ icon("right") }}</button>
+    <span class="page-zoom">
+      <button type="button" class="round" data-zoom="out" aria-label="{{ _('files.js_zoom_out') }}">{{ icon("minus") }}</button>
+      <span data-zoom="level"></span>
+      <button type="button" class="round" data-zoom="in" aria-label="{{ _('files.js_zoom_in') }}">{{ icon("plus") }}</button>
+    </span>
   </div>
   {% if caller %}{{ caller() }}{% endif %}
 </dialog>

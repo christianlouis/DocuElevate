@@ -7,30 +7,33 @@
 
   // ── Large view of the pages of a letter (macro `viewer` in next/_ui.html) ──
   const viewed = { file: 0, page: 1, pages: 1 };
+  const viewer = document.getElementById('viewer');
+  const address = (width) => `/api/files/${encodeURIComponent(viewed.file)}/pages/${viewed.page}/thumbnail?width=${width}`;
+  const zoom = viewer && window.pageZoom(viewer.querySelector('.large'), viewer, () => address(2400));
 
   /** Show page `page` of `pages` of a file large, with buttons and arrow keys to turn the pages. */
   function view(file, page, pages) {
     if (page < 1 || page > pages) return;
     Object.assign(viewed, { file, page, pages });
-    const dialog = document.getElementById('viewer');
-    const image = dialog.querySelector('img');
-    const counter = dialog.dataset.counter.replace('{n}', page).replace('{pages}', pages);
-    image.removeAttribute('src'); // never show the previous page under the new number
-    image.src = `/api/files/${encodeURIComponent(file)}/pages/${page}/thumbnail?width=1000`;
+    const image = viewer.querySelector('img');
+    const counter = viewer.dataset.counter.replace('{n}', page).replace('{pages}', pages);
+    zoom.reset();
+    image.src = address(1200);
     image.alt = counter;
-    dialog.querySelector('[role="status"]').textContent = counter;
-    dialog.querySelector('[data-turn="-1"]').disabled = page === 1;
-    dialog.querySelector('[data-turn="1"]').disabled = page === pages;
-    dialog.dispatchEvent(new CustomEvent('view', { detail: { page } }));
+    viewer.querySelector('[role="status"]').textContent = counter;
+    viewer.querySelector('[data-turn="-1"]').disabled = page === 1;
+    viewer.querySelector('[data-turn="1"]').disabled = page === pages;
+    viewer.dispatchEvent(new CustomEvent('view', { detail: { page } }));
     ui.open('viewer');
   }
 
   const turn = (step) => view(viewed.file, viewed.page + step, viewed.pages);
-  document.getElementById('viewer')?.addEventListener('click', (event) => {
+  viewer?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-turn]');
     if (button) turn(Number(button.dataset.turn));
   });
-  document.getElementById('viewer')?.addEventListener('keydown', (event) => {
+  viewer?.addEventListener('keydown', (event) => {
+    if (!zoom.isWhole()) return; // the arrows move around in the page
     if (event.key === 'ArrowLeft') turn(-1);
     else if (event.key === 'ArrowRight') turn(1);
   });

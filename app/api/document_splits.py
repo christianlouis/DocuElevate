@@ -732,7 +732,7 @@ async def page_thumbnail(
     file_id: int,
     page: int,
     db: DbSession,
-    width: Annotated[int, Query(ge=60, le=1200)] = 200,
+    width: Annotated[int, Query(ge=60, le=2400)] = 200,
 ) -> Response:
     """Return page *page* (1-based) of the PDF the split check read, as a small PNG."""
     record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
