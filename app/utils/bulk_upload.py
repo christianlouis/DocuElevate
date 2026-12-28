@@ -25,6 +25,47 @@ _EXTENSION_MIME = {
     ".png": "image/png",
 }
 
+# Types for the other accepted extensions, used only when the client names none (phone folders, browsers that do not
+# know the format). A type the client does name is not compared with these. tests/test_bulk_upload.py checks that every
+# accepted extension is in one of the two tables.
+_FALLBACK_MIME = {
+    ".doc": "application/msword",
+    ".dot": "application/msword",
+    ".dotx": "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+    ".dotm": "application/vnd.ms-word.template.macroenabled.12",
+    ".xls": "application/vnd.ms-excel",
+    ".xlt": "application/vnd.ms-excel",
+    ".xlw": "application/vnd.ms-excel",
+    ".xlsb": "application/vnd.ms-excel.sheet.binary.macroenabled.12",
+    ".xltx": "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pps": "application/vnd.ms-powerpoint",
+    ".pot": "application/vnd.ms-powerpoint",
+    ".ppsx": "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+    ".potx": "application/vnd.openxmlformats-officedocument.presentationml.template",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".odg": "application/vnd.oasis.opendocument.graphics",
+    ".odf": "application/vnd.oasis.opendocument.formula",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".md": "text/markdown",
+    ".markdown": "text/markdown",
+    ".xml": "application/xml",
+}
+
+# Browsers on Windows with Excel call CSV files Excel files, others call them plain text.
+_EXTENSION_ALIASES = {".csv": {"application/vnd.ms-excel", "text/plain"}}
+
 _MIME_ALIASES = {
     "image/jpg": "image/jpeg",
     "text/rtf": "application/rtf",
@@ -106,6 +147,17 @@ def sniff_mime(filename: str, supplied: str | None, header: bytes = b"") -> str:
 
 def extension_mime(filename: str) -> str | None:
     return _EXTENSION_MIME.get(Path(filename).suffix.lower())
+
+
+def fallback_mime(filename: str) -> str | None:
+    """Return the type for an accepted extension when the client did not name one."""
+    return extension_mime(filename) or _FALLBACK_MIME.get(Path(filename).suffix.lower())
+
+
+def declared_mime(filename: str, value: str | None) -> str:
+    """Normalize the type a client names, including known wrong names for one extension."""
+    supplied, suffix = normalize_mime(value), Path(filename).suffix.lower()
+    return _EXTENSION_MIME[suffix] if supplied in _EXTENSION_ALIASES.get(suffix, set()) else supplied
 
 
 def normalize_mime(value: str | None) -> str:

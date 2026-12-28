@@ -18,7 +18,8 @@ from app.api import bulk_upload
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, UploadBatch, UploadCapacity, UploadItem, UploadOutbox
 from app.tasks import dispatch_uploads
-from app.utils.bulk_upload import sniff_mime, stream_to_file
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
+from app.utils.bulk_upload import fallback_mime, sniff_mime, stream_to_file
 from app.utils.upload_health import DISPATCHER_KEY
 
 
@@ -350,6 +351,57 @@ def test_accepts_generic_mime_for_signed_docx(client, monkeypatch, tmp_path):
         files={"file": ("report.docx", payload, "application/octet-stream")},
     )
     assert response.status_code == 202, response.text
+
+
+def _signed_content(extension: str) -> bytes:
+    """Return content that starts the way a file with this extension does."""
+    if extension == ".pdf":
+        return b"%PDF-1.7 x"
+    zipped = {".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm", ".odt", ".ods", ".odp", ".odg", ".odf"}
+    return b"PK\x03\x04 x" if extension in zipped else b"some content"
+
+
+@pytest.mark.parametrize("extension", sorted(ALLOWED_EXTENSIONS))
+def test_every_accepted_extension_works_without_a_named_type(client, db_session, monkeypatch, tmp_path, extension):
+    """The phone folders and some browsers name no type; that must never turn an allowed format away."""
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    content = _signed_content(extension)
+    response = client.post(
+        "/api/uploads/files",
+        data={"batch_id": _batch(client), "client_id": "1", "sha256": hashlib.sha256(content).hexdigest()},
+        files={"file": (f"Kalender 21.22{extension}", content, "application/octet-stream")},
+    )
+    assert response.status_code == 202, response.text
+    stored = db_session.get(FileRecord, response.json()["file_id"]).mime_type
+    assert stored == fallback_mime(f"x{extension}")
+    assert stored in {mime.lower() for mime in ALLOWED_MIME_TYPES}
+
+
+@pytest.mark.parametrize("content_type", ["application/vnd.ms-excel", "text/plain", "text/csv"])
+def test_csv_is_accepted_under_the_names_browsers_give_it(client, db_session, monkeypatch, tmp_path, content_type):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    content = b"a;b\n1;2\n"
+    response = client.post(
+        "/api/uploads/files",
+        data={"batch_id": _batch(client), "client_id": "1", "sha256": hashlib.sha256(content).hexdigest()},
+        files={"file": ("list.csv", content, content_type)},
+    )
+    assert response.status_code == 202, response.text
+    assert db_session.get(FileRecord, response.json()["file_id"]).mime_type == "text/csv"
+
+
+def test_broken_ods_is_refused_and_the_log_says_why_without_the_name(client, monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    content = b"not a spreadsheet"
+    with caplog.at_level("WARNING", logger="app.api.bulk_upload"):
+        response = client.post(
+            "/api/uploads/files",
+            data={"batch_id": _batch(client), "client_id": "1", "sha256": hashlib.sha256(content).hexdigest()},
+            files={"file": ("private-name.ods", content, "application/octet-stream")},
+        )
+    assert response.status_code == 422
+    assert "OpenDocument ZIP signature is missing (extension .ods" in caplog.text
+    assert "private-name" not in "".join(r.getMessage() for r in caplog.records if r.name == "app.api.bulk_upload")
 
 
 @pytest.mark.parametrize(

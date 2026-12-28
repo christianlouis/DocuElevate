@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import uuid
@@ -35,7 +36,9 @@ from app.utils.active_tribe import upload_target
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
 from app.utils.bulk_upload import (
     _sync_directory,
+    declared_mime,
     extension_mime,
+    fallback_mime,
     normalize_mime,
     safe_path,
     sniff_mime,
@@ -47,6 +50,7 @@ from app.utils.i18n import detect_language
 from app.utils.tribe_inbox import document_scope
 from app.utils.upload_health import DISPATCHER_KEY, RECONCILER_KEY, SCHEDULER_KEY, freshness
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/uploads", tags=["bulk-uploads"])
 Db = Annotated[Session, Depends(get_db)]
 MAX_PREFLIGHT_FILES = 200
@@ -339,7 +343,7 @@ def upload_file(
             raise HTTPException(402, str(exc)) from exc
     filename = sanitize_filename(file.filename or "document") or "document"
     require_upload_conversion(request, filename, file.content_type)
-    ext, supplied = os.path.splitext(filename)[1].lower(), normalize_mime(file.content_type)
+    ext, supplied = os.path.splitext(filename)[1].lower(), declared_mime(filename, file.content_type)
     allowed_mimes = {value.lower() for value in ALLOWED_MIME_TYPES}
     generic_mime = supplied in {"", "application/octet-stream"}
     if not inspect_content and (ext not in ALLOWED_EXTENSIONS or (not generic_mime and supplied not in allowed_mimes)):
@@ -374,16 +378,22 @@ def upload_file(
         # signature before their declared content type is retained.
         if not inspect_content and ext == ".pdf" and not header.startswith(b"%PDF-"):
             raise ValueError("PDF signature is missing")
-        expected_mime = extension_mime(filename)
+        strict_mime, expected_mime = extension_mime(filename), fallback_mime(filename)
         if (
             not inspect_content
             and ext in {".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm"}
             and not header.startswith(b"PK\x03\x04")
         ):
             raise ValueError("OOXML ZIP signature is missing")
+        if (
+            not inspect_content
+            and ext in {".odt", ".ods", ".odp", ".odg", ".odf"}
+            and not header.startswith(b"PK\x03\x04")
+        ):
+            raise ValueError("OpenDocument ZIP signature is missing")
         if generic_mime:
             supplied = expected_mime or supplied
-        if not inspect_content and expected_mime and supplied not in {"", "application/octet-stream", expected_mime}:
+        if not inspect_content and not generic_mime and strict_mime and supplied != strict_mime:
             raise ValueError("declared MIME is incompatible with extension")
         # sniff_mime may intentionally preserve a non-generic browser value;
         # canonicalize aliases before the allow-list check and persisted value.
@@ -404,7 +414,7 @@ def upload_file(
         if mime in {"", "application/octet-stream"} and expected_mime:
             mime = expected_mime
         if mime.lower() not in allowed_mimes:
-            raise ValueError("unsupported content type")
+            raise HTTPException(415, "unsupported document type")
         storage_filename = filename
         if inspect_content:
             suffix_by_mime = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif"}
@@ -481,9 +491,12 @@ def upload_file(
         db.rollback()
         target.unlink(missing_ok=True)
         raise HTTPException(507, "insufficient storage")
-    except Exception:
+    except Exception as exc:
         db.rollback()
         target.unlink(missing_ok=True)
+        # The reason, but not the file name: names can be private. Only our own ValueErrors have a harmless text.
+        reason = str(exc) if type(exc) is ValueError else type(exc).__name__
+        logger.warning("Upload refused: %s (extension %s, declared type %s)", reason, ext, file.content_type or "none")
         raise HTTPException(422, "upload failed validation")
     return {"file_id": record.id, "state": item.state, "duplicate": bool(duplicate), "client_id": client_id}
 
