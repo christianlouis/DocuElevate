@@ -20,6 +20,8 @@ from app.models import (
     FileProcessingStep,
     FileRecord,
     FileShare,
+    InboundMail,
+    InboundMailFile,
     ProcessingLog,
     SharedLink,
     Tenant,
@@ -158,4 +160,73 @@ def test_one_refused_document_does_not_hold_up_the_purge(
     assert trash.purge_expired(db) == 2
     db.expire_all()
     assert trash.trashed_only(db.query(FileRecord)).one().id == stuck_id
+    assert [path.name for path in tmp_path.glob("*.pdf")] == ["b.pdf"]
+
+
+def _with_mail(db: Session, file_id: int, folder: Path) -> Path:
+    """The original mail that brought the document."""
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{file_id}.eml"
+    path.write_bytes(b"mail")
+    mail = InboundMail(owner_id="alice", provider="postmark", message_key=str(file_id), raw_path=str(path))
+    db.add(mail)
+    db.flush()
+    db.add(InboundMailFile(mail_id=mail.id, file_id=file_id))
+    db.commit()
+    return path
+
+
+@pytest.mark.parametrize("error", [IntegrityError("DELETE", {}, Exception("still referenced")), OSError("read-only")])
+def test_a_refused_document_keeps_its_mail_and_history(
+    strict_db: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    db = strict_db
+    monkeypatch.setattr("app.services.inbound_mail._storage_dir", lambda: tmp_path / "mails")
+    stuck, other = _trashed(db, "a.pdf", tmp_path), _trashed(db, "b.pdf", tmp_path)
+    stuck_id, other_id = stuck.id, other.id
+    mails = {}
+    for file_id in (stuck_id, other_id):
+        _refer_to(db, file_id)
+        mails[file_id] = _with_mail(db, file_id, tmp_path / "mails")
+    release = trash._release_references
+
+    def refuse(session: Session, file_id: int) -> None:
+        release(session, file_id)
+        if file_id == stuck_id:
+            raise error
+
+    monkeypatch.setattr(trash, "_release_references", refuse)
+    assert trash.delete_permanently(db, [stuck, other]) == [other_id]
+    db.expire_all()
+
+    assert mails[stuck_id].exists() and not mails[other_id].exists()
+    assert {mail.message_key: mail.raw_path for mail in db.query(InboundMail)} == {
+        str(stuck_id): str(mails[stuck_id]),
+        str(other_id): None,
+    }
+    assert (tmp_path / "a.pdf").exists() and not (tmp_path / "b.pdf").exists()
+    for model in (InboundMailFile, FileProcessingStep, DocumentReviewItem, FileShare, DocumentAnnotation):
+        assert [row.file_id for row in db.query(model)] == [stuck_id], model.__name__
+    assert {row.file_id for row in db.query(ProcessingLog)} == {stuck_id, None}
+
+
+def test_an_unexpected_error_leaves_earlier_documents_deleted(
+    strict_db: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The files of the first document are gone, so its row must not come back."""
+    db = strict_db
+    first, second = _trashed(db, "a.pdf", tmp_path), _trashed(db, "b.pdf", tmp_path)
+    second_id = second.id
+    release = trash._release_references
+
+    def fail(session: Session, file_id: int) -> None:
+        if file_id == second_id:
+            raise RuntimeError("connection lost")
+        release(session, file_id)
+
+    monkeypatch.setattr(trash, "_release_references", fail)
+    with pytest.raises(RuntimeError):
+        trash.delete_permanently(db, [first, second])
+    db.rollback()
+    assert trash.with_trashed(db.query(FileRecord)).one().id == second_id
     assert [path.name for path in tmp_path.glob("*.pdf")] == ["b.pdf"]

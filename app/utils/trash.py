@@ -199,8 +199,10 @@ def _release_references(db: Session, file_id: int) -> None:
 def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     """Remove trashed *records* for good, together with their files in the working folder.  Commits.
 
-    A file that another document uses stays.  When a file or the row cannot be removed, that document stays in the trash
-    and the others still go; the next purge tries again.  Returns the ids that are gone.
+    Each document goes on its own and is committed on its own: everything that belongs to it (history, original mail,
+    references, files) goes with its row or stays with it.  A file that another document uses stays.  When a file or the
+    row cannot be removed, that document stays in the trash and the others still go; the next purge tries again.
+    Returns the ids that are gone.
     """
     if not records:
         return []
@@ -214,18 +216,19 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     root = Path(settings.workdir).resolve()
     own_files = {int(r.id): _own_files(r, root) for r in records}
     users = _users_of(db, list(own_files.values()))
+    # Before the rows, so no text stays behind when the index is down.  Nothing is lost if a document then stays: it
+    # left the index when it went to the trash, and restoring it adds it again.
     _delete_vector_chunks(records)
     memberships = {int(r.id): (r.owner_id, property_memberships(db, r.id)) for r in records}
-    _detach_processing_history(db, ids)
-    mail_files = drop_originals_of_files(db, ids)
-    # Not left to the foreign key: SQLite does not enforce it and gives ids out again, and a new document must never
-    # take the place of a deleted one in the emergency folder.
-    db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(ids)).delete(synchronize_session=False)
     gone: list[int] = []
     for file_id, record in zip(ids, records, strict=True):
         try:
             with db.begin_nested():
-                for table in (MatterDocument, DocumentReference, MetadataCorrection, TrashedCopy):
+                _detach_processing_history(db, [file_id])
+                mail_files = drop_originals_of_files(db, [file_id])
+                # EmergencyDocument is not left to the foreign key: SQLite does not enforce it and gives ids out again,
+                # and a new document must never take the place of a deleted one in the emergency folder.
+                for table in (EmergencyDocument, MatterDocument, DocumentReference, MetadataCorrection, TrashedCopy):
                     db.query(table).filter(table.file_id == file_id).delete(synchronize_session=False)
                 _release_references(db, file_id)
                 db.delete(record)
@@ -237,17 +240,19 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
             logger.warning("Could not remove the files of document %d, it stays: %s", file_id, type(exc).__name__)
             continue
         except IntegrityError as exc:
-            # Without this the rows of documents whose files are already gone would come back.
             constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
             logger.error("Could not delete document %d, it stays: %s still refers to it", file_id, constraint)
             continue
+        # Per document: a later error must not bring back the rows of documents whose files are already gone.
+        db.commit()
+        gone.append(file_id)
         for path in own_files[file_id]:
             users[path].discard(file_id)
-        gone.append(file_id)
-    db.commit()
-    for path in mail_files:
-        path.unlink(missing_ok=True)
-    for file_id in gone:
+        for path in mail_files:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Could not remove the original mail of document %d: %s", file_id, type(exc).__name__)
         owner_id, years = memberships[file_id]
         discard_delivery_copies(file_id)
         shutil.rmtree(root / "tmp" / "split-thumbs" / str(file_id), ignore_errors=True)

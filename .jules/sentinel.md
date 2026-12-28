@@ -1,3 +1,8 @@
+## 2026-12-28 - A refused final delete still removed the original mail
+**Vulnerability:** `trash.delete_permanently` unlinked the processing history and the original mails of all chosen documents before the savepoint of each document. When one document was refused, it stayed in the trash but its original mail and history were gone. An unexpected error in a batch brought back the rows of documents whose files were already deleted.
+**Learning:** Catching an error per document is only safe when everything that belongs to the document is inside the same savepoint, and files can only be deleted for rows whose removal is committed right away.
+**Prevention:** Each document is cleaned up in its own savepoint and committed on its own; mail originals are removed after that commit. `tests/test_trash_references.py` refuses a document on purpose and checks its mail, history and references.
+
 ## 2026-12-28 - Documents could not be deleted for good on PostgreSQL
 **Vulnerability:** A document with a review question, share, link, comment, annotation or twin stayed in the trash for ever: the foreign key refused the delete, "Delete now" answered 500, and one such document would have stopped the whole nightly purge.
 **Learning:** The tests ran on SQLite, which does not enforce foreign keys. A delete that works there says nothing about production.
