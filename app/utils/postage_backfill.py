@@ -9,7 +9,7 @@ it costs no AI call. Labels on which a person changed one of these details are l
 
 Only the database record changes. Files already delivered to storage destinations keep their names.
 
-Run inside a DocuElevate container: ``python -m app.utils.postage_backfill [--apply | --revert]``.
+Run inside a DocuElevate container: ``python -m app.utils.postage_backfill [--apply | --revert] [--only ID ...]``.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ from app.utils.file_metadata import stored_metadata
 from app.utils.postage import apply_postage
 
 BACKUP_KEY = "before_postage"
-_FIELDS = ("filename", "monetary_amounts", "correspondent")
-_EDITED = {*_FIELDS, "date", "betrag", "absender"}
+_FIELDS = ("filename", "monetary_amounts", "correspondent", "absender")
+_EDITED = {*_FIELDS, "date", "betrag"}
 
 
 def _correct(metadata: dict[str, Any], text: str | None) -> bool:
@@ -50,10 +50,16 @@ def _restore(metadata: dict[str, Any]) -> bool:
     return True
 
 
-def run(db: Any, *, apply: bool = False, revert: bool = False) -> dict[str, Any]:
-    """Check (and optionally correct or restore) all postage labels; return the count and the affected file ids."""
+def run(db: Any, *, apply: bool = False, revert: bool = False, only: list[int] | None = None) -> dict[str, Any]:
+    """Check (and optionally correct or restore) all postage labels; return the count and the affected file ids.
+
+    *only* limits the run to these file ids, for a sample before the rest.
+    """
     stamped = or_(FileRecord.ocr_text.like("%IM %"), FileRecord.ocr_text.ilike("%frankit%"))
-    ids = [row.id for row in db.query(FileRecord.id).filter(FileRecord.ai_metadata.isnot(None), stamped)]
+    query = db.query(FileRecord.id).filter(FileRecord.ai_metadata.isnot(None), stamped)
+    if only is not None:
+        query = query.filter(FileRecord.id.in_(only))
+    ids = [row.id for row in query.order_by(FileRecord.id)]
     changed: list[int] = []
     for file_id in ids:
         record = db.get(FileRecord, file_id)
@@ -76,12 +82,13 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--apply", action="store_true", help="Write the corrections (default: dry run)")
     group.add_argument("--revert", action="store_true", help="Restore the values saved by an earlier --apply")
+    parser.add_argument("--only", type=int, nargs="+", metavar="ID", help="Limit the run to these file ids")
     args = parser.parse_args(argv)
 
     from app.database import SessionLocal
 
     with SessionLocal() as db:
-        report = run(db, apply=args.apply, revert=args.revert)
+        report = run(db, apply=args.apply, revert=args.revert, only=args.only)
     json.dump(report, sys.stdout)
     sys.stdout.write("\n")
     return 0
