@@ -19,6 +19,7 @@
  */
 
 import type { FolderEntry } from "@docuelevate/folder-source";
+import type { FolderRules } from "./subfolders";
 
 export type { FolderEntry };
 
@@ -63,7 +64,7 @@ export type FolderDeps = {
   load(): Promise<FolderState>;
   save(state: FolderState): Promise<void>;
   now(): number;
-  /** True once the user removed the folder: stop after the current file. */
+  /** True once the user removed the folder or chose its subfolders anew: stop after the current file. */
   cancelled?(): boolean;
   /** Longest wait for reading one file; the default is FILE_TIMEOUT_MS. */
   fileTimeoutMs?: number;
@@ -350,7 +351,12 @@ export function createRunProgress() {
 }
 
 /** One picked folder. The id is part of its storage keys. */
-export type FolderRef = { id: string; name: string };
+export type FolderRef = {
+  id: string;
+  name: string;
+  /** Which subfolders are read; without it, all of them. */
+  rules?: FolderRules;
+};
 
 /**
  * Id of the folder picked before several folders were possible. Its bookmark

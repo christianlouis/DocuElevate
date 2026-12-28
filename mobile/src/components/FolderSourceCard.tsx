@@ -10,8 +10,17 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "rea
 import { themed, useColors } from "../context/BrandContext";
 import { useTribes } from "../context/TribeContext";
 import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
-import { displayName, totalBytes, type FolderEntry, type RejectedFile, type SyncProgress } from "../services/folderSource";
+import {
+  displayName,
+  totalBytes,
+  type FolderEntry,
+  type FolderRef,
+  type RejectedFile,
+  type SyncProgress,
+} from "../services/folderSource";
+import { ALL_SUBFOLDERS, exceptions, type FolderRules } from "../services/subfolders";
 import { t } from "../i18n";
+import { SubfolderPicker } from "./SubfolderPicker";
 
 /** Rows shown at once in the first-scan list; thousands of rows would freeze the screen. */
 const ROWS_STEP = 100;
@@ -88,6 +97,13 @@ function RejectedFiles({ files }: { files: RejectedFile[] }) {
   );
 }
 
+/** One line about which subfolders are uploaded, naming the exceptions. */
+function rulesLabel(rules: FolderRules = ALL_SUBFOLDERS): string {
+  const names = exceptions(rules).join(", ");
+  if (rules.subfolders) return names ? t("folder.sub_all_except", { names }) : t("folder.sub_all");
+  return names ? t("folder.sub_only", { names }) : t("folder.sub_none");
+}
+
 /** One picked folder: progress, first-scan selection, last result and its actions. */
 function FolderSection({ folder }: { folder: FolderView }) {
   const styles = useStyles();
@@ -97,6 +113,7 @@ function FolderSection({ folder }: { folder: FolderView }) {
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
 
   const [visibleRows, setVisibleRows] = useState(ROWS_STEP);
+  const [choosing, setChoosing] = useState(false);
 
   const toggle = (entry: FolderEntry) => {
     setDeselected((current) => {
@@ -127,6 +144,23 @@ function FolderSection({ folder }: { folder: FolderView }) {
         </Text>
         {folder.busy ? <ActivityIndicator size="small" color={accent} /> : null}
       </View>
+      {choosing ? (
+        <SubfolderPicker
+          initial={folder.rules}
+          list={(path) => source.subfolders(folder.id, path)}
+          note={t("folder.sub_change_note")}
+          saveLabel={t("folder.sub_save")}
+          onSave={(rules) => {
+            setChoosing(false);
+            void source.setRules(folder.id, rules);
+          }}
+          onCancel={() => setChoosing(false)}
+        />
+      ) : (
+        <Text style={styles.hint} numberOfLines={3}>
+          {rulesLabel(folder.rules)}
+        </Text>
+      )}
       {folder.busy ? <FolderProgress folder={folder} /> : null}
       {folder.pending ? (
         folder.pending.length === 0 ? (
@@ -197,6 +231,11 @@ function FolderSection({ folder }: { folder: FolderView }) {
       ) : null}
       {folder.busy ? null : <RejectedFiles files={folder.rejected} />}
       <View style={styles.links}>
+        {choosing ? null : (
+          <Pressable onPress={() => setChoosing(true)} accessibilityRole="button">
+            <Text style={styles.link}>{t("folder.sub_change")}</Text>
+          </Pressable>
+        )}
         <Pressable onPress={() => void source.scanNow(folder.id)} disabled={folder.busy} accessibilityRole="button">
           <Text style={[styles.link, folder.busy && styles.buttonDisabled]}>{t("folder.scan_now")}</Text>
         </Pressable>
@@ -209,10 +248,29 @@ function FolderSection({ folder }: { folder: FolderView }) {
   );
 }
 
+/** A folder that was just picked: which subfolders belong to it, before anything is read. */
+function DraftSection({ draft }: { draft: FolderRef }) {
+  const styles = useStyles();
+  const source = useFolderSource();
+  return (
+    <View style={styles.section}>
+      <Text style={styles.folderName} numberOfLines={1}>
+        {displayName(draft.name)}
+      </Text>
+      <SubfolderPicker
+        list={(path) => source.subfolders(draft.id, path)}
+        saveLabel={t("folder.sub_add")}
+        onSave={(rules) => void source.addDraft(rules)}
+        onCancel={() => void source.dropDraft()}
+      />
+    </View>
+  );
+}
+
 export function FolderSourceCard() {
   const styles = useStyles();
   const { accent } = useColors();
-  const { available, folders, add } = useFolderSource();
+  const { available, folders, draft, add } = useFolderSource();
   const { chosen } = useTribes();
   if (!available) return null;
 
@@ -226,7 +284,7 @@ export function FolderSourceCard() {
         <Ionicons name="folder-open-outline" size={22} color={accent} />
         <Text style={styles.title}>{t("folder.title")}</Text>
       </View>
-      {folders.length === 0 ? (
+      {folders.length === 0 && !draft ? (
         <>
           <Text style={styles.hint}>{t("folder.intro")}</Text>
           <Pressable style={styles.button} onPress={pick} accessibilityRole="button">
@@ -240,10 +298,14 @@ export function FolderSourceCard() {
           {folders.map((folder) => (
             <FolderSection key={folder.id} folder={folder} />
           ))}
-          <Pressable style={styles.addRow} onPress={pick} accessibilityRole="button">
-            <Ionicons name="add-circle-outline" size={20} color={accent} />
-            <Text style={styles.link}>{t("folder.add")}</Text>
-          </Pressable>
+          {draft ? (
+            <DraftSection key={draft.id} draft={draft} />
+          ) : (
+            <Pressable style={styles.addRow} onPress={pick} accessibilityRole="button">
+              <Ionicons name="add-circle-outline" size={20} color={accent} />
+              <Text style={styles.link}>{t("folder.add")}</Text>
+            </Pressable>
+          )}
         </>
       )}
     </View>

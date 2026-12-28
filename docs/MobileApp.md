@@ -309,6 +309,19 @@ On the Upload tab, **Phone folder → Choose folder** lets you pick a folder on 
 Downloads or a folder in Files. **Add another folder** adds as many more as you need. Each folder has its own first
 scan, progress and result; folders upload one after another.
 
+If the folder has subfolders, the app asks which documents should be uploaded before it reads anything:
+
+- **Only this folder:** documents that lie directly in it, for example in the top level of iCloud Drive. Tick single
+  subfolders to add them. Subfolders you create later stay out.
+- **With subfolders:** everything below it, including subfolders you create later. Untick single subfolders to leave
+  them out.
+
+The arrow next to a subfolder opens it, so you can also choose deeper folders. A tick applies to everything below it
+until a deeper folder differs. **Choose subfolders** on the card changes the choice at any time, also while the folder is
+being uploaded: the app stops after the current file and starts over with the new choice. Documents that are already
+uploaded stay in DocuElevate. After the first upload was confirmed, documents in newly added subfolders go up without
+asking. Folders added before this choice existed keep all their subfolders.
+
 1. **First scan:** the app lists the documents it found (PDF, images, Office and text files; the
    rest is ignored) with count and size. Untick what should stay on the phone only, then tap **Upload**.
    Unticked files are remembered and never uploaded automatically.
@@ -325,7 +338,7 @@ scan, progress and result; folders upload one after another.
    already in DocuElevate. Files the server does not accept (type, damaged content, size) are listed with the reason and
    left alone until they change or you tap **Check now**. A folder can be removed at any time, also while it is busy.
 5. **Folders inside folders:** if you add both iCloud Drive and a folder inside it, the inner folder is left out of the
-   iCloud Drive scan. One scan returns at most 5,000 documents, so prefer specific folders over all of iCloud Drive.
+   iCloud Drive scan. One scan returns at most 5,000 documents, so leave out large subfolders you do not need.
 
 Files on the phone are only read: never moved, changed or deleted. Progress is saved after every file, so a
 large first scan continues where it stopped when the app was closed; a failed upload is tried again on the next
@@ -344,7 +357,8 @@ Closing the app in the app switcher stops both until you open it again. Whatever
 runs. So that this works on a locked phone, the sign-in token is kept in the keychain as readable after the first unlock
 since the phone was started.
 
-Native code: `mobile/modules/docuelevate-folder` (one security-scoped bookmark per folder).
+Native code: `mobile/modules/docuelevate-folder` (one security-scoped bookmark per folder). The choice of
+subfolders is in `mobile/src/services/subfolders.ts` and, for the scan itself, in `SubfolderRules.swift` with the same logic.
 
 ## Document Search
 

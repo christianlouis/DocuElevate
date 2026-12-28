@@ -13,6 +13,15 @@ export type FolderEntry = {
   cloud?: boolean;
 };
 
+/** One folder inside the picked folder. */
+export type Subfolder = {
+  /** Path relative to the picked folder. */
+  path: string;
+  name: string;
+  /** The user added this folder on its own as well, so it has its own scan. */
+  separate: boolean;
+};
+
 /** How far a running scan is. */
 export type ScanProgress = { key: string; visited: number; found: number };
 
@@ -21,7 +30,19 @@ type FolderBridge = {
   pickFolder(key: string): Promise<string | null>;
   getFolder(key: string): Promise<string | null>;
   clearFolder(key: string): Promise<void>;
-  scanFolder(key: string, otherKeys: string[]): Promise<FolderEntry[]>;
+  /** `included` and `excluded` are the subfolders that differ from `subfolders`; the nearest one above a file decides. */
+  scanFolder(
+    key: string,
+    scanId: string,
+    otherKeys: string[],
+    subfolders: boolean,
+    included: string[],
+    excluded: string[]
+  ): Promise<FolderEntry[]>;
+  /** Stop a running scan; its promise is rejected. */
+  cancelScan(scanId: string): Promise<void>;
+  /** The folders directly in `path` ("" is the picked folder). */
+  listSubfolders(key: string, path: string, otherKeys: string[]): Promise<Subfolder[]>;
   hashFile(key: string, path: string): Promise<string>;
   copyFile(key: string, path: string): Promise<string>;
   discardCopy(uri: string): Promise<void>;

@@ -31,6 +31,7 @@ import {
   type FolderState,
   type SyncProgress,
 } from "./folderSource";
+import { nativeRules } from "./subfolders";
 
 /** From this many documents on, iOS shows the upload as an activity; a few files go up without one. */
 const VISIBLE_RUN_FILES = 5;
@@ -60,18 +61,43 @@ export async function storedFolders(ownerId: string): Promise<FolderRef[]> {
   );
 }
 
+/** The running native scan per folder key, so it can be stopped. */
+const scans = new Map<string, string>();
+let scanCount = 0;
+
+/** Stop reading a folder, for example because its subfolders were chosen anew. */
+export async function cancelScan(ownerId: string, folderId: string): Promise<void> {
+  const scanId = scans.get(folderKey(bridgeKey(ownerId), folderId));
+  if (scanId) await folderBridge()?.cancelScan(scanId);
+}
+
+/**
+ * `cancelled` stops the run and keeps it from saving, because the folder is gone.
+ * `superseded` stops it too, but what was uploaded so far is still remembered.
+ */
 export function makeDeps(
   ownerId: string,
-  folderId: string,
+  { id: folderId, rules }: Pick<FolderRef, "id" | "rules">,
   otherIds: () => string[],
-  cancelled: () => boolean
+  cancelled: () => boolean,
+  superseded: () => boolean = () => false
 ): FolderDeps | null {
   const bridge = folderBridge();
   if (!bridge) return null;
   const key = folderKey(bridgeKey(ownerId), folderId);
   const stateKey = folderKey(storageKey(ownerId), folderId);
   return {
-    scan: () => bridge.scanFolder(key, otherIds().map((id) => folderKey(bridgeKey(ownerId), id))),
+    scan: async () => {
+      const { subfolders, included, excluded } = nativeRules(rules);
+      const others = otherIds().map((id) => folderKey(bridgeKey(ownerId), id));
+      const scanId = `${key}#${(scanCount += 1)}`;
+      scans.set(key, scanId);
+      try {
+        return await bridge.scanFolder(key, scanId, others, subfolders, included, excluded);
+      } finally {
+        if (scans.get(key) === scanId) scans.delete(key);
+      }
+    },
     hash: (path) => bridge.hashFile(key, path),
     copy: (path) => bridge.copyFile(key, path),
     discard: (uri) => bridge.discardCopy(uri),
@@ -93,7 +119,7 @@ export function makeDeps(
       if (!cancelled()) await AsyncStorage.setItem(stateKey, JSON.stringify(state));
     },
     now: () => Date.now(),
-    cancelled,
+    cancelled: () => cancelled() || superseded(),
   };
 }
 
@@ -199,10 +225,10 @@ async function syncAll(stopped: () => boolean): Promise<void> {
   const ownerId = await SecureStore.getItemAsync(SECURE_STORE_OWNER_ID_KEY);
   if (!token || !ownerId || !(await api.loadFromStorage())) return;
   const folders = await storedFolders(ownerId);
-  for (const { id } of folders) {
+  for (const ref of folders) {
     if (stopped()) return;
-    const others = folders.filter((folder) => folder.id !== id).map((folder) => folder.id);
-    const deps = makeDeps(ownerId, id, () => others, stopped);
+    const others = folders.filter((folder) => folder.id !== ref.id).map((folder) => folder.id);
+    const deps = makeDeps(ownerId, ref, () => others, stopped);
     // Without the first confirmation nothing may leave the phone.
     if (!deps || !(await deps.load()).confirmed) continue;
     // One unreadable folder must not hold up the others.
