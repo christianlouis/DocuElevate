@@ -25,6 +25,7 @@ from app.models import (
     FileRecord,
     MatterDocument,
     MetadataCorrection,
+    TrashedCopy,
 )
 
 logger = logging.getLogger(__name__)
@@ -122,10 +123,14 @@ def move_to_trash(db: Session, records: list[FileRecord], deleted_by: str | None
 
 def restore(db: Session, records: list[FileRecord]) -> list[int]:
     """Take *records* out of the trash.  Commits."""
+    from app.utils import trashed_copies
+
     for record in records:
         record.deleted_at = None
         record.deleted_by = None
+    coming_back = trashed_copies.request_return(db, [int(r.id) for r in records])
     db.commit()
+    trashed_copies.queue(coming_back)
     _add_to_search(records)
     ids = [int(r.id) for r in records]
     logger.info("Restored %d file(s) from the trash: %s", len(ids), ids)
@@ -195,7 +200,7 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     for file_id, record in zip(ids, records, strict=True):
         try:
             with db.begin_nested():
-                for table in (MatterDocument, DocumentReference, MetadataCorrection):
+                for table in (MatterDocument, DocumentReference, MetadataCorrection, TrashedCopy):
                     db.query(table).filter(table.file_id == file_id).delete(synchronize_session=False)
                 db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone
@@ -224,6 +229,8 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
 def purge_expired(db: Session, now: datetime | None = None) -> int:
     """Delete documents whose retention is over; returns how many were removed."""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=retention_days())
+    from app.utils.trashed_copies import pending
+
     removed = 0
     last_id = 0
     while True:
@@ -237,4 +244,5 @@ def purge_expired(db: Session, now: datetime | None = None) -> int:
         if not batch:
             return removed
         last_id = int(batch[-1].id)  # a document that could not be removed waits for the next run
-        removed += len(delete_permanently(db, batch))
+        waiting = pending(db, [int(record.id) for record in batch])  # their copies are still being deleted
+        removed += len(delete_permanently(db, [record for record in batch if record.id not in waiting]))

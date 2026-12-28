@@ -19,10 +19,9 @@ from app.models import (
     AttentionItem,
     DocumentFact,
     DocumentReference,
-    FileProcessingStep,
     FileRecord,
 )
-from app.utils.attention_feed import destination_names, feed_entry
+from app.utils.attention_feed import feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
@@ -50,6 +49,7 @@ from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
 from app.utils.trash import retention_days
+from app.utils.trashed_copies import find_places
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role, has_file_role
 from app.views.decision_delivery import ways_out
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
@@ -186,23 +186,39 @@ def _trash(db: Session, request: Request, item: AttentionItem, locale: str) -> d
     record = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id == item.file_id).first()
     if record is None or record.legal_hold or get_file_role(record, get_current_owner_id(request), db) != "owner":
         return None
-    delivered = db.query(FileProcessingStep.step_name).filter(
-        FileProcessingStep.file_id == record.id,
-        FileProcessingStep.step_name.startswith("upload_to_"),
-        FileProcessingStep.status.in_(("success", "warning")),
-    )
-    places = destination_names(db, item, [str(row.step_name) for row in delivered.order_by(FileProcessingStep.id)])
-    days = retention_days()
-    text = translate("decision_cards.trash.text", locale, days=days)
-    if places:
-        text += " " + translate("decision_cards.trash.copies", locale, places=places)
+    found = find_places(db, [record])
+    places, days = ", ".join(found.names), retention_days()
+
+    def way(label: str, said: str, note: str = "", copies: bool = False) -> dict[str, Any]:
+        return {
+            "label": translate(label, locale),
+            "note": translate(note, locale, places=places) if note else "",
+            "send": {
+                "path": f"/api/files/{record.id}?copies={str(copies).lower()}",
+                "method": "DELETE",
+                "said": translate(said, locale, days=days, places=places),
+            },
+        }
+
+    text = [translate("decision_cards.trash.text", locale, days=days)]
+    if found.staying:
+        text.append(translate("delete_document.staying", locale, places=", ".join(found.staying)))
+    if found.others:
+        text.append(translate("delete_document.others", locale))
+    here = "decision_cards.trash.said"
+    if not places:
+        return {"text": " ".join(text), "ways": [way("decision_cards.trash.label", here)]}
     return {
-        "text": text,
-        "send": {
-            "path": f"/api/files/{record.id}",
-            "method": "DELETE",
-            "said": translate("decision_cards.trash.said", locale, days=days),
-        },
+        "text": " ".join(text),
+        "ways": [
+            way(
+                "delete_document.everywhere",
+                "decision_cards.trash.said_everywhere",
+                "delete_document.everywhere_text",
+                copies=True,
+            ),
+            way("delete_document.only_here", here, "delete_document.only_here_text"),
+        ],
     }
 
 

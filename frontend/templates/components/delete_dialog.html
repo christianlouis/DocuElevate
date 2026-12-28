@@ -1,0 +1,7 @@
+{# The question before deleting, for pages in the classic design. #}
+<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">
+<dialog id="delete-dialog" class="delete-dialog" aria-labelledby="delete-dialog-title">
+  <h2 id="delete-dialog-title">{{ _("delete_document.title") }}</h2>
+  {% include "components/delete_choice.html" %}
+</dialog>
+<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>

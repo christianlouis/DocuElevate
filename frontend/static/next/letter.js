@@ -78,11 +78,11 @@
 
   async function send(step, keepalive = false) {
     if (waiting === step) waiting = null;
-    const running = window.ui.api(step.path, { method: 'POST', body: step.body, keepalive });
+    const running = window.ui.api(step.path, { method: step.method || 'POST', body: step.body, keepalive });
     sending.add(running);
     try {
       await running;
-      if (!keepalive) await refresh();
+      if (!keepalive) await (step.done || refresh)();
     } catch (error) {
       step.back?.();
       window.ui.notice(error.status === 409 && step.conflict ? step.conflict : document.body.dataset.error);
@@ -111,7 +111,7 @@
     if (step) {
       waiting = null;
       try {
-        await window.ui.api(step.path, { method: 'POST', body: step.body });
+        await window.ui.api(step.path, { method: step.method || 'POST', body: step.body });
       } catch {
         step.back?.();
         window.ui.notice(document.body.dataset.error);
@@ -122,6 +122,20 @@
     location.assign(link.href);
   });
   window.addEventListener('pagehide', () => { if (waiting) send(waiting, true); });
+
+  /** Ask how to delete the letter. Until that can no longer be taken back, the page shows it as if it was gone. */
+  async function remove() {
+    const choice = await window.askDelete([file]);
+    if (!choice) return;
+    const sheet = document.querySelector('.split');
+    sheet.inert = true;
+    later(choice.copies ? text.deletingAll : text.deleting, {
+      path: `/api/files/${file}?copies=${choice.copies}`,
+      method: 'DELETE',
+      back: () => { sheet.inert = false; },
+      done: () => location.assign(document.getElementById('letter-back').href),
+    });
+  }
 
   /** Show the person at once, and send *step* when the time to take it back is over. */
   function change(receiver, message, step) {
@@ -251,9 +265,10 @@
   });
 
   document.addEventListener('click', (event) => {
-    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-bring-back], [data-refile], [data-copy], [data-file-copy]');
+    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-bring-back], [data-refile], [data-copy], [data-file-copy], [data-remove]');
     if (!control) return;
-    if ('leaf' in control.dataset) leaf(Number(control.dataset.leaf));
+    if ('remove' in control.dataset) remove();
+    else if ('leaf' in control.dataset) leaf(Number(control.dataset.leaf));
     else if ('receiver' in control.dataset) give(receivers[Number(control.dataset.receiver)]);
     else if ('bringBack' in control.dataset) change(control.dataset, text.bringing, { path: `/api/files/${file}/bring-back` });
     else if ('copy' in control.dataset) pass(control);

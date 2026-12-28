@@ -3848,6 +3848,30 @@ class OriginalCopy(Base):
     copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class TrashedCopy(Base):
+    """What happens to the copy of a deleted document at one storage destination.
+
+    A row exists once a person deleted the document "everywhere". ``wanted`` is ``gone`` while the document is in the
+    trash and ``back`` after it was restored. ``state`` is ``open`` until the worker takes it (``working``), then
+    ``removed``, ``missing`` (there was no copy), ``kept`` (left alone, see ``reason``), ``returned`` or ``failed``.
+    ``undo`` holds the JSON the destination needs to bring the copy back.
+    """
+
+    __tablename__ = "trashed_copies"
+    __table_args__ = (UniqueConstraint("file_id", "integration_id", name="uq_trashed_copies_file_integration"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    integration_id = Column(Integer, nullable=False)
+    #: Name of the destination at that time, so the trash can still name it when it is gone.
+    label = Column(String(255), nullable=False)
+    wanted = Column(String(8), nullable=False)
+    state = Column(String(10), nullable=False, index=True)
+    reason = Column(String(16), nullable=True)
+    undo = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class LetterAccount(Base):
     """A person's access to a letter service that prints and posts letters. One per person.
 

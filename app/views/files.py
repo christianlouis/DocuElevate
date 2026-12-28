@@ -35,6 +35,7 @@ from app.utils.pipeline_stages import (
 )
 from app.utils.processing_logs import visible_processing_logs
 from app.utils.similarity import effective_near_duplicate_threshold, embedding_signature, signature_matches_condition
+from app.utils.trash import retention_days
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, redirect_to_moved_page, require_login, templates
 from app.views.merge_review import count_open_merge_proposals
@@ -259,6 +260,7 @@ def files_page(
         return templates.TemplateResponse(
             "files.html",
             {
+                "trash_days": retention_days(),
                 "request": request,
                 "files": files_with_status,
                 "pagination": {
@@ -300,6 +302,7 @@ def files_page(
         return templates.TemplateResponse(
             "files.html",
             {
+                "trash_days": retention_days(),
                 "request": request,
                 "files": [],
                 "pagination": {"page": 1, "per_page": per_page, "total": 0, "pages": 0},

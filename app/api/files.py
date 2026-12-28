@@ -55,7 +55,7 @@ from app.tasks.agent_sidecar import property_memberships, queue_property_index, 
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
-from app.utils import text_repair, trash
+from app.utils import text_repair, trash, trashed_copies
 from app.utils.active_tribe import apply_tribe_view, upload_target
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
@@ -800,6 +800,26 @@ def _own_trash(request: Request, db: Session) -> OrmQuery:
     return query
 
 
+class CopySelection(BaseModel):
+    """Documents a person is about to delete."""
+
+    file_ids: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/files/copies")
+@require_login
+def list_copies(request: Request, body: CopySelection, db: DbSession) -> dict[str, Any]:
+    """Tell where the signed-in user's documents were filed, for the question "delete the copies too?".
+
+    ``places`` are storages the copies can be deleted from, ``staying`` storages where they stay in any case.
+    ``others`` says that somebody else received a copy, which stays theirs.
+    """
+    owner_id = get_current_owner_id(request)
+    query = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id.in_(set(body.file_ids)))
+    found = trashed_copies.find_places(db, [r for r in query if get_file_role(r, owner_id, db) == "owner"])
+    return {"places": found.names, "staying": found.staying, "others": found.others}
+
+
 def _trash_title(record: FileRecord) -> str | None:
     try:
         metadata = json.loads(record.ai_metadata or "{}")
@@ -821,6 +841,7 @@ def _trash_selection(request: Request, db: Session, file_ids: list[int]) -> list
 def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
     """List the signed-in user's documents in the trash, newest first."""
     records = _own_trash(request, db).order_by(FileRecord.deleted_at.desc(), FileRecord.id.desc()).limit(500).all()
+    copies = trashed_copies.copies_in_trash(db, records)
     return {
         "retention_days": trash.retention_days(),
         "items": [
@@ -830,6 +851,7 @@ def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
                 "title": _trash_title(r),
                 "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
                 "purge_after": (p.isoformat() if (p := trash.purge_after(r)) else None),
+                **copies[int(r.id)],
             }
             for r in records
         ],
@@ -855,6 +877,28 @@ def restore_from_trash(request: Request, body: TrashSelection, db: DbSession) ->
     return {"status": "success", "restored_ids": restored}
 
 
+@router.post("/trash/copies")
+@require_login
+def delete_copies_of_trashed(request: Request, body: TrashSelection, db: DbSession) -> dict[str, Any]:
+    """Delete the copies of trashed documents at the storages, or try again where that failed."""
+    if not settings.allow_file_delete:
+        raise HTTPException(status_code=403, detail="File deletion is disabled in the configuration")
+    records = _trash_selection(request, db, body.file_ids)
+    if any(r.legal_hold for r in records):
+        raise HTTPException(status_code=409, detail="Files under legal hold cannot be deleted")
+    queued = trashed_copies.request_removal(db, records)
+    db.commit()
+    trashed_copies.queue(queued)
+    record_change(
+        db,
+        request,
+        action="document.trash_copies",
+        resource_type="document",
+        details={"count": len(queued), "ids": queued},
+    )
+    return {"status": "success", "queued_ids": queued}
+
+
 @router.post("/trash/delete")
 @require_login
 def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> dict[str, Any]:
@@ -864,6 +908,8 @@ def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> 
     records = _trash_selection(request, db, body.file_ids)
     if any(r.legal_hold for r in records):
         raise HTTPException(status_code=409, detail="Files under legal hold cannot be deleted")
+    if trashed_copies.pending(db, [int(r.id) for r in records]):
+        raise HTTPException(status_code=409, detail="The copies at the storages are still being deleted")
     deleted = trash.delete_permanently(db, records)
     record_change(
         db, request, action="document.delete", resource_type="document", details={"count": len(deleted), "ids": deleted}
@@ -877,9 +923,9 @@ def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> 
 
 @router.delete("/files/{file_id}")
 @require_login
-def delete_file_record(request: Request, file_id: int, db: DbSession):
+def delete_file_record(request: Request, file_id: int, db: DbSession, copies: bool = False):
     """
-    Move a document to the trash (#1706).
+    Move a document to the trash (#1706), with ``copies=true`` also its copies at the owner's storages.
 
     It can be restored for ``TRASH_RETENTION_DAYS``; the daily purge then removes the database entry for good.
     Only the file owner may delete a document. Administrative status never overrides owner control.
@@ -910,11 +956,20 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         logger.info("Moving file record %s to the trash", file_id)
         property_years = property_memberships(db, file_id)
         record_owner = file_record.owner_id
+        queued = trashed_copies.request_removal(db, [file_record]) if copies else []
         trash.move_to_trash(db, [file_record], owner_id)
+        trashed_copies.queue(queued, wait=trashed_copies.UNDO_SECONDS)
         invalidate_attention_counts(owner_id)
         discard_delivery_copies(file_id)
         queue_property_index(record_owner, property_years)  # the property year file loses it (#1621)
-        record_change(db, request, action="document.trash", resource_type="document", resource_id=file_id)
+        record_change(
+            db,
+            request,
+            action="document.trash",
+            resource_type="document",
+            resource_id=file_id,
+            details={"copies": copies},
+        )
 
         return {
             "status": "success",
@@ -933,10 +988,9 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
 
 @router.post("/files/bulk-delete")
 @require_login
-def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
+def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession, copies: bool = False):
     """
-    Delete multiple file records from the database.
-    This only removes the database entries, not the actual files.
+    Move several documents to the trash, with ``copies=true`` also their copies at the owner's storages.
     Only the file owner may delete each document.
     """
     # Check if file deletion is allowed
@@ -984,7 +1038,9 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         for record in file_records:
             property_years.setdefault(str(record.owner_id or ""), set()).update(property_memberships(db, record.id))
 
+        queued = trashed_copies.request_removal(db, file_records) if copies else []
         trash.move_to_trash(db, file_records, owner_id)
+        trashed_copies.queue(queued, wait=trashed_copies.UNDO_SECONDS)
         invalidate_attention_counts(owner_id)
         for deleted_id in deleted_ids:
             discard_delivery_copies(deleted_id)
@@ -995,7 +1051,7 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
             request,
             action="document.trash",
             resource_type="document",
-            details={"count": deleted_count, "ids": deleted_ids},
+            details={"count": deleted_count, "ids": deleted_ids, "copies": copies},
         )
 
         return {

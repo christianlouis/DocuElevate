@@ -1,0 +1,16 @@
+{# "Delete everywhere, or only here?" Goes into a <dialog id="delete-dialog"> with the heading #delete-dialog-title.
+   delete-document.js fills it and answers window.askDelete(ids). Needs trash_days. #}
+<div class="delete-choice" data-one="{{ _('delete_document.title') }}" data-many="{{ _('delete_document.title_many') }}"
+     data-everywhere="{{ _('delete_document.everywhere_text') }}" data-here="{{ _('delete_document.only_here_text') }}"
+     data-staying="{{ _('delete_document.staying') }}" data-others="{{ _('delete_document.others') }}"
+     data-unknown="{{ _('delete_document.unknown') }}">
+  <p>{{ _("delete_document.text", days=trash_days) }}</p>
+  <p data-looking role="status">{{ _("delete_document.looking") }}</p>
+  <div data-choices hidden>
+    <button type="button" data-delete="everywhere"><b>{{ _("delete_document.everywhere") }}</b><span>{{ _("delete_document.everywhere_text") }}</span></button>
+    <button type="button" data-delete="here"><b>{{ _("delete_document.only_here") }}</b><span>{{ _("delete_document.only_here_text") }}</span></button>
+    <button type="button" data-delete="plain"><b>{{ _("delete_document.delete") }}</b></button>
+    <p class="delete-note" hidden></p>
+  </div>
+  <button type="button" class="delete-cancel" data-delete="cancel">{{ _("common.cancel") }}</button>
+</div>

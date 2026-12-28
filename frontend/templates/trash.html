@@ -25,6 +25,12 @@
                 <span x-text="labels.deleted.replace('{date}', formatDate(item.deleted_at))"></span>
                 · <span x-text="labels.purge.replace('{date}', formatDate(item.purge_after))"></span>
               </p>
+              <template x-for="copy in item.copies" :key="copy.place">
+                <p class="text-xs" :class="copy.state === 'failed' ? 'text-red-700' : 'text-gray-500'" x-text="copyText(copy)"></p>
+              </template>
+              <button type="button" x-show="item.copies_left.length" @click="deleteCopies(item)" :disabled="busy"
+                      class="mt-1 text-left text-xs font-medium text-red-600 underline disabled:opacity-50" style="min-height:36px;"
+                      x-text="labels.also_in.replace('{places}', () => item.copies_left.join(', '))" x-cloak></button>
             </div>
             <div class="flex shrink-0 gap-2">
               <button type="button" @click="restore([item.id])" :disabled="busy"
@@ -32,7 +38,7 @@
                       style="min-height:36px;">
                 <i class="fas fa-undo mr-1" aria-hidden="true"></i>{{ _("trash.restore") }}
               </button>
-              <button type="button" @click="deleteNow([item.id])" :disabled="busy"
+              <button type="button" @click="deleteNow([item.id])" :disabled="busy || waiting(item)"
                       class="inline-flex items-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                       style="min-height:36px;">
                 <i class="fas fa-times mr-1" aria-hidden="true"></i>{{ _("trash.delete_now") }}
@@ -61,6 +67,33 @@ function trashApp() {
       deleted_now: {{ _("trash.deleted_now")|tojson }},
       confirm_delete: {{ _("trash.confirm_delete")|tojson }},
       failed: {{ _("trash.failed")|tojson }},
+      also_in: {{ _("trash.also_in")|tojson }},
+      copies_queued: {{ _("trash.copies_queued")|tojson }},
+      restored_copies: {{ _("trash.restored_copies")|tojson }},
+    },
+    copyLabels: {
+      open: {{ _("trash.copy_open")|tojson }},
+      removed: {{ _("trash.copy_removed")|tojson }},
+      missing: {{ _("trash.copy_missing")|tojson }},
+      failed: {{ _("trash.copy_failed")|tojson }},
+      changed: {{ _("trash.copy_changed")|tojson }},
+      unclear: {{ _("trash.copy_unclear")|tojson }},
+      shared: {{ _("trash.copy_shared")|tojson }},
+      no_trash: {{ _("trash.copy_no_trash")|tojson }},
+      blocked: {{ _("trash.copy_blocked")|tojson }},
+    },
+    copyText(copy) {
+      const key = copy.state === 'kept' ? copy.reason : copy.state === 'working' ? 'open' : copy.state;
+      return (this.copyLabels[key] || '').replace('{place}', () => copy.place);
+    },
+    waiting(item) {
+      return item.copies.some(copy => ['open', 'working'].includes(copy.state));
+    },
+    async deleteCopies(item) {
+      if (await this.send('/api/trash/copies', [item.id], false)) {
+        await this.load();
+        this.message = this.labels.copies_queued;
+      }
     },
     formatDate(iso) {
       if (!iso) return '';
@@ -79,7 +112,7 @@ function trashApp() {
         this.loading = false;
       }
     },
-    async send(path, ids) {
+    async send(path, ids, leaves = true) {
       this.busy = true;
       this.message = '';
       this.error = '';
@@ -90,7 +123,7 @@ function trashApp() {
           body: JSON.stringify({ file_ids: ids }),
         });
         if (!resp.ok) { this.error = this.labels.failed; return false; }
-        this.items = this.items.filter(item => !ids.includes(item.id));
+        if (leaves) this.items = this.items.filter(item => !ids.includes(item.id));
         return true;
       } catch (e) {
         this.error = this.labels.failed;
@@ -100,7 +133,8 @@ function trashApp() {
       }
     },
     async restore(ids) {
-      if (await this.send('/api/trash/restore', ids)) this.message = this.labels.restored;
+      const copies = this.items.some(item => ids.includes(item.id) && item.copies.length);
+      if (await this.send('/api/trash/restore', ids)) this.message = copies ? this.labels.restored_copies : this.labels.restored;
     },
     async deleteNow(ids) {
       if (!window.confirm(this.labels.confirm_delete)) return;

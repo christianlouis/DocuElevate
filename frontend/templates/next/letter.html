@@ -4,6 +4,7 @@
 {% block title %}{{ fields.title.shown }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">
+    {% if can_delete %}<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">{% endif %}
     {% if can_edit %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
@@ -67,6 +68,7 @@
         {% if can_edit and file.processed_file_path %}<button type="button" class="textbtn" data-turn-pages>{{ _("turn_pages.button") }}</button>{% endif %}
         {% if can_reply %}<a class="textbtn" href="/files/{{ file.id }}/reply">{{ _("reply.write") }}</a>{% endif %}
         {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
+        {% if can_delete %}<button type="button" class="textbtn" data-remove>{{ _("next.letter.delete") }}</button>{% endif %}
         <a class="textbtn" href="?ui=classic">{{ _("next.letter.classic") }}</a>
       </div>
     </section>
@@ -83,11 +85,13 @@
     "giving": _("next.letter.giving"), "refiling": _("next.letter.refiling"), "noFile": _("next.letter.no_file"),
     "bringing": _("next.letter.bringing"), "given": _("next.letter.given"), "takenBack": _("next.letter.taken_back"),
     "filing": _("next.letter.filing_other"), "noStorage": _("next.letter.no_storage_other"),
+    "deleting": _("next.letter.deleting"), "deletingAll": _("next.letter.deleting_everywhere"),
   },
 } | tojson }}</script>
 {% endblock %}
 {% block dialogs %}
 {{ ui.viewer() }}
+{% if can_delete %}{% call ui.dialog("delete-dialog", _("delete_document.title")) %}{% include "components/delete_choice.html" %}{% endcall %}{% endif %}
 {% if can_edit %}
 {% include "components/turn_pages.html" %}
 {% call ui.dialog("edit", "") %}
@@ -182,4 +186,5 @@
 {% endblock %}
 {% block js %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if can_delete %}<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}

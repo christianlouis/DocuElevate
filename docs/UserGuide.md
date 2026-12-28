@@ -769,9 +769,25 @@ The merged document is filed and delivered like any new document. The single fil
 
 Deleting a document from the Documents page moves it to the trash instead of removing it right away. A banner lets you undo the delete. You find all deleted documents under **Trash** (`/trash`), next to the Documents heading.
 
-- **Restore** puts a document back in your list and in search.
+Before a document is deleted, DocuElevate looks where you filed copies of it and asks:
+
+- **Delete everywhere** also deletes the copies at the storages it names. This works for Dropbox, Google Drive, OneDrive, Notion, Paperless, S3, WebDAV, Nextcloud and SFTP destinations that you connected yourself and that are switched on.
+- **Delete only in DocuElevate** leaves the copies where they are.
+
+The same choice is on the question cards ("Needs you"), in the search results and on the page of a letter. Without a copy that can be deleted there is just one button. Some copies always stay, and the question says so: what went out by mail or to another kind of storage, and copies that other people received.
+
+DocuElevate starts deleting at the storages after 20 seconds, so **Undo** right away leaves them alone. A copy also stays, with the reason in the trash, when:
+
+- the file was changed at a storage without a trash of its own (WebDAV, Nextcloud, SFTP, S3 without versions),
+- another document uses the same copy, or several files could be meant,
+- Paperless has no trash (older versions).
+
+In the trash:
+
+- **Restore** puts a document back in your list and in search, and brings deleted copies back: from the trash of the storage where it has one, otherwise by filing the document again.
+- Below each document you see what happened to its copies. If a storage did not answer, DocuElevate tries again for a few hours and then tells you. **Delete in … too** tries once more, or deletes the copies later if you first chose only DocuElevate.
 - **Delete now** removes it for good, including its files. This cannot be undone.
-- Documents in the trash are removed for good after 30 days, together with their files on the server. Copies at your storage destinations stay, and backups keep theirs until they expire. The operator can change this with `TRASH_RETENTION_DAYS`. Documents under legal hold are never removed automatically.
+- Documents in the trash are removed for good after 30 days, together with their files on the server. Copies that are still at your storage destinations stay, and backups keep theirs until they expire. The operator can change this with `TRASH_RETENTION_DAYS`. Documents under legal hold are never removed automatically.
 
 Documents in the trash do not show up in lists, search, counts or the MCP and API results.
 

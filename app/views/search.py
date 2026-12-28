@@ -13,6 +13,7 @@ from fastapi import Query, Request
 from fastapi.responses import RedirectResponse
 
 from app.utils.features import feature_availability
+from app.utils.trash import retention_days
 from app.views.base import APIRouter, require_login, templates
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ def search_page(
     return templates.TemplateResponse(
         "search.html",
         {
+            "trash_days": retention_days(),
             "request": request,
             "query": q or "",
         },
