@@ -1,23 +1,22 @@
 {# Open questions as cards: one question, what is known, two to four answers with what each does, one of them maybe
    recommended with a reason. Used by both interfaces, so it brings its own styles (decision-cards.css) and script
    (decision-cards.js). A card with card.rows stands for many similar questions (#1931). Context: app/views/decisions.py. #}
-<div class="decisions" id="decisions" data-total="{{ total }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.round') }}" data-left-one="{{ _('decision_cards.round_one') }}"
+<div class="decisions" id="decisions" data-more="{{ 'true' if following else 'false' }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.round') }}" data-left-one="{{ _('decision_cards.round_one') }}"
      data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
      data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}"
      data-changed="{{ _('decision_cards.review.changed') }}" data-sent="{{ _('decision_cards.delivery.sent') }}" data-saved="{{ _('decision_cards.review.saved') }}" data-emptied="{{ _('decision_cards.review.emptied') }}"
      data-ticked="{{ _('decision_cards.group.ticked') }}" data-sending="{{ _('decision_cards.group.sending') }}" data-not-ticked="{{ _('decision_cards.group.not_ticked') }}"
      data-still-open="{{ _('decision_cards.group.still_open') }}" data-stays-answered="{{ _('decision_cards.group.stays_answered') }}" data-undo-failed="{{ _('decision_cards.group.undo_failed') }}">
   <header class="decisions-head">
-    <h1 tabindex="-1">{{ _("decision_cards.waiting_title") if waiting else _("decision_cards.title") }}</h1>
-    {% if waiting %}<p>{{ _("decision_cards.waiting_text") }}</p>
-    {% elif total > 1 and not kind %}<p>{{ _("decision_cards.order") }}</p>{% endif %}
+    <h1 tabindex="-1">{{ _("decision_cards.title") }}</h1>
+    {% if cards|length > 1 and not kind %}<p>{{ _("decision_cards.order") }}</p>{% endif %}
     {% if list_path and cards %}<a class="decision-link" href="{{ list_path }}">{{ _("decision_cards.as_list") }}</a>{% endif %}
   </header>
   {% if kinds|length > 1 %}
   <nav class="decisions-kinds" aria-label="{{ _('decision_cards.kinds') }}">
-    <a href="{{ cards_path }}{% if waiting %}?level=wait{% endif %}"{% if not kind %} aria-current="page"{% endif %}>{{ _("decision_cards.kind.all") }}{% if not waiting %} <span data-count="all" data-open="{{ everything }}">{{ number(everything) }}</span>{% endif %}</a>
-    {% for one in kinds %}
-    <a href="{{ cards_path }}?kind={{ one.kind }}{% if waiting %}&amp;level=wait{% endif %}"{% if kind == one.kind %} aria-current="page"{% endif %}>{{ one.label }}{% if not waiting %} <span data-count="{{ one.kind }}" data-open="{{ one.count }}">{{ number(one.count) }}</span>{% endif %}</a>
+    <a href="{{ cards_path }}"{% if not kind %} aria-current="page"{% endif %}>{{ _("decision_cards.kind.all") }}</a>
+    {% for key, label in kinds %}
+    <a href="{{ cards_path }}?kind={{ key }}"{% if kind == key %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
   {% endif %}
@@ -34,7 +33,7 @@
     <div class="decision-open">
       <div class="decision-top">
         <div class="decision-words">
-          {% if not waiting %}<p class="decision-level is-{{ card.level }}">{{ _("decision_cards.level." ~ card.level) }}</p>{% endif %}
+          <p class="decision-level is-{{ card.level }}">{{ _("decision_cards.level." ~ card.level) }}</p>
           {% if card.kind == "agent_question" %}
           <p class="decision-note">{{ _("agent_questions.from", name=card.agent_name) if card.agent_name else _("agent_questions.from_unnamed") }}</p>
           {% endif %}
@@ -173,18 +172,17 @@
   </article>
   {% endfor %}
 
-  <div class="decisions-end" id="decisions-more" hidden>
-    <h2 tabindex="-1">{{ _("decision_cards.round_done") }}</h2>
-    <a class="decision-send" href="{{ next_path }}">{{ _("decision_cards.go_on") }}</a>
+  <div class="decisions-end" id="decisions-more"{% if not following %} hidden{% endif %}>
+    <h2 tabindex="-1"{% if cards %} hidden{% endif %}>{{ _("decision_cards.round_done") }}</h2>
+    <a class="decision-send" href="{{ next_path }}">{{ _("decision_cards.load_more", count=following) if following > 1 else _("decision_cards.go_on") }}</a>
+    <p class="decision-error" role="alert" hidden>{{ _("decision_cards.load_failed") }}</p>
   </div>
-  <div class="decisions-end" id="decisions-none"{% if cards %} hidden{% endif %}>
+  <div class="decisions-end" id="decisions-none"{% if cards or following %} hidden{% endif %}>
     <h2 tabindex="-1">{{ _("decision_cards.none") }}</h2>
-    {% if not waiting %}<p>{{ _("decision_cards.none_text") }}</p>{% endif %}
-    {% if others %}<a class="decision-send" href="{{ cards_path }}{% if waiting %}?level=wait{% endif %}">{{ _("decision_cards.others", count=others) if not waiting else _("decision_cards.others_waiting") }}</a>
+    <p>{{ _("decision_cards.none_text") }}</p>
+    {% if others %}<a class="decision-send" href="{{ cards_path }}">{{ _("decision_cards.others_waiting") }}</a>
     {% else %}<a class="decision-send" href="/">{{ _("decision_cards.home") }}</a>{% endif %}
   </div>
-  {% if has_waiting %}<p class="decisions-waiting">{{ _("decision_cards.can_wait") }} <a class="decision-link" href="{{ cards_path }}?level=wait">{{ _("decision_cards.can_wait_link") }}</a></p>
-  {% elif waiting %}<p class="decisions-waiting"><a class="decision-link" href="{{ cards_path }}">{{ _("decision_cards.back_to_round") }}</a></p>{% endif %}
 
   {# The document of a card, large and over the cards (decision-viewer.js). #}
   <dialog id="decision-viewer" class="decision-viewer" aria-labelledby="decision-viewer-title" data-page="{{ _('splits.page_title_n') }}">

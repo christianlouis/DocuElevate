@@ -209,20 +209,16 @@ def test_the_page_shows_all_cards_or_one_kind(client, db_session, interface):
 
 
 @pytest.mark.parametrize("interface", ["next", "classic"])
-def test_the_page_says_how_many_of_each_kind_are_open(client, db_session, interface):
+def test_the_page_counts_the_round_and_links_each_kind(client, db_session, interface):
     _review(db_session)
     _review(db_session, "Second", details={**DETAILS, "absender": "Somebody else"})
     _question(db_session)
     _review(db_session, "Not mine", owner="ben")
     html = _open(client, interface=interface)
     assert "3 questions left in this round" in html and "0 of 3 answered on this page" in html
-    assert re.findall(r'data-count="(\w+)" data-open="(\d+)"', html) == [
-        ("all", "3"),
-        ("review", "2"),
-        ("agent_question", "1"),
-    ]
+    assert re.findall(r'href="/attention/cards\?kind=(\w+)"', html) == ["review", "agent_question"]
     only = _open(client, f"{CARDS}?kind=agent_question", interface=interface)
-    assert "1 question left in this round<" in only and 'data-count="all" data-open="3"' in only
+    assert "1 question left in this round<" in only and "Show the other kinds" in only
 
 
 def test_every_kind_of_question_has_a_name_for_the_counter():
@@ -435,3 +431,52 @@ def test_cards_fit_and_can_be_tapped(client, browser, db_session, interface, wid
         )
         assert sizes and [name for name, height in sizes if height < 43.5] == []
         page.context.close()
+
+
+def _many(db, number: int) -> list[int]:
+    """Ask about *number* letters of different senders; the newest is first on the page."""
+    letters = [_review(db, f"Letter {n}", details={**DETAILS, "absender": f"Sender {n}"}) for n in range(number)]
+    return [int(item.id) for item in reversed(letters)]
+
+
+def _on_page(page) -> list[int]:
+    return page.locator(".decision").evaluate_all("cards => cards.map(card => Number(card.dataset.item))")
+
+
+def test_the_next_round_comes_below_what_is_still_open(visit, db_session):
+    ids = _many(db_session, 45)
+    page = visit()
+    more = page.locator("#decisions-more a")
+    assert _on_page(page) == ids[:20] and more.inner_text() == "Load the next 20"
+    page.locator(f'[data-item="{ids[0]}"] [data-answer="ok"]').click()
+    page.locator(f'[data-item="{ids[1]}"] [name="absender"]').fill("Typed")
+    more.click()
+    page.locator(f'[data-item="{ids[39]}"]').wait_for()
+    assert _on_page(page) == ids[1:40]  # the answered card is gone, nothing is there twice
+    assert _state(db_session, ids[0]) == ("answered", "ok")
+    assert page.locator(f'[data-item="{ids[1]}"] [name="absender"]').input_value() == "Typed"
+    assert page.locator("#decisions-left").inner_text() == "39 questions left in this round"
+    assert page.evaluate("document.activeElement.id") == f"decision-{ids[20]}"
+    assert more.inner_text() == "Load the next 5"
+    more.click()
+    page.locator(f'[data-item="{ids[44]}"]').wait_for()
+    assert _on_page(page) == ids[1:] and not more.is_visible()
+    # A card that was added later works like the others.
+    page.locator(f'[data-item="{ids[44]}"] [data-answer="ok"]').click()
+    with page.expect_response("**/answer"):
+        page.mouse.move(0, 0)
+        page.clock.run_for(15000)
+    assert _state(db_session, ids[44]) == ("answered", "ok")
+
+
+def test_a_round_that_does_not_load_can_be_asked_for_again(visit, db_session):
+    ids = _many(db_session, 21)
+    page = visit()
+    page.route("**/attention/cards?*", lambda route: route.fulfill(status=500, body=""))
+    page.locator("#decisions-more a").click()
+    page.locator("#decisions-more [role=alert]").wait_for()
+    assert _on_page(page) == ids[:20]
+    page.unroute("**/attention/cards?*")
+    page.locator("#decisions-more a").click()
+    page.locator(f'[data-item="{ids[20]}"]').wait_for()
+    assert not page.locator("#decisions-more").is_visible()

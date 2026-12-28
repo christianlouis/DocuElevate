@@ -117,7 +117,7 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 
 ## Decision cards
 
-`/attention/cards` shows the open questions as cards, at most 20 in a round, in both interfaces (`app/views/decisions.py`,
+`/attention/cards` shows the open questions as cards, 20 in a round, in both interfaces (`app/views/decisions.py`,
 `components/decision_cards.html`, `decision-cards.css` and `decision-cards.js`). `?kind=review` shows one kind only,
 `?first=<id>` puts one question first. The questions, their answers and the permission check are those of
 `app/utils/attention_items.py`; the iPhone app shows the same words.
@@ -165,13 +165,17 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
     an assistant asked it; it is about a matter; or it was put off and is back.
   - **Can wait:** everything else, such as the documents of an old archive. Checking the details of a letter that is
     older than a year, or of a photo without sender and date, always can wait.
-- Only the first two levels are counted, mailed and pushed, and never more than 20 at once. The next round comes when
-  this one is answered. What can wait stays open behind a quiet link (`?level=wait`), also 20 at a time. A question
+- Only the first two levels are counted, mailed and pushed, and never more than 20 at once. A question
   that nobody answers can wait once its document is no longer new, and then stops coming back.
-- Order within a level: what is due, by its date; then questions about matters, because only five are open at once and
+- The page always shows a round of 20: when fewer questions of the first two levels are open, those that can wait fill
+  it up, marked **Can wait**. **Load the next 20** puts the next round below the cards that are still open (`?skip=<n>`)
+  and clears the answered ones away. The page never says how many questions are open altogether.
+- Order of what can wait: failed filings, cards that settle many questions with one answer, stacks, letters with a known
+  sender, and last what has no sender, such as photos.
+- Order within the other levels: what is due, by its date; then questions about matters, because only five are open at once and
   others wait for them; then the letter that arrived last. A group stands where its newest letter would, and holds
   questions of one level only.
-- A bar that stays in sight says how many questions are left in this round. The links above it count them by kind.
+- A bar that stays in sight says how many questions are left in this round. The links above it show one kind only.
 - **Split is right** splits the scan (`app/utils/split_start.py`). Parts that were filed or delivered cannot be fetched
   back, so the worker waits a minute, and **Undo** calls the split off until shortly before. When the split fails, the
   question comes back.

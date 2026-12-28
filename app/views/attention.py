@@ -1,7 +1,5 @@
 """Work lists for the signed-in user's documents."""
 
-from typing import Literal
-
 from fastapi import Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
@@ -36,10 +34,10 @@ def decision_cards(
     db: Session = Depends(get_db),
     kind: str | None = Query(default=None, max_length=20),
     first: int | None = Query(default=None, ge=1),
-    level: Literal["wait"] | None = None,
+    skip: int = Query(default=0, ge=0, le=100_000),
 ) -> HTMLResponse:
     """Show the open questions as decision cards. Both interfaces have a page of this name with the same cards."""
-    return templates.TemplateResponse("decisions.html", decisions_context(db, request, kind, first, level))
+    return templates.TemplateResponse("decisions.html", decisions_context(db, request, kind, first, skip))
 
 
 @router.get("/attention/delivery", include_in_schema=False)

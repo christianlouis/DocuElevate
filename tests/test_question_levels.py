@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -106,20 +107,51 @@ def test_a_round_has_at_most_twenty_cards(client, db_session, interface):
     with signed_in(client, "anna", interface=interface):
         html = client.get(CARDS).text
         assert html.count("data-item=") == ROUND_SIZE and f"{ROUND_SIZE} questions left in this round" in html
-        assert f'data-item="{old.id}"' not in html and f'href="{CARDS}?level=wait"' in html
-        waiting = client.get(f"{CARDS}?level=wait").text
-        assert waiting.count("data-item=") == 1 and f'data-item="{old.id}"' in waiting
-        assert "data-count=" not in waiting  # nobody is confronted with the number
+        assert f'data-item="{old.id}"' not in html and "Load the next 6<" in html
+        following = client.get(f"{CARDS}?skip={ROUND_SIZE}").text
+        shown = _shown(following)
+        assert len(shown) == 6 and shown[-1] == old.id and not set(shown) & set(_shown(html))
+        assert following.count("Can wait<") == 1 and 'data-more="false"' in following
+        assert _shown(client.get(f"{CARDS}?skip=500").text) == []
         # A link to one question still shows it.
         assert f'data-item="{old.id}"' in client.get(f"{CARDS}?first={old.id}").text
-        assert client.get(f"{CARDS}?level=nonsense").status_code == 422
+        assert client.get(f"{CARDS}?skip=-1").status_code == 422
 
 
-def test_an_old_letter_is_not_pulled_into_the_round_by_its_sender(client, db_session):
-    _review(db_session, "New one"), _review(db_session, "New two"), _review(db_session, "Ancient", arrived=300)
+def _shown(html: str) -> list[int]:
+    return [int(number) for number in re.findall(r'data-item="(\d+)"', html)]
+
+
+def test_an_old_letter_does_not_join_the_group_of_its_sender(client, db_session):
+    _review(db_session, "New one"), _review(db_session, "New two")
+    ancient = _review(db_session, "Ancient", arrived=300)
     with signed_in(client, "anna"):
         html = client.get(CARDS).text
-    assert "New one" in html and "New two" in html and "Ancient" not in html
+    assert html.count("data-group ") == 1 and _shown(html) == [ancient.id]
+
+
+def test_what_can_wait_fills_the_round_up_with_the_most_useful_first(client, db_session):
+    photo = _review(db_session, "Photo", arrived=100, sender="unknown")
+    single = _review(db_session, "Single", arrived=200, sender="Someone")
+    twins = [_review(db_session, name, arrived=300, sender="Twin") for name in ("Twin one", "Twin two")]
+    filing = _review(db_session, "Not filed", arrived=400, sender="Other")
+    filing.kind = ai.KIND_DELIVERY
+    fresh = _review(db_session, "Fresh", sender="New")
+    db_session.commit()
+    with signed_in(client, "anna"):
+        html = client.get(CARDS).text
+    order = [int(number) for number in re.findall(r'aria-labelledby="decision-(\d+)"', html)]
+    assert order == [fresh.id, filing.id, twins[1].id, single.id, photo.id]
+    assert "5 questions left in this round" in html and 'data-more="false"' in html
+
+
+def test_the_page_never_says_how_many_are_open(client, db_session):
+    for number in range(2 * ROUND_SIZE + 7):
+        _review(db_session, f"Old {number}", arrived=200, sender=f"Sender {number}")
+    with signed_in(client, "anna"):
+        html = client.get(CARDS).text
+    assert len(_shown(html)) == ROUND_SIZE and f"Load the next {ROUND_SIZE}<" in html
+    assert not re.search(r">\s*(47|27)\b", html)
 
 
 def test_the_date_of_the_letter_is_on_the_card(client, db_session):
@@ -136,7 +168,7 @@ def test_start_page_app_and_api_ask_for_one_round(client, db_session):
     old = _review(db_session, "Old", arrived=200)
     with signed_in(client, "anna"):
         start = client.get("/").text
-        assert f"{ROUND_SIZE} questions left" in start and f"{CARDS}?level=wait" in start
+        assert f"{ROUND_SIZE} questions left" in start and f'href="{CARDS}"' in start
         assert client.get("/api/mobile/start").json()["open_total"] == ROUND_SIZE
         assert client.get("/api/attention/summary").json()["review"] == ROUND_SIZE
         listed = client.get("/api/attention/items?order=oldest&limit=20").json()
@@ -152,7 +184,7 @@ def test_only_questions_that_can_wait_leave_the_start_page_quiet(client, db_sess
     _review(db_session, "Old", arrived=200)
     with signed_in(client, "anna"):
         start = client.get("/").text
-    assert "question left" not in start and "questions left" not in start and f"{CARDS}?level=wait" in start
+    assert "question left" not in start and "questions left" not in start and f'href="{CARDS}"' in start
 
 
 @pytest.mark.security
@@ -163,7 +195,7 @@ def test_nobody_sees_the_questions_of_others(client, db_session):
         for level in ("round", "wait", "all"):
             listed = client.get(f"/api/attention/items?level={level}").json()
             assert (listed["total"], listed["can_wait"]) == (0, 0)
-        assert "Mine" not in client.get(f"{CARDS}?level=wait").text
+        assert "Mine" not in client.get(CARDS).text
 
 
 def test_the_daily_mail_brings_one_round_and_the_rest_later(db_session):

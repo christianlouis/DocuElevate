@@ -13,35 +13,30 @@
   const sending = new Set();
   const by = (id) => document.getElementById(id);
   const part = (card, name) => card.querySelector(`.decision-${name}`);
-  let left = Number(texts.total);
 
   const number = (value) => value.toLocaleString(texts.locale);
 
-  /** Say how many cards of this round are left, and how many questions of each kind. */
-  function count(step, kind) {
-    left += step;
-    page.querySelectorAll('[data-count]').forEach((place) => {
-      if (place.dataset.count !== 'all' && place.dataset.count !== kind) return;
-      place.dataset.open = Number(place.dataset.open) + step;
-      place.textContent = number(Number(place.dataset.open));
-    });
+  /** Say how many cards on the page are left, and what comes after them. */
+  function count() {
     const cards = page.querySelectorAll('.decision').length;
     const done = page.querySelectorAll('.decision.is-settled').length;
     const round = cards - done;
+    const more = texts.more === 'true';
     by('decisions-left').textContent = round > 1 ? texts.left.replace('{count}', number(round)) : round === 1 ? texts.leftOne : '';
+    by('decisions-bar').max = cards || 1;
     by('decisions-bar').value = done;
     by('decisions-answered').textContent = texts.answered.replace('{done}', done).replace('{count}', cards);
-    const open = page.querySelector('.decision:not(.is-settled)');
-    by('decisions-more').hidden = Boolean(open) || left < 1;
-    by('decisions-none').hidden = Boolean(open) || left > 0;
+    by('decisions-more').hidden = !more;
+    by('decisions-more').querySelector('h2').hidden = round > 0;
+    by('decisions-none').hidden = round > 0 || more;
   }
 
-  /** Close the card with the choice on it, or open it again. *size* is how many questions that settles or opens. */
-  function settle(card, settled, size = 1) {
+  /** Close the card with the choice on it, or open it again. */
+  function settle(card, settled) {
     card.classList.toggle('is-settled', settled);
     part(card, 'open').hidden = settled;
     part(card, 'done').hidden = !settled;
-    count(settled ? -size : size, card.dataset.kind);
+    count();
   }
 
   function request(path, body, keepalive, method = 'POST') {
@@ -93,7 +88,7 @@
   }
 
   const focusNext = () => {
-    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) :is(a, h2)');
+    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) :is(a, h2:not([hidden]))');
     next?.focus({ preventScroll: true });
   };
 
@@ -157,7 +152,8 @@
     unticked.textContent = texts.notTicked.replace('{count}', open);
     unticked.hidden = !open;
     showRest(card, '', []);
-    settle(card, true, ids.length);
+    if (open) texts.more = 'true'; // what has no tick comes again
+    settle(card, true);
     focusNext();
     const worked = await track(async () => {
       const answer = await sendGroup('answer', { item_ids: ids, answer_key: answerKey });
@@ -169,10 +165,11 @@
       // Scans are split after a moment; from then on there is nothing to take back.
       clearTimeout(card.undoEnds);
       if (answer.undo_seconds) card.undoEnds = setTimeout(() => { undo.hidden = true; }, answer.undo_seconds * 1000);
-      count(answer.failed.length, card.dataset.kind);
+      if (answer.failed.length) texts.more = 'true';
+      count();
     });
     if (worked) return;
-    settle(card, false, ids.length);
+    settle(card, false);
     fail(card);
   }
 
@@ -191,7 +188,7 @@
       // What stays answered is no longer part of the card.
       const gone = new Set([...card.gone, ...card.answered.filter((id) => !answer.done.includes(id))].map(String));
       boxes(card).forEach((box) => { if (gone.has(box.value)) box.closest('li').remove(); });
-      settle(card, false, answer.done.length);
+      settle(card, false);
       showTicks(card);
       card.querySelector('h2').focus({ preventScroll: true });
     });
@@ -205,7 +202,6 @@
     if ('all' in event.target.dataset) boxes(card).forEach((box) => { box.checked = event.target.checked; });
     showTicks(card);
   });
-  page.querySelectorAll('[data-group]').forEach(showTicks);
 
   // -- one question on one card ------------------------------------------------
 
@@ -306,12 +302,19 @@
   });
 
   // A page without a picture shows none instead of a broken one; it may have failed before this script ran.
-  page.querySelectorAll('.decision-page').forEach((link) => {
+  function watchPicture(link) {
     const image = link.querySelector('img');
     const hide = () => { link.hidden = true; };
     if (image.complete && image.currentSrc && !image.naturalWidth) hide();
     else image.addEventListener('error', hide);
-  });
+  }
+
+  function prepare(card) {
+    if ('group' in card.dataset) showTicks(card);
+    card.querySelectorAll('.decision-page').forEach(watchPicture);
+    card.querySelectorAll('.decision-fields').forEach(showSave);
+  }
+  page.querySelectorAll('.decision').forEach(prepare);
 
   // Whoever looks at a document and comes back finds its question first instead of a new page from the top.
   page.addEventListener('click', (event) => {
@@ -323,6 +326,44 @@
   });
 
   const sendAll = (keepalive) => [...waiting.keys()].forEach((card) => send(card, keepalive));
+
+  // -- the next round, below what is still open -----------------------------------
+
+  async function loadMore(link) {
+    const error = by('decisions-more').querySelector('[role="alert"]');
+    error.hidden = true;
+    link.setAttribute('aria-disabled', 'true');
+    try {
+      sendAll(false);
+      await Promise.all([...sending]);
+      // The server no longer knows the answered cards, so only the open ones are left out.
+      const open = [...page.querySelectorAll('.decision:not(.is-settled)')];
+      const address = new URL(link.href);
+      address.searchParams.set('skip', open.length);
+      const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (!response.ok || response.redirected) throw new Error(`Request failed with status ${response.status}`);
+      const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('decisions');
+      const known = new Set(open.map((card) => card.getAttribute('aria-labelledby')));
+      const fresh = [...next.querySelectorAll('.decision')].filter((card) => !known.has(card.getAttribute('aria-labelledby')));
+      page.querySelectorAll('.decision.is-settled').forEach((card) => card.remove());
+      by('decisions-more').before(...fresh);
+      fresh.forEach(prepare);
+      texts.more = next.dataset.more;
+      link.textContent = next.querySelector('#decisions-more a').textContent;
+      count();
+      (fresh[0]?.querySelector('h2') || page.querySelector('.decisions-end:not([hidden]) h2:not([hidden])'))?.focus();
+    } catch {
+      error.hidden = false;
+    } finally {
+      link.removeAttribute('aria-disabled');
+    }
+  }
+
+  by('decisions-more').querySelector('a').addEventListener('click', (event) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!event.currentTarget.hasAttribute('aria-disabled')) loadMore(event.currentTarget);
+  });
 
   // A link waits until the answers have arrived, so that the next page already knows them.
   document.addEventListener('click', async (event) => {
