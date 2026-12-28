@@ -469,6 +469,18 @@ def test_the_next_round_comes_below_what_is_still_open(visit, db_session):
     assert _state(db_session, ids[44]) == ("answered", "ok")
 
 
+def test_what_arrives_or_is_settled_meanwhile_leaves_no_gap_in_the_next_round(visit, db_session):
+    ids = _many(db_session, 45)
+    page = visit()
+    for number in ids[:3]:  # answered in the app, still open on this page
+        db_session.get(AttentionItem, number).state = "answered"
+    db_session.commit()
+    urgent = int(_review(db_session, "Urgent", details={**DETAILS, "absender": "Somebody new"}).id)
+    page.locator("#decisions-more a").click()
+    page.locator(f'[data-item="{urgent}"]').wait_for()
+    assert _on_page(page) == [*ids[:20], urgent, *ids[20:39]]
+
+
 def test_a_round_that_does_not_load_can_be_asked_for_again(visit, db_session):
     ids = _many(db_session, 21)
     page = visit()

@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import re
+from html import unescape
 from unittest.mock import MagicMock
 
 import pytest
@@ -108,18 +109,75 @@ def test_a_round_has_at_most_twenty_cards(client, db_session, interface):
         html = client.get(CARDS).text
         assert html.count("data-item=") == ROUND_SIZE and f"{ROUND_SIZE} questions left in this round" in html
         assert f'data-item="{old.id}"' not in html and "Load the next 6<" in html
-        following = client.get(f"{CARDS}?skip={ROUND_SIZE}").text
+        following = client.get(_next(html)).text
         shown = _shown(following)
         assert len(shown) == 6 and shown[-1] == old.id and not set(shown) & set(_shown(html))
         assert following.count("Can wait<") == 1 and 'data-more="false"' in following
-        assert _shown(client.get(f"{CARDS}?skip=500").text) == []
+        assert _shown(client.get(_next(following)).text) == []
         # A link to one question still shows it.
         assert f'data-item="{old.id}"' in client.get(f"{CARDS}?first={old.id}").text
-        assert client.get(f"{CARDS}?skip=-1").status_code == 422
+        for wrong in ("-1", "1,", "1;2", "x"):
+            assert client.get(CARDS, params={"shown": wrong}).status_code == 422
 
 
 def _shown(html: str) -> list[int]:
     return [int(number) for number in re.findall(r'data-item="(\d+)"', html)]
+
+
+def _next(html: str) -> str:
+    """Return the address of the next round."""
+    return unescape(re.search(r'href="(/attention/cards\?[^"]*shown=[^"]*)"', html).group(1))
+
+
+def test_nothing_is_left_out_when_questions_come_and_go_between_two_rounds(client, db_session):
+    first = _review(db_session, "Old 0", arrived=200, sender="Sender 0")
+    # A thousand open questions, as in a large old archive.
+    letters = [
+        FileRecord(
+            owner_id="anna",
+            filehash=f"many-{number}",
+            local_filename=f"/tmp/many-{number}.pdf",
+            file_size=1,
+            ai_metadata=json.dumps({"absender": f"Sender {number}", "filename": "letter.pdf"}),
+            created_at=NOW - dt.timedelta(days=200),
+        )
+        for number in range(1, 1000)
+    ]
+    db_session.add_all(letters)
+    db_session.flush()
+    db_session.add_all(
+        AttentionItem(
+            kind=first.kind, owner_id="anna", file_id=letter.id, question="?", options=first.options, state="open"
+        )
+        for letter in letters
+    )
+    db_session.commit()
+    with signed_in(client, "anna"):
+        html = client.get(CARDS).text
+        seen = _shown(html)
+        urgent = [_review(db_session, f"Urgent {number}", sender=f"New {number}") for number in range(3)]
+        for number in seen[:5]:  # answered in the app meanwhile
+            db_session.get(AttentionItem, number).state = "answered"
+        db_session.commit()
+        html = client.get(_next(html)).text
+        assert _shown(html)[:3] == [item.id for item in reversed(urgent)]
+        while _shown(html):
+            seen += _shown(html)
+            html = client.get(_next(html)).text
+    everything = {number for (number,) in db_session.query(AttentionItem.id)}
+    assert len(everything) == 1003 and sorted(seen) == sorted(everything)
+
+
+def test_a_new_question_of_a_group_on_the_page_comes_in_the_next_round(client, db_session):
+    twins = [_review(db_session, name, sender="Twin") for name in ("One", "Two")]
+    others = [_review(db_session, f"Other {number}", arrived=1, sender=f"S {number}") for number in range(ROUND_SIZE)]
+    with signed_in(client, "anna"):
+        html = client.get(CARDS).text
+        assert html.count("data-group ") == 1 and len(_shown(html)) == ROUND_SIZE - 1
+        third = _review(db_session, "Three", sender="Twin")
+        following = client.get(_next(html)).text
+    assert _shown(following) == [third.id, others[0].id] and "data-group " not in following
+    assert not any(f'value="{item.id}"' in following for item in twins)
 
 
 def test_an_old_letter_does_not_join_the_group_of_its_sender(client, db_session):

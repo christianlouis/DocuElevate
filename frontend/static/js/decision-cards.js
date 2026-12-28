@@ -336,10 +336,11 @@
     try {
       sendAll(false);
       await Promise.all([...sending]);
-      // The server no longer knows the answered cards, so only the open ones are left out.
+      // The server leaves out exactly the questions that are still open here, so what arrived meanwhile comes too.
       const open = [...page.querySelectorAll('.decision:not(.is-settled)')];
       const address = new URL(link.href);
-      address.searchParams.set('skip', open.length);
+      const shown = open.flatMap((card) => ('group' in card.dataset ? boxes(card).map((box) => box.value) : card.dataset.item));
+      address.searchParams.set('shown', shown.join(','));
       const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!response.ok || response.redirected) throw new Error(`Request failed with status ${response.status}`);
       const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('decisions');
