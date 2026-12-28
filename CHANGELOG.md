@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.4 (2026-12-28)
+
+### Features
+
+- Look at a document large with zoom and delete it right on its question
+  ([#2034](https://github.com/christianlouis/DocuElevate/pull/2034),
+  [`7740309`](https://github.com/christianlouis/DocuElevate/commit/7740309f8f6ff71aea8951faca00e7e121fb2dbd))
+
+
 ## v0.278.3 (2026-12-28)
 
 ### Features
