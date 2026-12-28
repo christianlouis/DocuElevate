@@ -185,7 +185,9 @@ def _greeting_name(user: object) -> str:
     for key in ("given_name", "name", "preferred_username"):
         value = str(user.get(key) or "").strip()
         if value and "@" not in value:
-            return value.split()[0] if key == "name" else value
+            # Some sign-in services send the full name as the given name, too.
+            is_full = key == "name" or (key == "given_name" and value == str(user.get("name") or "").strip())
+            return value.split()[0] if is_full else value
     return ""
 
 

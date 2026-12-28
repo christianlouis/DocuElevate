@@ -25,7 +25,7 @@ from app.utils.attention_items import (
     visible_items,
 )
 from app.utils.features import feature_enabled, home_mode
-from app.utils.i18n import detect_language, translate
+from app.utils.i18n import detect_language, format_number, translate
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
 from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
 from app.utils.shelf import build_shelf
@@ -115,16 +115,51 @@ def _due_card(db: Session, request: Request, owner_id: str | None) -> dict[str, 
         "file_id": due["file_id"],
         "title": " · ".join(parts),
         "more": 0,
+        "group": next((name for name in DUE_NOW if due[name]), ""),
+        "number": next((due[name] for name in DUE_NOW if due[name]), 0),
         "count": sum(due[name] for name in DUE_NOW),
     }
 
 
-def _open_work(
-    db: Session, request: Request, owner_id: str | None, mobile_app: bool
-) -> tuple[int, int, list[dict[str, Any]], bool]:
-    """Return how many things are asked at once, how many of them are decision cards, and what leads to them.
+def _lead(
+    language: str, name: str, questions: list[AttentionItem], cards: list[dict[str, Any]], mobile_app: bool
+) -> dict[str, str] | None:
+    """Return the one thing the heading names and its button opens, or ``None`` when nothing is left to do.
 
-    Nobody is asked more than one round at a time. The last value says whether there are questions that can wait.
+    Questions come first, then what is due, then the first of the other cards. The heading only ever counts what stands
+    behind its button: payments and unreadable letters are no questions.
+    """
+
+    def say(key: str, **values: Any) -> str:
+        return translate(f"next.start.{key}", language, **values)
+
+    if questions:
+        count, kinds = len(questions), {str(item.kind) for item in questions}
+        key = ("one_question" if count == 1 else "questions") + ("_name" if name else "")
+        return {
+            "key": "questions",
+            "heading": say(key, count=format_number(count, language), name=name),
+            "action": say("act.questions"),
+            "path": _question_path(questions[0], mobile_app) if len(kinds) == 1 else CARDS_PATH,
+        }
+    card = next((one for one in cards if one["key"] == KIND_FACT_DUE), cards[0] if cards else None)
+    if card is None:
+        return None
+    heading = say(f"ask.{card['key']}")
+    if card["key"] in (KIND_FACT_DUE, "failed"):
+        heading = say(
+            f"lead.{card['group']}{'_one' if card['number'] == 1 else ''}",
+            count=format_number(card["number"], language),
+        )
+    return {"key": card["key"], "heading": heading, "action": card["action"], "path": card["path"]}
+
+
+def _open_work(
+    db: Session, request: Request, owner_id: str | None, name: str, mobile_app: bool
+) -> tuple[int, dict[str, str] | None, list[dict[str, Any]], bool]:
+    """Return how many things are open, the one to start with, what leads to all of them, and whether some can wait.
+
+    Nobody is asked more than one round at a time. The number is only for apps in use, which call all of it questions.
     """
     from app.auth import get_current_user
     from app.services.bootstrap_admin import needs_own_admin_account
@@ -158,7 +193,8 @@ def _open_work(
         nonlocal total
         if count:
             total += count
-            cards.append({"key": key, "path": path, "file_id": None, "title": title, "count": count, "more": 0})
+            card = {"key": key, "path": path, "file_id": None, "title": title, "count": count, "more": 0}
+            cards.append({**card, "group": key, "number": count})
 
     add("failed", attention_counts(db, request, owner_id)["failed"], "/attention/failed")
     if owner_id:
@@ -176,7 +212,14 @@ def _open_work(
             add("mail_copies", copies_count, "/account/mail-address")
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
-    return min(total, ROUND_SIZE), len(items), cards, any(one.level == LEVEL_WAIT for one in ranked)
+    language = detect_language(request)
+    for card in cards:
+        card["action"] = translate(f"next.start.act.{card['key']}", language)
+    lead = _lead(language, name, questions, cards, mobile_app)
+    for card in cards:
+        card.pop("group", None)
+        card.pop("number", None)
+    return min(total, ROUND_SIZE), lead, cards, any(one.level == LEVEL_WAIT for one in ranked)
 
 
 def start_context(db: Session, request: Request, name: str, *, mobile_app: bool = False) -> dict[str, Any]:
@@ -185,7 +228,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
     people = tribe_people(db, owner_id, name)
     per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
     shelf = build_shelf(db, request, people, per_person)
-    total, decisions, cards, can_wait = _open_work(db, request, owner_id, mobile_app)
+    total, lead, cards, can_wait = _open_work(db, request, owner_id, name, mobile_app)
     # Somebody who tries DocuElevate sees which steps of the setup are left (#1507).
     in_trial = owner_id is not None and not mobile_app and trial_of(db, owner_id) is not None
     return {
@@ -195,7 +238,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
         "letters": sum(compartment.total for compartment in shelf),
         "new_letters": sum(compartment.new for compartment in shelf),
         "open_total": total,
-        "decisions": decisions,
+        "lead": lead,
         "cards": cards,
         "can_wait": can_wait,
         **({"checklist": setup_checklist(db, request, str(owner_id))} if in_trial else {}),

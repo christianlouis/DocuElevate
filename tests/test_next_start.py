@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import pytest
@@ -10,13 +10,16 @@ import pytest
 from app.config import settings
 from app.models import (
     AttentionItem,
+    DocumentFact,
     DocumentRecipient,
     DocumentSplitProposal,
     FileProcessingStep,
     InboundAddress,
     UserIntegration,
 )
+from app.utils.i18n import translate
 from app.utils.start_page import invalidate_attention_counts
+from app.views.next_start import QUESTION_ORDER
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
 from tests.test_start_page_performance import _statements
@@ -51,6 +54,26 @@ def _home(client, user_id: str, **user) -> str:
         response = client.get("/")
     assert response.status_code == 200
     return response.text
+
+
+def _lead(html: str) -> tuple[str, str, str]:
+    """Heading, target and words of the main button; there is never more than one."""
+    [(path, words)] = re.findall(r'<a class="primary" href="(.*?)">(.*?)<svg', html)
+    return re.search(r"<h1>(.*?)</h1>", html)[1].strip(), path, words
+
+
+def _due(db, owner: str, days: int) -> int:
+    letter = make_letter(db, owner, f"Bill {days}")
+    due = date.today() + timedelta(days=days)
+    db.add(DocumentFact(file_id=letter, owner_id=owner, kind="payment_due", label=f"Bill {days}", due_date=due))
+    db.commit()
+    return letter
+
+
+def _failed(db, owner: str, title: str) -> None:
+    db.add(FileProcessingStep(file_id=make_letter(db, owner, title), step_name="check_text", status="failure"))
+    db.commit()
+    invalidate_attention_counts(owner)
 
 
 def _compartments(html: str) -> dict[str, tuple[str, list[int]]]:
@@ -138,7 +161,7 @@ class TestQuestions:
         _ask(db_session, "assign_person", None, waiting, tribe_id="sonntag", answerable_by='"tribe_admin"')
         html = _home(client, "anna", given_name="Anna")
         assert "3 questions left, Anna." in html
-        assert 'class="primary" href="/attention/cards"' in html
+        assert _lead(html) == ("3 questions left, Anna.", "/attention/cards", "Answer now")
         cards = re.findall(r'class="askcard" href="(.*?)"', html)
         assert cards == ["/attention/ask", "/attention/cards?kind=review"]
         assert "Second · 1 more" in html
@@ -163,8 +186,72 @@ class TestQuestions:
         invalidate_attention_counts("anna")  # the counts are cached for 30 seconds, in CI in a shared Redis
         html = _home(client, "anna")
         invalidate_attention_counts("anna")
-        assert "2 questions left." in html
+        assert _lead(html) == ("One letter could not be read", "/attention/failed", "Fix it")
         assert re.findall(r'class="askcard" href="(.*?)"', html) == ["/attention/failed", "/integrations"]
+
+    def test_payments_and_unreadable_letters_are_no_questions(self, client, db_session):
+        """Christian, 2026-12-28: "20 questions" stood there, and none of them was one."""
+        for days in (-9, -2, 3):
+            _due(db_session, "anna", days)
+        for number in range(30):
+            _failed(db_session, "anna", f"Broken {number}")
+        html = _home(client, "anna", given_name="Anna")
+        assert "question" not in re.search(r"<h1>(.*?)</h1>", html)[1]
+        assert _lead(html) == ("2 payments and dates are overdue.", "/upcoming", "Look and settle")
+        assert "30 letters could not be read" in html
+        # A real question goes first, and only it is counted.
+        _ask(db_session, "agent_question", "anna", None)
+        html = _home(client, "anna", given_name="Anna")
+        assert _lead(html) == ("One question left, Anna.", "/attention/cards?kind=agent_question", "Answer now")
+        invalidate_attention_counts("anna")
+
+    def test_due_soon_is_not_called_overdue(self, client, db_session):
+        _due(db_session, "anna", 3)
+        assert _lead(_home(client, "anna"))[0] == "One payment or date in the next 7 days."
+
+    @pytest.mark.parametrize("language", ["en", "de"])
+    @pytest.mark.parametrize(
+        "kind", [*QUESTION_ORDER, "missing_page", "failed", "payments", "paused", "mail_copies", "setup"]
+    )
+    def test_every_card_says_what_a_tap_does(self, kind, language):
+        key = f"next.start.act.{kind}"
+        assert translate(key, language) != key
+
+    def test_every_card_has_its_button_and_the_new_letters_are_a_link(self, client, db_session):
+        _due(db_session, "anna", -1)
+        _failed(db_session, "anna", "Broken")
+        html = _home(client, "anna")
+        cards = re.findall(r'class="askcard".*?</a>', html, re.DOTALL)
+        assert len(cards) == 2 and all('class="do"' in card for card in cards)
+        assert '<a class="link" href="/files?show=new">2 letters arrived this week.</a>' in html
+        invalidate_attention_counts("anna")
+
+    def test_the_app_gets_the_same_heading(self, client, db_session):
+        _due(db_session, "anna", -1)
+        with signed_in(client, "anna"):
+            page = client.get("/api/mobile/start").json()
+        assert page["lead"] == {
+            "key": "fact_due",
+            "heading": "One payment or date is overdue.",
+            "action": "Look and settle",
+            "path": "/upcoming",
+        }
+        assert page["cards"][0]["action"] == "Look and settle"
+
+    def test_the_note_about_older_questions_stands_clear_of_the_blue_part(self, client, db_session):
+        old = datetime.now(timezone.utc) - timedelta(days=400)
+        _ask(db_session, "review", "anna", make_letter(db_session, "anna", "Old", created_at=old))
+        html = _home(client, "anna")
+        with launch_browser() as browser:
+            for width in (390, 1280):
+                page = open_page(browser, html, viewport={"width": width, "height": 800})
+                sky, note = (page.locator(one).bounding_box() for one in (".sky", ".can-wait .link"))
+                assert note["y"] >= sky["y"] + sky["height"]
+                page.context.close()
+
+    def test_a_full_name_as_given_name_is_shortened(self, client):
+        assert "Welcome, Anna!" in _home(client, "anna", given_name="Anna Berg-Tal", name="Anna Berg-Tal")
+        assert "Welcome, Anna Maria!" in _home(client, "anna", given_name="Anna Maria", name="Anna Maria Berg")
 
     def test_paused_copies_of_mail_ask_only_on_the_web(self, client, db_session):
         address = {"local_part": "anna", "name": "anna", "kind": "shops", "copy_to": "a@example.net"}
@@ -240,6 +327,9 @@ class TestLooks:
             assert not page.locator("#ui-rescue").is_visible()
             assert page.evaluate("document.documentElement.scrollWidth") <= width
             assert page.locator(".cell").count() == people
+            # Every way on can be tapped: nothing lies on top of it.
+            for way in page.locator(".cell, .askcard, .intro .primary, .intro .link").all():
+                way.click(trial=True)
             # The name is never cut off by its compartment, and the letters keep their drawn lines.
             hidden = "[...document.querySelectorAll('.lip b')].filter(e => e.scrollHeight > e.clientHeight + 1).length"
             assert page.evaluate(hidden) == 0
