@@ -23,6 +23,7 @@ from app.utils.attention_items import (
     KIND_FACT_DUE,
     OPEN_WEB,
     STATE_OPEN,
+    card_url,
     comes_back_at,
     context_of,
     describe,
@@ -30,8 +31,8 @@ from app.utils.attention_items import (
     mark_resurfaced,
     options_of,
     visible_items,
-    web_url,
 )
+from app.utils.decision_cards import card_details
 from app.utils.fact_reminders import MIN_CONFIDENCE_FOR_LEAD, Reminder, collect, instance_now
 from app.utils.features import feature_enabled
 from app.utils.i18n import format_date, format_number, translate
@@ -154,10 +155,10 @@ def _collect(db: Session, plan: NotificationPlan, previous: dt.datetime | None, 
 
 @dataclass
 class _Block:
-    """One entry of the mail: a line of text, a note below it and the links."""
+    """One entry of the mail: a line of text, what is known about it and the links."""
 
     text: str
-    note: str | None
+    notes: list[str]
     links: list[tuple[str, str]]
     more: list[tuple[str, str]] = field(default_factory=list)
 
@@ -167,25 +168,26 @@ def _question_block(db: Session, item: AttentionItem, owner_id: str, locale: str
     labels = {option["key"]: option["label"] for option in options}
     links: list[tuple[str, str]] = []
     more: list[tuple[str, str]] = []
-    answers = answers_by_link(item)
+    card = card_details(db, item, db.get(FileRecord, item.file_id) if item.file_id else None, locale)
+    answers = [answer for answer in answers_by_link(item) if answer["key"] not in card.futile]
     if answers:
         url = issue_answer_link(db, item, owner_id, commit=False)
         links = [(labels.get(answer["key"], answer["label"]), f"{url}?o={answer['key']}") for answer in answers]
         more.append((translate("digest.later", locale), url))
     if not answers or any(option["key"] == OPEN_WEB for option in options_of(item)):
-        more.append((translate("digest.open", locale), f"{base_url()}{web_url(item)}"))
-    note = None
+        more.append((translate("digest.open", locale), f"{base_url()}{card_url(item)}"))
+    notes = [card.background, *([] if card.parts else card.lines), card.reason]
     if item.resurface_count and item.created_at:
         since = format_date(instance_now(_aware(item.created_at)), locale)
-        note = translate("digest.still_open", locale, date=since)
-    return _Block(question, note, links, more)
+        notes.append(translate("digest.still_open", locale, date=since))
+    return _Block(question, [note for note in notes if note], links, more)
 
 
 def _missing_blocks(db: Session, hints: list[RegularMailHint], locale: str) -> list[_Block]:
     """One entry per letter that did not arrive; the answers are given on the page, after signing in."""
     open_page = (translate("digest.open", locale), f"{base_url()}/upcoming")
     title = translate("regular_mail.title", locale)
-    return [_Block(title, line, [], [open_page]) for line in hint_lines(db, hints, locale)]
+    return [_Block(title, [line], [], [open_page]) for line in hint_lines(db, hints, locale)]
 
 
 def _date_line(reminder: Reminder, locale: str) -> str:
@@ -237,8 +239,8 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
     if sensitive:
         one = len(sensitive) == 1
         text = translate("digest.private_one" if one else "digest.private_many", locale, count=len(sensitive))
-        path = web_url(sensitive[0]) if one else "/"
-        blocks.append(_Block(text, None, [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
+        path = card_url(sensitive[0]) if one else "/attention/cards"
+        blocks.append(_Block(text, [], [], [(translate("digest.open", locale), f"{base_url()}{path}")]))
     blocks += _missing_blocks(db, todo.missing, locale)
     dates = _date_lines(db, todo.reminders, named, locale)
     dates += [reply_line(db, matter, locale) for matter in todo.replies]
@@ -256,8 +258,7 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
     for block in blocks:
         parts.append('<div style="border-top:1px solid #d5dfec;padding:16px 0 4px;">')
         parts.append(_paragraph(f"<strong>{html.escape(block.text)}</strong>"))
-        if block.note:
-            parts.append(_small(html.escape(block.note)))
+        parts += [_small(html.escape(note)) for note in block.notes]
         if block.links:
             parts.append('<p style="margin:0 0 8px;">' + "".join(_button(url, label) for label, url in block.links))
             parts.append("</p>")
@@ -266,7 +267,7 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
             for label, url in block.more
         )
         parts.append(_small(quiet) + "</div>")
-        lines = [block.text, *([block.note] if block.note else [])]
+        lines = [block.text, *block.notes]
         plain.append("\n".join([*lines, *(f"  {label}: {url}" for label, url in [*block.links, *block.more])]))
     if todo.more:
         more = translate("digest.more_wait", locale)
@@ -309,7 +310,7 @@ def _send_push(db: Session, plan: NotificationPlan, items: list[AttentionItem]) 
         title=translate("digest.push_title", locale),
         body=translate(f"digest.push_{suffix}", locale, count=count),
         data={"event_type": "attention.open", **(push_data(only) if only else {})},
-        category_id=push_category(only) if only else None,
+        category_id=push_category(db, only) if only else None,
     )
 
 

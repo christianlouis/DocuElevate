@@ -63,6 +63,8 @@ def _ensure_collector_installed() -> None:
 
 # Statuses that end a step.
 _FINISHED_STATUSES = ("success", "warning", "failure", "skipped")
+# Those after which nobody has to look at a delivery.
+_DELIVERED_STATUSES = ("success", "warning", "skipped")
 
 
 def log_task_progress(
@@ -184,6 +186,8 @@ def log_task_progress(
             if status == "failure" and file_id and step_name.startswith("upload_to_"):
                 _open_delivery_question(db, file_id, step_name)
                 _push_delivery_failed(db, file_id)
+            elif status in _DELIVERED_STATUSES and file_id and step_name.startswith("upload_to_"):
+                _settle_delivery_question(db, file_id)
     except Exception:
         # Database errors in logging should never crash the calling task
         logging.getLogger(__name__).debug(
@@ -201,6 +205,18 @@ def _open_delivery_question(db: Any, file_id: int, step_name: str) -> None:
     except Exception:
         db.rollback()
         logging.getLogger(__name__).debug("Delivery question skipped", exc_info=True)
+
+
+def _settle_delivery_question(db: Any, file_id: int) -> None:
+    """Take the question about a failed delivery back when the document got there after all. Never raises."""
+    try:
+        from app.utils.attention_items import settle_delivery
+
+        if settle_delivery(db, file_id):
+            db.commit()
+    except Exception:
+        db.rollback()
+        logging.getLogger(__name__).debug("Delivery question not settled", exc_info=True)
 
 
 def _push_delivery_failed(db: Any, file_id: int) -> None:

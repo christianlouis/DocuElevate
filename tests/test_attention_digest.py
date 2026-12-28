@@ -147,7 +147,7 @@ def test_sensitive_documents_are_not_named(db: Session, out, extra) -> None:  # 
     run_rounds(db, NOW)
     ((subject, page, plain, _),) = _mails(out)
     assert "Klinikum" not in subject + page + plain
-    assert "A private document needs you" in page and f"http://localhost/files/{item.file_id}" in plain
+    assert "A private document needs you" in page and f"http://localhost/attention/cards?first={item.id}" in plain
     assert db.query(AttentionAnswerLink).count() == 0
 
 

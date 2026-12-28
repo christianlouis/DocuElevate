@@ -132,6 +132,19 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   (`app/views/decision_delivery.py`). A document that is too large can be made smaller, split, or sent as a link, and a
   way that failed already is not offered again. When Notion did not confirm a page, the card asks to look there first.
   A question about several storages shows each cause and leads to the list of failed deliveries.
+  Once the document got there, the question closes by itself; an hourly run (`close_settled`) catches the rest.
+- **Dates** say whether they have passed, are today or still to come. The card shows amount, payee, reference and the
+  passage of the letter, and says when DocuElevate is not sure. **Not needed** takes a wrong date off the list. **Pay**
+  opens the code for the banking app (`/upcoming?pay=<id>`), if the letter names an account.
+- **Stacks** show the first page of each letter found, what it is and which cuts are uncertain. **Split differently**
+  opens the page where the cuts are set.
+- A photo without a letter on it is not asked for a sender and a date.
+- A waiting mail names its files. Without one, the card recommends to reject it.
+- The daily mail and the page behind its links say the same as the card, except about private documents. Notifications
+  have no answer buttons when an answer could not help; a tap opens the card.
+- The yardstick for every question: all there is to know stands on it, every answer says what it does, and no answer is
+  offered that cannot help. `tests/test_decision_yardstick.py` checks this for each kind in its situations; add a line
+  there for a new kind or situation.
 - A document opened from a card leads back to its question.
 - The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
   the person follows a link or leaves the page. A failed answer opens the card again.

@@ -29,6 +29,9 @@
         <p class="mb-1 break-words text-sm text-gray-600">{{ _("answer_link.from_agent", name=agent_name) }}</p>
         {% endif %}
         <h1 class="mb-4 break-words text-2xl font-bold text-gray-800">{{ question }}</h1>
+        {% if known %}
+        <div class="mb-4 space-y-2 break-words text-gray-700">{% for one in known %}<p>{{ one }}</p>{% endfor %}</div>
+        {% endif %}
         {% if hidden %}
         <p class="mb-4 text-gray-700">{{ _("answer_link.hidden_hint") }}</p>
         {% endif %}
@@ -46,7 +49,8 @@
         <form method="post" action="/a/{{ token }}" class="space-y-3">
           <input type="hidden" name="csrf_token" value="{{ proof }}">
           {% for answer in answers %}
-          <button type="submit" name="answer_key" value="{{ answer.key }}" class="{{ primary if (preselected == answer.key or (not preselected and loop.first)) else secondary }}"{% if preselected == answer.key %} autofocus{% endif %}>{{ answer.label }}</button>
+          <button type="submit" name="answer_key" value="{{ answer.key }}" class="{{ primary if (preselected == answer.key or (not preselected and loop.first)) else secondary }}"{% if preselected == answer.key %} autofocus{% endif %}{% if answer.says %} aria-describedby="says-{{ loop.index }}"{% endif %}>{{ answer.label }}</button>
+          {% if answer.says %}<p id="says-{{ loop.index }}" class="text-sm text-gray-600">{{ answer.says }}</p>{% endif %}
           {% endfor %}
           {% if later %}
           <fieldset class="border-t border-gray-200 pt-4">

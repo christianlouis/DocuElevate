@@ -147,7 +147,7 @@ def test_a_bill_says_that_nothing_is_paid(db_session):
 
 @pytest.mark.parametrize(("hold", "recommended"), [("unknown_sender", None), ("suspicious", "reject")])
 def test_only_suspicious_mail_is_recommended_for_rejection(db_session, monkeypatch, hold, recommended):
-    mail = type("Mail", (), {"hold_reason": hold})()
+    mail = type("Mail", (), {"hold_reason": hold, "received_at": None, "raw_path": None})()
     monkeypatch.setattr(db_session, "get", lambda model, key: mail if model is InboundMail else None)
     item = AttentionItem(kind=ai.KIND_MAIL, owner_id="anna", question="?", options="[]", context='{"mail_id": 1}')
     details = _BUILDERS[ai.KIND_MAIL](db_session, item, None, "en")
@@ -173,7 +173,7 @@ def test_a_person_is_only_recommended_with_a_sign_on_the_letter(db_session, text
     card = _card(db_session, item)
     names = {option["key"]: option["label"] for option in card["options"]}
     assert (names.get(card["recommended"]) == "Ben Sonntag") is recommended
-    assert bool(card["reason"]) is recommended
+    assert ("did not recognize anybody" in card["reason"]) is not recommended
 
 
 def test_the_effect_on_a_tax_entry_is_never_in_the_words_of_the_assistant(db_session):

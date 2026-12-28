@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models import AttentionItem, FileRecord, UserIntegration
 from app.utils.attention_items import (
     DISMISS,
+    DROP,
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
@@ -33,7 +34,7 @@ from app.utils.attention_items import (
     options_of,
     web_url,
 )
-from app.utils.decision_cards import card_details
+from app.utils.decision_cards import MAX_PARTS, card_details
 from app.utils.document_summary import destination_label
 from app.utils.i18n import translate
 from app.utils.question_levels import LEVELS
@@ -57,13 +58,18 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
     return {
         **item_to_dict(item, locale),
         "question": question,
-        "options": [{**option, "consequence": card.consequences.get(option["key"], "")} for option in options],
+        "options": [
+            {**option, "consequence": card.consequences.get(option["key"], "")}
+            for option in options
+            if option["key"] not in card.futile
+        ],
         "background": card.background,
         "recommended": card.recommended,
         "reason": card.reason,
         "fields": card.fields,
         "problems": card.problems,
         "lines": card.lines,
+        "parts": card.parts[:MAX_PARTS],
         "created_at": item.created_at.isoformat() if item.created_at else None,
         "thumbnail": record is not None and not is_sensitive(record),
         "web_only": item.kind == KIND_AGENT_QUESTION and bool(context_of(item).get("tax_item_id")),
@@ -121,6 +127,8 @@ def confirmation(
         return say("split_started", count=result["splitting"])
     if item.kind == KIND_MAIL and answer_key == "reject":
         return say("mail_rejected")
+    if item.kind == KIND_FACT_DUE and answer_key == DROP:
+        return say("fact_dropped")
     if item.kind == KIND_MATTER and answer_key == "matter_no":
         return say("matter_no")
     return say(item.kind)
@@ -169,6 +177,13 @@ def push_data(item: AttentionItem) -> dict[str, Any]:
     return {"item_id": item.id, "kind": item.kind, "url": web_url(item)}
 
 
-def push_category(item: AttentionItem) -> str | None:
-    """The set of answer buttons for the notification; the app registers one per kind."""
-    return f"attention_{item.kind}" if item.kind in CATEGORY_KINDS else None
+def push_category(db: Session, item: AttentionItem) -> str | None:
+    """The set of answer buttons for the notification; the app registers one per kind.
+
+    None when one of its answers could not help: the tap opens the question with what does.
+    """
+    if item.kind not in CATEGORY_KINDS:
+        return None
+    if item.kind == KIND_DELIVERY and card_details(db, item, db.get(FileRecord, item.file_id), None).futile:
+        return None
+    return f"attention_{item.kind}"

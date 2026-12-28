@@ -95,7 +95,7 @@ def notify_attention(owner_id: str | None, event_type: str, file_id: int | None)
             if item is not None:
                 data |= push_data(item)
                 if is_only_new_item(db, item, dt.timedelta(seconds=WINDOW_SECONDS)):
-                    category = push_category(item)
+                    category = push_category(db, item)
             profile = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).first()
         locale = profile[0] if profile else None
         kind = event_type.removeprefix("document.")

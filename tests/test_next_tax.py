@@ -343,6 +343,9 @@ def test_paying_shows_the_values_and_changes_nothing(client, db_session, tribe, 
         assert not page.locator("#pay-code").is_visible()
         assert "DE89" not in page.locator("#pay").inner_text()
         page.keyboard.press("Escape")
+        page.goto(f"{address}/upcoming?pay={bill}")  # from the question about this bill
+        page.locator("#pay[open]").wait_for()
+        assert "DE89" in page.locator("#pay").inner_text()
         assert _row(db_session, DocumentFact, bill).status == "open"
 
 
