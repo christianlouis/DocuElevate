@@ -145,7 +145,7 @@ def test_a_card_says_what_went_wrong_and_offers_what_can_help(client, db_session
     assert "was not filed in My Notion" in html and "it has 6.6 MB, My Notion takes 5.0 MB at most" in html
     assert "Error message: “Notion PDF attachment exceeds" in html
     assert all(f">{words}" in html for words in ("Make it smaller", "Split it", "Send only a link", "Leave it out"))
-    assert "Try again" not in html and html.count(">Recommended<") == 1
+    assert 'data-answer="retry"' not in html and html.count(">Recommended<") == 1
 
 
 @pytest.mark.parametrize(
