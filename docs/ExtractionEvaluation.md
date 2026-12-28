@@ -317,7 +317,7 @@ Dates after the next year (expiry dates, misread years) are removed here and fro
 
 A digital stamp such as `IM 15.12.25 3,45` carries neither the word "date" nor a currency. On a postage label or an
 envelope (at most 50 words) DocuElevate therefore reads date and price from the stamp itself, without the AI, and takes
-the name of the printed return address as sender instead of the postal company. The price is postage that was already paid, so it never
+the name of the printed return address as sender when the AI named the postal company or the recipient. The price is postage that was already paid, so it never
 creates an open payment. A letter that only shows its stamp keeps its own date and amounts.
 
 `python -m app.utils.postage_backfill` applies this to documents that were processed before. It is a dry run by default;

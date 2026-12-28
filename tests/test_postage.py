@@ -72,8 +72,17 @@ def test_without_a_return_address_the_sender_stays():
     assert (metadata["correspondent"], metadata["absender"]) == ("Deutsche Post", "Stadt Beispielhausen")
 
 
-def test_a_sender_other_than_the_carrier_stays():
-    assert normalize_metadata(_metadata(correspondent="Muster GmbH"), LABEL)["correspondent"] == "Muster GmbH"
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [
+        ("Muster", "Muster"),
+        ("Stadt Beispielhausen", "Erika Muster"),
+        ("Unknown", "Erika Muster"),
+        (None, "Erika Muster"),
+    ],
+)
+def test_only_another_form_of_the_printed_name_stays(read, expected):
+    assert normalize_metadata(_metadata(correspondent=read), LABEL)["correspondent"] == expected
 
 
 def test_two_return_addresses_are_no_answer():
