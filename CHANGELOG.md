@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.18 (2026-12-28)
+
+### Features
+
+- Throw empty pages away while splitting a scan
+  ([#2052](https://github.com/christianlouis/DocuElevate/pull/2052),
+  [`b335488`](https://github.com/christianlouis/DocuElevate/commit/b3354889d279e9927d04a7c79f890ba351959941))
+
+
 ## v0.278.17 (2026-12-28)
 
 ### Bug Fixes
