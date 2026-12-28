@@ -101,8 +101,15 @@ def value_list(value: Any) -> list[str]:
 
 
 def document_date(record: Any) -> date | None:
-    """Return the document date taken from the AI file name, or None when it has none."""
-    found = filename_date(str(metadata_of(record).get("filename") or ""))
+    """Return the date a person set, else the one in the AI file name, or None when there is none."""
+    metadata = metadata_of(record)
+    edited = metadata.get("edited_fields")
+    if isinstance(edited, list) and "date" in edited:
+        try:
+            return date.fromisoformat(str(metadata.get("date") or ""))
+        except ValueError:
+            return None  # the person took the date away
+    found = filename_date(str(metadata.get("filename") or ""))
     return date.fromisoformat(found) if found else None
 
 

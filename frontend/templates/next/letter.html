@@ -15,7 +15,7 @@
 {%- endmacro %}
 {% block content %}
 <div class="page letterpage">
-  <a class="back" href="/files" id="letter-back">{{ ui.icon("back", 18) }}{{ _("next.letter.back") }}</a>
+  <a class="back" href="/files" id="letter-back" data-questions="{{ _('next.letter.back_questions') }}" data-page="{{ _('next.letter.back_page') }}">{{ ui.icon("back", 18) }}<span>{{ _("next.letter.back") }}</span></a>
   <div class="split">
     <div class="sight">
       <button type="button" class="big" id="letter-paper" aria-label="{{ _('next.ask.zoom') }}">{{ ui.paper(file.id, width=900) }}<span class="magnify">{{ ui.icon("zoom") }}</span></button>

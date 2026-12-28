@@ -44,16 +44,24 @@
     count(settled ? -size : size, card.dataset.kind);
   }
 
-  function request(path, body, keepalive) {
+  function request(path, body, keepalive, method = 'POST') {
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     if (csrf) headers['X-CSRF-Token'] = csrf;
-    return fetch(`/api/attention/${path}`, {
-      method: 'POST', headers, credentials: 'same-origin', keepalive, body: JSON.stringify(body),
+    return fetch(path.startsWith('/') ? path : `/api/attention/${path}`, {
+      method, headers, credentials: 'same-origin', keepalive, body: JSON.stringify(body),
     });
   }
 
+  /** Do what settles the question, such as saving corrected details. The server closes the question with it. */
+  async function act({ path, method, body, said }, keepalive) {
+    const response = await request(path, body, keepalive, method);
+    if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+    return said;
+  }
+
   async function post(answer, keepalive) {
+    if (answer.act) return act(answer.act, keepalive);
     const response = await request(`items/${answer.item}/answer`, answer.body, keepalive);
     // Settled somewhere else meanwhile, for example in the app: the card is done here as well.
     if (response.status === 404 || response.status === 409) return texts.settled;
@@ -201,14 +209,14 @@
 
   // -- one question on one card ------------------------------------------------
 
-  function choose(card, body, words) {
+  function choose(card, body, words, action = null) {
     if (card.classList.contains('is-settled')) return;
     part(card, 'error').hidden = true;
     part(card, 'choice').textContent = words;
     part(card, 'result').textContent = texts.saving;
     const undo = card.querySelector('[data-undo]');
     undo.hidden = false;
-    const answer = { item: card.dataset.item, body };
+    const answer = { item: card.dataset.item, body, act: action };
     // Nobody loses the button while they are on it.
     const due = () => {
       if (undo.matches(':focus-visible, :hover')) answer.timer = setTimeout(due, 2000);
@@ -235,7 +243,10 @@
     if (!card) return;
     const group = 'group' in card.dataset;
     if ('undo' in button.dataset) (group ? takeGroupBack : takeBack)(card);
-    else if (button.dataset.answer) {
+    else if (button.dataset.send) {
+      const words = texts.chosen.replace('{answer}', () => button.dataset.label);
+      choose(card, null, words, { ...JSON.parse(button.dataset.send), said: texts.sent });
+    } else if (button.dataset.answer) {
       const pattern = 'skip' in button.dataset ? texts.skipped : texts.chosen;
       const words = pattern.replace('{answer}', () => button.dataset.label);
       if (group) chooseGroup(card, button.dataset.answer, words);
@@ -243,8 +254,46 @@
     }
   });
 
+  // -- details to check, corrected on the card ----------------------------------
+
+  const inputs = (form) => [...form.querySelectorAll('input')];
+  const changed = (form) => inputs(form).filter((input) => input.value.trim() !== input.defaultValue);
+
+  /** With a correction there is one thing to do: save it. Without one, "that is right" is the answer. */
+  function showSave(form) {
+    const any = changed(form).length > 0;
+    form.querySelector('[type="submit"]').hidden = !any;
+    part(form.closest('.decision'), 'options').hidden = any;
+  }
+
+  page.addEventListener('input', (event) => {
+    const form = event.target.closest('.decision-fields');
+    if (form) showSave(form);
+  });
+  // The browser may bring back what was typed before the page was left.
+  window.addEventListener('pageshow', () => page.querySelectorAll('.decision-fields').forEach(showSave));
+
+  function correct(form) {
+    const edits = changed(form);
+    if (!edits.length) return;
+    const words = edits.map((input) => {
+      const value = input.value.trim();
+      const shown = input.type === 'date' && value
+        ? new Date(`${value}T12:00:00`).toLocaleDateString(texts.locale, { dateStyle: 'medium' }) : value;
+      return `${input.labels[0].textContent}: ${shown || texts.emptied}`;
+    });
+    choose(form.closest('.decision'), null, texts.changed.replace('{details}', () => words.join(', ')), {
+      path: `/api/files/${form.dataset.file}/metadata`, method: 'PATCH', said: texts.saved,
+      body: Object.fromEntries(edits.map((input) => [input.name, input.value.trim()])),
+    });
+  }
+
   page.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (event.target.matches('.decision-fields')) {
+      correct(event.target);
+      return;
+    }
     const text = event.target.elements.text.value.trim();
     if (text) choose(event.target.closest('.decision'), { answer_key: 'own_words', text }, texts.chosen.replace('{answer}', () => text));
   });
@@ -255,6 +304,15 @@
     const hide = () => { link.hidden = true; };
     if (image.complete && image.currentSrc && !image.naturalWidth) hide();
     else image.addEventListener('error', hide);
+  });
+
+  // Whoever looks at a document and comes back finds its question first instead of a new page from the top.
+  page.addEventListener('click', (event) => {
+    const card = event.target.closest('a[href]') && event.target.closest('[data-item]');
+    if (!card) return;
+    const here = new URL(location.href);
+    here.searchParams.set('first', card.dataset.item);
+    history.replaceState(history.state, '', here);
   });
 
   const sendAll = (keepalive) => [...waiting.keys()].forEach((card) => send(card, keepalive));

@@ -24,11 +24,16 @@
   }
   paper.addEventListener('click', () => window.ui.view(file, page, pages));
 
-  // Back to the list as it was: the search, the person and the page stand in its address.
+  // Back to where the person came from. The search, the person and the page of a list stand in its address.
   try {
     const from = new URL(document.referrer);
-    if (from.origin === location.origin && from.pathname === '/files') {
-      document.getElementById('letter-back').href = from.pathname + from.search;
+    if (from.origin === location.origin && from.pathname !== location.pathname) {
+      const back = document.getElementById('letter-back');
+      back.href = from.pathname + from.search;
+      if (from.pathname !== '/files') {
+        const questions = ['/attention/cards', '/attention/ask'].includes(from.pathname);
+        back.querySelector('span').textContent = questions ? back.dataset.questions : back.dataset.page;
+      }
     }
   } catch { /* opened from outside: the link leads to all letters */ }
 

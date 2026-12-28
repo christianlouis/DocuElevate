@@ -708,7 +708,9 @@ def _upload_paperless(
                         # not turn it into another upload claim or Celery retry.
                         logger.info("[%s] Paperless reported an existing document; upload skipped", task_id)
                         return {"status": "Skipped", "reason": "already_exists", "provider": "paperless"}
-                    raise RuntimeError("Paperless processing failed")
+                    # What Paperless says is the only explanation the person gets on the card and in the lists.
+                    why = " ".join(result_message.split())[:300]
+                    raise RuntimeError(f"Paperless processing failed: {why}" if why else "Paperless processing failed")
         except RuntimeError:
             raise
         except Exception as poll_exc:

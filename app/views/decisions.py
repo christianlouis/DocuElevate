@@ -6,13 +6,14 @@ is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
+from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import Request
 from sqlalchemy.orm import Session, defer
 
-from app.models import AttentionItem, DocumentReference, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentReference, FileRecord
 from app.utils.attention_feed import feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -41,7 +42,8 @@ from app.utils.i18n import detect_language, format_date, format_number, translat
 from app.utils.matter_rules import passage
 from app.utils.question_groups import group_items, senders
 from app.utils.question_levels import LEVEL_WAIT, LEVELS, ROUND_SIZE, rank_questions
-from app.utils.user_scope import apply_owner_filter, get_current_owner_id
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+from app.views.decision_delivery import ways_out
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
 from app.views.start_tasks import MAIL_ADDRESS_PATH
 
@@ -56,6 +58,8 @@ LIST_PATHS = {
 }
 """Where the same kind of question can be worked through as a list."""
 
+DELIVERY_PATH = LIST_PATHS[KIND_DELIVERY]
+
 
 def _look(kind: str, file_id: int, url: str) -> str:
     """Return the page that shows the document of a question; the page of the stacks can open the right one."""
@@ -69,6 +73,10 @@ def _card(entry: dict[str, Any], locale: str) -> dict[str, Any]:
         if option["key"] == OPEN_WEB:
             option["label"] = translate(f"decision_cards.open.{entry['kind']}", locale)
             option["href"] = entry["url"]
+            if entry["kind"] == KIND_DELIVERY:
+                # The card says what went wrong; that page has the ways around it.
+                option["href"] = DELIVERY_PATH
+                option["consequence"] = translate("decision_cards.delivery.list", locale)
     # Whoever gives a letter to somebody may not be able to open it.
     can_look = bool(entry["file_id"]) and entry["kind"] != KIND_ASSIGN
     return {
@@ -115,7 +123,29 @@ def _single_card(db: Session, request: Request, item: AttentionItem, locale: str
         card.update(letters=letters, background="")
         if not context_of(item).get("matters"):
             card["question"] = translate("decision_cards.matter.question", locale)
+    if item.kind == KIND_DELIVERY and (found := ways_out(db, request, item, card["problems"], locale)):
+        card.update(found)
+    if item.kind == KIND_REVIEW and _may_edit(db, request, item):
+        # The details are corrected on the card, so nobody is sent to the document for that.
+        card["options"] = [option for option in card["options"] if option["key"] != OPEN_WEB]
+        card["asked"] = [one for one in card["fields"] if one["doubt"]] or card["fields"]
+        if any(one["doubt"] for one in card["fields"]) and not all(one["doubt"] for one in card["fields"]):
+            card["reason"] = ""  # each doubtful detail says it itself
+        card["others"] = [one for one in card["fields"] if one not in card["asked"]]
+        card["background"] = " · ".join(f"{one['label']}: {_shown(one, locale)}" for one in card["others"])
     return card
+
+
+def _shown(one: dict[str, str], locale: str) -> str:
+    return format_date(date.fromisoformat(one["value"]), locale) if one["key"] == "date" else one["value"]
+
+
+def _may_edit(db: Session, request: Request, item: AttentionItem) -> bool:
+    """Whether the reader may correct the document; the answer of ``PATCH /api/files/{id}/metadata`` is the same."""
+    record = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id == item.file_id).first()
+    return record is not None and has_file_role(
+        record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+    )
 
 
 def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[str, Any]:

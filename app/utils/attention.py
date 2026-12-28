@@ -186,8 +186,6 @@ def build_delivery_list(db: Session, request: Request, owner_id: str | None) -> 
 
 def settle_deliveries_to(db: Session, integration_id: int, owner_id: str) -> int:
     """Skip the owner's failed deliveries to a destination that is being deleted. The caller commits."""
-    from app.utils.attention_items import KIND_DELIVERY, close_for_file
-
     own = db.query(FileRecord.id).filter(FileRecord.owner_id == owner_id)
     failed = db.query(FileProcessingStep).filter(
         FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
@@ -197,11 +195,24 @@ def settle_deliveries_to(db: Session, integration_id: int, owner_id: str) -> int
     target = failed.filter(FileProcessingStep.step_name == f"upload_to_user_integration_{integration_id}")
     file_ids = [step.file_id for step in target]
     target.update({"status": "skipped"}, synchronize_session=False)
-    still_failed = {row.file_id for row in failed.with_entities(FileProcessingStep.file_id).distinct()}
+    close_delivery_questions(db, file_ids, owner_id)
+    return len(file_ids)
+
+
+def close_delivery_questions(db: Session, file_ids: list[int], actor: str | None) -> None:
+    """Close the question about each document that no storage refuses any more. The caller commits."""
+    from app.utils.attention_items import KIND_DELIVERY, close_for_file
+
+    db.flush()
+    failed = db.query(FileProcessingStep.file_id).filter(
+        FileProcessingStep.file_id.in_(file_ids),
+        FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
+        FileProcessingStep.status == "failure",
+    )
+    still_failed = {row.file_id for row in failed.distinct()}
     for file_id in file_ids:
         if file_id not in still_failed:
-            close_for_file(db, KIND_DELIVERY, file_id, actor=owner_id)
-    return len(file_ids)
+            close_for_file(db, KIND_DELIVERY, file_id, actor=actor, channel="web")
 
 
 def failure_details(db: Session, file_ids: list[int]) -> dict[int, dict[str, str]]:
