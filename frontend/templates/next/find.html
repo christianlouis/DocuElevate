@@ -34,8 +34,8 @@
   <div id="results">
     <p class="count" role="status">
       {%- if not result.total %}{{ _("next.find.none") if search or person or show else _("next.find.empty") }}
-      {%- elif result.total == 1 %}{{ _("next.find.one") }}
-      {%- else %}{{ _("next.find.many", count=format_number_l10n(result.total)) }}{% endif -%}
+      {%- elif result.total == 1 %}{{ _("next.find.added_one" if show == "added" else "next.find.one") }}
+      {%- else %}{{ _("next.find.added_many" if show == "added" else "next.find.many", count=format_number_l10n(result.total)) }}{% endif -%}
     </p>
     {% if not result.total %}
     <p>

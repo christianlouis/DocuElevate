@@ -78,7 +78,7 @@ class TestStart:
         answer = get(client, "anna", "/api/mobile/start")
         found = {one["person"]["id"]: [row["file_id"] for row in one["letters"]] for one in answer["compartments"]}
         assert found == {"anna": [], "ben": [shared]}
-        assert (answer["letters"], answer["new_letters"]) == (1, 1)
+        assert (answer["letters"], answer["new_letters"], answer["added"]) == (1, 0, 1)
         assert "Secret" not in str(answer)
 
 
@@ -142,7 +142,8 @@ class TestLimits:
 
     def test_who_has_a_letter_what_is_new_and_what_is_asked(self, client, db_session, tribes):
         old = datetime.now(timezone.utc) - timedelta(days=30)
-        shared = make_letter(db_session, "anna", "Both", "sonntag")
+        today = json.dumps({"date": str(date.today())})
+        shared = make_letter(db_session, "anna", "Both", "sonntag", ai_metadata=today)
         db_session.add(DocumentRecipient(file_id=shared, user_id="ben", tribe_id="sonntag", reason="sheet"))
         make_letter(db_session, "ben", "Old", "sonntag", created_at=old)
         asked = make_letter(db_session, "ben", "Asked", "sonntag", created_at=old)
@@ -156,7 +157,7 @@ class TestLimits:
             return [one["title"] for one in self.rows(client, user_id, "ben", show)["letters"]]
 
         answer = self.rows(client, "ben", "ben")
-        assert answer["counts"] == {"all": 3, "new": 1, "open": 1, "shared": 1}
+        assert answer["counts"] == {"all": 3, "new": 1, "added": 0, "open": 1, "shared": 1}
         by_title = {one["title"]: one for one in answer["letters"]}
         assert [one["name"] for one in by_title["Both"]["people"]] == ["Ben Sonntag", "Anna Sonntag"]
         assert [one["name"] for one in by_title["Old"]["people"]] == ["Ben Sonntag"]
@@ -187,19 +188,36 @@ class TestLimits:
     @pytest.mark.parametrize(
         ("metadata", "new"),
         [
-            ({}, 1),
+            ({}, 0),
             ({"date": "2021-09-04"}, 0),
             ({"filename": "2021-09-04_Einreise"}, 0),
-            ({"date": "unknown", "filename": "Einreise"}, 1),
+            ({"date": "unknown", "filename": "Einreise"}, 0),
             ({"date": date.today().isoformat(), "filename": "2021-09-04_x"}, 1),
-            ("broken", 1),
+            ({"filename": f"{date.today() - timedelta(days=5)}_Bill"}, 1),
+            ({"date": str(date.today() - timedelta(days=9))}, 0),
+            ({"date": str(date.today() + timedelta(days=9))}, 0),
+            ("broken", 0),
         ],
     )
-    def test_old_papers_are_not_new_post(self, client, db_session, tribes, metadata, new):
+    def test_the_date_in_the_letter_says_whether_it_is_from_this_week(self, client, db_session, tribes, metadata, new):
         stored = metadata if isinstance(metadata, str) else json.dumps(metadata)
         make_letter(db_session, "ben", "Letter", "sonntag", ai_metadata=stored)
-        assert get(client, "ben", "/api/mobile/start")["new_letters"] == new
-        assert self.rows(client, "ben", "ben")["counts"]["new"] == new
+        start = get(client, "ben", "/api/mobile/start")
+        assert (start["new_letters"], start["added"]) == (new, 1 - new)
+        compartment = next(one for one in start["compartments"] if one["person"]["id"] == "ben")
+        assert (compartment["new"], compartment["added"]) == (new, 1 - new)
+        for show, number in (("new", new), ("added", 1 - new)):
+            answer = self.rows(client, "ben", "ben", show)
+            assert (answer["counts"][show], len(answer["letters"])) == (number, number)
+
+    def test_without_readable_metadata_nothing_is_said_to_be_from_this_week(
+        self, client, db_session, tribes, monkeypatch
+    ):
+        monkeypatch.setattr("app.utils.shelf.metadata_text", lambda *_: None)  # as before PostgreSQL 16
+        make_letter(db_session, "ben", "Letter", "sonntag", ai_metadata=json.dumps({"date": str(date.today())}))
+        start = get(client, "ben", "/api/mobile/start")
+        assert (start["new_letters"], start["added"]) == (0, 1)
+        assert self.rows(client, "ben", "ben")["counts"]["added"] == 1
 
 
 @pytest.mark.parametrize(

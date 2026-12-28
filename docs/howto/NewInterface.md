@@ -16,6 +16,9 @@ If a page does not open properly, go to `/classic`. It always works and keeps th
 
 Every person has a compartment with the newest letters. Below it are the open questions.
 
+The start page tells apart what is dated this week and what you only added in the last seven days, such as old letters or
+photos. Tap a number to see exactly these letters.
+
 ![Start page with one compartment per person and one open question](../images/new-interface-start.webp)
 
 ## Put it on the table
