@@ -209,6 +209,7 @@ OPTIONAL_FEATURE_SETTINGS = (
     "feature_document_chat",
     "feature_comments_annotations",
     "feature_sharing",
+    "feature_document_mail",
     "feature_saved_searches",
     "feature_notification_channels",
     "feature_graphql",

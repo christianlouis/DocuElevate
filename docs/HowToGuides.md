@@ -43,6 +43,7 @@ Choose the method that matches your hardware or workflow:
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Emergency Folder](howto/EmergencyFolder.md) | Let someone you trust open chosen documents in an emergency, after a waiting period in which you can refuse |
 | [Send Documents to Any Service](howto/OutgoingWebhook.md) | Call n8n, a mail service or your own script for every document, with a payload you design |
+| [Send a Document by E-Mail or as a Link](howto/SendDocuments.md) | Mail a document as an attachment or a link, or make a link at Dropbox, Google Drive, OneDrive or Nextcloud |
 | [Send a Document as a Printed Letter or by E-Mail](howto/SendLetters.md) | Have a document printed, stamped and posted, or sent by e-mail, after a preview with the price |
 | [Write Letters, Cancellations, Objections and Replies](howto/WriteLetters.md) | Write a letter about anything, or get the letter filled in from your contract or the notice, check it and file it as a PDF |
 | [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |

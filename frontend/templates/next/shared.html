@@ -16,7 +16,8 @@
   <button type="submit" class="primary">{{ _("next.shared.download") }}</button>
 </form>
 {% else %}
-<a class="primary" href="/api/share/{{ token }}/download">{{ _("next.shared.download") }}</a>
+{% if link.viewable %}<a class="primary" href="/api/share/{{ token }}/view" target="_blank" rel="noopener">{{ _("send.view") }}</a>{% endif %}
+<a class="{{ 'outline' if link.viewable else 'primary' }}" href="/api/share/{{ token }}/download">{{ _("next.shared.download") }}</a>
 {% endif %}
 {% if link.expires_at %}<p class="hint">{{ _("next.shared.until") }} <time datetime="{{ link.expires_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ format_datetime_l10n(link.expires_at) }} UTC</time></p>
 <script>

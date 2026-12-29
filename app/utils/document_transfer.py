@@ -43,6 +43,7 @@ from app.services.matters import follow_owner
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
 from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.processing_logs import delete_password_logs
+from app.utils.storage_link_end import end_soon
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +164,7 @@ def transfer(
     db.query(SharedLink).filter(SharedLink.file_id.in_(file_ids), SharedLink.is_active.is_(True)).update(
         {SharedLink.is_active: False, SharedLink.revoked_at: datetime.now(timezone.utc)}, synchronize_session=False
     )
+    end_soon(db, file_ids)
     db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(file_ids)).delete(synchronize_session=False)
     # The new owner no longer needs a recipient copy entry, and whom the old owner said the letter is for is over.
     db.query(DocumentRecipient).filter(

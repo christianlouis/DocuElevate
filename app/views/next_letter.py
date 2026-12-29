@@ -16,13 +16,14 @@ from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
-from app.utils.features import feature_enabled
+from app.utils.features import feature_enabled, sending_enabled
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language
 from app.utils.letter_questions import incomplete_letters, letters_without_person
 from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
+from app.utils.protection import LEVEL_E
 from app.utils.split_edit import is_split
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
 from app.utils.trash import retention_days
@@ -202,6 +203,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
         "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,
         "trash_days": retention_days(),
+        "can_send": role == "owner" and record.protection_level != LEVEL_E and sending_enabled(),
         "can_send_letter": role == "owner" and bool(record.processed_file_path),
         "persons": addressed or [one for one in (owner,) if one],
         "can_bring_back": role == "owner" and any(user_id != record.owner_id for user_id in for_ids),

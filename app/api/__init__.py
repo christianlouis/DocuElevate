@@ -97,6 +97,7 @@ from app.api.scan_apps import router as scan_apps_router
 from app.api.scanner_guide import router as scanner_guide_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
+from app.api.send_documents import router as send_documents_router  # Mail and links of a document
 from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
@@ -242,6 +243,7 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(send_documents_router)
 router.include_router(addresses_router)
 router.include_router(signatures_router)
 router.include_router(letter_looks_router)

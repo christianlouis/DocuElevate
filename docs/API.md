@@ -2375,6 +2375,21 @@ once.
 All of them answer 404 for another user's webhook. Payload, signature and retries:
 [Send Documents to Any Service](howto/OutgoingWebhook.md).
 
+### Send a document by e-mail or as a link
+
+Only the owner can use these endpoints, with a full sign-in or a token without limits. Documents with protection level E
+answer 409. See [Send a Document by E-Mail or as a Link](howto/SendDocuments.md).
+
+- `POST /api/files/{id}/send-mail` (needs `FEATURE_DOCUMENT_MAIL`) with `request_id` (new for each mail, 16 to 64 letters,
+  digits or hyphens), `sender`, `recipients` (up to 10), `subject`, `message`, `way` (`attachment`, `link`, `storage`),
+  `integration_id` for `storage`, `days` (1 to 365, or `null` for no end) and `password` for `link`. The same
+  `request_id` never sends twice. `status` is `sent`, or `unclear` when the mail server did not confirm the mail.
+- `GET /api/files/{id}/sending`: the mails sent so far and the links that work.
+- `POST /api/files/{id}/storage-links` (needs `FEATURE_SHARING`, like the two below) with `integration_id` and `days`:
+  makes a public link at Dropbox, Google Drive, OneDrive or Nextcloud. `existing` is true for a link that was there before.
+- `GET /api/storage-links` and `DELETE /api/storage-links/{id}`: list and end these links.
+- `GET /api/share/{token}/view`: shows a shared PDF or picture in the browser. Public, counts as a view.
+
 ### Printed letters and e-mails through LetterXpress
 
 Letters cost money, so these endpoints need a full sign-in or a token without limits. See
