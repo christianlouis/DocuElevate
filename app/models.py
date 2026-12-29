@@ -3952,6 +3952,18 @@ class LetterDraft(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class LetterSignature(Base):
+    """The picture of a person's signature for own letters (#2061), as an encrypted PNG on a clear background."""
+
+    __tablename__ = "letter_signatures"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    picture_encrypted = Column(Text, nullable=False)
+    width_mm = Column(Integer, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class LetterAddress(Base):
     """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 

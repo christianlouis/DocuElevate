@@ -34,6 +34,8 @@
           <p class="hint" id="write-hint">{{ _("reply.write_hint") }}</p>
           <label>{{ _("reply.closing") }}<input name="closing" maxlength="80" lang="de" value="{{ closing }}" autocomplete="off"></label>
           <label>{{ _("reply.design") }}<select name="design">{% for one in designs %}<option value="{{ one }}"{% if one == design %} selected{% endif %}>{{ _("reply.design_" ~ one) }}</option>{% endfor %}</select></label>
+          <label>{{ _("signature.title") }}<select name="signature" aria-describedby="signature-hint">{% for one in ("none", "picture", "space") %}<option value="{{ one }}"{% if one == signature %} selected{% endif %}{% if one == "picture" and not has_signature %} disabled{% endif %}>{{ _("signature.way_" ~ one) }}</option>{% endfor %}</select></label>
+          <p class="hint" id="signature-hint">{{ _("signature.picture_hint") }} <a href="/account/letters#signature">{{ _("signature.manage") if has_signature else _("signature.upload") }}</a></p>
         </fieldset>
       </form>
       <div id="write-sender" data-fresh>

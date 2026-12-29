@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import address_book, matters
+from app.services import address_book, matters, signature
 from app.services.letter_layout import MODERN
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -354,6 +354,17 @@ def day_of(draft: LetterDraft) -> dt.date:
     return draft.filed_at.date() if draft.filed_at else dt.date.today()
 
 
+def pdf_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = None, day: dt.date | None = None) -> bytes:
+    """Return the draft as a PDF, with the picture of the signature when the person chose it.
+
+    Raises:
+        LetterError: The PDF cannot be made.
+    """
+    content = content or content_of(draft)
+    chosen = content.get("signature") == signature.PICTURE
+    return render_pdf(content, day or day_of(draft), signature.load(db, str(draft.owner_id)) if chosen else None)
+
+
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
@@ -382,7 +393,9 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if "number" in details:
         after["no_number"] = not values["number"]
         after["number_label"] = values.get("number_label") or before["number_label"]
-    for name in ("closing", "design"):
+    if values.get("signature") == signature.PICTURE and not signature.exists(db, owner_id):
+        raise ReplyError("no_signature")
+    for name in ("closing", "design", "signature"):
         if name in values:
             after[name] = values[name]
     if values.get("reset"):
@@ -476,7 +489,7 @@ def _store(
     db: Session, draft: LetterDraft, source: FileRecord | None, content: dict[str, Any], day: dt.date
 ) -> tuple[FileRecord, str, str, dict[str, Any]]:
     """Create the document; return it with its working copy, text and details."""
-    pdf = render_pdf(content, day)
+    pdf = pdf_of(db, draft, content, day)
     text, metadata = as_text(content, day), _metadata(draft, content, day)
     base = str(uuid.uuid4())
     folders = [os.path.join(settings.workdir, name) for name in ("original", "tmp")]

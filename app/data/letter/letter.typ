@@ -88,7 +88,12 @@
 #let closing = {
   v(1mm)
   par(letter.closing)
-  v(15mm)
+  if letter.signature == none { v(15mm) } else if letter.signature == "space" { v(25mm) } else {
+    // The picture of the signature: ink on a clear background, checked and drawn anew by app/services/signature.py
+    v(-1mm)
+    image(bytes(letter.signature.png), format: "png", width: letter.signature.width * 1mm, alt: "Unterschrift")
+    v(-3mm)
+  }
   par(letter.sender.name)
 }
 #for one in letter.paragraphs.slice(0, -1) { paragraph(one) }

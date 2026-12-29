@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.letter_pdf import Address, LetterError
+from app.services.signature import Signature
 from app.utils.einvoice_pdf import FONT
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,8 @@ def typeset(
     closing: str,
     facts: list[tuple[str, str]],
     design: str = MODERN,
+    signature: Signature | None = None,
+    space: bool = False,
 ) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. The same letter gives the same bytes.
 
@@ -89,6 +92,8 @@ def typeset(
         closing: The words above the signature.
         facts: Label and value for the block on the right, below the date.
         design: One of :data:`DESIGNS`.
+        signature: The picture above the typed name.
+        space: Leave room to sign by hand instead.
 
     Raises:
         LetterError: The fonts are missing, an address line is too long, or the letter cannot be set.
@@ -99,7 +104,7 @@ def typeset(
     known = sender.name and sender.street and sender.zip and sender.city
     text = [[_soft(line) for line in paragraph] for paragraph in paragraphs] or [[[("Text fehlt", True)]]]
     last = sum(len(piece[0]) for line in text[-1] for piece in line)
-    letter = {
+    letter: dict[str, Any] = {
         "design": design if design in DESIGNS else MODERN,
         "title": "".join(piece[0] for piece in subject),
         "day": {"year": day.year, "month": day.month, "day": day.day},
@@ -116,7 +121,10 @@ def typeset(
         "paragraphs": text,
         "keep_last": last <= _SHORT and len(text[-1]) <= 8,
         "closing": closing,
+        "signature": "space" if space else None,
     }
+    if signature is not None:
+        letter["signature"] = {"png": list(signature.png), "width": signature.width_mm}
     try:
         return typst.compile(
             str(_FOLDER / "letter.typ"),

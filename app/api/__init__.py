@@ -100,6 +100,7 @@ from app.api.sftp_intake import router as sftp_intake_router
 from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
+from app.api.signatures import router as signatures_router  # Picture of the own signature (#2061)
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.summary_backfill import router as summary_backfill_router
@@ -236,6 +237,7 @@ router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
 router.include_router(addresses_router)
+router.include_router(signatures_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)

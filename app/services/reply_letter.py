@@ -12,6 +12,7 @@ from typing import Any
 
 from app.services.letter_layout import MODERN, typeset
 from app.services.letter_pdf import Address
+from app.services.signature import PICTURE, SPACE, Signature
 
 CANCELLATION = "cancellation"
 OBJECTION = "objection"
@@ -151,8 +152,10 @@ def typed(content: dict[str, Any]) -> bool:
     return bool(content.get("free"))
 
 
-def render_pdf(content: dict[str, Any], day: dt.date) -> bytes:
+def render_pdf(content: dict[str, Any], day: dt.date, signature: Signature | None = None) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. Gaps are marked.
+
+    *signature* is only printed when the person chose it for this letter.
 
     Raises:
         LetterError: The fonts are missing, or an address line is too long for the window.
@@ -170,4 +173,6 @@ def render_pdf(content: dict[str, Any], day: dt.date) -> bytes:
         closing=closing_of(content),
         facts=facts,
         design=content.get("design") or MODERN,
+        signature=signature if content.get("signature") == PICTURE else None,
+        space=content.get("signature") == SPACE,
     )

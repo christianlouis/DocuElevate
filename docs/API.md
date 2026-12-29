@@ -2396,7 +2396,8 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
 - `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
-  `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing` and `design` (`modern` or `classic`).
+  `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `design` (`modern` or `classic`)
+  and `signature` (`none`, `picture` or `space`; `409` when no picture is stored).
 - `POST /api/reply-drafts` with `kind` (`cancellation`, `objection` or `reply`) and `file_id`, or `contract_id` for a
   cancellation, returns the draft. A draft that is still open for the same letter or contract is returned again.
 - `GET /api/reply-drafts` lists the open drafts, `GET /api/reply-drafts/{id}` returns one with `sources` (where each
@@ -2409,6 +2410,8 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.
+- `GET /api/letters/signature` returns `stored`, `picture` (a data URL) and `width_mm` of your own signature. `PUT` takes
+  a photo as `file`, `PATCH` changes `width_mm` (15 to 80), `DELETE` removes it. Nobody else can read it.
 - `GET /api/letters/addresses/suggest?q=` returns up to six entries of your address book, own entries first. Each has
   `id`, `address`, `source` (`person` or `letter`), `file_id` and `letter_day` of the letter it was read from.
 - `GET /api/letters/addresses` lists the address book (`entries`, `total`); `POST` adds an address, `PUT` and `DELETE

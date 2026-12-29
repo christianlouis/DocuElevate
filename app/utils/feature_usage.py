@@ -256,6 +256,7 @@ FEATURES: tuple[Feature, ...] = (
             ),
         ),
     ),
+    Feature("letter_signature", _day(12, 29), (Trace(m.LetterSignature.updated_at, m.LetterSignature.owner_id),)),
     Feature("letters", _day(12, 24), (Trace(m.SentLetter.confirmed_at, m.SentLetter.owner_id),)),
     Feature(
         "notification_channels",

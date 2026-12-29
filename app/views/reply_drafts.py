@@ -12,7 +12,7 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import address_check, matters
+from app.services import address_check, matters, signature
 from app.services import reply_drafts as service
 from app.services.letter_layout import DESIGNS, page_count
 from app.services.letter_pdf import LetterError
@@ -26,7 +26,6 @@ from app.services.reply_letter import (
     day_text,
     missing,
     pieces,
-    render_pdf,
 )
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
@@ -59,12 +58,13 @@ def _source_text(
     return {"text": translate(f"reply.from_{source}", language), "file_id": None}
 
 
-def _pages(draft: LetterDraft, content: dict[str, Any]) -> int:
-    """Return the number of pages, or 0 when the letter cannot be drawn. The page then shows its text."""
+def _pages(db: Session, draft: LetterDraft, content: dict[str, Any]) -> tuple[int, str]:
+    """Return the number of pages and a key for their look. Without pages the letter cannot be drawn, only its text."""
     try:
-        return page_count(render_pdf(content, service.day_of(draft)))
+        pdf = service.pdf_of(db, draft, content)
+        return page_count(pdf), hashlib.sha256(pdf).hexdigest()[:12]
     except LetterError:
-        return 0
+        return 0, ""
 
 
 def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
@@ -82,6 +82,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         names.append("end" if draft.kind == CANCELLATION else "notice_day")
     language = detect_language(request)
     until = service.deadline(db, draft)
+    pages, print_key = _pages(db, draft, content)
     return {
         "draft": draft,
         "content": content,
@@ -94,9 +95,11 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "closing": closing_of(content),
         "design": content.get("design") or DESIGNS[0],
         "designs": DESIGNS,
-        "pages": _pages(draft, content),
+        "signature": content.get("signature") or signature.NONE,
+        "has_signature": signature.exists(db, str(draft.owner_id)),
+        "pages": pages,
         # A new address for a new content, so that the browser does not show the picture it already has.
-        "print_key": hashlib.sha256(f"{draft.content}{service.day_of(draft)}".encode()).hexdigest()[:12],
+        "print_key": print_key,
         "sent_letters": sent_as(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), []) if filed else [],
         "written_on": day_text(service.day_of(draft).isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},

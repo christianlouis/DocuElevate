@@ -21,7 +21,7 @@ from app.services import address_book
 from app.services import reply_drafts as service
 from app.services.letter_layout import page_count, page_image
 from app.services.letter_pdf import Address, LetterError
-from app.services.reply_letter import LETTER, REPLY, missing, render_pdf
+from app.services.reply_letter import LETTER, REPLY, missing
 from app.utils import reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
@@ -104,6 +104,9 @@ class DraftBody(BaseModel):
     body: str | None = Field(default=None, max_length=20_000)
     closing: str | None = Field(default=None, min_length=1, max_length=80, description="The words above the signature")
     design: Literal["modern", "classic"] | None = Field(default=None, description="How the letter looks")
+    signature: Literal["none", "picture", "space"] | None = Field(
+        default=None, description="Above the typed name: nothing, the own picture, or room to sign by hand"
+    )
     reset: bool = Field(default=False, description="Go back to the text of the template")
     undo: bool = Field(default=False, description="Go back to the text before the last one of the AI")
 
@@ -237,7 +240,7 @@ def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) 
     """Return a picture of the page. ``X-Pages`` tells how many there are."""
     draft = own_draft(request, db, draft_id)
     try:
-        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+        pdf = service.pdf_of(db, draft)
         pages = page_count(pdf)
         if not 1 <= page <= pages:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such page")
@@ -258,7 +261,7 @@ def draft_pdf(request: Request, draft_id: int, db: DbSession) -> Response:
     """Return the letter as it stands, for a look in the PDF viewer. Gaps are marked, and nothing is filed."""
     draft = own_draft(request, db, draft_id)
     try:
-        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+        pdf = service.pdf_of(db, draft)
     except LetterError as exc:
         raise _refused(request, exc) from exc
     headers = {"Content-Disposition": 'inline; filename="letter.pdf"', "Cache-Control": "no-store"}

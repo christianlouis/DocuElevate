@@ -42,6 +42,19 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
 
+## Your signature
+
+Sign on white paper, take a photo or a scan of it and upload it under **Account > Send letters > Signature**. The paper
+is removed and the size is set so that it fits; the slider makes it wider or narrower.
+
+- You choose it for each letter under **Signature**: no picture, your picture, or room to sign by hand. A new letter
+  always starts without it, and neither the AI nor an assistant can add it.
+- A picture is not a signature by hand and not a qualified electronic signature. When the letter may need one, for
+  example the notice for a flat, the page says so. Leave room then, print the letter and sign it.
+- The picture is stored encrypted, only you can see it, and the photo you uploaded is not kept. Without
+  encryption on the server it cannot be stored. Letters you filed keep the picture when you remove it.
+- PNG, JPEG and WebP up to 10 MB work. Dark ink on plain white paper gives the best result.
+
 ## Address book
 
 DocuElevate reads the sender's address from the letters you receive and suggests it while you type a name, a street or
@@ -120,4 +133,4 @@ The page says how the letter should arrive:
 | A free reply | A letter or an e-mail, unless your signature matters |
 | Not clear | Sign it by hand, to be safe |
 
-LetterXpress prints no handwritten signature. Afterwards choose **Wait for a reply** to be reminded when none arrives.
+LetterXpress prints no handwritten signature, only the [picture of yours](#your-signature) if you chose it. Afterwards choose **Wait for a reply** to be reminded when none arrives.
