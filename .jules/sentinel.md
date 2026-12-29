@@ -1,3 +1,13 @@
+## 2026-12-29 - Deleting an account left the files of its trashed documents (#2083)
+**Vulnerability:** The account deletion collected the files to remove with an ordinary query. Documents in the trash are hidden from those, so their rows went and their files stayed in `WORKDIR` with nobody knowing about them.
+**Learning:** A filter that hides rows everywhere also hides them from the code that has to remove everything.
+**Prevention:** `account_deletion` asks with `with_trashed`, for the person's own files and for files that others share. `tests/test_kept_originals.py` checks trashed documents and kept originals.
+
+## 2026-12-29 - A mail that stays as proof still holds a deleted attachment (#2083)
+**Vulnerability:** (prevented while building) A stored mail may be read by whoever owns all documents from it. Once one of them is deleted for good its owner is no longer known, so the owner of the rest could have read the deleted attachment in the mail.
+**Learning:** When a container outlives a part, the access rule must not be computed from the parts that are left.
+**Prevention:** `InboundMail.document_deleted` limits such a mail to the person who received it.
+
 ## 2026-12-28 - A refused final delete still removed the original mail
 **Vulnerability:** `trash.delete_permanently` unlinked the processing history and the original mails of all chosen documents before the savepoint of each document. When one document was refused, it stayed in the trash but its original mail and history were gone. An unexpected error in a batch brought back the rows of documents whose files were already deleted.
 **Learning:** Catching an error per document is only safe when everything that belongs to the document is inside the same savepoint, and files can only be deleted for rows whose removal is committed right away.

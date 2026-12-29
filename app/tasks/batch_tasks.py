@@ -54,6 +54,7 @@ from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PAGE_TOO_LARGE_MESSAGE, PERMANENT_PDF_ERRORS
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
+from app.utils.trash import with_trashed
 
 logger = logging.getLogger(__name__)
 
@@ -413,7 +414,10 @@ def cleanup_temp_files(max_age_hours: int = _TEMP_FILE_MAX_AGE_HOURS) -> dict:
             active_tmp_filenames: set[str] = set()
             tmp_dir_str = str(tmp_dir.resolve())
             active_records = (
-                db.query(FileRecord.local_filename).filter(FileRecord.local_filename.like(f"{tmp_dir_str}%")).all()
+                # Documents in the trash can come back, and a kept original (#2083) may lie here as well.
+                with_trashed(db.query(FileRecord.local_filename))
+                .filter(FileRecord.local_filename.like(f"{tmp_dir_str}%"))
+                .all()
             )
             for row in active_records:
                 if row.local_filename:

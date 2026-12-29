@@ -25,6 +25,7 @@
                 <span x-text="labels.deleted.replace('{date}', formatDate(item.deleted_at))"></span>
                 · <span x-text="labels.purge.replace('{date}', formatDate(item.purge_after))"></span>
               </p>
+              <p class="text-xs text-gray-500" x-show="item.proof_for" x-text="labels.proof_for.replace('{count}', item.proof_for)" x-cloak></p>
               <template x-for="copy in item.copies" :key="copy.place">
                 <p class="text-xs" :class="copy.state === 'failed' ? 'text-red-700' : 'text-gray-500'" x-text="copyText(copy)"></p>
               </template>
@@ -38,7 +39,7 @@
                       style="min-height:36px;">
                 <i class="fas fa-undo mr-1" aria-hidden="true"></i>{{ _("trash.restore") }}
               </button>
-              <button type="button" @click="deleteNow([item.id])" :disabled="busy || waiting(item)"
+              <button type="button" @click="deleteNow(item)" :disabled="busy || waiting(item)"
                       class="inline-flex items-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                       style="min-height:36px;">
                 <i class="fas fa-times mr-1" aria-hidden="true"></i>{{ _("trash.delete_now") }}
@@ -49,6 +50,56 @@
       </ul>
     {% endcall %}
   </template>
+
+  <template x-if="kept.length > 0">
+    <section class="mt-8" aria-labelledby="kept-title">
+      <h2 id="kept-title" class="text-lg font-semibold text-gray-900">{{ _("trash.kept_title") }}</h2>
+      <p class="mb-3 text-sm text-gray-600">{{ _("trash.kept_intro") }}</p>
+      {% call ui.card() %}
+        <ul class="divide-y divide-gray-100">
+          <template x-for="item in kept" :key="item.id">
+            <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-gray-900" x-text="item.filename"></p>
+                <p class="text-xs text-gray-500" x-text="labels.kept_detail.replace('{date}', formatDate(item.received_at)).replace('{count}', item.letters)"></p>
+              </div>
+              <div class="flex shrink-0 flex-wrap gap-2">
+                <a :href="'/api/trash/' + item.id + '/original'"
+                   class="inline-flex items-center rounded border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                   style="min-height:36px;">
+                  <i class="fas fa-download mr-1" aria-hidden="true"></i>{{ _("trash.kept_download") }}
+                </a>
+                <a x-show="item.stamped" :href="'/api/trash/' + item.id + '/original?stamped=true'" x-cloak
+                   class="inline-flex items-center rounded border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                   style="min-height:36px;">
+                  <i class="fas fa-stamp mr-1" aria-hidden="true"></i>{{ _("arrival_stamp.download") }}
+                </a>
+                <button type="button" @click="removeKept(item)" :disabled="busy"
+                        class="inline-flex items-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        style="min-height:36px;">
+                  <i class="fas fa-times mr-1" aria-hidden="true"></i>{{ _("trash.kept_remove") }}
+                </button>
+              </div>
+            </li>
+          </template>
+        </ul>
+      {% endcall %}
+    </section>
+  </template>
+
+  <dialog x-ref="proof" class="w-full max-w-md rounded-lg p-6" aria-labelledby="proof-title" @close="asked = null">
+    <h2 id="proof-title" class="text-lg font-semibold text-gray-900">{{ _("trash.proof_title") }}</h2>
+    <p class="mt-2 text-sm text-gray-700" x-text="asked ? labels.proof_text.replace('{count}', asked.proof_for) : ''"></p>
+    <div class="mt-4 flex flex-col gap-2">
+      <button type="button" @click="answer(false)" class="rounded border border-blue-300 px-4 py-2 text-left text-blue-700 hover:bg-blue-50">
+        <b class="block text-sm">{{ _("trash.proof_keep") }}</b><span class="text-xs">{{ _("trash.proof_keep_text") }}</span>
+      </button>
+      <button type="button" @click="answer(true)" class="rounded border border-red-200 px-4 py-2 text-left text-red-600 hover:bg-red-50">
+        <b class="block text-sm">{{ _("trash.proof_remove") }}</b><span class="text-xs">{{ _("trash.proof_remove_text") }}</span>
+      </button>
+      <button type="button" @click="$refs.proof.close()" class="px-4 py-2 text-sm text-gray-700 underline">{{ _("common.cancel") }}</button>
+    </div>
+  </dialog>
 </div>
 
 <script>
@@ -56,6 +107,8 @@ function trashApp() {
   const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
   return {
     items: [],
+    kept: [],
+    asked: null,
     loading: true,
     busy: false,
     message: '',
@@ -67,6 +120,12 @@ function trashApp() {
       deleted_now: {{ _("trash.deleted_now")|tojson }},
       confirm_delete: {{ _("trash.confirm_delete")|tojson }},
       failed: {{ _("trash.failed")|tojson }},
+      proof_for: {{ _("trash.proof_for")|tojson }},
+      proof_text: {{ _("trash.proof_text")|tojson }},
+      deleted_kept: {{ _("trash.deleted_kept")|tojson }},
+      kept_detail: {{ _("trash.kept_detail")|tojson }},
+      kept_confirm: {{ _("trash.kept_confirm")|tojson }},
+      kept_removed: {{ _("trash.kept_removed")|tojson }},
       also_in: {{ _("trash.also_in")|tojson }},
       copies_queued: {{ _("trash.copies_queued")|tojson }},
       restored_copies: {{ _("trash.restored_copies")|tojson }},
@@ -105,6 +164,7 @@ function trashApp() {
         const resp = await fetch('/api/trash');
         const data = await resp.json();
         this.items = resp.ok ? data.items : [];
+        this.kept = resp.ok ? data.kept : [];
         if (!resp.ok) this.error = this.labels.failed;
       } catch (e) {
         this.error = this.labels.failed;
@@ -112,7 +172,7 @@ function trashApp() {
         this.loading = false;
       }
     },
-    async send(path, ids, leaves = true) {
+    async send(path, ids, leaves = true, more = {}) {
       this.busy = true;
       this.message = '';
       this.error = '';
@@ -120,7 +180,7 @@ function trashApp() {
         const resp = await fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-          body: JSON.stringify({ file_ids: ids }),
+          body: JSON.stringify({ file_ids: ids, ...more }),
         });
         if (!resp.ok) { this.error = this.labels.failed; return false; }
         if (leaves) this.items = this.items.filter(item => !ids.includes(item.id));
@@ -136,9 +196,27 @@ function trashApp() {
       const copies = this.items.some(item => ids.includes(item.id) && item.copies.length);
       if (await this.send('/api/trash/restore', ids)) this.message = copies ? this.labels.restored_copies : this.labels.restored;
     },
-    async deleteNow(ids) {
-      if (!window.confirm(this.labels.confirm_delete)) return;
-      if (await this.send('/api/trash/delete', ids)) this.message = this.labels.deleted_now;
+    async deleteNow(item) {
+      if (item.proof_for) {
+        this.asked = item;
+        this.$refs.proof.showModal();
+        return;
+      }
+      if (window.confirm(this.labels.confirm_delete)) await this.remove(item, false, this.labels.deleted_now);
+    },
+    async answer(withOriginal) {
+      const item = this.asked;
+      this.$refs.proof.close();
+      if (item) await this.remove(item, withOriginal, withOriginal ? this.labels.deleted_now : this.labels.deleted_kept);
+    },
+    async removeKept(item) {
+      if (window.confirm(this.labels.kept_confirm)) await this.remove(item, true, this.labels.kept_removed);
+    },
+    // Loads again afterwards: the last letter takes a kept original along.
+    async remove(item, withOriginal, done) {
+      if (!await this.send('/api/trash/delete', [item.id], true, { with_original: withOriginal })) return;
+      await this.load();
+      this.message = done;
     },
   };
 }

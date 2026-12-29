@@ -579,11 +579,14 @@ def mail_of_document(db: Session, file_id: int, user_id: str | None) -> InboundM
     """The mail *file_id* arrived with, if *user_id* may read it.
 
     The original holds the letter itself and every attachment. Being allowed to see one document is not enough:
-    the person has to own all documents that came out of the mail.
+    the person has to own all documents that came out of the mail. When one of them was deleted for good, nobody can
+    tell any more whose it was, so only the person who received the mail may read it.
     """
     link = db.query(InboundMailFile).filter_by(file_id=file_id).order_by(InboundMailFile.id).first()
     mail = db.get(InboundMail, link.mail_id) if link else None
     if mail is None or raw_file(mail) is None:
+        return None
+    if mail.document_deleted and mail.owner_id != user_id:
         return None
     siblings = [int(row.file_id) for row in db.query(InboundMailFile.file_id).filter_by(mail_id=mail.id)]
     return mail if all(_owns(db, sibling, user_id) for sibling in siblings) else None
@@ -607,9 +610,10 @@ def discard_mails(db: Session, address: InboundAddress) -> list[Path]:
     return paths
 
 
-def drop_originals_of_files(db: Session, file_ids: list[int]) -> list[Path]:
+def drop_originals_of_files(db: Session, file_ids: list[int], *, keep_for_others: bool = False) -> list[Path]:
     """Forget the originals of mails whose documents are deleted for good: they hold the same content.
 
+    With *keep_for_others* a mail stays as proof while another document that came with it exists (#2083).
     The caller commits and then deletes the returned files.
     """
     if not file_ids:
@@ -620,6 +624,14 @@ def drop_originals_of_files(db: Session, file_ids: list[int]) -> list[Path]:
         .filter(InboundMailFile.file_id.in_(file_ids), InboundMail.raw_path.isnot(None))
         .all()
     )
+    if keep_for_others:
+        others = db.query(InboundMailFile.mail_id).filter(
+            InboundMailFile.mail_id.in_([mail.id for mail in mails]), InboundMailFile.file_id.notin_(file_ids)
+        )
+        needed = {int(mail_id) for (mail_id,) in others}
+        for mail in mails:
+            mail.document_deleted = mail.document_deleted or mail.id in needed
+        mails = [mail for mail in mails if mail.id not in needed]
     paths = [path for mail in mails if (path := raw_file(mail))]
     for mail in mails:
         mail.raw_path = None

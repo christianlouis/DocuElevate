@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.30 (2026-12-29)
+
+### Features
+
+- Keep the original of a deleted stack as proof for its letters
+  ([#2094](https://github.com/christianlouis/DocuElevate/pull/2094),
+  [`4c31db8`](https://github.com/christianlouis/DocuElevate/commit/4c31db82577b0371dac74c8203e024475fd2dd0a))
+
+
 ## v0.278.29 (2026-12-29)
 
 ### Features
