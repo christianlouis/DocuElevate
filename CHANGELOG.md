@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.23 (2026-12-29)
+
+### Features
+
+- Address book, address check, signature, templates and own font for letters
+  ([#2074](https://github.com/christianlouis/DocuElevate/pull/2074),
+  [`bd06561`](https://github.com/christianlouis/DocuElevate/commit/bd0656155d919138b7e1e7bb0fc87cdb347a7aef))
+
+
 ## v0.278.22 (2026-12-29)
 
 ### Features
