@@ -51,6 +51,21 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
 
+### Bold text, lists and tables
+
+The buttons above the text put signs into it, and you can type them as well. The page beside the text shows the result.
+
+| You type | It becomes |
+|---|---|
+| `**important**` (Ctrl+B) | bold |
+| `*word*` (Ctrl+I) | slanted |
+| lines that begin with `- ` | a list |
+| lines that begin with `1. `, `2. ` | a numbered list |
+| lines like `| Meter | Reading |` | a table; the first line is its heading |
+
+Enter goes on with a list, and a second Enter ends it. Text that you paste from a web page or a word processor keeps bold,
+lists and tables, and loses everything else. The search finds the words without the signs.
+
 ## The look of your letters
 
 **Look** opens a gallery of 20 templates, on every letter you write here, also on cancellations and replies. The buttons

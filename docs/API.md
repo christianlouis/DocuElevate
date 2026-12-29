@@ -2394,6 +2394,7 @@ Letters cost money, so these endpoints need a full sign-in or a token without li
 A draft belongs to the person who wrote it; everybody else gets `404`, also within the Tribe. API tokens with limited
 scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
+- `body` may contain `**bold**`, `*slanted*`, `- item`, `1. item` and `| cell | cell |`; HTML is printed as typed.
 - `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
   `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `look`
