@@ -100,6 +100,7 @@ PUBLIC_NAV: tuple[NavItem, ...] = (
 ACCOUNT_NAV: tuple[NavItem, ...] = (
     # Its pages use the new interface, so there are none while that is switched off.
     NavItem("matters", "/matters", "fas fa-layer-group", enabled=lambda: interface_mode() != MODE_OFF),
+    NavItem("letters", "/reply-drafts", "fas fa-pen", enabled=lambda: interface_mode() != MODE_OFF),
     NavItem("account", ACCOUNT_HOME_PATH, "fas fa-user-circle"),
     NavItem("sign_out", "/logout", "fas fa-sign-out-alt"),
 )

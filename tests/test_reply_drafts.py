@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from PIL import Image
 from pypdf import PdfReader
 
 from app.config import settings
@@ -263,7 +264,7 @@ def test_nobody_else_sees_a_draft(client, db_session) -> None:
                 == (403 if user == "ben" else 404)
             )
             if user == "ben":
-                assert "/reply" not in client.get(f"/files/{letter}").text
+                assert f"/files/{letter}/reply" not in client.get(f"/files/{letter}").text
     assert db_session.query(LetterDraft).count() == 1
 
 
@@ -419,3 +420,117 @@ def test_a_contract_leads_to_its_cancellation_in_the_browser(client, db_session,
         page.get_by_role("button", name="Write a cancellation").click()
         page.wait_for_url("**/reply-drafts/*")
         assert "Lindenweg 4" in page.locator(".sheet").inner_text()
+
+
+def _free(client, **values) -> dict:
+    draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()
+    if values:
+        answer = client.patch(f"/api/reply-drafts/{draft['id']}", json=values)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+    return draft
+
+
+FREE = {"recipient": GYM, "sender": OWN, "subject": "Schlüssel", "body": "Guten Tag,\n\nder Schlüssel liegt bereit."}
+
+
+def test_a_letter_without_an_occasion(client, db_session) -> None:
+    with signed_in(client, "anna"):
+        draft = _free(client)
+        assert "body" in draft["gaps"] and _free(client)["id"] == draft["id"]  # an untouched one is used again
+        page = client.get(f"/reply-drafts/{draft['id']}").text
+        assert 'name="recipient.street"' in page and "Text missing" in page
+        assert client.post(f"/api/reply-drafts/{draft['id']}/file").status_code == 409
+        draft = _free(client, **FREE, number="K-17", closing="Viele Grüße", design="classic")
+        assert draft["gaps"] == [] and "Schlüssel" in client.get("/reply-drafts").text
+        pdf = client.get(f"/api/reply-drafts/{draft['id']}/pdf")
+        text = PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text()
+        assert "der Schlüssel liegt bereit." in text and "Viele Grüße" in text and "K-17" in text
+        file_id = client.post(f"/api/reply-drafts/{draft['id']}/file").json()["file_id"]
+        record = db_session.get(FileRecord, file_id)
+        assert record.owner_id == "anna" and record.is_private
+        assert client.get(f"/files/{file_id}/letter").status_code == 200
+        assert "has not been sent yet" in client.get(f"/reply-drafts/{draft['id']}").text
+        following = _free(client)
+        assert (
+            following["id"] != draft["id"]
+            and 'value="classic" selected' in client.get(f"/reply-drafts/{following['id']}").text
+        )
+
+
+def test_the_filed_letter_is_private(client, db_session) -> None:
+    with signed_in(client, "anna"):
+        file_id = client.post(f"/api/reply-drafts/{_free(client, **FREE)['id']}/file").json()["file_id"]
+        assert client.get(f"/api/files/{file_id}").status_code == 200
+    for other in ("ben", "zoe"):
+        with signed_in(client, other):
+            assert client.get(f"/api/files/{file_id}").status_code == 404
+
+
+def test_a_free_letter_belongs_to_its_author(client, db_session) -> None:
+    letter = _letter(db_session, "Brief", "Stadt")
+    with signed_in(client, "anna"):
+        draft = _free(client, **FREE)
+        assert client.post("/api/reply-drafts", json={"kind": "letter", "file_id": letter}).status_code == 422
+    for other in ("ben", "zoe"):
+        with signed_in(client, other):
+            for path in ("", "/pages/1", "/pdf"):
+                assert client.get(f"/api/reply-drafts/{draft['id']}{path}").status_code == 404
+            assert client.get(f"/reply-drafts/{draft['id']}").status_code == 404
+            assert "Schlüssel" not in client.get("/reply-drafts").text
+
+
+def test_half_an_address_is_not_remembered(client, db_session) -> None:
+    from app.models import LetterAddress
+
+    with signed_in(client, "anna"):
+        draft = _free(client, **{**FREE, "recipient": {**GYM, "name": "FitWe"}})
+        others = db_session.query(LetterAddress).filter(LetterAddress.party_key != "")
+        assert others.count() == 0
+        client.patch(f"/api/reply-drafts/{draft['id']}", json={"recipient": GYM})
+        client.post(f"/api/reply-drafts/{draft['id']}/file")
+        assert others.one().street == GYM["street"]
+
+
+def test_page_pictures(client, db_session) -> None:
+    with (
+        signed_in(client, "anna"),
+        patch("pdf2image.convert_from_bytes", return_value=[Image.new("RGB", (10, 14), "white")]),
+    ):
+        draft = _free(client, **FREE)
+        answer = client.get(f"/api/reply-drafts/{draft['id']}/pages/1")
+        assert answer.headers["content-type"] == "image/png" and answer.headers["x-pages"] == "1"
+        assert answer.headers["cache-control"] == "no-store"
+        assert client.get(f"/api/reply-drafts/{draft['id']}/pages/2").status_code == 404
+
+
+def test_typing_a_letter_in_the_browser(client, db_session, browser) -> None:
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        problems: list[str] = []
+        page.on("pageerror", lambda error: problems.append(str(error)))
+        page.goto(f"{address}/reply-drafts")
+        page.locator('[data-write="letter"]').click()
+        page.wait_for_url("**/reply-drafts/*")
+        for name in ("name", "street", "zip", "city"):
+            page.locator(f'[name="recipient.{name}"]').fill(GYM[name])
+        page.locator('[name="subject"]').fill("Schlüssel <b>")
+        body = page.locator('[name="body"]')
+        body.fill("Guten Tag,\n\nder Schlüssel")
+        page.locator(".sheet").get_by_text("der Schlüssel").wait_for(state="attached")
+        body.press_sequentially(" liegt bereit.")  # the field keeps its text and focus while the page is refreshed
+        page.locator('[data-open="sender"]').click()
+        for name, value in OWN.items():
+            page.locator(f'#sender [name="{name}"]').fill(value)
+        page.locator('#sender button[type="submit"]').click()
+        page.locator("dialog#sender").wait_for(state="hidden")
+        page.locator('[data-file-draft="send"]:enabled').wait_for()
+        assert page.locator(".sheet b").count() == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        body.press_sequentially(" Danke.")  # filing at once must not lose the last words
+        page.locator('[data-file-draft="send"]').click()
+        page.wait_for_url("**/letter")
+        db_session.expire_all()
+        draft = db_session.query(LetterDraft).one()
+        assert reply_drafts.content_of(draft)["body"].endswith("der Schlüssel liegt bereit. Danke.")
+        assert draft.filed_file_id and problems == []

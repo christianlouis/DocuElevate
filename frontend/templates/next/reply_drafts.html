@@ -15,11 +15,12 @@
     {% endfor %}
   </section>
   {% endif %}
+  {% if not letter %}<p class="actions begin"><button type="button" class="primary" data-write="letter">{{ ui.icon("pen", 18) }}{{ _("reply.new_letter") }}</button></p>{% endif %}
   {% if drafts %}
   <section>
     {% if letter %}<h2>{{ _("reply.begun") }}</h2>{% endif %}
     {% for one in drafts %}
-    <a class="row line" href="/reply-drafts/{{ one.id }}">{{ ui.info((one.word or _("reply.kind_" ~ one.kind)) ~ (" · " ~ one.to if one.to else ""), _("reply.changed_on", date=format_date_l10n(one.day))) }}{{ ui.icon("right") }}</a>
+    <a class="row line" href="/reply-drafts/{{ one.id }}">{{ ui.info((one.word or one.subject or _("reply.kind_" ~ one.kind)) ~ (" · " ~ one.to if one.to else ""), _("reply.changed_on", date=format_date_l10n(one.day))) }}{{ ui.icon("right") }}</a>
     {% endfor %}
   </section>
   {% elif not letter %}

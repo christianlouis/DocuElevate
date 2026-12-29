@@ -72,6 +72,7 @@
               <option value="drop">{{ _("letters.registered_drop") }}</option>
               <option value="hand">{{ _("letters.registered_hand") }}</option>
             </select></label>
+          <p class="text-sm text-gray-600 sm:col-span-2" x-show="form.registered" x-cloak>{{ _("letters.track_hint") }}</p>
           </div>
           <div class="sm:col-span-2">{{ ui.button(_("letters.show"), type="submit", attrs={":disabled": "busy"}) }}
             <span role="status" class="ml-3 text-sm text-gray-600" x-show="busy" x-cloak>{{ _("letters.preparing") }}</span></div>

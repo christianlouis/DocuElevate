@@ -100,6 +100,8 @@
             <p class="break-words text-sm text-red-700" x-show="problemOf(letter)" x-text="problemOf(letter)"></p>
             <p class="break-words text-sm text-gray-600" x-show="letter.tracking_status || letter.tracking_code"
                x-text="[letter.tracking_code, letter.tracking_status].filter(Boolean).join(' · ')"></p>
+            <template x-if="letter.tracking_url"><p class="text-sm"><a class="text-blue-700 underline" target="_blank" rel="noopener noreferrer"
+               :href="letter.tracking_url">{{ _("letters.track_link") }}</a></p></template>
           </div>
           <template x-if="letter.can_cancel">
             {{ ui.button(_("letters.cancel"), size="sm", variant="secondary", attrs={"@click": "cancel(letter)", ":disabled": "busy"}) }}

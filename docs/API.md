@@ -2386,13 +2386,17 @@ Letters cost money, so these endpoints need a full sign-in or a token without li
   did not answer. Do not prepare the letter again then; the state follows by itself.
 - `POST /api/letters/{id}/cancel` takes a letter back within 15 minutes. When only the e-mail or only the letter of
   `mailplus` could be stopped, `status` is `sent` and `error` is `letter_not_stopped` or `mail_gone`.
-- `GET /api/letters` returns the latest 100 letters.
+- `GET /api/letters` returns the latest 100 letters. A registered one has `tracking_code`, `tracking_status`,
+  `tracking_url` and `arrival` (`delivered`, `returned` or `null`) once the Deutsche Post reports it.
 
 ### Drafts of own letters
 
 A draft belongs to the person who wrote it; everybody else gets `404`, also within the Tribe. API tokens with limited
-scopes get `403`. Nothing is sent. See [Write a Cancellation, an Objection or a Reply](howto/WriteLetters.md).
+scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
+- `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
+- `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
+  `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing` and `design` (`modern` or `classic`).
 - `POST /api/reply-drafts` with `kind` (`cancellation`, `objection` or `reply`) and `file_id`, or `contract_id` for a
   cancellation, returns the draft. A draft that is still open for the same letter or contract is returned again.
 - `GET /api/reply-drafts` lists the open drafts, `GET /api/reply-drafts/{id}` returns one with `sources` (where each

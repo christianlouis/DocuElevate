@@ -1,18 +1,18 @@
 {# One own letter (#1943): the paper on one side, where every value comes from on the other. reply.js saves a change and
    then takes the parts marked with data-fresh from the new page. The letter itself is always in German. #}
 {% extends "next/_layout.html" %}
+{% import "next/_own_letter_parts.html" as parts with context %}
 {% set name = content.word or _("reply.kind_" ~ draft.kind) %}
 {% set day_label = _("reply.letter_day") if draft.kind == "reply" else _("reply.notice_day") %}
+{% set home = "/files/" ~ letter.id if letter else "/reply-drafts" if draft.kind == "letter" else "/contracts" %}
 {% set filed_already = draft.filed_at is not none %}
 {% block title %}{{ name }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/reply.css?v={{ version | urlencode }}">{% endblock %}
-{% macro gap(key) -%}<mark class="gap">{{ _("reply.gap_" ~ key) }}</mark>{%- endmacro %}
-{% macro words(parts) -%}{% for text, open in parts %}{% if open %}<mark class="gap">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{%- endmacro %}
 {% macro address(side) -%}
 {% set one = content[side] %}
 {{ [one.name, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim, one.country] | select | join(", ") }}
-{%- for key in ("name", "street", "zip", "city") if side ~ "_" ~ key in gaps %} {{ gap(side ~ "_" ~ key) }}{% endfor %}
+{%- for key in ("name", "street", "zip", "city") if side ~ "_" ~ key in gaps %} {{ parts.gap(side ~ "_" ~ key) }}{% endfor %}
 {%- endmacro %}
 {% macro line(label, dialog, source=None, lang=None) -%}
 {% if filed_already %}<div class="field reply-field">{% else %}<button type="button" class="field reply-field" data-open="{{ dialog }}">{% endif %}
@@ -21,27 +21,13 @@
 {%- endmacro %}
 {% block content %}
 <div class="page letterpage">
-  <a class="back" href="{{ '/files/' ~ letter.id if letter else '/contracts' }}">{{ ui.icon("back", 18) }}{{ _("reply.back_letter") if letter else _("reply.back_contracts") }}</a>
+  <a class="back" href="{{ home }}">{{ ui.icon("back", 18) }}{{ _("reply.back_letter") if letter else _("reply.back_drafts") if draft.kind == "letter" else _("reply.back_contracts") }}</a>
   <div class="split">
-    <article class="sheet" id="reply-paper" lang="de" aria-label="{{ _('reply.paper') }}" data-fresh>
-      <p class="from">{{ [content.sender.name, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(" · ") }}</p>
-      <address>
-        <span>{% if content.recipient.name %}{{ content.recipient.name }}{% else %}{{ gap("recipient_name") }}{% endif %}</span>
-        {% if content.recipient.extra %}<span>{{ content.recipient.extra }}</span>{% endif %}
-        <span>{% if content.recipient.street %}{{ content.recipient.street }}{% else %}{{ gap("recipient_street") }}{% endif %}</span>
-        <span>{% if "recipient_zip" in gaps %}{{ gap("recipient_zip") }}{% else %}{{ content.recipient.zip }}{% endif %} {% if "recipient_city" in gaps %}{{ gap("recipient_city") }}{% else %}{{ content.recipient.city }}{% endif %}</span>
-        {% if content.recipient.country %}<span>{{ content.recipient.country | upper }}</span>{% endif %}
-      </address>
-      <p class="day">{% if content.sender.city %}{{ content.sender.city }}{% else %}{{ gap("sender_city") }}{% endif %}, {{ written_on }}</p>
-      <h2>{{ words(subject) if subject else gap("subject") }}</h2>
-      {% for paragraph in paragraphs %}<p>{% for one in paragraph %}{% if not loop.first %}<br>{% endif %}{{ words(one) }}{% endfor %}</p>{% else %}<p>{{ gap("body") }}</p>{% endfor %}
-      <p>{{ closing }}</p>
-      <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ gap("sender_name") }}{% endif %}</p>
-    </article>
+    <div class="own-pages" id="reply-paper" data-fresh>{% include "next/_own_letter.html" %}</div>
     <section class="facts" id="reply-facts" data-fresh>
       <h1>{{ name }}</h1>
       {% if filed_already %}
-      <p class="state" role="status">{{ _("reply.is_filed") }}</p>
+      {% if sent_letters %}{% include "next/_sent_letters.html" %}{% else %}<p class="state" role="status">{{ _("reply.is_filed") }}</p>{% endif %}
       {% if filed %}
       <div class="actions">
         {% if way != "signature" %}<a class="primary" href="/files/{{ filed.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
@@ -56,14 +42,14 @@
       <div class="fields">
         {% call line(_("reply.to"), "recipient", sources.recipient) %}{{ address("recipient") }}{% endcall %}
         {% call line(_("reply.from"), "sender", sources.sender) %}{{ address("sender") }}{% endcall %}
-        {% call line(content.number_label, "number", None if content.no_number else sources.number, "de") %}{% if content.number %}{{ content.number }}{% elif content.no_number %}{{ _("reply.no_number") }}{% else %}{{ gap("number") }}{% endif %}{% endcall %}
+        {% call line(content.number_label, "number", None if content.no_number else sources.number, "de") %}{% if content.number %}{{ content.number }}{% elif content.no_number %}{{ _("reply.no_number") }}{% else %}{{ parts.gap("number") }}{% endif %}{% endcall %}
         {% if draft.kind == "cancellation" %}
         {% call line(_("reply.end"), "end", sources.end) %}{{ format_date_l10n(days.end) if content.end else _("reply.next_possible") }}{% endcall %}
-        {% else %}
-        {% call line(day_label, "notice-day", sources.notice_day) %}{% if content.notice_day %}{{ format_date_l10n(days.notice_day) }}{% else %}{{ gap("notice_day") }}{% endif %}{% endcall %}
+        {% elif draft.kind != "letter" %}
+        {% call line(day_label, "notice-day", sources.notice_day) %}{% if content.notice_day %}{{ format_date_l10n(days.notice_day) }}{% else %}{{ parts.gap("notice_day") }}{% endif %}{% endcall %}
         {% if draft.kind == "objection" %}{% call line(_("reply.word"), "word") %}{{ content.word }}<small>{{ _("reply.word_text") }}</small>{% endcall %}{% endif %}
         {% endif %}
-        {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
+        {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else parts.gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}
         {% endif %}<a href="/files/{{ sources[one].file_id }}">{{ {"recipient": _("reply.to"), "sender": _("reply.from"), "number": content.number_label, "notice_day": day_label}[one] }}</a>{% if not loop.last %}, {% else %}</p>{% endif %}{% endfor %}
@@ -99,24 +85,12 @@
     </section>
   </div>
 </div>
-<div id="reply-data" hidden data-draft="{{ draft.id }}" data-filed="{{ filed.id if filed else '' }}" data-saved="{{ _('reply.saved') }}" data-back="{{ '/files/' ~ letter.id if letter else '/contracts' }}"></div>
+<div id="reply-data" hidden data-draft="{{ draft.id }}" data-filed="{{ filed.id if filed else '' }}" data-saved="{{ _('reply.saved') }}" data-back="{{ home }}"></div>
 {% endblock %}
-{% macro address_form(side) -%}
-{% set one = content[side] %}
-<form data-save="{{ side }}">
-  <label>{{ _("letters.name") }}<input name="name" maxlength="80" required value="{{ one.name }}" autocomplete="{{ 'name' if side == 'sender' else 'off' }}"></label>
-  {% if side == "recipient" %}<label>{{ _("letters.extra") }}<input name="extra" maxlength="80" value="{{ one.extra }}" autocomplete="off"></label>{% endif %}
-  <label>{{ _("letters.street_or_box") if side == "recipient" else _("letters.street") }}<input name="street" maxlength="80" value="{{ one.street }}" autocomplete="{{ 'street-address' if side == 'sender' else 'off' }}"></label>
-  <label>{{ _("letters.zip") }}<input name="zip" {% if side == "sender" %}pattern="\d{5}" inputmode="numeric" {% endif %}maxlength="12" value="{{ one.zip }}" autocomplete="{{ 'postal-code' if side == 'sender' else 'off' }}"></label>
-  <label>{{ _("letters.city") }}<input name="city" maxlength="80" value="{{ one.city }}" autocomplete="{{ 'address-level2' if side == 'sender' else 'off' }}"></label>
-  {% if side == "recipient" %}<label>{{ _("letters.country") }}<input name="country" maxlength="80" value="{{ one.country }}" autocomplete="off"></label>{% endif %}
-  <button type="submit" class="primary">{{ _("common.save") }}</button>
-</form>
-{%- endmacro %}
 {% block dialogs %}
 {% if not filed_already %}
-{% call ui.dialog("recipient", _("reply.to")) %}<p>{{ _("reply.remember_other") }}</p><div id="recipient-body" data-fresh>{{ address_form("recipient") }}</div>{% endcall %}
-{% call ui.dialog("sender", _("reply.from")) %}<p>{{ _("reply.remember_own") }}</p><div id="sender-body" data-fresh>{{ address_form("sender") }}</div>{% endcall %}
+{% call ui.dialog("recipient", _("reply.to")) %}<p>{{ _("reply.remember_other") }}</p><div id="recipient-body" data-fresh>{{ parts.address_form("recipient", content.recipient) }}</div>{% endcall %}
+{% call ui.dialog("sender", _("reply.from")) %}<p>{{ _("reply.remember_own") }}</p><div id="sender-body" data-fresh>{{ parts.address_form("sender", content.sender) }}</div>{% endcall %}
 {% call ui.dialog("number", _("reply.number")) %}
 <p>{{ _("reply.number_text") }}</p>
 <div id="number-body" data-fresh>

@@ -1,6 +1,6 @@
-# Write a Cancellation, an Objection or a Reply
+# Write Letters, Cancellations, Objections and Replies
 
-DocuElevate fills in a cancellation, an objection or a reply from your contract or the letter you received. You check it,
+Write a letter to anybody at any time, or let DocuElevate prepare one: it fills in a cancellation, an objection or a reply from your contract or the letter you received. You check it,
 change what you like and file it as a PDF. **Nothing is sent in this step.** The letters are in German. Cancellations and
 objections use a fixed text without AI.
 
@@ -19,11 +19,28 @@ taken over. You can also enter it in the first letter you write.
 
 | Where | What you can write |
 |---|---|
+| **Write letters > Write a letter** in the account menu | A letter about anything |
 | **Contracts > Write a cancellation** | A cancellation of this contract |
 | A letter you received **> Write a reply** | A cancellation, an objection to an official notice, or a free reply |
 | The page of a [matter](Matters.md) **> Write a reply** | The same, for the newest letter you received there |
 
-You find letters you began under **Matters > Letters you began**. Only you can see a draft, also within your Tribe.
+You find letters you began under **Write letters** in the account menu. Only you can see a draft, also within your Tribe.
+
+## Write a letter about anything
+
+Enter the recipient, the subject and your text on one side. On the other side you see the pages as they will be printed,
+with fold marks, the hole mark and page numbers. The address stands where the window of the envelope is (DIN 5008 B).
+
+- What you type is saved by itself. Date, closing and your name are added.
+- A blank line starts a new paragraph. Formatting inside the text, such as bold, is not possible yet.
+- **Look:** choose Modern or Classic. The next letter starts with your last choice. Both use free fonts that come with
+  DocuElevate.
+- The letter carries the date of the day on which you file it.
+- **Open as a PDF** shows the letter before it is filed.
+- **File and send** makes it a document and opens the page where you choose how it goes out and see the price.
+  **File as a PDF** only files it.
+- The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
+  like any other document of yours.
 
 ## Check it
 

@@ -1,0 +1,11 @@
+{# How the owner sent a document: day, kind, state and the way to the tracking of the Deutsche Post (#2066). #}
+{% for one in sent_letters %}
+<p class="state" role="status" data-sent="{{ one.id }}">
+  <strong>{{ _("letters.sent_on", date=format_date_l10n(one.sent_at)) }}</strong>
+  {% if one.delivery != "print" %}{{ _("letters.delivery_" ~ one.delivery) }}. {% elif one.registered %}{{ _("letters.kind_" ~ one.registered) }}. {% endif %}
+  {% if one.arrival %}{{ _("letters." ~ one.arrival ~ "_title") }}.{% elif one.delivery != "print" and one.status in ("accepted", "sent", "unclear") %}{{ _("letters.mail_state_" ~ one.status) }}.{% else %}{{ _("letters.state_" ~ one.status) }}.{% endif %}
+  {% if one.tracking_status %}<br>{{ one.tracking_status }}{% endif %}
+  {% if one.tracking_url %}<br><a href="{{ one.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ _("letters.track", code=one.tracking_code) }}</a>
+  {% elif one.registered and one.status in ("accepted", "sent") %}<br>{{ _("letters.track_later") }}{% endif %}
+</p>
+{% endfor %}
