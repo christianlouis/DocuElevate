@@ -31,6 +31,11 @@
           <legend>{{ _("reply.paper") }}</legend>
           <label>{{ _("reply.subject") }}<input name="subject" maxlength="300" lang="de" value="{{ content.subject }}" autocomplete="off"></label>
           <label>{{ _("reply.reference") }}<input name="number" maxlength="80" value="{{ content.number }}" autocomplete="off"></label>
+          <div class="actions text-start">
+            {% if can_write %}<button type="button" class="outline" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
+            <button type="button" class="outline" data-open="texts">{{ _("texts.title") }}</button>
+            {% if content.body_before is not none and content.body_before is defined %}<button type="button" class="textbtn" data-set='{"undo": true}'>{{ _("reply.text_undo") }}</button>{% endif %}
+          </div>
           {{ parts.text_tools() }}
 <label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" rows="14" lang="de" aria-describedby="write-hint">{{ content.body }}</textarea></label>
           <p class="hint" id="write-hint">{{ _("reply.write_hint") }} {{ _("format.hint") }}</p>
@@ -46,6 +51,7 @@
           {%- for key in ("name", "street", "zip", "city") if "sender_" ~ key in gaps %} {{ parts.gap("sender_" ~ key) }}{% endfor %}{% if behalf %}, {{ behalf }}{% endif %}<small>{{ sources.sender.text }}</small></b>
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>
       </div>
+      <div id="write-check" data-fresh>{% if check %}<p class="state soon"><strong>{{ _("reply.check_free") }}</strong> {{ check | join(" · ") }}</p>{% endif %}</div>
       <div id="write-enclosures" data-fresh>{{ parts.enclosures_field() }}</div>
       <p class="danger" id="reply-wrong" role="alert"></p>
       {% if address_check %}{{ google.panel() }}{% endif %}
@@ -71,6 +77,8 @@
 {{ looks_parts.gallery() }}
 {{ parts.sender_dialog() }}
 {{ parts.enclosure_dialog() }}
+{% if can_write %}{{ parts.write_dialog(true) }}{% endif %}
+{{ parts.texts_dialog(true) }}
 {% call ui.dialog("discard", _("reply.discard")) %}
 <p>{{ _("reply.discard_text") }}</p>
 <button type="button" class="primary" data-discard>{{ _("reply.discard") }}</button>

@@ -5,13 +5,49 @@
 {% macro runs(line) -%}{% for text, open, style in line %}{% if "b" in style %}<b>{% endif %}{% if "i" in style %}<i>{% endif %}{{ words([(text, open)]) }}{% if "i" in style %}</i>{% endif %}{% if "b" in style %}</b>{% endif %}{% endfor %}{%- endmacro %}
 {# Buttons above the text, see letter-text.js. #}
 {% macro text_tools() -%}
-<div class="text-tools" role="group" aria-label="{{ _('format.title') }}" data-text-tools data-first="{{ _('format.first') }}" data-second="{{ _('format.second') }}">
+<div class="text-tools" role="group" aria-label="{{ _('format.title') }}" data-text-tools data-first="{{ _('format.first') }}" data-second="{{ _('format.second') }}" data-gap="{{ _('format.detail') }}">
   <button type="button" data-text-do="bold" aria-label="{{ _('format.bold') }}" title="{{ _('format.bold') }}"><b aria-hidden="true">B</b></button>
   <button type="button" data-text-do="slanted" aria-label="{{ _('format.slanted') }}" title="{{ _('format.slanted') }}"><i aria-hidden="true">I</i></button>
   <button type="button" data-text-do="bullets">{{ _("format.bullets") }}</button>
   <button type="button" data-text-do="numbers">{{ _("format.numbers") }}</button>
   <button type="button" data-text-do="table">{{ _("format.table") }}</button>
+  <button type="button" data-text-do="gap" title="{{ _('format.gap_text') }}">{{ _("format.gap") }}</button>
 </div>
+{%- endmacro %}
+{# Notes for the AI: for a reply (#1943), or for a letter about anything with its tone and language (#2064). #}
+{% macro write_dialog(free) -%}
+{% call ui.dialog("write", _("reply.ai_write"), "wide-dialog") %}
+<p>{{ _("reply.ai_text_free") if free else _("reply.ai_text") }}</p>
+<div id="write-body" data-fresh>
+  <form data-ask>
+    <label>{{ _("reply.ai_notes") }}<textarea name="notes" minlength="3" maxlength="2000" required rows="5" placeholder="{{ _('reply.ai_example_free') if free else _('reply.ai_example') }}">{{ content.notes or "" }}</textarea></label>
+    {% if free %}
+    <label>{{ _("reply.ai_tone") }}<select name="tone">{% for one in ("plain", "warm", "firm") %}<option value="{{ one }}">{{ _("reply.ai_tone_" ~ one) }}</option>{% endfor %}</select></label>
+    <label>{{ _("reply.ai_language") }}<select name="language">{% for one in ("de", "en") %}<option value="{{ one }}">{{ _("reply.ai_language_" ~ one) }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button type="submit" class="primary">{{ _("reply.ai_start") }}</button>
+    <p class="hint" role="status" data-busy hidden>{{ _("reply.ai_busy") }}</p>
+    <p class="danger" id="ask-wrong" role="alert"></p>
+  </form>
+</div>
+{% endcall %}
+{%- endmacro %}
+{# Own texts (#2064). A letter that is filed can only be kept, not changed. #}
+{% macro texts_dialog(open) -%}
+{% call ui.dialog("texts", _("texts.title")) %}
+<p>{{ _("texts.text") }}</p>
+{% if open %}{% for one in texts %}
+<div class="own-text">
+  <button type="button" class="choice" data-text-use="{{ one.id }}">{{ ui.info(one.name, one.subject) }}</button>
+  <button type="button" class="textbtn danger" data-text-remove="{{ one.id }}" data-sure="{{ _('texts.remove_sure') }}" aria-label="{{ _('texts.remove_name', name=one.name) }}">{{ _("texts.remove") }}</button>
+</div>
+{% else %}<p class="hint">{{ _("texts.none") }}</p>{% endfor %}{% endif %}
+<form data-text-keep>
+  <label>{{ _("texts.name") }}<input name="name" maxlength="80" required autocomplete="off"></label>
+  <button type="submit" class="outline">{{ _("texts.keep") }}</button>
+</form>
+<p class="danger" id="texts-wrong" role="alert"></p>
+{% endcall %}
 {%- endmacro %}
 {% macro address_form(side, one) -%}
 <form data-save="{{ side }}">

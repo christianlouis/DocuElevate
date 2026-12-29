@@ -1160,7 +1160,7 @@ class Settings(BaseSettings):
     reply_ai_enabled: bool = Field(
         default=False,
         description=(
-            "Let the AI write the text of a free reply from the letter and the person's notes, after a click (#1943). "
+            "Let the AI write a free reply from the letter and the person's notes, or a letter from notes alone, after a click. "
             "One call per click at the default quality level. Cancellations and objections never use AI."
         ),
     )

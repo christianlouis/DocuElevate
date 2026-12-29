@@ -3994,6 +3994,20 @@ class LetterFont(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class LetterText(Base):
+    """A letter a person keeps to write it again (#2064), usually with gaps like ``[Datum fehlt]``. Private."""
+
+    __tablename__ = "letter_texts"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    subject = Column(String(300), nullable=False, default="", server_default="")
+    body = Column(Text, nullable=False)
+    closing = Column(String(80), nullable=False, default="", server_default="")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LetterSender(Base):
     """Somebody a person writes letters as (#2058): the person, an office of theirs, or a relative. Private."""
 

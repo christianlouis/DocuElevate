@@ -473,19 +473,21 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
             after["edited"] = after["edited"] or text != after[name]
             after[name] = text
     if values.get("undo") and before.get("body_before") is not None:
-        after.update(body=before["body_before"], body_before=before["body"], edited=True)
+        for name in ("body", "subject", "closing"):
+            if before.get(f"{name}_before") is not None:
+                after.update({name: before[f"{name}_before"], f"{name}_before": before[name]})
+        after["edited"] = True
     draft.content = json.dumps(after, ensure_ascii=False)
     db.flush()
 
 
-def take_text(db: Session, draft: LetterDraft, text: str, without_basis: list[str], notes: str) -> None:
-    """Put the text of the AI into the draft and keep the one before it. The caller commits."""
+def replace_text(db: Session, draft: LetterDraft, parts: dict[str, str], **more: Any) -> None:
+    """Put another ``body``, ``subject`` or ``closing`` into the draft and keep the ones before. The caller commits."""
     if draft.filed_at is not None:
         raise ReplyError("filed")
     content = content_of(draft)
-    content.update(
-        body_before=content["body"], body=text, edited=True, by_ai=True, marks=True, notes=notes, check=without_basis
-    )
+    before = {f"{name}_before": content.get(name) if name in parts else None for name in ("body", "subject", "closing")}
+    content.update(**before, **parts, edited=True, marks=True, **more)
     draft.content = json.dumps(content, ensure_ascii=False)
     db.flush()
 

@@ -66,12 +66,21 @@
     put(area, `${head}\n|  |  |\n|  |  |\n`, before.length + 2, before.length + 2 + names.first.length);
   }
 
+  /** Turn the selected words into a gap, or put one in. A letter with a gap cannot be filed. */
+  function gap(area) {
+    const { selectionStart: from, selectionEnd: to } = area;
+    const chosen = area.value.slice(from, to).replace(/[[\]\n]/g, ' ').trim().slice(0, 40);
+    const name = chosen || area.closest('form').querySelector('[data-text-tools]').dataset.gap;
+    put(area, `[${name} fehlt]`, 1, 1 + name.length);
+  }
+
   const actions = {
     bold: (area) => around(area, '**'),
     slanted: (area) => around(area, '*'),
     bullets: (area) => list(area, false),
     numbers: (area) => list(area, true),
     table,
+    gap,
   };
 
   document.addEventListener('click', (event) => {

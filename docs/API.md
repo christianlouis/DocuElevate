@@ -2395,6 +2395,10 @@ A draft belongs to the person who wrote it; everybody else gets `404`, also with
 scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
 - `body` may contain `**bold**`, `*slanted*`, `- item`, `1. item` and `| cell | cell |`; HTML is printed as typed.
+- `POST /api/reply-drafts/{id}/write` with `notes`, and for a `letter` also `tone` (`plain`, `warm`, `firm`) and `language`
+  (`de`, `en`), lets the AI write the text. `check` in the answer names values without a basis.
+- `GET` and `POST /api/letters/texts` list and keep own texts (`draft_id`, `name`), `POST /api/letters/texts/{id}/use` puts one
+  into a draft (`draft_id`), `DELETE /api/letters/texts/{id}` removes it.
 - `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
   `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `look`

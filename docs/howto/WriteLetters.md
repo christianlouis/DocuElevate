@@ -66,6 +66,24 @@ The buttons above the text put signs into it, and you can type them as well. The
 Enter goes on with a list, and a second Enter ends it. Text that you paste from a web page or a word processor keeps bold,
 lists and tables, and loses everything else. The search finds the words without the signs.
 
+### From notes to a letter
+
+With `REPLY_AI_ENABLED` on the server and AI allowed for your account, **Write with AI** turns a few notes into a letter.
+Choose the tone (matter-of-fact, friendly or firm) and German or English. The AI gets your notes and the subject, no
+address. A greeting, subject and closing you wrote yourself stay as they are.
+
+- What is missing becomes a gap such as `[IBAN fehlt]`. The letter cannot be filed before it is filled in.
+- Dates and numbers that are not in your notes are listed for you to check.
+- **Bring back the previous text** returns to what stood there before.
+- Only your click starts it, one call per click, and nothing is sent. The fixed words around an English letter, such as
+  "Anlage", stay German.
+
+### Your own texts
+
+**Your texts > Keep as your own text** keeps subject, text and closing of a letter under a name, without the addresses. This
+also works with a letter you filed. Put a gap (button **Gap**) wherever something changes each time. Choose the text in your
+next letter to start from it. Only you see your texts, also within your Tribe.
+
 ## The look of your letters
 
 **Look** opens a gallery of 20 templates, on every letter you write here, also on cancellations and replies. The buttons

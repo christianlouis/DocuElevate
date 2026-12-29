@@ -19,6 +19,7 @@ from app.services import (
     letter_looks,
     letter_proxy,
     letter_senders,
+    letter_texts,
     matters,
     signature,
 )
@@ -140,7 +141,13 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(
             str(draft.kind), tuple(dict.fromkeys(reading.OBJECTION_LABELS + reading.CANCELLATION_LABELS))
         ),
-        "can_write": draft.kind == REPLY and draft.filed_at is None and reply_ai.possible(db, letter),
+        "can_write": draft.filed_at is None
+        and (
+            reply_ai.possible_letter(db, str(draft.owner_id))
+            if draft.kind == LETTER
+            else draft.kind == REPLY and reply_ai.possible(db, letter)
+        ),
+        "texts": letter_texts.texts_of(db, str(draft.owner_id)),
         "check": [value for value in content.get("check") or [] if value in content["body"]],
         "objection_words": reading.WORDS,
         "note": note,

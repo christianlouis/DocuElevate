@@ -87,6 +87,9 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
 .enclosures .moves { display: flex; gap: 4px; }
 .enclosures .outline { margin-top: 14px; }
 .total { font-weight: 620; }
+.text-start { margin-top: 14px; }
+.own-text { display: flex; align-items: center; gap: 8px; }
+.own-text .choice { flex: 1; min-width: 0; }
 .text-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
 .text-tools button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .text-tools button:hover { border-color: currentColor; }
