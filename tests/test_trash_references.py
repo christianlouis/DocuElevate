@@ -230,3 +230,23 @@ def test_an_unexpected_error_leaves_earlier_documents_deleted(
     db.rollback()
     assert trash.with_trashed(db.query(FileRecord)).one().id == second_id
     assert [path.name for path in tmp_path.glob("*.pdf")] == ["b.pdf"]
+
+
+def test_a_kept_original_keeps_its_row_but_nothing_that_refers_to_it(strict_db: Session, tmp_path: Path) -> None:
+    """The scan of living letters stays as proof (#2083); shares, comments and the like still go."""
+    db = strict_db
+    scan = _trashed(db, "scan.pdf", tmp_path)
+    scan_id = scan.id
+    _refer_to(db, scan_id)
+    twin = _trashed(db, "twin.pdf", tmp_path, duplicate_of_id=scan_id)
+    letter = _trashed(db, "letter.pdf", tmp_path, split_parent_id=scan_id)
+
+    assert trash.delete_permanently(db, [scan]) == [scan_id]
+    db.expire_all()
+    assert (tmp_path / "scan.pdf").exists() and twin.duplicate_of_id is None
+    for model in (DocumentComment, DocumentAnnotation, DocumentReviewItem, FileShare, SharedLink, FileProcessingStep):
+        assert db.query(model).count() == 0, model.__name__
+
+    trash.delete_permanently(db, [letter])
+    assert not (tmp_path / "scan.pdf").exists()
+    assert trash.with_trashed(db.query(FileRecord)).one().id == twin.id

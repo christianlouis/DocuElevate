@@ -222,13 +222,15 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         UserIntegration,
     )
     from app.services.subscription_end import SubscriptionNotEnded, end_payments, tell_new_contacts
+    from app.utils.trash import with_trashed
 
     tombstone = db.query(AccountDeletionTombstone).filter_by(owner_id=tombstone_key(owner_id)).first()
     if tombstone is not None and tombstone.status == "deleted":
         return {"status": "deleted", "files_deleted": 0, "already_deleted": True}
     fenced = tombstone is not None
     try:
-        files = db.query(FileRecord).filter(FileRecord.owner_id == owner_id).all()
+        # With the trash and the kept originals of deleted stacks: their files have to go as well.
+        files = with_trashed(db.query(FileRecord)).filter(FileRecord.owner_id == owner_id).all()
         owned_pipeline_ids = db.query(Pipeline.id).filter(Pipeline.owner_id == owner_id)
         foreign_rule = (
             db.query(PipelineRoutingRule.id)
@@ -266,7 +268,11 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             )
         )
         # SQL != does not include NULL; unowned documents also protect paths.
-        others = db.query(FileRecord).filter(or_(FileRecord.owner_id != owner_id, FileRecord.owner_id.is_(None))).all()
+        others = (
+            with_trashed(db.query(FileRecord))
+            .filter(or_(FileRecord.owner_id != owner_id, FileRecord.owner_id.is_(None)))
+            .all()
+        )
         shared = {str(p) for f in others for p in _safe_paths_for_sharing(f, root)}
         for intake in (
             db.query(DocumentIntake)

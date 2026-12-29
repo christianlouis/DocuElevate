@@ -125,6 +125,7 @@ def test_the_choice_names_what_can_be_deleted_and_what_stays(client, db_session,
         "places": ["Box of alice"],
         "staying": ["My mail", "Switched off"],
         "others": True,  # without a name: what Bob connected is his business
+        "proof_for": 0,
     }
 
 
@@ -315,6 +316,7 @@ def test_nobody_reaches_the_copies_of_somebody_else(client, db_session, world, m
         "places": [],
         "staying": [],
         "others": False,
+        "proof_for": 0,
     }
     assert client.delete(f"/api/files/{file_id}?copies=true").status_code in (403, 404)
     assert client.post("/api/files/bulk-delete?copies=true", json=[file_id]).status_code in (403, 404)
