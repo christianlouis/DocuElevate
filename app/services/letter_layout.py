@@ -6,6 +6,7 @@ so nothing a person writes can run or load anything.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import functools
 import json
@@ -14,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.services.letter_fonts import OWN_FONT, OwnFont
 from app.services.letter_pdf import Address, LetterError
 from app.services.signature import Signature
 from app.utils.einvoice_pdf import FONT
@@ -35,12 +37,17 @@ _COLOUR = re.compile(r"#[0-9a-f]{6}")
 #: ``template``, for an own template its ``name``, and where it differs from the template ``layout``, ``colour``, ``font``, ``info`` and ``justify``.
 Look = dict[str, Any]
 
+
+@functools.lru_cache(maxsize=1)
+def _free_fonts() -> Any:
+    return _fonts()
+
+
 #: A piece of text and whether it is a gap.
 Piece = tuple[str, bool]
 
 
-@functools.lru_cache(maxsize=1)
-def _fonts() -> Any:
+def _fonts(own: Path | None = None) -> Any:
     """Return the fonts of the template and, for rare characters, DejaVu Sans of the system."""
     import typst
 
@@ -48,6 +55,8 @@ def _fonts() -> Any:
     if not any(fonts.glob("*.ttf")):
         raise LetterError("font")
     paths = [fonts, *([FONT.parent] if FONT.is_file() else [])]
+    if own is not None:
+        paths.append(own)
     return typst.Fonts(include_system_fonts=False, include_embedded_fonts=False, font_paths=paths)
 
 
@@ -57,6 +66,8 @@ def look_of(chosen: Look) -> Look:
     look = {key: value for key, value in LOOKS["templates"][name].items() if key != "mood"}
     known: dict[str, Any] = {"layout": LOOKS["layouts"], "font": LOOKS["fonts"], "info": INFOS}
     look |= {key: chosen[key] for key, values in known.items() if chosen.get(key) in values}
+    if OWN_FONT.fullmatch(str(chosen.get("font") or "")):
+        look["font"] = chosen["font"]
     colour = str(chosen.get("colour") or "")
     if colour in LOOKS["colours"] or _COLOUR.fullmatch(colour):
         look["colour"] = colour
@@ -66,12 +77,14 @@ def look_of(chosen: Look) -> Look:
     return {"template": name, **look, **({"name": own} if own else {})}
 
 
-def _drawn(chosen: Look) -> dict[str, Any]:
+def _drawn(chosen: Look, families: tuple[str, str] | None) -> dict[str, Any]:
+    """Return the look for the template. Without its files, an own font gives way to the one of the template."""
     look = look_of(chosen)
-    return look | {
-        "colour": LOOKS["colours"].get(look["colour"], look["colour"]),
-        "font": LOOKS["fonts"][look["font"]],
-    }
+    known = LOOKS["fonts"]
+    font = known[look["font"] if look["font"] in known else LOOKS["templates"][look["template"]]["font"]]
+    if families:
+        font = {"text": families[0], "head": families[1], "size": 11}
+    return look | {"colour": LOOKS["colours"].get(look["colour"], look["colour"]), "font": font}
 
 
 def _initials(name: str) -> str:
@@ -114,6 +127,7 @@ def typeset(
     look: Look | None = None,
     signature: Signature | None = None,
     space: bool = False,
+    own_font: OwnFont | None = None,
 ) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. The same letter gives the same bytes.
 
@@ -128,6 +142,7 @@ def typeset(
         look: What the person chose, see :func:`look_of`.
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
+        own_font: The files, when the look names an own font.
 
     Raises:
         LetterError: The fonts are missing, an address line is too long, or the letter cannot be set.
@@ -139,7 +154,7 @@ def typeset(
     text = [[_soft(line) for line in paragraph] for paragraph in paragraphs] or [[[("Text fehlt", True)]]]
     last = sum(len(piece[0]) for line in text[-1] for piece in line)
     letter: dict[str, Any] = {
-        "look": _drawn(look or {}),
+        "look": _drawn(look or {}, own_font.families if own_font else None),
         "title": "".join(piece[0] for piece in subject),
         "day": {"year": day.year, "month": day.month, "day": day.day},
         "date": f"{day:%d.%m.%Y}",
@@ -162,14 +177,15 @@ def typeset(
     if signature is not None:
         letter["signature"] = {"png": list(signature.png), "width": signature.width_mm}
     try:
-        return typst.compile(
-            str(_FOLDER / "letter.typ"),
-            root=str(_FOLDER),
-            font_paths=_fonts(),
-            ignore_system_fonts=True,
-            sys_inputs={"letter": json.dumps(letter, ensure_ascii=False)},
-            timestamp=int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.UTC).timestamp()),
-        )
+        with own_font.folder() if own_font else contextlib.nullcontext() as folder:
+            return typst.compile(
+                str(_FOLDER / "letter.typ"),
+                root=str(_FOLDER),
+                font_paths=_fonts(folder) if folder else _free_fonts(),
+                ignore_system_fonts=True,
+                sys_inputs={"letter": json.dumps(letter, ensure_ascii=False)},
+                timestamp=int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.UTC).timestamp()),
+            )
     except typst.TypstError as exc:
         if "address_long" in str(exc):
             raise LetterError("address_long") from exc

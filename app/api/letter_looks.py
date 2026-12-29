@@ -44,11 +44,11 @@ def get_looks(request: Request, db: DbSession) -> dict[str, Any]:
 
 @router.get("/picture", summary="An invented letter in a look", response_class=Response)
 @require_login
-def get_picture(request: Request, look: Annotated[LookBody, Query()]) -> Response:
+def get_picture(request: Request, look: Annotated[LookBody, Query()], db: DbSession) -> Response:
     """Return a picture for the gallery."""
-    author(request)
+    owner_id = author(request)
     try:
-        picture = service.picture(look.model_dump(exclude_none=True))
+        picture = service.picture(db, owner_id, look.model_dump(exclude_none=True))
     except LetterError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The picture cannot be drawn") from exc
     return Response(picture, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})

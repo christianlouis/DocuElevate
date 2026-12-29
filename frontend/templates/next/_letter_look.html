@@ -38,7 +38,8 @@
         <label>{{ _("look.colour") }}<select name="colour">{% for one, value in looks.colours.items() %}<option value="{{ one }}" data-value="{{ value }}">{{ _("look.colour_" ~ one) }}</option>{% endfor %}<option value="own">{{ _("look.own_colour") }}</option></select></label>
         <label id="own-colour" hidden>{{ _("look.own_colour") }}<input type="color" name="own_colour" value="#0f5a66"></label>
         <p class="hint" id="look-pale" role="status" hidden>{{ _("look.pale") }}</p>
-        <label>{{ _("look.font") }}<select name="font">{% for one, font in looks.fonts.items() %}<option value="{{ one }}">{{ font.label }}</option>{% endfor %}</select></label>
+        <label>{{ _("look.font") }}<select name="font">{% for one in own_fonts %}<option value="{{ one.font }}">{{ one.name }}</option>{% endfor %}{% for one, font in looks.fonts.items() %}<option value="{{ one }}">{{ font.label }}</option>{% endfor %}</select></label>
+        <p class="hint"><a href="/account/letters#fonts">{{ _("font.upload") }}</a></p>
         <label>{{ _("look.info") }}<select name="info">{% for one in ("block", "line") %}<option value="{{ one }}">{{ _("look.info_" ~ one) }}</option>{% endfor %}</select></label>
         <label class="choice"><span>{{ _("look.justify") }}</span><input type="checkbox" name="justify"></label>
       </fieldset>

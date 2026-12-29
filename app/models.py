@@ -3977,6 +3977,23 @@ class LetterLook(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class LetterFont(Base):
+    """A font a person may use in own letters (#2060). Private: no route hands the files out."""
+
+    __tablename__ = "letter_fonts"
+    #: An id is never used twice, because looks name a font by its id.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(40), nullable=False)
+    family = Column(String(255), nullable=False)
+    bold_family = Column(String(255), nullable=False)
+    regular = Column(LargeBinary, nullable=False)
+    bold = Column(LargeBinary, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LetterAddress(Base):
     """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 

@@ -55,6 +55,7 @@ from app.api.intake import router as intake_router
 from app.api.integration_folders import router as integration_folders_router
 from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
+from app.api.letter_fonts import router as letter_fonts_router  # Own fonts for letters (#2060)
 from app.api.letter_looks import router as letter_looks_router  # Looks of own letters (#2072)
 from app.api.letters import router as letters_router  # Printed letters
 from app.api.logs import router as logs_router
@@ -240,6 +241,7 @@ router.include_router(letters_router)
 router.include_router(addresses_router)
 router.include_router(signatures_router)
 router.include_router(letter_looks_router)
+router.include_router(letter_fonts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)

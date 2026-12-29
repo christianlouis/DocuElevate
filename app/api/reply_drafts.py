@@ -19,6 +19,7 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import address_book
 from app.services import reply_drafts as service
+from app.services.letter_fonts import OWN_FONT
 from app.services.letter_layout import LOOKS, look_of, page_count, page_image
 from app.services.letter_pdf import Address, LetterError
 from app.services.reply_letter import LETTER, REPLY, missing
@@ -107,7 +108,8 @@ class LookBody(BaseModel):
     @field_validator("template", "layout", "font")
     @classmethod
     def _known(cls, value: str | None, info: Any) -> str | None:
-        if value is not None and value not in LOOKS[f"{info.field_name}s"]:
+        own = info.field_name == "font" and OWN_FONT.fullmatch(value or "")
+        if value is not None and not own and value not in LOOKS[f"{info.field_name}s"]:
             raise ValueError("Unknown choice")
         return value
 

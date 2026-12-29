@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from sqlalchemy.orm import Session
 
 from app.models import LetterLook
+from app.services import letter_fonts
 from app.services.letter_layout import Look, look_of, page_image, typeset
 from app.services.letter_pdf import Address
 
@@ -43,13 +44,15 @@ def _picture(choices: str) -> bytes:
     return page_image(typeset(**_SAMPLE, look=json.loads(choices)), 1, _PICTURE_DPI)
 
 
-def picture(look: Look) -> bytes:
-    """Return an invented letter in this look as a PNG.
+def picture(db: Session, owner_id: str, look: Look) -> bytes:
+    """Return an invented letter in this look as a PNG. An own font is only used for its owner.
 
     Raises:
         LetterError: The page cannot be drawn.
     """
     choices = {key: value for key, value in look_of(look).items() if key not in ("template", "name")}
+    if font := letter_fonts.load(db, owner_id, choices["font"]):
+        return page_image(typeset(**_SAMPLE, look=choices, own_font=font), 1, _PICTURE_DPI)
     return _picture(json.dumps(choices, sort_keys=True))
 
 

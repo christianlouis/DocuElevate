@@ -2413,6 +2413,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `GET /api/letters/looks` lists the `templates`, your `own` ones and all choices. `POST` with `name` and `look` saves an
   own template (`409` above 50), `DELETE /api/letters/looks/{id}` removes it. `GET /api/letters/looks/picture` draws an
   example letter; it takes the choices as parameters.
+- `GET /api/letters/fonts` lists the names of your own fonts, `POST` takes `name`, `regular`, `bold` (optional) and
+  `licensed=true` as a form, `DELETE /api/letters/fonts/{id}` removes one. `font` of a look is then `own:<id>`. No route
+  returns the files.
 - `GET /api/letters/signature` returns `stored`, `picture` (a data URL) and `width_mm` of your own signature. `PUT` takes
   a photo as `file`, `PATCH` changes `width_mm` (15 to 80), `DELETE` removes it. Nobody else can read it.
 - `GET /api/letters/addresses/suggest?q=` returns up to six entries of your address book, own entries first. Each has

@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import address_book, matters, signature
+from app.services import address_book, letter_fonts, matters, signature
 from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -363,7 +363,9 @@ def pdf_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = Non
     """
     content = content or content_of(draft)
     chosen = content.get("signature") == signature.PICTURE
-    return render_pdf(content, day or day_of(draft), signature.load(db, str(draft.owner_id)) if chosen else None)
+    owner_id = str(draft.owner_id)
+    picture = signature.load(db, owner_id) if chosen else None
+    return render_pdf(content, day or day_of(draft), picture, letter_fonts.load(db, owner_id, look_in(content)["font"]))
 
 
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
@@ -397,6 +399,9 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if values.get("signature") == signature.PICTURE and not signature.exists(db, owner_id):
         raise ReplyError("no_signature")
     if "look" in values:
+        font = str(values["look"].get("font") or "")
+        if font.startswith(letter_fonts.PREFIX) and letter_fonts.find(db, owner_id, font) is None:
+            raise ReplyError("no_font")
         after["look"] = look_of(values["look"])
     for name in ("closing", "signature"):
         if name in values:

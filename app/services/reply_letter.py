@@ -10,6 +10,7 @@ import datetime as dt
 import re
 from typing import Any
 
+from app.services.letter_fonts import OwnFont
 from app.services.letter_layout import Look, look_of, typeset
 from app.services.letter_pdf import Address
 from app.services.signature import PICTURE, SPACE, Signature
@@ -157,7 +158,9 @@ def look_in(content: dict[str, Any]) -> Look:
     return look_of(content.get("look") or {"template": content.get("design")})
 
 
-def render_pdf(content: dict[str, Any], day: dt.date, signature: Signature | None = None) -> bytes:
+def render_pdf(
+    content: dict[str, Any], day: dt.date, signature: Signature | None = None, own_font: OwnFont | None = None
+) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. Gaps are marked.
 
     *signature* is only printed when the person chose it for this letter.
@@ -180,4 +183,5 @@ def render_pdf(content: dict[str, Any], day: dt.date, signature: Signature | Non
         look=look_in(content),
         signature=signature if content.get("signature") == PICTURE else None,
         space=content.get("signature") == SPACE,
+        own_font=own_font,
     )

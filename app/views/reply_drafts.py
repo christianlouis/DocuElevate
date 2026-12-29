@@ -12,7 +12,7 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import address_check, letter_looks, matters, signature
+from app.services import address_check, letter_fonts, letter_looks, matters, signature
 from app.services import reply_drafts as service
 from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
@@ -109,6 +109,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "looks": LOOKS,
         "look_picture": letter_looks.picture_url(look_in(content)),
         "looks_gallery": gallery,
+        "own_fonts": letter_fonts.fonts_of(db, str(draft.owner_id)),
         "gallery_has_own": any(one["id"] for one in gallery),
         "signature": content.get("signature") or signature.NONE,
         "has_signature": signature.exists(db, str(draft.owner_id)),

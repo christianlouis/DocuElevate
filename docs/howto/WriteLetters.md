@@ -53,7 +53,18 @@ above it show only calm, classic, business or colourful ones. Below the gallery 
 - **Save as my template** keeps the look under a name of yours. It then comes first in the gallery, only for you.
   Removing it changes no letter.
 
-Every template keeps the address in the window of the envelope. All fonts are free ones that come with DocuElevate.
+Every template keeps the address in the window of the envelope. The fonts in the list are free ones that come
+with DocuElevate.
+
+### Your own font
+
+Under **Account > Send letters > Own fonts** you upload a font you have a licence for: the file for regular text and, if
+you have it, the one for bold. It then stands first in the list of fonts under **Look**.
+
+- TTF and OTF files up to 5 MB work. Variable fonts, web fonts and collections do not.
+- Your licence has to allow this use, you confirm that when you upload. A font whose maker forbids embedding is refused.
+- The files are stored for you alone and cannot be downloaded again. A letter contains only the characters it needs.
+- Characters the font lacks come from a free one. When you remove the font, open letters use the one of their template.
 
 ## Your signature
 
