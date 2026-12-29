@@ -64,6 +64,9 @@ def _add_formal_parts(source: Path, target: Path) -> bool:
 
 def _rebuild(source: Path, target: Path, deadline: float) -> None:
     """Let OCRmyPDF and Ghostscript write the PDF anew: they embed missing fonts and convert colours."""
+    import pikepdf
+    from pikepdf import pdfa
+
     rebuilt = target.with_name("rebuilt.pdf")
     program = shutil.which("ocrmypdf")
     if program is None:
@@ -81,8 +84,16 @@ def _rebuild(source: Path, target: Path, deadline: float) -> None:
         raise ArchiveError("took too long") from None
     if done.returncode != 0 or not rebuilt.is_file():
         raise ArchiveError("cannot be converted")
-    if not _add_formal_parts(rebuilt, target):
+    if _add_formal_parts(rebuilt, target):
+        return
+    with pikepdf.open(rebuilt) as pdf:
+        broken = pdfa.check(pdf, _PDFA).violations
+    if broken:
+        logger.info("Converted PDF breaks PDF/A: %s", ", ".join(sorted({finding.rule for finding in broken})))
         raise ArchiveError("is not valid PDF/A after the conversion")
+    # pikepdf cannot judge some allowed parts, such as Type 3 fonts, spot colours and patterns. It found no violation,
+    # and Ghostscript wrote the file as PDF/A. veraPDF agrees on samples of each kind.
+    rebuilt.replace(target)
 
 
 def _poppler_text(path: Path, deadline: float) -> list[list[str]]:

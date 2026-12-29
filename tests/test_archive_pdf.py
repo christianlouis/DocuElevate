@@ -3,6 +3,7 @@
 import io
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -107,6 +108,43 @@ def test_a_missing_font_is_embedded_and_the_text_stays(tmp_path: Path, scan: boo
     archive_pdf.make_archive_pdf(source, target)
     assert _is_pdfa(target)
     assert _copied(target) == TEXT
+
+
+def _with_pattern(path: Path) -> Path:
+    """Fill a box with a pattern: allowed in PDF/A, but pikepdf cannot judge it."""
+    with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+        pattern = pikepdf.Stream(pdf, b"0 0 10 10 re f")
+        for key, value in {"Type": "/Pattern", "PatternType": 1, "PaintType": 1, "TilingType": 1}.items():
+            pattern[f"/{key}"] = pikepdf.Name(value) if isinstance(value, str) else value
+        pattern.BBox, pattern.XStep, pattern.YStep, pattern.Resources = [0, 0, 10, 10], 10, 10, pikepdf.Dictionary()
+        page = pdf.pages[0]
+        page.Resources.Pattern = pikepdf.Dictionary(P=pdf.make_indirect(pattern))
+        page.contents_add(b"q /Pattern cs /P scn 50 50 100 100 re f Q")
+        pdf.save(path)
+    return path
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_only_a_violation_refuses_what_ghostscript_wrote(
+    tmp_path: Path, broken: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written = tmp_path / "written.pdf"
+    assert archive_pdf._add_formal_parts(_letter(tmp_path / "in.pdf"), written)
+    _with_pattern(_letter(written, embedded=False) if broken else written)
+    monkeypatch.setattr(archive_pdf.shutil, "which", lambda _name: "ocrmypdf")
+    monkeypatch.setattr(
+        archive_pdf.subprocess,
+        "run",
+        lambda command, **_options: SimpleNamespace(returncode=0, copied=shutil.copy(written, command[-1])),
+    )
+    target = tmp_path / "out.pdf"
+    if broken:
+        with pytest.raises(archive_pdf.ArchiveError, match="not valid PDF/A"):
+            archive_pdf._rebuild(written, target, time.monotonic() + 60)
+        assert not target.exists()
+    else:
+        archive_pdf._rebuild(written, target, time.monotonic() + 60)
+        assert target.read_bytes() == written.read_bytes()
 
 
 @pytest.mark.parametrize("change", ["spaces", "word", "look", "page"])
@@ -257,8 +295,11 @@ def test_the_filed_copy_is_the_archive_copy(
 
 
 @pytest.mark.skipif(shutil.which("verapdf") is None, reason="needs veraPDF")
-def test_verapdf_agrees(tmp_path: Path, stamps: Authority) -> None:
+@pytest.mark.parametrize("rebuilt", [False, pytest.param(True, marks=needs_ghostscript)])
+def test_verapdf_agrees(tmp_path: Path, stamps: Authority, rebuilt: bool) -> None:
     path = _letter(tmp_path / "letter.pdf", scan=True)
-    archive_pdf.archive_in_place(path, wait=0)
+    if rebuilt:
+        _with_pattern(path)
+    assert archive_pdf.archive_in_place(path, wait=0)[0]
     command = ["verapdf", "--format", "text", "--flavour", "2b", str(path)]
     assert subprocess.run(command, capture_output=True, check=False).stdout.startswith(b"PASS")  # noqa: S603, S607
