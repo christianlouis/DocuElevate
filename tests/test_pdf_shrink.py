@@ -2,7 +2,7 @@
 
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -24,7 +24,8 @@ def test_profiles_share_deadline(tmp_path: Path, sizes: list[int], expected: int
 
     with (
         patch("app.utils.pdf_repair.subprocess.run", side_effect=convert) as run,
-        patch("app.utils.pdf_delivery.time.monotonic", side_effect=[0, 1, 150]),
+        # Only the name in this module: on the real clock, a thread of another test may take one of the three values.
+        patch("app.utils.pdf_delivery.time", Mock(monotonic=Mock(side_effect=[0, 1, 150]))),
     ):
         result = shrink_pdf(str(source), 100)
     assert result == (b"y" * expected or None)
