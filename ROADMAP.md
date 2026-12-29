@@ -77,7 +77,8 @@ the PR before it is cut:
 Proposed on 2026-12-24, after a comparison with other products and a check of
 the code. The maintainer chose `Vorgänge` as the stage after 1.0 on the same
 day and liked `Vollständig` as well, so it comes next. The order of the stages
-4 to 6 is still a proposal.
+4 to 6 is still a proposal. On 2026-12-29 the maintainer asked for letters that are
+written in the product at any time; this milestone runs next to the stages.
 
 Most of what the roadmap of 2026-12-20 asked for is built. The biggest gap is
 now **proof in daily use**, not another feature. After that, a letter should
@@ -89,6 +90,7 @@ end in a finished matter and not in a folder.
 | 2 | `Vorgänge` | Invoice, reminder and reply form one matter with a state and a next step | #1934 |
 | 3 | `Vollständig` | DocuElevate notices what did not arrive and knows where the paper is | #1946 |
 | 4 | `Antworten` | Draft, check and send the reply; the proof lands in the matter | #1941 |
+| – | `Briefe schreiben` | Write any letter, choose its look and sender, send it and follow it to the door | #2070 |
 | 5 | `Geld zurück` | No invoice that somebody else pays back is forgotten. Starts with a decision | #1952 |
 | 6 | `Verbreiten` | Other households use DocuElevate. Starts after 1.0 | #1954 |
 
