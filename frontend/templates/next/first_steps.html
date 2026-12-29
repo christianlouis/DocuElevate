@@ -70,7 +70,7 @@
     {% if storages %}<p class="note">{{ _("next.first.connected", names=storages | join(", ")) }}</p>{% endif %}
     {% if offered_storages %}
     {% for storage in offered_storages %}
-    <button type="button" class="outline" data-connect="{{ storage.id }}">{{ _("next.trial.connect", name=storage.name) }}</button>
+    <button type="button" class="outline" data-connect="{{ storage.id }}" data-waits disabled>{{ _("next.trial.connect", name=storage.name) }}</button>
     {% endfor %}
     <details><summary>{{ _("next.trial.more") }}</summary>
       {{ ui.row("/integrations?onboarding=destination", "folder", _("next.trial.other_storage"), _("next.trial.other_storage_text")) }}

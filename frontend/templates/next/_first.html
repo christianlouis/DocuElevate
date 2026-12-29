@@ -8,9 +8,10 @@
 <p class="problem" role="alert" data-problem hidden>&nbsp;</p>
 {%- endmacro %}
 
+{# Without onboarding.js a click would send the form to an address that takes none, so the script enables the buttons. #}
 {% macro buttons(back, label, class="primary") -%}
 <div class="steps">
-  {% if back %}<button type="button" class="textbtn" data-back>{{ _("onboarding.back") }}</button>{% endif %}
-  <button type="submit" class="{{ class }}">{{ label }}</button>
+  {% if back %}<button type="button" class="textbtn" data-back data-waits disabled>{{ _("onboarding.back") }}</button>{% endif %}
+  <button type="submit" class="{{ class }}" data-waits disabled>{{ label }}</button>
 </div>
 {%- endmacro %}

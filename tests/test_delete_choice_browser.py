@@ -90,6 +90,20 @@ def test_one_document_in_the_list(visit, letters, db_session, name, copies):
     assert _state(db_session, letters[0]) == (True, copies) and page.problems == []
 
 
+def test_asking_again_right_after_closing(visit, letters):
+    page = visit("/files")
+    page.evaluate(
+        """async id => {
+            void showDeleteModal(id);
+            document.getElementById('delete-dialog').close();
+            void showDeleteModal(id);  // the close event of the first question is still to come
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }""",
+        letters[0],
+    )
+    page.locator("#delete-dialog").get_by_role("button", name="Delete everywhere").wait_for(timeout=5000)
+
+
 def test_without_copies_there_is_one_button(visit, letters, db_session):
     page = visit("/files")
     page.evaluate(f"void showDeleteModal({letters[1]})")
