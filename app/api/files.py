@@ -19,7 +19,7 @@ from typing import Annotated, Any, List, Literal, Optional, cast
 
 import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from limits import RateLimitItemPerMinute
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr, StrictBool, ValidationError
 from sqlalchemy import asc, desc, or_
@@ -2909,20 +2909,46 @@ def get_file_preview(
         raise HTTPException(status_code=500, detail=f"Error retrieving file preview: {str(e)}")
 
 
+def _stamped_original(request: Request, db: Session, record: FileRecord) -> Response:
+    """Send the original and its time stamp in one container; the caller has checked that the user may see the file."""
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+
+    from app.utils.arrival_stamp import stamp_of, write_container
+
+    source = str(record.original_file_path or "")
+    # The stored file can have another type than the name the document arrived with.
+    name = Path(sanitize_filename(record.original_filename or "document")).stem + Path(source).suffix.lower()
+    stamp = stamp_of(db, record)
+    container = write_container(stamp, name) if stamp else None
+    if container is None:
+        raise HTTPException(status_code=404, detail=translate("arrival_stamp.unavailable", _metadata_locale(request)))
+    return FileResponse(
+        path=container,
+        media_type="application/vnd.etsi.asic-s+zip",
+        filename=f"{Path(name).stem}.asics",
+        headers={"Cache-Control": "private, no-store"},
+        background=BackgroundTask(container.unlink, missing_ok=True),
+    )
+
+
 @router.get("/files/{file_id}/download")
 @require_login
 def download_file(
     request: Request,
     file_id: int,
     db: DbSession,
-    version: str = Query("processed", description="'processed' (default), 'original' or 'scan-archive' (owner only)"),
+    version: str = Query(
+        "processed", description="'processed' (default), 'original', 'stamped' or 'scan-archive' (owner only)"
+    ),
 ):
     """
     Download a processed, original or verified scan archive as an attachment.
 
     Args:
         file_id: ID of the file
-        version: "processed" (default), "original" for the raw upload or "scan-archive" for its owner.
+        version: "processed" (default), "original" for the raw upload, "stamped" for the original together with
+            its time stamp in one ASiC-S container, or "scan-archive" for its owner.
 
     Returns:
         File content as attachment download
@@ -2958,6 +2984,9 @@ def download_file(
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
         require_content(request, file_record)
+
+        if version == "stamped":
+            return _stamped_original(request, db, file_record)
 
         if version == "original":
             # Use the stored original_file_path first (persisted copy), then fall back to local_filename (tmp)

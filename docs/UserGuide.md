@@ -1057,6 +1057,9 @@ This is useful for:
 - Debugging processing issues
 - Reprocessing with improved algorithms
 
+Your operator can switch on time stamps for new originals. The document page then shows since when the original is proven
+to be unchanged, see [Prove That an Original Was Not Changed](howto/ArrivalTimeStamps.md).
+
 ## Document Processing Features
 
 Depending on the system configuration, DocuElevate can perform:

@@ -206,6 +206,18 @@ def list_data_processors() -> list[dict[str, Any]]:
                 name=copy_provider,
             )
         )
+    from app.utils.arrival_stamp import provider_name as stamp_provider
+
+    if stamp_name := stamp_provider():
+        detected.append(
+            _entry(
+                "arrival_stamp",
+                "processors.purpose_arrival_stamp",
+                "processors.data_arrival_stamp",
+                ai=False,
+                name=stamp_name,
+            )
+        )
     if getattr(settings, "enable_banking_enabled", False):
         detected.append(
             _entry(

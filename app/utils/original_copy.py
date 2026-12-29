@@ -127,7 +127,7 @@ def _joined(*columns: Any) -> Any:
     return select(*columns).select_from(_files.outerjoin(_copies, _copies.c.document_id == _files.c.id))
 
 
-def _inside_workdir(raw: str) -> Path | None:
+def inside_workdir(raw: str) -> Path | None:
     """Return the path below WORKDIR, or None for a link or a path outside of it."""
     root = Path(settings.workdir).resolve()
     path = Path(raw)
@@ -137,7 +137,7 @@ def _inside_workdir(raw: str) -> Path | None:
     return path.resolve().relative_to(root)
 
 
-def _sha256(path: Path) -> str:
+def sha256_of(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
@@ -160,7 +160,7 @@ def _copy_one(target: Target, client: Any, row: Row[Any], relative: Path) -> Non
     """Upload one original and note it. The replaced copy goes only after the new one is safe."""
     path = Path(settings.workdir).resolve() / relative
     key = "/".join(part for part in (settings.original_copy_folder.strip("/"), relative.as_posix()) if part)
-    digest, size = _sha256(path), path.stat().st_size
+    digest, size = sha256_of(path), path.stat().st_size
     client.upload_file(str(path), target.bucket, key)
     values = {
         "source_path": row.original_file_path,
@@ -204,7 +204,7 @@ def copy_new_originals(deadline: float) -> dict[str, int]:
     for row in rows:
         if time.monotonic() >= deadline or result["failed"] >= _MAX_FAILURES:
             break
-        relative = _inside_workdir(row.original_file_path)
+        relative = inside_workdir(row.original_file_path)
         if relative is None or not (Path(settings.workdir) / relative).is_file():
             result["missing"] += 1
             continue
@@ -273,7 +273,7 @@ def restore_missing(*, apply: bool) -> dict[str, int]:
             return result
         for row in rows:
             last_id = row.id
-            relative = _inside_workdir(row.source_path)
+            relative = inside_workdir(row.source_path)
             if relative is None:
                 result["failed"] += 1
                 continue
@@ -302,7 +302,7 @@ def _fetch(client: Any, row: Row[Any], path: Path) -> None:
     temporary = Path(name)
     try:
         client.download_file(row.bucket, row.object_key, name)
-        if _sha256(temporary) != row.sha256:
+        if sha256_of(temporary) != row.sha256:
             raise DamagedCopyError
         temporary.chmod(0o644)
         temporary.replace(path)

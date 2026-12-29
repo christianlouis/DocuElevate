@@ -1425,6 +1425,31 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Time stamps for new originals
+    arrival_stamp_enabled: bool = Field(
+        default=False,
+        description=(
+            "Give the unchanged original of each new document a time stamp (RFC 3161) soon after it arrived. "
+            "Only a checksum is sent to the service, never the document. Default: False."
+        ),
+    )
+    arrival_stamp_url: str = Field(
+        default="http://timestamp.sectigo.com/qualified",
+        description=(
+            "Address of the time stamping service (RFC 3161). The default is a service on the EU trusted lists. "
+            "http is fine: the answer is signed, and the signature is checked."
+        ),
+    )
+    arrival_stamp_per_run: int = Field(
+        default=1,
+        ge=1,
+        le=50,
+        description=(
+            "Time stamps per run; a run starts every 20 seconds. The default service asks for 15 seconds between "
+            "two requests, so raise this only for a service that allows it."
+        ),
+    )
+
     imap_readonly_mode: bool = Field(
         default=False,
         description=(

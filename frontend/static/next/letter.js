@@ -37,6 +37,15 @@
     }
   } catch { /* opened from outside: the link leads to all letters */ }
 
+  /** The server writes the time of the time stamp in UTC; only the browser knows the reader's time zone. */
+  function showLocalTimes() {
+    document.querySelectorAll('time[data-local-time]').forEach((element) => {
+      const locale = document.documentElement.lang || undefined;
+      element.textContent = new Date(element.dateTime).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+    });
+  }
+  showLocalTimes();
+
   // ── Saving ─────────────────────────────────────────────────────────────
   /** Take the parts that show the letter from the server, which knows how to write amounts and dates. */
   async function refresh() {
@@ -52,6 +61,7 @@
       if (other) part.replaceChildren(...other.childNodes);
     });
     document.title = fresh.title;
+    showLocalTimes();
     if (focused) document.querySelector(`[data-field="${focused}"]`)?.focus();
   }
 
