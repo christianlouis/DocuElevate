@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.31 (2026-12-29)
+
+### Features
+
+- File documents as PDF/A with a time stamp inside
+  ([#2095](https://github.com/christianlouis/DocuElevate/pull/2095),
+  [`0e9c4e3`](https://github.com/christianlouis/DocuElevate/commit/0e9c4e3e97136de03c530dee24e459d89c3d18ce))
+
+
 ## v0.278.30 (2026-12-29)
 
 ### Features
