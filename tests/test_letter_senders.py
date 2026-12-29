@@ -164,7 +164,7 @@ def test_add_and_choose_in_the_browser(client, width) -> None:
                 box.locator(f'[name="{name}"]').fill(values[name])
             if values is OFFICE:
                 box.locator('[name="extra"]').fill(OFFICE["extra"])
-                box.locator("summary").click()
+                box.locator("summary").first.click()
                 for name in ("closing", "label", "email"):
                     box.locator(f'[name="{name}"]').fill(OFFICE[name])
                 box.locator('[name="look"]').select_option(label="Garden")
@@ -174,7 +174,7 @@ def test_add_and_choose_in_the_browser(client, width) -> None:
             if values is HOME:
                 box.get_by_role("button", name="Add a sender").click()
         box.get_by_role("button", name="Edit: Haus Ahornweg").click()
-        box.locator("summary").click()
+        box.locator("summary").first.click()
         page.wait_for_function("document.querySelector('#senders [name=look]').selectedOptions[0].text === 'Garden'")
         page.wait_for_load_state("networkidle")  # page and test share one database connection
         path, _ = _letter(client)
@@ -207,14 +207,20 @@ def test_the_empty_form_takes_nobody_out_of_another_field(client) -> None:
         assert field.input_value() == "karla@lx"
 
 
-def test_migration_takes_over_the_own_addresses() -> None:
-    path = Path(__file__).parents[1] / "migrations" / "versions" / "189_letter_senders.py"
-    spec = importlib.util.spec_from_file_location("migration_189", path)
+def _migration(name: str):
+    path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_migration_takes_over_the_own_addresses() -> None:
+    module, proxy = _migration("189_letter_senders"), _migration("190_letter_proxy")
     engine = sa.create_engine("sqlite://")
     with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+        connection.execute(sa.text("CREATE TABLE files (id INTEGER PRIMARY KEY)"))
         connection.execute(
             sa.text("CREATE TABLE letter_addresses (owner_id, party_key, name, extra, street, zip, city)")
         )
@@ -224,12 +230,16 @@ def test_migration_takes_over_the_own_addresses() -> None:
                 " ('anna', 'fitwerk', 'FitWerk', '', 'Ring 1', '50672', 'Köln')"
             )
         )
-        module.upgrade()
-        module.upgrade()
+        for _ in range(2):
+            module.upgrade()
+            proxy.upgrade()
         rows = connection.execute(sa.text("SELECT owner_id, name, street, is_default, signature FROM letter_senders"))
         assert [tuple(row) for row in rows] == [("anna", "Karla", "Weg 4", 1, "none")]
         columns = {column["name"] for column in sa.inspect(connection).get_columns("letter_senders")}
         assert columns == {column.name for column in LetterSender.__table__.columns}
+        proxy.downgrade()
+        proxy.downgrade()
+        assert "on_behalf_of" not in {one["name"] for one in sa.inspect(connection).get_columns("letter_senders")}
         module.downgrade()
         module.downgrade()
         assert connection.execute(sa.text("SELECT count(*) FROM letter_addresses")).scalar() == 2

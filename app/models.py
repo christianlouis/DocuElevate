@@ -3948,6 +3948,12 @@ class LetterDraft(Base):
     content = Column(Text, nullable=False)
     filed_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     filed_at = Column(DateTime(timezone=True), nullable=True)
+    #: Cancellations (#2067): the day by which a confirmation should be there, and the day the reminder was sent for.
+    confirm_by = Column(Date, nullable=True)
+    confirm_reminded = Column(Date, nullable=True)
+    #: When the person said that it is confirmed, and by which letter.
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    confirmed_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
@@ -3994,6 +4000,20 @@ class LetterFont(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class LetterText(Base):
+    """A letter a person keeps to write it again (#2064), usually with gaps like ``[Datum fehlt]``. Private."""
+
+    __tablename__ = "letter_texts"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    subject = Column(String(300), nullable=False, default="", server_default="")
+    body = Column(Text, nullable=False)
+    closing = Column(String(80), nullable=False, default="", server_default="")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LetterSender(Base):
     """Somebody a person writes letters as (#2058): the person, an office of theirs, or a relative. Private."""
 
@@ -4019,6 +4039,14 @@ class LetterSender(Base):
     signature = Column(String(10), nullable=False, default="none", server_default="none")
     look = Column(Text, nullable=True)
     is_default = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    #: Whom this sender writes for (#2059), and how the letter puts it: ``representation`` or ``order``.
+    on_behalf_of = Column(String(80), nullable=False, default="", server_default="")
+    manner = Column(String(20), nullable=False, default="representation", server_default="representation")
+    #: The power of attorney, one of the person's own documents, with its last day.
+    proof_file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True, index=True)
+    proof_until = Column(Date, nullable=True)
+    #: The last day that the reminder was sent for.
+    proof_reminded = Column(Date, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

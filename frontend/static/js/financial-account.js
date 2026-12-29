@@ -101,6 +101,7 @@ function financialAccount(id, labels) {
         await this.load(imported.last.slice(0, 7));
         this.reset();
         this.$refs.file.value = '';
+        this.$refs.file.dispatchEvent(new Event('change', { bubbles: true }));
         this.notes = [labels.imported.replace('__N__', String(imported.new))];
       }
     },

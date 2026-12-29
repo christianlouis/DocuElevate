@@ -5,20 +5,21 @@ A letter keeps a copy of its sender. A change of the sender reaches the next let
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import LetterSender
-from app.services import signature
+from app.models import FileRecord, LetterSender
+from app.services import letter_proxy, signature
 from app.services.letter_layout import look_of
 from app.services.reply_letter import CLOSING
 
 MAX_SENDERS = 50
 #: The parts of the address, as :class:`app.services.letter_pdf.Address` names them. Germany only, like the services.
 ADDRESS = ("name", "extra", "street", "zip", "city")
-_TEXTS = ("label", *ADDRESS, "phone", "email", "closing", "under_name")
+_TEXTS = ("label", *ADDRESS, "phone", "email", "closing", "under_name", "on_behalf_of")
 
 
 def senders_of(db: Session, owner_id: str) -> list[LetterSender]:
@@ -39,14 +40,22 @@ def default(db: Session, owner_id: str) -> LetterSender | None:
     return next(iter(senders_of(db, owner_id)), None)
 
 
-def as_dict(row: LetterSender) -> dict[str, Any]:
+def as_dict(db: Session, row: LetterSender) -> dict[str, Any]:
     """Return one sender for the API."""
+    proof = db.get(FileRecord, row.proof_file_id) if row.proof_file_id else None
+    if proof is not None and proof.deleted_at is not None:
+        proof = None
     return {
         "id": row.id,
         **{key: str(getattr(row, key) or "") for key in _TEXTS},
         "signature": row.signature,
         "look": look_of(json.loads(str(row.look))) if row.look else None,
         "is_default": row.is_default,
+        "manner": row.manner,
+        "proof_file_id": proof.id if proof else None,
+        "proof_title": str(proof.document_title or proof.original_filename or "") if proof else "",
+        "proof_until": row.proof_until.isoformat() if row.proof_until else None,
+        "proof_expired": bool(row.proof_until and row.proof_until < dt.date.today()),
     }
 
 
@@ -61,8 +70,9 @@ def save(db: Session, owner_id: str, values: dict[str, Any], row: LetterSender |
     for key in _TEXTS:
         if key in values:
             setattr(row, key, values[key])
-    if "signature" in values:
-        row.signature = values["signature"]
+    for key in ("signature", "manner", "proof_file_id", "proof_until"):
+        if key in values:
+            setattr(row, key, values[key])
     if "look" in values:
         row.look = json.dumps(look_of(values["look"]), ensure_ascii=False) if values["look"] else None
     # There is always exactly one default. It changes by making another one the default.
@@ -93,6 +103,7 @@ def for_letter(db: Session, row: LetterSender) -> dict[str, Any]:
         "under_name": str(row.under_name or ""),
         "closing": str(row.closing or "") or CLOSING,
         "signature": row.signature,
+        "behalf": letter_proxy.behalf_of(row),
     }
     if row.signature == signature.PICTURE and not signature.exists(db, str(row.owner_id)):
         values["signature"] = signature.NONE

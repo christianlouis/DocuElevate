@@ -2394,6 +2394,15 @@ Letters cost money, so these endpoints need a full sign-in or a token without li
 A draft belongs to the person who wrote it; everybody else gets `404`, also within the Tribe. API tokens with limited
 scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
+- `body` may contain `**bold**`, `*slanted*`, `- item`, `1. item` and `| cell | cell |`; HTML is printed as typed.
+- `POST /api/reply-drafts/{id}/write` with `notes`, and for a `letter` also `tone` (`plain`, `warm`, `firm`) and `language`
+  (`de`, `en`), lets the AI write the text. `check` in the answer names values without a basis.
+- `GET` and `POST /api/letters/texts` list and keep own texts (`draft_id`, `name`), `POST /api/letters/texts/{id}/use` puts one
+  into a draft (`draft_id`), `DELETE /api/letters/texts/{id}` removes it.
+- `GET /api/cancellations` lists your filed cancellations with `state` (`written`, `sent`, `delivered`, `returned`, `missing`,
+  `confirmed`) and `answers` (letters that may be the confirmation). `POST /api/cancellations/{id}/confirm` (`file_id`
+  optional), `DELETE …/confirm`, `POST …/refuse` (`file_id`), `POST …/wait` (`until`) and `POST …/ask`, which starts a letter
+  that asks for the confirmation (`draft_id`).
 - `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
   `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `look`
@@ -2431,8 +2440,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `GET` and `PUT /api/letters/address`: the address of your default sender (`name`, `street`, `zip`, `city`).
 - `GET /api/letters/senders` lists your senders, the default first; `POST` adds one, `PATCH` and `DELETE
   /api/letters/senders/{id}` change and remove one, and all return the list. Fields: `label`, `name`, `extra`, `street`,
-  `zip`, `city`, `phone`, `email`, `closing`, `under_name`, `signature`, `look`, `is_default`. `sender_id` in a `PATCH`
-  of a draft copies a sender into the letter. Senders of other people answer `404`.
+  `zip`, `city`, `phone`, `email`, `closing`, `under_name`, `signature`, `look`, `is_default`, and for letters in
+  somebody else's name `on_behalf_of`, `manner` (`representation` or `order`), `proof_file_id` (an own document) and
+  `proof_until`. `sender_id` in a `PATCH` of a draft copies a sender into the letter and encloses its proof. Senders of other people answer `404`.
 
 ### Companion files for AI assistants
 

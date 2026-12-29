@@ -160,7 +160,7 @@ def test_the_picture_stands_above_the_name() -> None:
         "recipient": Address("Karla", "Weg 2", "50667", "Köln"),
         "day": dt.date(2026, 12, 29),
         "subject": [("Hallo", False)],
-        "paragraphs": [[[("Alles Gute.", False)]]],
+        "blocks": [{"kind": "text", "lines": [[("Alles Gute.", False, "")]]}],
         "closing": "Mit freundlichen Grüßen",
         "facts": [],
     }
@@ -189,6 +189,12 @@ def browser():
 def test_upload_and_choose_in_the_browser(client, db_session, browser) -> None:
     letter = make_letter(db_session, "anna", "Rechnung", "sonntag")
     with signed_in(client, "anna"), live_app(client) as address:
+
+        def quiet(page) -> None:
+            """Leave the page once it asks for nothing more: it shares its database connection with the test."""
+            page.wait_for_timeout(300)
+            page.goto("about:blank")
+
         page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
         problems: list[str] = []
         page.on("pageerror", lambda error: problems.append(str(error)))
@@ -203,17 +209,18 @@ def test_upload_and_choose_in_the_browser(client, db_session, browser) -> None:
         )
         box.locator("img").wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        quiet(page)
         draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
         page.goto(f"{address}/reply-drafts/{draft}")
         with page.expect_response(lambda one: one.request.method == "PATCH"):
             page.get_by_label("Signature").select_option("picture")
-        page.wait_for_load_state("networkidle")  # page and test share one database connection
+        quiet(page)
         reply = client.post("/api/reply-drafts", json={"kind": "reply", "file_id": letter}).json()["id"]
         page.goto(f"{address}/reply-drafts/{reply}")
         page.locator('[data-open="signature"]').click()
         page.get_by_role("button", name="Leave room to sign by hand").click()
         page.locator('[data-open="signature"]').get_by_text("Leave room").wait_for()
-        page.wait_for_load_state("networkidle")
+        quiet(page)
         assert client.get(f"/api/reply-drafts/{draft}").json()["signature"] == "picture"
         assert client.get(f"/api/reply-drafts/{reply}").json()["signature"] == "space" and problems == []
 

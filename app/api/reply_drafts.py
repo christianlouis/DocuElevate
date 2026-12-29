@@ -212,6 +212,8 @@ class Notes(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", hide_input_in_errors=True)
 
     notes: str = Field(min_length=3, max_length=2000)
+    tone: Literal["plain", "warm", "firm"] = Field(default="plain", description="Only for a letter about anything")
+    language: Literal["de", "en"] = Field(default="de", description="Only for a letter about anything")
 
 
 def author(request: Request) -> str:
@@ -254,7 +256,8 @@ def draft_to_dict(db: Session, draft: LetterDraft) -> dict[str, Any]:
     }
 
 
-def _refused(request: Request, exc: service.ReplyError | LetterError) -> HTTPException:
+def refused(request: Request, exc: service.ReplyError | LetterError) -> HTTPException:
+    """Return what the person reads when a letter cannot be changed, shown or filed."""
     area = "letters" if isinstance(exc, LetterError) else "reply"
     params = exc.params if isinstance(exc, LetterError) else {}
     text = translate(f"{area}.error_{exc.key}", detect_language(request), **params)
@@ -317,7 +320,7 @@ def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) 
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such page")
         image = page_image(pdf, page)
     except LetterError as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
     return Response(image, media_type="image/png", headers={"X-Pages": str(pages), "Cache-Control": "no-store"})
 
 
@@ -334,7 +337,7 @@ def draft_pdf(request: Request, draft_id: int, db: DbSession) -> Response:
     try:
         pdf = service.printed(db, draft)
     except LetterError as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
     headers = {"Content-Disposition": 'inline; filename="letter.pdf"', "Cache-Control": "no-store"}
     return Response(pdf, media_type="application/pdf", headers=headers)
 
@@ -351,7 +354,7 @@ def draft_price(request: Request, draft_id: int, db: DbSession) -> dict[str, Any
         abroad = bool(service.content_of(draft)["recipient"].get("country"))
         return post.ordinary_price(db, str(draft.owner_id), page_count(service.printed(db, draft)), abroad=abroad)
     except LetterError as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
 
 
 @router.patch("/reply-drafts/{draft_id}", summary="Change a draft")
@@ -367,35 +370,39 @@ def change_draft(request: Request, draft_id: int, body: DraftBody, db: DbSession
     try:
         service.change(db, draft, values)
     except (service.ReplyError, LetterError) as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
     db.commit()
     return draft_to_dict(db, draft)
 
 
-@router.post("/reply-drafts/{draft_id}/write", summary="Let the AI write a free reply")
+@router.post("/reply-drafts/{draft_id}/write", summary="Let the AI write a free reply or letter")
 @require_login
 def write_draft(request: Request, draft_id: int, body: Notes, db: DbSession) -> dict[str, Any]:
-    """Write the text from the letter and the notes. The text before it is kept, and nothing is filed or sent."""
+    """Write the text from the notes and, for a reply, from the letter it answers. The text before it is kept, and nothing is filed or sent."""
     draft = own_draft(request, db, draft_id)
     if draft.filed_at is not None:
-        raise _refused(request, service.ReplyError("filed"))
+        raise refused(request, service.ReplyError("filed"))
     record = own_document(request, db, int(draft.file_id)) if draft.kind == REPLY and draft.file_id else None
-    if record is None or not reply_ai.possible(db, record):
-        raise _refused(request, service.ReplyError("ai_off"))
-    own = Address(**service.content_of(draft)["sender"])
+    free, owner_id = draft.kind == LETTER, author(request)
+    if not (reply_ai.possible_letter(db, owner_id) if free else reply_ai.possible(db, record)):
+        raise refused(request, service.ReplyError("ai_off"))
+    content = service.content_of(draft)
+    parts: tuple[dict[str, str], list[str]] | None = None
     try:
-        written = reply_ai.write(db, record, own, body.notes)
+        if free:
+            parts = reply_ai.write_letter(db, owner_id, content, body.notes, body.tone, body.language)
+        elif record is not None and (text := reply_ai.write(db, record, Address(**content["sender"]), body.notes)):
+            parts = {"body": text[0]}, text[1]
     except Exception as exc:  # noqa: BLE001 - whatever the provider raises, the draft stays as it was
         logger.warning("No reply written for draft %s (%s)", draft_id, type(exc).__name__)
-        written = None
-    if written is None:
-        raise _refused(request, service.ReplyError("ai_failed"))
+    if parts is None:
+        raise refused(request, service.ReplyError("ai_failed"))
     db.expire_all()
     draft = own_draft(request, db, draft_id)  # it may have been changed, filed or deleted in the meantime
     try:
-        service.take_text(db, draft, *written, body.notes)
+        service.replace_text(db, draft, parts[0], by_ai=True, notes=body.notes, check=parts[1])
     except service.ReplyError as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
     db.commit()
     return draft_to_dict(db, draft)
 
@@ -406,7 +413,7 @@ def delete_draft(request: Request, draft_id: int, db: DbSession) -> None:
     """Delete a draft that is not filed. A filed letter is a document and is deleted like one."""
     draft = own_draft(request, db, draft_id)
     if draft.filed_at is not None:
-        raise _refused(request, service.ReplyError("filed"))
+        raise refused(request, service.ReplyError("filed"))
     db.delete(draft)
     db.commit()
 
@@ -419,7 +426,7 @@ def file_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]
     try:
         record = service.file_draft(db, draft)
     except (service.ReplyError, LetterError) as exc:
-        raise _refused(request, exc) from exc
+        raise refused(request, exc) from exc
     return {"file_id": record.id, "title": record.document_title}
 
 

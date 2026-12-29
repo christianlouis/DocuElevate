@@ -1,0 +1,56 @@
+{# Cancellations until their confirmation is there (#2067): state, next step, and letters that may be the answer. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("cancellations.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/cancellations.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings">
+  <a class="back" href="/reply-drafts">{{ ui.icon("back", 18) }}{{ _("reply.drafts") }}</a>
+  <h1>{{ _("cancellations.title") }}</h1>
+  <p>{{ _("cancellations.text") }}</p>
+  <p class="danger" id="cancellation-wrong" role="alert"></p>
+  {% for one in cancellations %}
+  <section class="cancellation" data-cancellation="{{ one.draft.id }}" data-state="{{ one.state }}">
+    <h2><a href="/files/{{ one.record.id }}">{{ one.to }}</a></h2>
+    <p class="{{ 'bad' if one.state in ('missing', 'returned') else 'good' if one.state == 'confirmed' else '' }}"><strong>{{ _("cancellations.state_" ~ one.state) }}</strong></p>
+    <dl>
+      <div><dt>{{ _("cancellations.written_on") }}</dt><dd>{{ format_date_l10n(one.written_on) }}</dd></div>
+      {% if one.sent_on %}<div><dt>{{ _("cancellations.sent_on") }}</dt><dd>{{ format_date_l10n(one.sent_on) }}</dd></div>{% endif %}
+      {% if one.tracking %}<div><dt>{{ _("cancellations.post_says") }}</dt><dd>{% if one.tracking_url %}<a href="{{ one.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ one.tracking }}</a>{% else %}{{ one.tracking }}{% endif %}</dd></div>{% endif %}
+      {% if one.state != "confirmed" %}
+      {% if one.cancel_by %}<div><dt>{{ _("cancellations.cancel_by") }}</dt><dd>{{ format_date_l10n(one.cancel_by) }}</dd></div>{% endif %}
+      {% if one.confirm_by %}<div><dt>{{ _("cancellations.confirm_by") }}</dt><dd>{{ format_date_l10n(one.confirm_by) }}</dd></div>{% endif %}
+      {% else %}<div><dt>{{ _("cancellations.confirmed_on") }}</dt><dd>{% if one.draft.confirmed_file_id %}<a href="/files/{{ one.draft.confirmed_file_id }}">{{ format_date_l10n(one.draft.confirmed_at) }}</a>{% else %}{{ format_date_l10n(one.draft.confirmed_at) }}{% endif %}</dd></div>{% endif %}
+    </dl>
+    {% for answer in one.answers %}
+    <div class="sumup"><span>{{ _("cancellations.is_it") }} <a href="/files/{{ answer.id }}">{{ name_of(answer) }}</a></span>
+      <div class="acts">
+        <button type="button" class="primary" data-step="confirm" data-body='{"file_id": {{ answer.id }}}'>{{ _("cancellations.yes") }}</button>
+        <button type="button" class="outline" data-step="refuse" data-body='{"file_id": {{ answer.id }}}'>{{ _("cancellations.no") }}</button>
+      </div></div>
+    {% endfor %}
+    <div class="acts">
+      {% if one.state == "confirmed" %}
+      <button type="button" class="textbtn" data-step="confirm" data-method="DELETE">{{ _("cancellations.reopen") }}</button>
+      {% else %}
+      {% if one.state in ("written", "returned") %}
+      <a class="primary" href="/files/{{ one.record.id }}/letter">{{ _("cancellations.send") }}</a>
+      <button type="button" class="outline" data-step="wait" data-body='{"until": "{{ wait_until.isoformat() }}"}'>{{ _("cancellations.sent_myself") }}</button>
+      {% elif one.state == "missing" %}
+      <button type="button" class="primary" data-step="ask">{{ _("cancellations.ask") }}</button>
+      {% endif %}
+      {% if one.state not in ("written", "returned") %}
+      <details><summary class="outline">{{ _("cancellations.wait") }}</summary>
+        <form data-until><label>{{ _("cancellations.confirm_by") }}<input type="date" name="until" required min="{{ today.isoformat() }}" value="{{ (one.confirm_by if one.confirm_by and one.confirm_by > today else wait_until).isoformat() }}"></label><button type="submit" class="primary">{{ _("common.save") }}</button></form></details>
+      {% endif %}
+      <button type="button" class="textbtn" data-step="confirm" data-body="{}">{{ _("cancellations.confirm") }}</button>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <div class="sumup"><strong>{{ _("cancellations.none") }}</strong><span>{{ _("cancellations.none_text") }}</span></div>
+  {% endfor %}
+  <p class="other"><a class="textbtn" href="/contracts">{{ _("contracts.title") }}{{ ui.icon("right", 18) }}</a></p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/cancellations.js?v={{ version | urlencode }}" defer></script>{% endblock %}

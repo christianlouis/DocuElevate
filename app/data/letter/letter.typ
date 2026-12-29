@@ -154,9 +154,29 @@
 #v((if look.info == "line" { 108mm } else { 103mm }) - top-edge)
 #block(text(font: head-font, weight: 600, size: 1.12em, fill: accent, hyphenate: false,
   par(justify: false, words(letter.subject))))
+#if letter.capacity != "" { block(above: 2.5mm, text(hyphenate: false, par(justify: false, letter.capacity))) }
 #v(3mm)
 
-#let paragraph(lines) = par(lines.map(words).join(linebreak()))
+// Bold and slanted. The free fonts have no slanted cut, so each word is tilted; lines still break between the words.
+#let run((value, gap, style)) = {
+  let shown = if style.contains("i") and not gap {
+    value.split(" ").map(word => if word == "" { [] } else { box(skew(ax: -11deg, word)) }).join(" ")
+  } else { words(((value, gap),)) }
+  if style.contains("b") { text(weight: 600, shown) } else { shown }
+}
+#let runs(parts) = parts.map(run).join()
+#let paragraph(one) = {
+  if one.kind == "text" { par(one.lines.map(runs).join(linebreak())) }
+  else if one.kind == "bullets" { list(indent: 2mm, body-indent: 2.5mm, spacing: 0.8em, ..one.items.map(runs)) }
+  else if one.kind == "numbers" { enum(start: one.start, indent: 2mm, body-indent: 2.5mm, spacing: 0.8em, ..one.items.map(runs)) }
+  else {
+    set text(size: 0.94em)
+    set par(justify: false)
+    table(columns: one.head.len(), stroke: (x, y) => (bottom: if y == 0 { 0.8pt + accent } else { 0.4pt + rgb("#9fb0b4") }),
+      inset: (x: 2.5mm, y: 1.7mm), align: left + top,
+      table.header(..one.head.map(cell => text(weight: 600, runs(cell)))), ..one.rows.map(row => row.map(runs)).sum(default: ()))
+  }
+}
 #let closing = {
   v(1mm)
   par(letter.closing)
@@ -168,7 +188,7 @@
   }
   par({
     letter.sender.name
-    if letter.sender.under != "" { linebreak(); text(size: 0.9em, letter.sender.under) }
+    for one in letter.sender.under { linebreak(); text(size: 0.9em, one) }
   })
   if letter.enclosures.len() > 0 {
     v(4mm)
@@ -180,9 +200,9 @@
     })
   }
 }
-#for one in letter.paragraphs.slice(0, -1) { paragraph(one) }
+#for one in letter.blocks.slice(0, -1) { paragraph(one) }
 // The closing never stands alone on a page: a short last paragraph goes along with it, a long one sticks to it.
-#let last = letter.paragraphs.last()
+#let last = letter.blocks.last()
 #if letter.keep_last {
   block(breakable: false, { paragraph(last); closing })
 } else {

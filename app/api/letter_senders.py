@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import Field, StringConstraints, field_validator
 
-from app.api.reply_drafts import DbSession, Line, LookBody, OwnAddress, author
+from app.api.letters import own_document
+from app.api.reply_drafts import DbSession, Line, LookBody, OwnAddress, author, refused
 from app.auth import require_login
-from app.services import letter_fonts
+from app.services import letter_enclosures, letter_fonts
 from app.services import letter_senders as service
+from app.services.letter_pdf import LetterError
 from app.utils.i18n import detect_language, translate
 
 router = APIRouter(prefix="/letters/senders", tags=["letters"])
@@ -27,8 +30,12 @@ class SenderBody(OwnAddress):
     signature: Literal["none", "picture", "space"] = "none"
     look: LookBody | None = Field(default=None, description="Null: like the letter before")
     is_default: bool = False
+    on_behalf_of: str = Field(default="", max_length=80, description="Whom this sender writes for")
+    manner: Literal["representation", "order"] = "representation"
+    proof_file_id: int | None = Field(default=None, description="The power of attorney, one of your own documents")
+    proof_until: dt.date | None = Field(default=None, description="Its last day, if it has one")
 
-    @field_validator("label", "phone", "closing", "under_name")
+    @field_validator("label", "phone", "closing", "under_name", "on_behalf_of")
     @classmethod
     def _one_line(cls, value: str) -> str:
         if not value.isprintable():
@@ -43,7 +50,7 @@ class NewSender(SenderBody):
 
 
 def _list(db: DbSession, owner_id: str) -> list[dict[str, Any]]:
-    return [service.as_dict(row) for row in service.senders_of(db, owner_id)]
+    return [service.as_dict(db, row) for row in service.senders_of(db, owner_id)]
 
 
 def _values(request: Request, db: DbSession, owner_id: str, body: SenderBody) -> dict[str, Any]:
@@ -51,6 +58,12 @@ def _values(request: Request, db: DbSession, owner_id: str, body: SenderBody) ->
     font = str((values.get("look") or {}).get("font") or "")
     if font.startswith(letter_fonts.PREFIX) and letter_fonts.find(db, owner_id, font) is None:
         raise HTTPException(status.HTTP_409_CONFLICT, translate("reply.error_no_font", detect_language(request)))
+    if values.get("proof_file_id") is not None:
+        own_document(request, db, values["proof_file_id"])
+        try:
+            letter_enclosures.take(db, owner_id, [(values["proof_file_id"], None)])
+        except LetterError as exc:
+            raise refused(request, exc) from exc
     return values
 
 

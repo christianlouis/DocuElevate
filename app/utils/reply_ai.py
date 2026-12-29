@@ -1,6 +1,6 @@
-"""The text of a free reply, written by the AI from the letter and a few words of the person (#1943).
+"""The text of a free reply or a free letter, written by the AI from a few words of the person (#1943, #2064).
 
-It runs only after a click, with ``REPLY_AI_ENABLED``, and only where AI may read the letter. Greeting, closing, subject
+It runs only after a click, with ``REPLY_AI_ENABLED``, and only where AI is allowed. Greeting, closing, subject
 and both addresses are not its job. What it states without a basis is found by rule and marked for the person.
 """
 
@@ -16,8 +16,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FileRecord
 from app.services.letter_pdf import Address
-from app.services.reply_letter import GREETING
-from app.utils.ai_consent import ai_enabled_for_file
+from app.services.reply_letter import CLOSING, GREETING
+from app.utils.ai_consent import ai_enabled_for_file, ai_enabled_for_owner
 from app.utils.ai_quality import default_level
 from app.utils.protection import LEVEL_E, effective_level
 from app.utils.summary_ai import ask_model
@@ -43,6 +43,31 @@ with the word "fehlt", for example [Datum fehlt] or [IBAN fehlt].
 "Sehr geehrte Damen und Herren,", so its first word is written in lower case unless it is a noun or a form of "Sie".
 - Answer with the text only: paragraphs separated by an empty line, no headings, no Markdown, no remarks."""
 
+TONES = {
+    "plain": "polite and plain",
+    "warm": "warm and friendly, as to somebody the person knows",
+    "firm": "firm and clear, but always polite",
+}
+#: Language of a free letter: its name for the AI, its greeting and its closing.
+LANGUAGES = {
+    "de": ("German", GREETING, CLOSING),
+    "en": ("English", "Dear Sir or Madam,", "Yours faithfully"),
+}
+_LETTER_TASK = """Write the text of a letter from a private person. The person's notes say what the letter has to say.
+
+Rules:
+- Language: {language}. Tone: {tone}. First person singular. As short as possible, at most 250 words.
+- Say everything in the notes and nothing that goes beyond them: no reasons, promises, admissions, demands, deadlines or \
+legal claims of your own. Do not quote laws unless the notes do.
+- Take names, numbers, amounts and dates only from the notes, and write them exactly as they stand there.
+- Where the letter needs a detail that the notes do not give, write a gap in square brackets that ends with the word \
+"fehlt", in every language, for example [Datum fehlt] or [IBAN fehlt].
+- Address, date, greeting and closing are added later. Leave them out. The text follows directly after "{greeting}"
+- The first line is "Subject: " and a subject of at most ten words in the language of the letter, then an empty line.
+- After that the text only: paragraphs separated by an empty line, no headings, no Markdown, no remarks."""
+_SUBJECT = re.compile(r"\s*\**(?:subject|betreff)\**\s*:\**\s*([^\n]*)(?:\n|$)", re.IGNORECASE)
+_GREETS = re.compile(r"(sehr geehrte|liebe|guten (tag|morgen|abend)|hallo|dear|hello|hi)\b", re.IGNORECASE)
+
 _MONTHS = ("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember")  # fmt: skip
 _DATE = re.compile(
     r"\b(?P<iso>\d{4})-(?P<iso_month>\d\d)-(?P<iso_day>\d\d)\b"
@@ -62,6 +87,17 @@ def possible(db: Session, record: FileRecord | None) -> bool:
         and effective_level(record) != LEVEL_E
         and ai_enabled_for_file(int(record.id), db)
     )
+
+
+def possible_letter(db: Session, owner_id: str) -> bool:
+    """Return whether the AI may write a letter of this person that answers nothing."""
+    if not settings.reply_ai_enabled:
+        return False
+    return ai_enabled_for_owner(_file_owner(owner_id), db)
+
+
+def _file_owner(owner_id: str) -> str | None:
+    return None if owner_id == "default" else owner_id
 
 
 def without_own_address(text: str, own: Address) -> str:
@@ -84,12 +120,16 @@ def clean(raw: str | None) -> str:
     text = re.sub(r"^```\w*\n|\n```$", "", str(raw or "").strip()).replace("\r\n", "\n").replace("\u00a0", " ")
     text = re.sub(r"\*\*|__|^#+ +", "", text, flags=re.MULTILINE).replace("\t", " ")
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text) if part.strip()]
-    while paragraphs and re.match(r"(sehr geehrte|guten tag|betreff:|hallo\b)", paragraphs[0], re.IGNORECASE):
+    while paragraphs and re.match(r"(sehr geehrte|guten tag|betreff:|hallo\b|dear\b)", paragraphs[0], re.IGNORECASE):
         first, _, rest = paragraphs.pop(0).partition("\n")
         if rest.strip():
             paragraphs.insert(0, rest.strip())
     for at, part in enumerate(paragraphs):
-        if re.match(r"(mit (freundlichen|besten) grüßen|freundliche grüße)", part, re.IGNORECASE):
+        if re.match(
+            r"(mit (freundlichen|besten) grüßen|freundliche grüße|yours (faithfully|sincerely)|(kind|best) regards)",
+            part,
+            re.IGNORECASE,
+        ):
             paragraphs = paragraphs[:at]
             break
     body = "\n\n".join(paragraphs)
@@ -146,3 +186,45 @@ def write(db: Session, record: FileRecord, own: Address, notes: str) -> tuple[st
     if not text:
         return None
     return f"{GREETING}\n\n{text}", without_basis(text, (letter[:MAX_LETTER], notes))
+
+
+def greeting_in(body: str) -> str:
+    """Return the greeting that the person wrote, or an empty text."""
+    first = body.strip().split("\n", 1)[0].strip()
+    return first if _GREETS.match(first) and len(first) <= 120 and first.endswith((",", "!")) else ""
+
+
+def write_letter(
+    db: Session, owner_id: str, content: dict[str, Any], notes: str, tone: str, language: str
+) -> tuple[dict[str, str], list[str]] | None:
+    """Return the changed parts of a free letter and its values without a basis; ``None`` when nothing usable came.
+
+    The AI gets the notes and the subject, never an address. A greeting, a subject and a closing that the person wrote
+    stay. The caller checks :func:`possible_letter`; the rest is as in :func:`write`.
+    """
+    name, usual, closing = LANGUAGES[language]
+    typed = greeting_in(str(content["body"]))
+    greeting = usual if typed in ("", *(one[1] for one in LANGUAGES.values())) else typed
+    subject = str(content["subject"]).strip()
+    about: Any = SimpleNamespace(id=None, owner_id=_file_owner(owner_id), tribe_id=None)
+    task = _LETTER_TASK.format(language=name, tone=TONES[tone], greeting=usual)
+    parts = [task, f"## Notes of the person\n{notes.strip()}"]
+    if subject:
+        parts.append(f"## Subject the person chose\n{subject}")
+    system = f"You write letters in {name} for a private person. Never invent facts."
+    db.commit()
+    answer, _ = ask_model(
+        about, [{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join(parts)}], default_level()
+    )
+    found = _SUBJECT.match(str(answer or ""))
+    text = clean(answer[found.end() :] if found else answer)
+    if not text:
+        return None
+    proposed = " ".join(found.group(1).replace("*", " ").split())[:200] if found else ""
+    after = {"body": f"{greeting}\n\n{text}"}
+    if proposed and proposed.isprintable() and not subject:
+        after["subject"] = proposed
+    if str(content.get("closing") or CLOSING) in {one[2] for one in LANGUAGES.values()}:
+        after["closing"] = closing
+    written = "\n".join([after.get("subject", ""), text])
+    return after, without_basis(written, (notes, subject))

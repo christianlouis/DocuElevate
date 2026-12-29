@@ -77,7 +77,12 @@
   }
 
   const save = (body) => run(async () => {
+    if (body.undo) await store();
     await ui.api(path, { method: 'PATCH', body });
+    if (auto && body.undo) {
+      location.reload();
+      return;
+    }
     document.querySelector('dialog[open]')?.close();
     // Not awaited: the next dialog can be saved meanwhile, its step waits for this.
     refreshing = refresh().then(() => ui.notice(data.saved), () => ui.notice(document.body.dataset.error));
@@ -176,7 +181,12 @@
     wait.hidden = false;
     wrong.textContent = '';
     try {
+      await store();
       await ui.api(`${path}/write`, { method: 'POST', body });
+      if (auto) {
+        location.reload(); // subject, text and closing are fields of the form, which a refresh leaves alone
+        return;
+      }
       form.closest('dialog').close();
       await refresh();
     } catch (error) {
@@ -185,6 +195,50 @@
     } finally {
       button.disabled = false;
       wait.hidden = true;
+    }
+  });
+
+  /** Keep, use or remove an own text. A refusal appears in the dialog. */
+  const texts = (step) => run(async () => {
+    const wrong = document.getElementById('texts-wrong');
+    wrong.textContent = '';
+    try {
+      await store();
+      await step();
+    } catch (error) {
+      wrong.textContent = typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
+    }
+  });
+
+  document.addEventListener('submit', (event) => {
+    if (!('textKeep' in event.target.dataset)) return;
+    event.preventDefault();
+    const { name } = Object.fromEntries(new FormData(event.target));
+    texts(async () => {
+      await ui.api('/api/letters/texts', { method: 'POST', body: { draft_id: Number(data.draft), name } });
+      location.reload();
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-text-use], [data-text-remove]');
+    if (!button) return;
+    const { textUse, textRemove, sure } = button.dataset;
+    if (textUse) {
+      texts(async () => {
+        await ui.api(`/api/letters/texts/${Number(textUse)}/use`, { method: 'POST', body: { draft_id: Number(data.draft) } });
+        location.reload();
+      });
+    } else if (sure) {
+      // The second click removes it.
+      button.textContent = sure;
+      button.removeAttribute('aria-label');
+      delete button.dataset.sure;
+    } else {
+      texts(async () => {
+        await ui.api(`/api/letters/texts/${Number(textRemove)}`, { method: 'DELETE' });
+        button.closest('.own-text').remove();
+      });
     }
   });
 

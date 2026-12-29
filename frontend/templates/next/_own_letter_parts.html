@@ -2,6 +2,53 @@
 {% import "next/_ui.html" as ui with context %}
 {% macro gap(key) -%}<mark class="gap">{{ _("reply.gap_" ~ key) }}</mark>{%- endmacro %}
 {% macro words(parts) -%}{% for text, open in parts %}{% if open %}<mark class="gap">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{%- endmacro %}
+{% macro runs(line) -%}{% for text, open, style in line %}{% if "b" in style %}<b>{% endif %}{% if "i" in style %}<i>{% endif %}{{ words([(text, open)]) }}{% if "i" in style %}</i>{% endif %}{% if "b" in style %}</b>{% endif %}{% endfor %}{%- endmacro %}
+{# Buttons above the text, see letter-text.js. #}
+{% macro text_tools() -%}
+<div class="text-tools" role="group" aria-label="{{ _('format.title') }}" data-text-tools data-first="{{ _('format.first') }}" data-second="{{ _('format.second') }}" data-gap="{{ _('format.detail') }}">
+  <button type="button" data-text-do="bold" aria-label="{{ _('format.bold') }}" title="{{ _('format.bold') }}"><b aria-hidden="true">B</b></button>
+  <button type="button" data-text-do="slanted" aria-label="{{ _('format.slanted') }}" title="{{ _('format.slanted') }}"><i aria-hidden="true">I</i></button>
+  <button type="button" data-text-do="bullets">{{ _("format.bullets") }}</button>
+  <button type="button" data-text-do="numbers">{{ _("format.numbers") }}</button>
+  <button type="button" data-text-do="table">{{ _("format.table") }}</button>
+  <button type="button" data-text-do="gap" title="{{ _('format.gap_text') }}">{{ _("format.gap") }}</button>
+</div>
+{%- endmacro %}
+{# Notes for the AI: for a reply (#1943), or for a letter about anything with its tone and language (#2064). #}
+{% macro write_dialog(free) -%}
+{% call ui.dialog("write", _("reply.ai_write"), "wide-dialog") %}
+<p>{{ _("reply.ai_text_free") if free else _("reply.ai_text") }}</p>
+<div id="write-body" data-fresh>
+  <form data-ask>
+    <label>{{ _("reply.ai_notes") }}<textarea name="notes" minlength="3" maxlength="2000" required rows="5" placeholder="{{ _('reply.ai_example_free') if free else _('reply.ai_example') }}">{{ content.notes or "" }}</textarea></label>
+    {% if free %}
+    <label>{{ _("reply.ai_tone") }}<select name="tone">{% for one in ("plain", "warm", "firm") %}<option value="{{ one }}">{{ _("reply.ai_tone_" ~ one) }}</option>{% endfor %}</select></label>
+    <label>{{ _("reply.ai_language") }}<select name="language">{% for one in ("de", "en") %}<option value="{{ one }}">{{ _("reply.ai_language_" ~ one) }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button type="submit" class="primary">{{ _("reply.ai_start") }}</button>
+    <p class="hint" role="status" data-busy hidden>{{ _("reply.ai_busy") }}</p>
+    <p class="danger" id="ask-wrong" role="alert"></p>
+  </form>
+</div>
+{% endcall %}
+{%- endmacro %}
+{# Own texts (#2064). A letter that is filed can only be kept, not changed. #}
+{% macro texts_dialog(open) -%}
+{% call ui.dialog("texts", _("texts.title")) %}
+<p>{{ _("texts.text") }}</p>
+{% if open %}{% for one in texts %}
+<div class="own-text">
+  <button type="button" class="choice" data-text-use="{{ one.id }}">{{ ui.info(one.name, one.subject) }}</button>
+  <button type="button" class="textbtn danger" data-text-remove="{{ one.id }}" data-sure="{{ _('texts.remove_sure') }}" aria-label="{{ _('texts.remove_name', name=one.name) }}">{{ _("texts.remove") }}</button>
+</div>
+{% else %}<p class="hint">{{ _("texts.none") }}</p>{% endfor %}{% endif %}
+<form data-text-keep>
+  <label>{{ _("texts.name") }}<input name="name" maxlength="80" required autocomplete="off"></label>
+  <button type="submit" class="outline">{{ _("texts.keep") }}</button>
+</form>
+<p class="danger" id="texts-wrong" role="alert"></p>
+{% endcall %}
+{%- endmacro %}
 {% macro address_form(side, one) -%}
 <form data-save="{{ side }}">
   <label>{{ _("letters.name") }}<input name="name" data-address="name" {% if side == "recipient" %}data-suggest="{{ _('addresses.suggestions') }}" data-own="{{ _('addresses.own') }}" data-letter="{{ _('addresses.from_letter') }}" data-count="{{ _('addresses.count') }}"{% endif %} maxlength="80" required value="{{ one.name }}" autocomplete="{{ 'name' if side == 'sender' else 'off' }}"></label>
@@ -23,7 +70,7 @@
     <li data-enclosure="{{ one.file_id }}">
       {% if open %}<label><span class="sr-only">{{ _("enclosure.name", n=loop.index) }}</span><input maxlength="120" lang="de" value="{{ one.title }}" autocomplete="off"></label>
       {% else %}<b>{{ one.title }}</b>{% endif %}
-      <small>{% if one.file_id in lost_enclosures %}{{ gap("enclosure") }}{% else %}<a href="/files/{{ one.file_id }}" target="_blank" rel="noopener">{{ _("enclosure.pages_one") if one.pages == 1 else _("enclosure.pages", n=one.pages) }}</a>{% endif %}</small>
+      <small>{% if one.file_id in lost_enclosures %}{{ gap("enclosure") }}{% elif "proof" in one and proof == "expired" %}{{ gap("proof") }}{% else %}<a href="/files/{{ one.file_id }}" target="_blank" rel="noopener">{{ _("enclosure.pages_one") if one.pages == 1 else _("enclosure.pages", n=one.pages) }}</a>{% endif %}</small>
       {% if open %}<span class="moves">
         {% if not loop.first %}<button type="button" class="round" data-enclosure-up aria-label="{{ _('enclosure.up', name=one.title) }}">{{ ui.icon("up", 20) }}</button>{% endif %}
         <button type="button" class="round" data-enclosure-remove aria-label="{{ _('enclosure.remove', name=one.title) }}">{{ ui.icon("close", 20) }}</button>
@@ -31,6 +78,7 @@
     </li>
     {% endfor %}
   </ol>
+  {% if open and proof %}<p class="hint" id="reply-proof">{{ _("proxy.state_" ~ proof, name=content.behalf.name) }} <a href="/account/letters#senders">{{ _("sender.manage") }}</a></p>{% endif %}
   {% if open %}{% if enclosures | length < 10 %}<button type="button" class="outline" data-open="letters">{{ ui.icon("plus", 18) }}{{ _("enclosure.add") }}</button>{% endif %}
   <p class="hint">{{ _("enclosure.text") }}</p>{% endif %}
 </div>
@@ -52,7 +100,7 @@
 {% call ui.dialog("sender", _("reply.from")) %}
 <div id="sender-body" data-fresh>
   {% if senders | length > 1 %}
-  {% for one in senders %}<button type="button" class="choice wide" data-sender="{{ one.id }}">{{ ui.info(one.label or one.name, [one.name if one.label, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim] | select | join(", ")) }}{% if one.id == content.sender_id %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}
+  {% for one in senders %}<button type="button" class="choice wide" data-sender="{{ one.id }}">{{ ui.info(one.label or one.name, [one.name if one.label, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim, _("proxy.for", name=one.on_behalf_of) if one.on_behalf_of] | select | join(", ")) }}{% if one.id == content.sender_id %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}
   <h3>{{ _("sender.change_this") }}</h3>
   {% endif %}
   <p>{{ _("sender.remember") }} <a href="/account/letters#senders">{{ _("sender.manage") }}</a></p>

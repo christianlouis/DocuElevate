@@ -1,9 +1,11 @@
-"""Daily reminders: dates and payments in documents (#1525), missing replies (#1938), standing orders to change."""
+"""Daily reminders: dates and payments in documents (#1525), missing replies (#1938), standing orders, powers of attorney, cancellations."""
 
 import logging
 
 from app.celery_app import celery
 from app.database import SessionLocal
+from app.services.cancellations import send_reminders as send_cancellation_reminders
+from app.services.letter_proxy import send_proof_reminders
 from app.utils.attention_items import close_settled, produce_due_facts
 from app.utils.fact_reminders import send_due_reminders
 from app.utils.payment_changes import send_payment_changes
@@ -41,5 +43,19 @@ def send_fact_reminders() -> dict[str, int]:
             logger.warning("Reminders about changed payments failed: %s", type(exc).__name__)
         else:
             logger.info("Changed payments: %d owner(s), %d payment(s)", changes["owners"], changes["changes"])
+        try:
+            proofs = send_proof_reminders(db)
+        except Exception as exc:  # noqa: BLE001 - the next hourly run tries again
+            db.rollback()
+            logger.warning("Reminders about powers of attorney failed: %s", type(exc).__name__)
+        else:
+            logger.info("Powers of attorney that end soon: %d", proofs)
+        try:
+            unconfirmed = send_cancellation_reminders(db)
+        except Exception as exc:  # noqa: BLE001 - the next hourly run tries again
+            db.rollback()
+            logger.warning("Reminders about cancellations failed: %s", type(exc).__name__)
+        else:
+            logger.info("Cancellations without a confirmation: %d", unconfirmed)
     logger.info("Fact reminders: %d owner(s), %d fact(s)", result["owners"], result["facts"])
     return result

@@ -14,26 +14,31 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import (
     address_check,
+    cancellations,
     letter_enclosures,
     letter_fonts,
     letter_looks,
+    letter_proxy,
     letter_senders,
+    letter_texts,
     matters,
     signature,
 )
 from app.services import reply_drafts as service
 from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
+from app.services.letter_text import blocks, pieces
 from app.services.letters import account_of, sent_as
 from app.services.reply_letter import (
     CANCELLATION,
     LETTER,
     OBJECTION,
     REPLY,
+    capacity,
     closing_of,
     day_text,
     look_in,
-    pieces,
+    marked,
 )
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
@@ -108,11 +113,15 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "gaps": service.gaps_of(db, draft, content),
         "enclosures": content.get("enclosures") or [],
         "lost_enclosures": letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or []),
+        "proof": letter_proxy.state(
+            letter_senders.find(db, str(draft.owner_id), content.get("sender_id")) if draft.filed_at is None else None,
+            content,
+        ),
+        "behalf": letter_proxy.line_of(content),
+        "capacity": capacity(content),
         "shows_price": account_of(db, str(draft.owner_id)) is not None,
         "days": {name: dt.date.fromisoformat(content[name]) for name in ("end", "notice_day") if content.get(name)},
-        "paragraphs": [
-            [pieces(line) for line in paragraph.split("\n")] for paragraph in content["body"].split("\n\n") if paragraph
-        ],
+        "blocks": blocks(content["body"], marked(content)),
         "subject": pieces(content["subject"]),
         "closing": closing_of(content),
         "look": look_in(content),
@@ -133,7 +142,13 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(
             str(draft.kind), tuple(dict.fromkeys(reading.OBJECTION_LABELS + reading.CANCELLATION_LABELS))
         ),
-        "can_write": draft.kind == REPLY and draft.filed_at is None and reply_ai.possible(db, letter),
+        "can_write": draft.filed_at is None
+        and (
+            reply_ai.possible_letter(db, str(draft.owner_id))
+            if draft.kind == LETTER
+            else draft.kind == REPLY and reply_ai.possible(db, letter)
+        ),
+        "texts": letter_texts.texts_of(db, str(draft.owner_id)),
         "check": [value for value in content.get("check") or [] if value in content["body"]],
         "objection_words": reading.WORDS,
         "note": note,
@@ -193,6 +208,27 @@ def drafts_page(request: Request, db: Session = Depends(get_db)) -> Response:
     owner = author(request)
     page = render_next_page(request, "reply_drafts.html", lambda: {"letter": None, "drafts": _drafts(db, owner)}, db)
     return page or RedirectResponse(CLASSIC_PATH, status_code=302)
+
+
+@router.get("/cancellations", include_in_schema=False)
+@require_login
+def cancellations_page(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Show every cancellation until its confirmation is there."""
+    show_new_page(request)
+    owner = author(request)
+
+    def context() -> dict[str, Any]:
+        today = dt.date.today()
+        return {
+            "cancellations": cancellations.overview(db, owner, today),
+            "name_of": document_name,
+            "today": today,
+            "wait_until": today + dt.timedelta(days=cancellations.WAIT_DAYS),
+        }
+
+    return render_next_page(request, "cancellations.html", context, db) or RedirectResponse(
+        CLASSIC_PATH, status_code=302
+    )
 
 
 @router.get("/files/{file_id}/reply", include_in_schema=False)

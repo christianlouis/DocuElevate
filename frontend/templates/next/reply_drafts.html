@@ -26,6 +26,7 @@
   {% elif not letter %}
   <div class="sumup"><strong>{{ _("reply.no_drafts") }}</strong><span>{{ _("reply.no_drafts_text") }}</span></div>
   {% endif %}
+  {% if not letter %}<p class="other"><a class="textbtn" href="/cancellations">{{ _("cancellations.title") }}{{ ui.icon("right", 18) }}</a></p>{% endif %}
 </div>
 {% endblock %}
 {% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

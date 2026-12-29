@@ -95,7 +95,8 @@ def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-def _is(column: Any, value: Any) -> Any:
+def is_same(column: Any, value: Any) -> Any:
+    """Compare a column that may be empty, such as the owner."""
     return column.is_(None) if value is None else column == value
 
 
@@ -185,7 +186,7 @@ def _find_references(db: Session, record: FileRecord, content: str) -> list[Refe
     """Return the numbers of a letter that may link, by label and by the numbers of earlier letters."""
     known = (
         db.query(DocumentReference.value_key, DocumentReference.kind)
-        .filter(_is(DocumentReference.owner_id, record.owner_id), DocumentReference.file_id != record.id)
+        .filter(is_same(DocumentReference.owner_id, record.owner_id), DocumentReference.file_id != record.id)
         .distinct()
         .all()
         if content
@@ -198,7 +199,7 @@ def _find_references(db: Session, record: FileRecord, content: str) -> list[Refe
     lasting |= {
         number_key(key)
         for (key,) in db.query(Contract.reference_key).filter(
-            _is(Contract.owner_id, record.owner_id),
+            is_same(Contract.owner_id, record.owner_id),
             Contract.reference_key.isnot(None),
             Contract.status != "dismissed",
         )
@@ -233,7 +234,7 @@ def _store_references(db: Session, record: FileRecord, letter: Letter, found: li
 def _refused_keys(db: Session, owner_id: str | None, keys: Iterable[str], counterparty_key: str) -> set[str]:
     """Return the numbers that a person refused for a letter of this counterparty."""
     rows = db.query(DocumentReference.value_key, DocumentReference.counterparty).filter(
-        _is(DocumentReference.owner_id, owner_id),
+        is_same(DocumentReference.owner_id, owner_id),
         DocumentReference.value_key.in_(list(keys)),
         DocumentReference.state == REF_REFUSED,
     )
@@ -247,8 +248,8 @@ def _earlier_letters(db: Session, record: FileRecord, keys: Iterable[str]) -> li
         .join(FileRecord, FileRecord.id == DocumentReference.file_id)
         .options(load_only(FileRecord.id, FileRecord.ai_metadata, FileRecord.created_at))
         .filter(
-            _is(DocumentReference.owner_id, record.owner_id),
-            _is(FileRecord.owner_id, record.owner_id),
+            is_same(DocumentReference.owner_id, record.owner_id),
+            is_same(FileRecord.owner_id, record.owner_id),
             DocumentReference.value_key.in_(list(keys)),
             func.coalesce(DocumentReference.state, "") != REF_REFUSED,
             FileRecord.id != record.id,
@@ -589,7 +590,7 @@ def _ask(db: Session, record: FileRecord, decision: Decision) -> None:
 
     already = db.query(func.count(AttentionItem.id)).filter(
         AttentionItem.kind == KIND_MATTER,
-        _is(AttentionItem.owner_id, record.owner_id),
+        is_same(AttentionItem.owner_id, record.owner_id),
         AttentionItem.file_id != record.id,
         AttentionItem.state == STATE_OPEN,
     )
@@ -751,7 +752,7 @@ def hint_for(db: Session, record: FileRecord) -> Matter | None:
     matters = {
         int(matter.id): matter
         for matter in db.query(Matter).filter(
-            _is(Matter.owner_id, record.owner_id),
+            is_same(Matter.owner_id, record.owner_id),
             Matter.counterparty_key == letter.counterparty_key,
             Matter.id.notin_(refused),
         )
@@ -777,7 +778,7 @@ def link_older(db: Session, owner_id: str | None, *, since: dt.date | None, appl
     date counts from the day it came in.
     """
     query = db.query(FileRecord.id, FileRecord.ai_metadata, FileRecord.created_at).filter(
-        _is(FileRecord.owner_id, owner_id),
+        is_same(FileRecord.owner_id, owner_id),
         FileRecord.is_duplicate.is_(False),
         FileRecord.superseded_by_id.is_(None),
         FileRecord.assignment_pending.is_(False),

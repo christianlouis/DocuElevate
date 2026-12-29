@@ -230,17 +230,15 @@ Epic: #1941. Open: 2 ready, 1 needs decision.
 
 ### Briefe schreiben
 
-Epic: #2070. Open: 1 ready, 7 blocked, 1 needs decision.
+Epic: #2070. Open: 4 in progress, 1 ready, 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #2059 | Write on behalf of somebody, with the power of attorney attached | in progress | high |
+| #2062 | Bold text, lists and simple tables in letters | in progress | medium |
+| #2064 | Let AI draft a letter from a few notes, and keep own templates | in progress | medium |
+| #2067 | Overview of cancellations until the confirmation is there | in progress | medium |
 | #2061 | Put a picture of the signature below a letter | ready | high |
-| #2058 | Manage senders: several names, addresses and letterheads per person | blocked | high |
-| #2059 | Write on behalf of somebody, with the power of attorney attached | blocked | high |
-| #2065 | Add documents from the archive as enclosures | blocked | high |
-| #2062 | Bold text, lists and simple tables in letters | blocked | medium |
-| #2064 | Let AI draft a letter from a few notes, and keep own templates | blocked | medium |
-| #2067 | Overview of cancellations until the confirmation is there | blocked | medium |
 | #2068 | Take back an electronically signed letter and check the signature | blocked | medium |
 | #2069 | Sign letters electronically through a provider | needs decision | low |
 

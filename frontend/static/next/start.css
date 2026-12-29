@@ -4,6 +4,7 @@
 .intro h1 { font-size: clamp(40px, 4.1vw, 64px); line-height: 1.15; letter-spacing: -.048em; }
 .intro p { margin-top: 12px; color: var(--sky-text); font-size: 20px; }
 .intro .primary, .intro .outline { margin-top: 20px; }
+.starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; }
 .intro .link { color: inherit; }
 .intro .week { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; }
 .sky .lip small { padding-right: 22px; }

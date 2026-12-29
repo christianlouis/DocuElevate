@@ -3118,7 +3118,7 @@ SETTING_METADATA = {
     "reply_ai_enabled": {
         "category": "Processing",
         "description_key": "reply.setting_ai",
-        "description": "Let the AI write the text of a free reply from the letter and a few notes, after a click",
+        "description": "Let the AI write the text of a free reply or letter from a few notes, after a click",
         "type": "boolean",
         "sensitive": False,
         "required": False,

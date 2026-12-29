@@ -28,7 +28,7 @@ You can add more senders, for example as the administrator of a building or for 
 
 | Where | What you can write |
 |---|---|
-| **Write letters > Write a letter** in the account menu | A letter about anything |
+| **Write a letter** on the start page, under **New post**, or in the account menu under **Write letters** | A letter about anything |
 | **Contracts > Write a cancellation** | A cancellation of this contract |
 | A letter you received **> Write a reply** | A cancellation, an objection to an official notice, or a free reply |
 | The page of a [matter](Matters.md) **> Write a reply** | The same, for the newest letter you received there |
@@ -50,6 +50,39 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
   **File as a PDF** only files it.
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
+
+### Bold text, lists and tables
+
+The buttons above the text put signs into it, and you can type them as well. The page beside the text shows the result.
+
+| You type | It becomes |
+|---|---|
+| `**important**` (Ctrl+B) | bold |
+| `*word*` (Ctrl+I) | slanted |
+| lines that begin with `- ` | a list |
+| lines that begin with `1. `, `2. ` | a numbered list |
+| lines like `| Meter | Reading |` | a table; the first line is its heading |
+
+Enter goes on with a list, and a second Enter ends it. Text that you paste from a web page or a word processor keeps bold,
+lists and tables, and loses everything else. The search finds the words without the signs.
+
+### From notes to a letter
+
+With `REPLY_AI_ENABLED` on the server and AI allowed for your account, **Write with AI** turns a few notes into a letter.
+Choose the tone (matter-of-fact, friendly or firm) and German or English. The AI gets your notes and the subject, no
+address. A greeting, subject and closing you wrote yourself stay as they are.
+
+- What is missing becomes a gap such as `[IBAN fehlt]`. The letter cannot be filed before it is filled in.
+- Dates and numbers that are not in your notes are listed for you to check.
+- **Bring back the previous text** returns to what stood there before.
+- Only your click starts it, one call per click, and nothing is sent. The fixed words around an English letter, such as
+  "Anlage", stay German.
+
+### Your own texts
+
+**Your texts > Keep as your own text** keeps subject, text and closing of a letter under a name, without the addresses. This
+also works with a letter you filed. Put a gap (button **Gap**) wherever something changes each time. Choose the text in your
+next letter to start from it. Only you see your texts, also within your Tribe.
 
 ## The look of your letters
 
@@ -102,6 +135,22 @@ Under **Enclosures** you add up to ten of your documents to any letter you write
   gap says so.
 - The filed letter gets the highest protection level of its enclosures. It is private as soon as one of them is, or
   belongs to another Tribe than the letter.
+
+## Write for somebody else
+
+You can write in the name of a relative or a friend. Add a sender under **Account > Send letters > Your senders** and open
+**Write for somebody else**:
+
+- Enter the name of the person. The address stays yours, so that the answer reaches you.
+- Choose the words: "in Vertretung von" or "im Auftrag von". They stand below the subject and below your name, and the
+  ready-made cancellations and objections speak in that person's name.
+- Choose the power of attorney from your documents. It goes along behind every letter of this sender, and you can take it
+  out of a single letter.
+- Enter its last day if it has one. You are reminded 30 days before. After that day it no longer goes along, and the page
+  of the letter says so.
+
+DocuElevate does not check whether the power of attorney covers the matter. Some recipients ask for the original. The
+filed letter belongs to you and is private until you share it.
 
 ## Address book
 
@@ -168,6 +217,20 @@ A **free reply** starts with address, number and date filled in and an empty tex
 **File as a PDF** makes the letter a document of its own, in the same matter as the letter it answers. Whoever may see
 that letter also sees yours. It can no longer be changed then. A contract stays open and shows when you wrote the
 cancellation; set it to **Ended** once it is confirmed.
+
+## Follow a cancellation until it is confirmed
+
+**Your cancellations** (at the bottom of your open letters, and on the page of your contracts) lists every cancellation you
+filed. Each one shows where it stands: written, sent, delivered, came back, no confirmation yet, or confirmed.
+
+- DocuElevate waits 14 days for the confirmation. If none comes, you get one reminder. **Change the day** sets another date.
+- If you sent the letter without DocuElevate, press **I sent it myself**. The time starts then.
+- When a letter comes in that belongs to the same matter or contract, DocuElevate asks whether it is the confirmation.
+  You decide. With **Yes, confirmed** the contract counts as ended and the matter as done; **Not confirmed after all** takes
+  both back.
+- **Ask for the confirmation** writes a letter that asks for it. You check it and send it like every other letter.
+
+Only you see your cancellations. DocuElevate does not check whether a cancellation is legally valid.
 
 ## Send it yourself
 
