@@ -534,3 +534,20 @@ def test_typing_a_letter_in_the_browser(client, db_session, browser) -> None:
         draft = db_session.query(LetterDraft).one()
         assert reply_drafts.content_of(draft)["body"].endswith("der Schlüssel liegt bereit. Danke.")
         assert draft.filed_file_id and problems == []
+
+
+def test_a_change_after_a_failed_filing_is_saved_too(client, db_session, browser) -> None:
+    changes = {"recipient": GYM, "sender": OWN, "subject": "Schlüssel", "body": "Erster Text."}
+    with signed_in(client, "anna"), live_app(client) as address:
+        draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
+        client.patch(f"/api/reply-drafts/{draft}", json=changes)
+        page = browser.new_page()
+        page.route("**/file", lambda route: route.fulfill(status=500, body="{}"), times=1)
+        page.goto(f"{address}/reply-drafts/{draft}")
+        page.get_by_role("button", name="File as a PDF").click()
+        page.wait_for_function("document.getElementById('reply-wrong').textContent !== ''")
+        page.locator('[name="body"]').fill("Zweiter Text.")
+        page.get_by_role("button", name="File as a PDF").click()
+        page.locator("#reply-facts").wait_for()
+        db_session.expire_all()
+        assert reply_drafts.content_of(db_session.query(LetterDraft).one())["body"] == "Zweiter Text."

@@ -77,7 +77,7 @@
   /** Save what was typed, one request after the other. Resolves once the last change is stored. */
   function store() {
     clearTimeout(timer);
-    if (!auto) return Promise.resolve();
+    if (!auto || (!changed && !saving)) return Promise.resolve(); // else the empty run below would stay in `saving`
     saving ||= (async () => {
       try {
         while (changed) {
