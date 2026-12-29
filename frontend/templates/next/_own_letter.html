@@ -18,4 +18,5 @@
   {% for paragraph in paragraphs %}<p>{% for one in paragraph %}{% if not loop.first %}<br>{% endif %}{{ parts.words(one) }}{% endfor %}</p>{% else %}<p>{{ parts.gap("body") }}</p>{% endfor %}
   <p>{{ closing }}</p>
   <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ parts.gap("sender_name") }}{% endif %}{% if content.under_name %}<br>{{ content.under_name }}{% endif %}</p>
+  {% if enclosures %}<p>{{ "Anlagen" if enclosures | length > 1 else "Anlage" }}{% for one in enclosures %}<br>{{ one.title }}{% endfor %}</p>{% endif %}
 </article>

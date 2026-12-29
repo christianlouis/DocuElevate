@@ -144,8 +144,17 @@ def as_text(content: dict[str, Any], day: dt.date) -> str:
         content["body"],
         closing_of(content),
         "\n".join(line for line in (content["sender"]["name"], content.get("under_name")) if line),
+        *(
+            ["\n".join(["Anlagen:" if len(enclosed(content)) > 1 else "Anlage:", *enclosed(content)])]
+            * bool(enclosed(content))
+        ),
     ]
     return "\n\n".join(lines)
+
+
+def enclosed(content: dict[str, Any]) -> list[str]:
+    """Return the names of the documents behind the letter."""
+    return [one["title"] for one in content.get("enclosures") or []]
 
 
 def typed(content: dict[str, Any]) -> bool:
@@ -187,4 +196,5 @@ def render_pdf(
         signature=signature if content.get("signature") == PICTURE else None,
         space=content.get("signature") == SPACE,
         own_font=own_font,
+        enclosures=enclosed(content),
     )

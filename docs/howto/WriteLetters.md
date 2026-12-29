@@ -88,6 +88,21 @@ is removed and the size is set so that it fits; the slider makes it wider or nar
   encryption on the server it cannot be stored. Letters you filed keep the picture when you remove it.
 - PNG, JPEG and WebP up to 10 MB work. Dark ink on plain white paper gives the best result.
 
+## Enclosures
+
+Under **Enclosures** you add up to ten of your documents to any letter you write here, for example a receipt or a contract.
+
+- The arrow changes their order. You can change the name a document has in the letter; the document keeps its own.
+- The names are listed below your name, and the pages are printed behind the letter, each as an upright A4 page. The
+  documents themselves stay as they are. **Open as a PDF** shows everything together.
+- You see the number of pages and, with LetterXpress connected, the price as an ordinary letter in black and white. The
+  final price depends on what you choose when you send it.
+- You can enclose documents that belong to you and that DocuElevate has as a PDF. A document of
+  [protection level E](ProtectionLevels.md) cannot be enclosed. When one is deleted before you file the letter, a yellow
+  gap says so.
+- The filed letter gets the highest protection level of its enclosures. It is private as soon as one of them is, or
+  belongs to another Tribe than the letter.
+
 ## Address book
 
 DocuElevate reads the sender's address from the letters you receive and suggests it while you type a name, a street or

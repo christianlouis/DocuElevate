@@ -170,6 +170,15 @@
     letter.sender.name
     if letter.sender.under != "" { linebreak(); text(size: 0.9em, letter.sender.under) }
   })
+  if letter.enclosures.len() > 0 {
+    v(4mm)
+    set text(size: 0.9em, hyphenate: false)
+    set par(justify: false)
+    par({
+      strong(if letter.enclosures.len() > 1 { "Anlagen" } else { "Anlage" })
+      for one in letter.enclosures { linebreak(); one }
+    })
+  }
 }
 #for one in letter.paragraphs.slice(0, -1) { paragraph(one) }
 // The closing never stands alone on a page: a short last paragraph goes along with it, a long one sticks to it.

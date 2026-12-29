@@ -86,7 +86,7 @@ def _address_sheet(sender: Address, recipient: Address) -> bytes:
     return bytes(pdf.output())
 
 
-def _upright_a4(page: Any) -> Any:
+def upright_a4(page: Any) -> Any:
     """Return *page* as an upright A4 page. A page of another size is shrunk or enlarged to fit, never cut."""
     from pypdf import PageObject, Transformation
 
@@ -134,7 +134,7 @@ def build_letter(path: str, sender: Address, recipient: Address, *, cover: bool,
             if duplex:
                 writer.add_blank_page(width=A4_POINTS[0], height=A4_POINTS[1])
         for page in reader.pages:
-            writer.add_page(_upright_a4(page))
+            writer.add_page(upright_a4(page))
         pages = len(writer.pages)
         if sheets(pages, duplex) > MAX_SHEETS:
             raise LetterError("too_long", sheets=MAX_SHEETS)

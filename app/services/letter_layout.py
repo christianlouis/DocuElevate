@@ -135,6 +135,7 @@ def typeset(
     signature: Signature | None = None,
     space: bool = False,
     own_font: OwnFont | None = None,
+    enclosures: list[str] | None = None,
     picture_dpi: int | None = None,
 ) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. The same letter gives the same bytes.
@@ -152,6 +153,7 @@ def typeset(
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
         own_font: The files, when the look names an own font.
+        enclosures: The names of the documents behind the letter, listed below the name.
         picture_dpi: Return the first page as a PNG in this resolution instead. This needs no other program.
 
     Raises:
@@ -184,6 +186,7 @@ def typeset(
         "paragraphs": text,
         "keep_last": last <= _SHORT and len(text[-1]) <= 8,
         "closing": closing,
+        "enclosures": [_soft([(one, False)])[0][0] for one in enclosures or []],
         "signature": "space" if space else None,
     }
     if signature is not None:

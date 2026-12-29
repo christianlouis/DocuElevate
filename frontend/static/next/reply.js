@@ -53,6 +53,27 @@
       }
     });
     document.title = fresh.title;
+    showPrice();
+  }
+
+  /** Put the price beside the number of pages. It is asked for once per number, and left out when nobody answers. */
+  const prices = new Map();
+  async function showPrice() {
+    const total = document.getElementById('reply-total');
+    if (!total?.dataset.price) return;
+    const key = `${total.dataset.pages} ${total.dataset.abroad ? 'abroad' : ''}`;
+    if (!prices.has(key)) prices.set(key, ui.api(`${path}/price`).catch(() => null));
+    const answer = await prices.get(key);
+    if (!answer) {
+      prices.delete(key);
+      return;
+    }
+    const now = document.getElementById('reply-total'); // the page may have been drawn anew
+    if (!now || `${now.dataset.pages} ${now.dataset.abroad ? 'abroad' : ''}` !== key || now.querySelector('span')) return;
+    const money = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'currency', currency: 'EUR' });
+    const text = document.createElement('span');
+    text.textContent = ` · ${now.dataset.price.replace('{price}', () => money.format(answer.price_cents / 100))}`;
+    now.append(text);
   }
 
   const save = (body) => run(async () => {
@@ -61,6 +82,39 @@
     // Not awaited: the next dialog can be saved meanwhile, its step waits for this.
     refreshing = refresh().then(() => ui.notice(data.saved), () => ui.notice(document.body.dataset.error));
   });
+
+  /** The documents behind the letter as they stand on the page. */
+  const enclosures = () => [...document.querySelectorAll('[data-enclosure]')].map((row) => {
+    const title = row.querySelector('input').value.trim();
+    return { file_id: Number(row.dataset.enclosure), ...(title && { title }) };
+  });
+
+  /** Store them in a new order, and give the keyboard back to where it was. */
+  function keepEnclosures(list, focus) {
+    save({ enclosures: list }).then(() => refreshing).then(() => {
+      const place = document.getElementById('reply-enclosures');
+      (place?.querySelector(focus) || place?.querySelector('[data-open]'))?.focus();
+    });
+  }
+
+  document.addEventListener('letterpicked', (event) => {
+    const list = enclosures();
+    const { file_id: id } = event.detail;
+    if (!list.some((one) => one.file_id === id)) keepEnclosures([...list, { file_id: id }], '[data-open]');
+  });
+  document.addEventListener('change', (event) => {
+    if (event.target.closest('[data-enclosure]')) save({ enclosures: enclosures() });
+  });
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-enclosure-up], [data-enclosure-remove]');
+    if (!button) return;
+    const list = enclosures();
+    const at = [...document.querySelectorAll('[data-enclosure]')].indexOf(button.closest('[data-enclosure]'));
+    const [one] = list.splice(at, 1);
+    if ('enclosureUp' in button.dataset) list.splice(at - 1, 0, one);
+    keepEnclosures(list, `[data-enclosure="${'enclosureUp' in button.dataset ? one.file_id : list[at]?.file_id}"] button`);
+  });
+  if (data) showPrice();
 
   /** What stands in the form of a free letter. `recipient.name` becomes a field of `recipient`. */
   function typed() {

@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import address_book, letter_fonts, letter_senders, matters, signature
+from app.services import address_book, letter_enclosures, letter_fonts, letter_senders, matters, signature
 from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -384,6 +384,26 @@ def pdf_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = Non
     return render_pdf(content, day or day_of(draft), picture, letter_fonts.load(db, owner_id, look_in(content)["font"]))
 
 
+def printed(
+    db: Session, draft: LetterDraft, content: dict[str, Any] | None = None, day: dt.date | None = None
+) -> bytes:
+    """Return the letter with its enclosures behind it, as it is filed and sent.
+
+    Raises:
+        LetterError: The PDF cannot be made, or an enclosure is gone.
+    """
+    content = content or content_of(draft)
+    enclosed = letter_enclosures.records(db, str(draft.owner_id), content.get("enclosures") or [])
+    return letter_enclosures.put_behind(db, pdf_of(db, draft, content, day), enclosed)
+
+
+def gaps_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = None) -> list[str]:
+    """Return what keeps the draft from being filed, see :func:`app.services.reply_letter.missing`."""
+    content = content or content_of(draft)
+    gone = letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or [])
+    return missing(content) + (["enclosure"] if gone else [])
+
+
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
@@ -426,6 +446,9 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         if font.startswith(letter_fonts.PREFIX) and letter_fonts.find(db, owner_id, font) is None:
             raise ReplyError("no_font")
         after["look"] = look_of(values["look"])
+    if "enclosures" in values:
+        chosen_files = [(one["file_id"], one.get("title")) for one in values["enclosures"]]
+        after["enclosures"] = letter_enclosures.take(db, owner_id, chosen_files)
     for name in ("closing", "signature"):
         if name in values:
             after[name] = values[name]
@@ -520,7 +543,8 @@ def _store(
     db: Session, draft: LetterDraft, source: FileRecord | None, content: dict[str, Any], day: dt.date
 ) -> tuple[FileRecord, str, str, dict[str, Any]]:
     """Create the document; return it with its working copy, text and details."""
-    pdf = pdf_of(db, draft, content, day)
+    pdf = printed(db, draft, content, day)
+    enclosed = letter_enclosures.records(db, str(draft.owner_id), content.get("enclosures") or [])
     text, metadata = as_text(content, day), _metadata(draft, content, day)
     base = str(uuid.uuid4())
     folders = [os.path.join(settings.workdir, name) for name in ("original", "tmp")]
@@ -547,13 +571,15 @@ def _store(
         ocr_text=text,
         ai_metadata=json.dumps(metadata, ensure_ascii=False),
         document_title=metadata["title"],
-        ai_source_locked=bool(source is not None and source.ai_source_locked),
+        ai_source_locked=any(one.ai_source_locked for one in (source, *enclosed) if one is not None),
         # Nobody else knows about a letter that answers nothing. Its author may share it later.
         is_private=draft.kind == LETTER and owner_id is not None,
         **scope,
     )
-    if source is not None:
-        inherit_protection(record, [source])
+    inherit_protection(record, [one for one in (source, *enclosed) if one is not None])
+    if any((one.tenant_id, one.tribe_id) != (record.tenant_id, record.tribe_id) for one in enclosed):
+        # Its pages now stand in this letter. Whoever could not see them before must not see them here.
+        record.is_private = owner_id is not None
     db.add(record)
     db.flush()
     return record, working, text, metadata
@@ -575,14 +601,14 @@ def file_draft(db: Session, draft: LetterDraft, day: dt.date | None = None) -> F
 
     Raises:
         ReplyError: Something is missing, or it is filed already.
-        LetterError: The PDF cannot be made.
+        LetterError: The PDF cannot be made, or an enclosure is gone.
     """
     from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 
     content = content_of(draft)
     if draft.filed_at is not None:
         raise ReplyError("filed")
-    if missing(content):
+    if gaps_of(db, draft, content):
         raise ReplyError("gaps")
     day = day or dt.date.today()
     # Whoever sets the time first files it. A second click finds it taken.

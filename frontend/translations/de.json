@@ -8263,5 +8263,18 @@
   "sender.manage": "Absender verwalten",
   "sender.error_too_many": "Du hast schon 50 Absender. Entfern zuerst einen.",
   "reply.error_no_sender": "Diesen Absender gibt es nicht mehr. Wähl einen anderen.",
-  "admin.feature_usage.name.letter_sender": "Absender für Briefe"
+  "admin.feature_usage.name.letter_sender": "Absender für Briefe",
+  "enclosure.title": "Anlagen",
+  "enclosure.text": "Die Dokumente stehen unter deinem Namen und werden hinter dem Brief gedruckt. Die Originale bleiben, wie sie sind.",
+  "enclosure.add": "Anlage hinzufügen",
+  "enclosure.name": "Name der Anlage {n} im Brief",
+  "enclosure.pages": "{n} Seiten",
+  "enclosure.pages_one": "1 Seite",
+  "enclosure.up": "{name} nach oben",
+  "enclosure.remove": "{name} entfernen",
+  "enclosure.not_there": "Noch nicht in DocuElevate?",
+  "enclosure.upload": "Dokument hochladen",
+  "enclosure.price": "{price} als normaler Brief in Schwarz-Weiß",
+  "reply.gap_enclosure": "Dokument fehlt",
+  "letters.error_enclosure_gone": "Eine der Anlagen gibt es nicht mehr. Entferne sie oder wähle eine andere."
 }

@@ -8259,5 +8259,18 @@
   "sender.manage": "Manage senders",
   "sender.error_too_many": "You already have 50 senders. Remove one first.",
   "reply.error_no_sender": "This sender is not there any more. Choose another one.",
-  "admin.feature_usage.name.letter_sender": "Senders for letters"
+  "admin.feature_usage.name.letter_sender": "Senders for letters",
+  "enclosure.title": "Enclosures",
+  "enclosure.text": "The documents are listed below your name and printed behind the letter. The originals stay as they are.",
+  "enclosure.add": "Add an enclosure",
+  "enclosure.name": "Name of enclosure {n} in the letter",
+  "enclosure.pages": "{n} pages",
+  "enclosure.pages_one": "1 page",
+  "enclosure.up": "Move {name} up",
+  "enclosure.remove": "Take {name} out",
+  "enclosure.not_there": "Not in DocuElevate yet?",
+  "enclosure.upload": "Upload a document",
+  "enclosure.price": "{price} as an ordinary letter in black and white",
+  "reply.gap_enclosure": "Document missing",
+  "letters.error_enclosure_gone": "One of the enclosures is no longer there. Take it out or choose another one."
 }

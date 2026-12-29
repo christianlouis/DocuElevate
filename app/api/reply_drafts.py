@@ -17,11 +17,13 @@ from app.api.letters import own_document
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
+from app.services import letters as post
 from app.services import reply_drafts as service
+from app.services.letter_enclosures import MAX_TITLE, MOST
 from app.services.letter_fonts import OWN_FONT
 from app.services.letter_layout import LOOKS, look_of, page_count, page_image
 from app.services.letter_pdf import Address, LetterError
-from app.services.reply_letter import LETTER, REPLY, missing
+from app.services.reply_letter import LETTER, REPLY
 from app.utils import reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
@@ -89,6 +91,22 @@ class NewDraft(BaseModel):
         return self
 
 
+class EnclosureBody(BaseModel):
+    """A document that goes out behind the letter."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", hide_input_in_errors=True)
+
+    file_id: int
+    title: str | None = Field(default=None, max_length=MAX_TITLE, description="Its name in the letter")
+
+    @field_validator("title")
+    @classmethod
+    def _printable(cls, value: str | None) -> str | None:
+        if value is not None and not value.isprintable():
+            raise ValueError("Only one line of text")
+        return value
+
+
 LookName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
 
@@ -149,8 +167,18 @@ class DraftBody(BaseModel):
     signature: Literal["none", "picture", "space"] | None = Field(
         default=None, description="Above the typed name: nothing, the own picture, or room to sign by hand"
     )
+    enclosures: list[EnclosureBody] | None = Field(
+        default=None, max_length=MOST, description="The documents behind the letter, in their order"
+    )
     reset: bool = Field(default=False, description="Go back to the text of the template")
     undo: bool = Field(default=False, description="Go back to the text before the last one of the AI")
+
+    @field_validator("enclosures")
+    @classmethod
+    def _each_once(cls, value: list[EnclosureBody] | None) -> list[EnclosureBody] | None:
+        if value and len({one.file_id for one in value}) < len(value):
+            raise ValueError("Each document only once")
+        return value
 
     @field_validator("subject", "body", mode="before")
     @classmethod
@@ -211,7 +239,7 @@ def own_contract(request: Request, db: Session, contract_id: int) -> Contract:
     return contract
 
 
-def draft_to_dict(draft: LetterDraft) -> dict[str, Any]:
+def draft_to_dict(db: Session, draft: LetterDraft) -> dict[str, Any]:
     """Return a draft with its gaps and the source of each value."""
     content = service.content_of(draft)
     return {
@@ -221,14 +249,15 @@ def draft_to_dict(draft: LetterDraft) -> dict[str, Any]:
         "contract_id": draft.contract_id,
         "filed_file_id": draft.filed_file_id,
         "filed": draft.filed_at is not None,
-        "gaps": missing(content),
+        "gaps": service.gaps_of(db, draft, content),
         **content,
     }
 
 
 def _refused(request: Request, exc: service.ReplyError | LetterError) -> HTTPException:
     area = "letters" if isinstance(exc, LetterError) else "reply"
-    text = translate(f"{area}.error_{exc.key}", detect_language(request))
+    params = exc.params if isinstance(exc, LetterError) else {}
+    text = translate(f"{area}.error_{exc.key}", detect_language(request), **params)
     return HTTPException(status.HTTP_409_CONFLICT, text)
 
 
@@ -242,7 +271,7 @@ def list_drafts(request: Request, db: DbSession) -> list[dict[str, Any]]:
         .order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc())
         .limit(100)
     )
-    return [draft_to_dict(row) for row in rows]
+    return [draft_to_dict(db, row) for row in rows]
 
 
 @router.post("/reply-drafts", status_code=status.HTTP_201_CREATED, summary="Write a letter")
@@ -256,19 +285,19 @@ def create_draft(request: Request, body: NewDraft, db: DbSession) -> dict[str, A
     if body.kind == LETTER:
         draft = service.create_letter(db, owner)
         db.commit()
-        return draft_to_dict(draft)
+        return draft_to_dict(db, draft)
     record: FileRecord | None = own_document(request, db, body.file_id) if body.file_id is not None else None
     contract = own_contract(request, db, body.contract_id) if body.contract_id is not None else None
     draft = service.create(db, owner, body.kind, record=record, contract=contract)
     db.commit()
-    return draft_to_dict(draft)
+    return draft_to_dict(db, draft)
 
 
 @router.get("/reply-drafts/{draft_id}", summary="One draft")
 @require_login
 def get_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
     """Return one draft of the caller."""
-    return draft_to_dict(own_draft(request, db, draft_id))
+    return draft_to_dict(db, own_draft(request, db, draft_id))
 
 
 @router.get(
@@ -279,7 +308,7 @@ def get_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
 )
 @require_login
 def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) -> Response:
-    """Return a picture of the page. ``X-Pages`` tells how many there are."""
+    """Return a picture of a page of the letter, without its enclosures. ``X-Pages`` tells how many there are."""
     draft = own_draft(request, db, draft_id)
     try:
         pdf = service.pdf_of(db, draft)
@@ -300,14 +329,29 @@ def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) 
 )
 @require_login
 def draft_pdf(request: Request, draft_id: int, db: DbSession) -> Response:
-    """Return the letter as it stands, for a look in the PDF viewer. Gaps are marked, and nothing is filed."""
+    """Return the letter with its enclosures, for a look in the PDF viewer. Gaps are marked, and nothing is filed."""
     draft = own_draft(request, db, draft_id)
     try:
-        pdf = service.pdf_of(db, draft)
+        pdf = service.printed(db, draft)
     except LetterError as exc:
         raise _refused(request, exc) from exc
     headers = {"Content-Disposition": 'inline; filename="letter.pdf"', "Cache-Control": "no-store"}
     return Response(pdf, media_type="application/pdf", headers=headers)
+
+
+@router.get("/reply-drafts/{draft_id}/price", summary="What an ordinary letter would cost")
+@require_login
+def draft_price(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
+    """Ask the letter service for the price as an ordinary letter: black and white, printed on one side.
+
+    Only the number of pages is sent. The price for sending follows on the page where the letter is confirmed.
+    """
+    draft = own_draft(request, db, draft_id)
+    try:
+        abroad = bool(service.content_of(draft)["recipient"].get("country"))
+        return post.ordinary_price(db, str(draft.owner_id), page_count(service.printed(db, draft)), abroad=abroad)
+    except LetterError as exc:
+        raise _refused(request, exc) from exc
 
 
 @router.patch("/reply-drafts/{draft_id}", summary="Change a draft")
@@ -318,12 +362,14 @@ def change_draft(request: Request, draft_id: int, body: DraftBody, db: DbSession
     values = body.model_dump(mode="json", exclude_unset=True)
     nullable = ("end", "notice_day")
     values = {key: value for key, value in values.items() if value is not None or key in nullable}
+    for one in values.get("enclosures", []):
+        own_document(request, db, one["file_id"])
     try:
         service.change(db, draft, values)
-    except service.ReplyError as exc:
+    except (service.ReplyError, LetterError) as exc:
         raise _refused(request, exc) from exc
     db.commit()
-    return draft_to_dict(draft)
+    return draft_to_dict(db, draft)
 
 
 @router.post("/reply-drafts/{draft_id}/write", summary="Let the AI write a free reply")
@@ -351,7 +397,7 @@ def write_draft(request: Request, draft_id: int, body: Notes, db: DbSession) -> 
     except service.ReplyError as exc:
         raise _refused(request, exc) from exc
     db.commit()
-    return draft_to_dict(draft)
+    return draft_to_dict(db, draft)
 
 
 @router.delete("/reply-drafts/{draft_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Throw a draft away")
