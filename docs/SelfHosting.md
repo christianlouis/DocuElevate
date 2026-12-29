@@ -159,6 +159,7 @@ Everything it can contact, and when:
 | Somebody uses the iPhone app with notifications | `exp.host` (Expo), then Apple | device token, title and text of the notification |
 | The Google Drive settings page is open | `apis.google.com` | your browser loads Google's file picker |
 | Timestamps for PDF/A are on (`PDFA_TIMESTAMP_ENABLED`, off) | `freetsa.org` or the service you set | a checksum, not the document |
+| Time stamps for new originals are on (`ARRIVAL_STAMP_ENABLED`, off) | `timestamp.sectigo.com` or the service you set, and the trusted lists of the EU | a checksum, not the document |
 | Webhooks, mail server, Uptime Kuma or audit forwarding are set up | the address you entered | the event or mail |
 | `SENTRY_DSN` or the Zammad help desk is set (both empty) | that service | error reports, or the messages people write |
 | `HOME_MODE=false` (lite has it on) | `gravatar.com` | the browser asks for a profile picture by a checksum of the mail address |

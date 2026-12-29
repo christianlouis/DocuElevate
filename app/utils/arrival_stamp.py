@@ -1,0 +1,309 @@
+"""Time stamps for new originals: proof that a file existed at a moment and was not changed since.
+
+A sweep looks for documents whose original has no stamp yet, like the external copies do (#1829), so every way a
+document can arrive is covered and an outage is caught up. Only the SHA-256 checksum leaves the server. The file itself
+is never touched, so a PDF that is already signed keeps its signature.
+
+The answer of the service (RFC 3161) is checked before it is stored. Whether the service is qualified is read from the
+trusted lists of the European Union, not from what the service says about itself.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
+import tempfile
+import time
+import zipfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import requests
+from sqlalchemy import exists, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import database
+from app.config import settings
+from app.models import ArrivalStamp, FileRecord
+from app.utils import original_copy
+
+logger = logging.getLogger(__name__)
+# The library writes a traceback for every certificate that it cannot trace back to a list.
+for _library in ("pyhanko", "pyhanko_certvalidator"):
+    logging.getLogger(_library).setLevel(logging.CRITICAL)
+
+#: Older documents belong to the archive that was there before the switch. Two days also bridge an outage.
+LOOKBACK = timedelta(days=2)
+BATCH = 200
+#: From this age on, a document without a stamp means that something is wrong.
+OVERDUE = timedelta(hours=6)
+PENDING, QUALIFIED, OTHER = "pending", "qualified", "other"
+#: A list that cannot be loaded is tried again after this many seconds.
+_RETRY_LISTS = 900
+_MAX_ANSWER = 1024 * 1024
+_ASIC_TYPE = "application/vnd.etsi.asic-s+zip"
+
+# Plain tables on purpose: ORM queries hide documents in the trash, which can still be restored.
+_files = FileRecord.__table__
+_stamps = ArrivalStamp.__table__
+_lists: dict[str, tuple[float, Any]] = {}
+
+
+class StampError(Exception):
+    """The service gave no usable time stamp."""
+
+
+def provider_name() -> str | None:
+    """Name the service that receives the checksums, or None while the switch is off."""
+    if not settings.arrival_stamp_enabled:
+        return None
+    return urlparse(settings.arrival_stamp_url).hostname
+
+
+def _check(token: Any, digest: bytes, trust: Any = None) -> Any:
+    """Check the signature and the checksum of a token; with *trust* its issuer, too."""
+    from pyhanko.sign.validation.generic_cms import validate_tst_signed_data
+    from pyhanko.sign.validation.status import TimestampSignatureStatus
+    from pyhanko_certvalidator import ValidationContext
+
+    context = ValidationContext(trust_manager=trust, trust_roots=None if trust else [], allow_fetching=False)
+
+    def imprint(algorithm: str) -> bytes:
+        return digest if algorithm == "sha256" else b""
+
+    values = asyncio.run(validate_tst_signed_data(token["content"], context, imprint))
+    return TimestampSignatureStatus(**values)
+
+
+def request_token(digest: bytes) -> Any:
+    """Ask the service for a stamp on a SHA-256 checksum and check the answer.
+
+    Raises:
+        StampError: No answer, a refusal, or a stamp that does not hold.
+    """
+    from asn1crypto import tsp
+    from pyhanko.sign.timestamps import TimeStamper
+    from pyhanko.sign.timestamps.common_utils import handle_tsp_response
+
+    nonce, query = TimeStamper().request_cms(digest, "sha256")
+    try:
+        answer = requests.post(
+            settings.arrival_stamp_url,
+            data=query.dump(),
+            headers={"Content-Type": "application/timestamp-query", "Accept": "application/timestamp-reply"},
+            timeout=(10, 20),
+        )
+        answer.raise_for_status()
+        if len(answer.content) > _MAX_ANSWER:
+            raise StampError("answer too large")
+        token = handle_tsp_response(tsp.TimeStampResp.load(answer.content), nonce)
+        status = _check(token, digest)
+    except StampError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - whatever the answer is, it must never be stored as proof
+        raise StampError(type(exc).__name__) from exc
+    if not (status.intact and status.valid):
+        raise StampError("the stamp does not match the checksum")
+    return token
+
+
+def _authority(certificate: Any) -> str:
+    names = certificate.subject.native
+    value = names.get("organization_name") or names.get("common_name") or ""
+    return str(value[0] if isinstance(value, list) else value)[:255]
+
+
+def _waiting(since: datetime) -> Any:
+    return (
+        func.coalesce(_files.c.original_file_path, "") != "",
+        _files.c.created_at >= since,
+        # The path, not only the document: an original that was replaced later gets a stamp of its own.
+        ~exists().where(_stamps.c.file_id == _files.c.id, _stamps.c.source_path == _files.c.original_file_path),
+    )
+
+
+def stamp_file(path: Path) -> dict[str, Any]:
+    """Get a checked stamp for any file, as the values of the columns of ``ArrivalStamp``.
+
+    Raises:
+        StampError: The service gave no usable stamp.
+        OSError: The file cannot be read.
+    """
+    digest = original_copy.sha256_of(path)
+    token = request_token(bytes.fromhex(digest))
+    status = _check(token, bytes.fromhex(digest))
+    return {
+        "sha256": digest,
+        "token": token.dump(),
+        "stamped_at": status.timestamp,
+        "authority": _authority(status.signing_cert),
+        "issuer_state": PENDING,
+    }
+
+
+def _stamp_one(file_id: int, source: str, relative: Path) -> None:
+    values = stamp_file(Path(settings.workdir).resolve() / relative)
+    with database.SessionLocal() as db:
+        db.add(ArrivalStamp(file_id=file_id, source_path=source, **values))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # a second run was faster, or the document was deleted meanwhile
+
+
+def stamp_new_originals() -> dict[str, int]:
+    """Stamp originals without a stamp, newest first, at most ``arrival_stamp_per_run``."""
+    result = {"stamped": 0, "failed": 0, "missing": 0}
+    if not settings.arrival_stamp_enabled:
+        return result
+    with database.SessionLocal() as db:
+        rows = db.execute(
+            select(_files.c.id, _files.c.original_file_path)
+            .where(*_waiting(datetime.now(UTC) - LOOKBACK))
+            .order_by(_files.c.id.desc())
+            .limit(BATCH)
+        ).all()
+    for file_id, source in rows:
+        if result["stamped"] >= settings.arrival_stamp_per_run:
+            break
+        relative = original_copy.inside_workdir(source)
+        if relative is None or not (Path(settings.workdir) / relative).is_file():
+            result["missing"] += 1
+            continue
+        try:
+            _stamp_one(int(file_id), source, relative)
+            result["stamped"] += 1
+        except OSError as exc:  # this file only, the others go on
+            result["failed"] += 1
+            logger.warning("Original of document %s cannot be read: %s", file_id, type(exc).__name__)
+        except StampError as exc:
+            # The service is asked again in the next run, not by the next document.
+            result["failed"] += 1
+            logger.warning("Original of document %s got no time stamp: %s", file_id, exc)
+            break
+    return result
+
+
+def overdue() -> bool:
+    """Whether a document has been waiting for its stamp for hours."""
+    now = datetime.now(UTC)
+    with database.SessionLocal() as db:
+        query = select(_files.c.id).where(*_waiting(now - LOOKBACK), _files.c.created_at < now - OVERDUE).limit(1)
+        return db.execute(query).first() is not None
+
+
+# ---------------------------------------------------------------------------
+# The trusted lists of the European Union
+# ---------------------------------------------------------------------------
+
+
+def _registry(country: str) -> Any:
+    """Return the trust services of a country, or None while its list cannot be loaded."""
+    from app.services.signed_letter import trusted_lists
+
+    until, registry = _lists.get(country, (0.0, None))
+    if time.monotonic() < until:
+        return registry
+    try:
+        registry = trusted_lists({country})
+        if not any(True for _ in registry.known_timestamp_authorities):
+            registry = None
+    except Exception as exc:  # noqa: BLE001 - an unreachable list is no verdict on the stamp
+        logger.warning("The trusted list of %s could not be read (%s)", country, type(exc).__name__)
+        registry = None
+    _lists[country] = (time.monotonic() + (86400 if registry else _RETRY_LISTS), registry)
+    return registry
+
+
+def _is_qualified(token: Any, digest: bytes, registry: Any) -> bool:
+    from pyhanko.sign.validation.qualified.tsp import QTSTServiceInformation, TSPTrustManager
+
+    class Trust(TSPTrustManager):
+        """pyHanko looks for issuers among the listed certificate authorities only. A list may also name the
+        authority behind the certificates of a time stamping service, as Spain does for Sectigo."""
+
+        def find_potential_issuers(self, cert: Any) -> Any:
+            for authority in registry.known_timestamp_authorities:
+                if authority.is_potential_issuer_of(cert) and (anchor := self.as_trust_anchor(authority)):
+                    yield anchor
+            yield from super().find_potential_issuers(cert)
+
+    status = _check(token, digest, Trust(registry))
+    if not status.trusted or status.validation_path is None:
+        return False
+    services = registry.applicable_tsps_on_path(status.validation_path, status.timestamp)
+    return any(isinstance(service, QTSTServiceInformation) for service in services)
+
+
+def look_up_issuers() -> int:
+    """Look up whether the services behind new stamps are qualified. Unreachable lists leave the stamp open."""
+    from asn1crypto import cms
+
+    from app.services.signed_letter import COUNTRIES, country_of
+
+    done = 0
+    with database.SessionLocal() as db:
+        for stamp in db.query(ArrivalStamp).filter_by(issuer_state=PENDING).order_by(ArrivalStamp.id.desc()).limit(20):
+            token, digest = cms.ContentInfo.load(stamp.token), bytes.fromhex(str(stamp.sha256))
+            country = country_of(_check(token, digest).signing_cert)
+            state = OTHER
+            if country in COUNTRIES:
+                registry = _registry(country)
+                if registry is None:
+                    continue
+                state = QUALIFIED if _is_qualified(token, digest, registry) else OTHER
+            stamp.issuer_state = state
+            done += 1
+        db.commit()
+    return done
+
+
+# ---------------------------------------------------------------------------
+# For the person
+# ---------------------------------------------------------------------------
+
+
+def stamp_of(db: Session, record: FileRecord) -> ArrivalStamp | None:
+    """Return the stamp of the original as it is stored now."""
+    return (
+        db.query(ArrivalStamp)
+        .filter_by(file_id=record.id, source_path=record.original_file_path)
+        .order_by(ArrivalStamp.id)
+        .first()
+    )
+
+
+def write_container(stamp: ArrivalStamp, filename: str) -> Path | None:
+    """Pack the original and its stamp into an ASiC-S container (ETSI EN 319 162-1), which other programs can check.
+
+    Returns the temporary file, which the caller deletes, or None when the original is gone or was changed.
+    """
+    relative = original_copy.inside_workdir(str(stamp.source_path))
+    source = Path(settings.workdir).resolve() / relative if relative else None
+    if source is None or not source.is_file():
+        return None
+    folder = Path(settings.workdir) / "tmp"
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=folder, prefix="stamp-", suffix=".asics", delete=False) as handle:
+        target = Path(handle.name)
+    try:
+        digest = hashlib.sha256()
+        with zipfile.ZipFile(target, "w") as package:
+            package.writestr("mimetype", _ASIC_TYPE)  # first and uncompressed, as the standard asks
+            with source.open("rb") as original, package.open(filename, "w", force_zip64=True) as entry:
+                while chunk := original.read(1024 * 1024):
+                    digest.update(chunk)
+                    entry.write(chunk)
+            package.writestr("META-INF/timestamp.tst", stamp.token)
+        if digest.hexdigest() == stamp.sha256:
+            return target
+        logger.error("The original of document %s is no longer the file that was stamped", stamp.file_id)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    target.unlink(missing_ok=True)
+    return None

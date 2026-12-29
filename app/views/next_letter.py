@@ -14,6 +14,7 @@ from app.services.letters import sent_as
 from app.services.matters import direction_of
 from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
+from app.utils.arrival_stamp import stamp_of
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
 from app.utils.features import feature_enabled
@@ -219,6 +220,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         if role == "owner"
         else [],
         "paid_on": paid.paid_on if paid else None,
+        "arrival_stamp": stamp_of(db, record),
     }
 
 

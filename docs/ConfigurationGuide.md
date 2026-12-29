@@ -2507,6 +2507,34 @@ Near-duplicate detection:
 
 A score of **≥ 0.90** reliably identifies the same document scanned twice. A score of **0.70–0.90** suggests partial content overlap. Adjust `NEAR_DUPLICATE_THRESHOLD` to tune sensitivity.
 
+## Time Stamps for New Originals
+
+With this switch the unchanged original of every new document gets a time stamp (RFC 3161) shortly after it arrived.
+What the stamp proves, what it does not prove, and how others check it is explained in
+[Prove That an Original Was Not Changed](howto/ArrivalTimeStamps.md).
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `ARRIVAL_STAMP_ENABLED` | Give new originals a time stamp. | `false` |
+| `ARRIVAL_STAMP_URL` | Address of the time stamping service (RFC 3161, SHA-256, no sign-in). | `http://timestamp.sectigo.com/qualified` |
+| `ARRIVAL_STAMP_PER_RUN` | Time stamps per run, 1 to 50. A run starts every 20 seconds. | `1` |
+
+- Only the SHA-256 checksum of the file is sent. The service sees the address of your server and the time, not the
+  document, its name or its owner. It appears on the page "Data processors" while the switch is on.
+- The file is never changed. A PDF that is already signed keeps its signature.
+- The answer is checked before it is stored: the signature of the service, the checksum and the request number. That is
+  why a plain `http` address is fine.
+- DocuElevate looks up in the trusted lists of the EU whether the service is qualified and shows the result. The default
+  service is operated by Sectigo (Europe) SL in Spain and was listed as qualified on 2026-12-29. It is free, needs no
+  account and asks for 15 seconds between two requests, which allows about 4,000 documents a day.
+- Switching it on also stamps the documents of the last two days. Older ones are left alone.
+- After an outage of up to two days the waiting documents are caught up, newest first. The time in the stamp is always
+  the time of the stamp, never the time of arrival. If a document waits for more than six hours, the worker logs an error.
+- The worker with the queue `upload_maintenance` needs `WORKDIR` and access to the service and to the lists
+  (`ec.europa.eu` and the addresses named there).
+
+The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after processing. It does not check the answer.
+
 ## PDF/A Archival Conversion
 
 DocuElevate can optionally generate **PDF/A** archival copies of both the

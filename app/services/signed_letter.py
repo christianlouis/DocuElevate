@@ -39,7 +39,7 @@ MAX_SIGNATURES = 10
 PENDING, QUALIFIED, SEAL, OTHER = "pending", "qualified", "seal", "other"
 EXPIRED, UNCHECKED = "expired", "unchecked"
 #: The countries whose lists the list of the European Union names.
-_COUNTRIES = frozenset(
+COUNTRIES = frozenset(
     "AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split()
 )
 _LISTS_TIMEOUT = 60
@@ -249,7 +249,7 @@ def trusted_lists(countries: set[str]) -> Any:
     return asyncio.run(_load(countries))
 
 
-def _country(certificate: Any) -> str:
+def country_of(certificate: Any) -> str:
     value = str(certificate.issuer.native.get("country_name") or "").upper()
     return {"GR": "EL", "GB": ""}.get(value, value)
 
@@ -293,11 +293,11 @@ def look_up(db: Session, draft_id: int) -> None:
     states = [UNCHECKED] * len(report["signers"])
     try:
         signatures = _signatures(data)
-        countries = {_country(one.signer_cert) for one in signatures} & _COUNTRIES
+        countries = {country_of(one.signer_cert) for one in signatures} & COUNTRIES
         registry = trusted_lists(countries) if countries else None
         if registry is not None and any(True for _ in registry.known_certificate_authorities):
             for number, signature in enumerate(signatures):
-                if _country(signature.signer_cert) in _COUNTRIES:
+                if country_of(signature.signer_cert) in COUNTRIES:
                     states[number] = _issuer_state(signature, registry)
     except Exception as exc:  # noqa: BLE001 - an unreachable list is no verdict on the signature
         logger.warning("The issuers of a signature could not be looked up (%s)", type(exc).__name__)
