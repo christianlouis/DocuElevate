@@ -1077,6 +1077,8 @@ def process_document(
             )
 
         document_versions.keep_received(db, new_record)
+        # The progress log below writes in a session of its own, which on SQLite would wait for this one.
+        db.commit()
 
         # 3. Copy to /workdir/tmp for processing
         tmp_dir = os.path.join(settings.workdir, "tmp")

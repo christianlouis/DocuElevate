@@ -205,7 +205,7 @@ def merge_dir() -> str:
 def write_merged_pdf(db: Session, records: list[FileRecord], out_path: str) -> tuple[str, list[dict[str, Any]]]:
     """Write the pages of *records*, in this order, to *out_path*.
 
-    Returns the SHA-256 of the result and what each source was at this moment. The caller commits.
+    Returns the SHA-256 of the result and what each source was at this moment.
     """
     writer = PdfWriter()
     sources = []
@@ -220,6 +220,7 @@ def write_merged_pdf(db: Session, records: list[FileRecord], out_path: str) -> t
             for page in reader.pages:
                 add_page(writer, page)
             sources.append(source_facts(db, record, path, list(range(1, len(reader.pages) + 1))))
+            db.commit()  # Reading and writing the other files takes long, and nobody should wait for it.
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as out:
         writer.write(out)

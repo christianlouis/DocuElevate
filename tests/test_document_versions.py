@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,6 +31,7 @@ from app.models import (
     FileRecord,
     ProcessingLog,
 )
+from app.services import document_merge
 from app.services.account_deletion import CONFIRMATION, delete_account
 from app.tasks import document_merge as merge_task
 from app.tasks import embed_metadata_into_pdf as embed
@@ -165,6 +167,39 @@ def test_a_working_copy_from_another_disk_never_writes_into_a_kept_file(db_sessi
     _turn(db_session, tmp_path, file_id, 90)
     rows = _rows(db_session, file_id)
     assert [_sha(row.path) for row in rows] == [row.sha256 for row in rows]
+
+
+@pytest.mark.parametrize("step", ["intake", "filing", "split", "merge"])
+def test_nobody_waits_for_a_kept_version(tmp_path, monkeypatch, step):
+    """Other sessions write while a document is processed. On SQLite one open write blocks them all (lite image)."""
+    path = tmp_path / "real.db"
+    engine = sa.create_engine(f"sqlite:///{path}", connect_args={"timeout": 0.2})
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False)
+    modules = [sys.modules["app.tasks.process_document"], embed, split_on_ingest, merge_task]
+    seen = []
+
+    def write(*args, **_kwargs):
+        with sqlite3.connect(path, timeout=0.2) as other:
+            other.execute("BEGIN IMMEDIATE")
+        seen.append(args)
+
+    for module in modules:
+        monkeypatch.setattr(module, "SessionLocal", factory)
+    for module in modules[:3]:
+        monkeypatch.setattr(module, "log_task_progress", write)
+    monkeypatch.setattr(document_merge, "add_page", lambda writer, page: (write("page"), writer.add_page(page)))
+    with factory() as db:
+        make_tribe(db, "house", {"anna": "Anna"})
+        if step == "intake":
+            _take_in(str(_pdf(tmp_path / "new.pdf")), "new.pdf", owner_id="anna")
+        else:
+            file_id = _document(db, tmp_path, pages=5)
+            changes = {"filing": _file_it, "split": _split, "merge": _merge}
+            changes[step](db, tmp_path, file_id)
+        assert db.query(DocumentVersion).count()
+    assert seen
+    engine.dispose()
 
 
 def test_storage_without_hard_links_gets_copies(db_session, tmp_path, monkeypatch):

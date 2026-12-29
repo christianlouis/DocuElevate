@@ -87,9 +87,12 @@ def visible_versions(db: Session, file_id: int, user_id: str | None) -> list[Doc
 
 
 def _locked_versions(db: Session, record: FileRecord) -> list[DocumentVersion]:
-    """Hold the document until the caller commits, so two workers never give out the same number."""
+    """Hold the document until the caller commits, so two workers never give out the same number.
+
+    Rows that only point to the document, such as the progress log, can still be written meanwhile (key_share).
+    """
     db.flush()
-    db.query(FileRecord.id).filter_by(id=record.id).with_for_update().first()
+    db.query(FileRecord.id).filter_by(id=record.id).with_for_update(key_share=True).first()
     return versions_of(db, int(record.id))
 
 
