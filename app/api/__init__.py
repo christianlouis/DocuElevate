@@ -38,6 +38,7 @@ from app.api.data_processors import router as data_processors_router
 from app.api.database import router as database_router
 from app.api.diagnostic import router as diagnostic_router
 from app.api.document_merges import router as document_merges_router
+from app.api.document_signatures import router as document_signatures_router
 from app.api.document_splits import router as document_splits_router
 from app.api.document_transfer import router as document_transfer_router
 from app.api.dropbox import router as dropbox_router
@@ -249,6 +250,7 @@ router.include_router(letter_fonts_router)
 router.include_router(letter_senders_router)
 router.include_router(cancellations_router)
 router.include_router(signed_letters_router)
+router.include_router(document_signatures_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])

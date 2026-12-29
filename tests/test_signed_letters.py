@@ -55,9 +55,10 @@ def _qc_statements(kind_of: int) -> bytes:
     return bytes([0x30, len(body)]) + body
 
 
-def _certificate(name: str, issuer=None, start=NOW - 30 * DAY, end=NOW + 300 * DAY, qualified=0, stamps=False):
+def _certificate(name: str, issuer=None, start=NOW - 30 * DAY, end=NOW + 300 * DAY, qualified=0, stamps=False, more=()):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    subject = cx.Name([cx.NameAttribute(cx.NameOID.COUNTRY_NAME, "DE"), cx.NameAttribute(cx.NameOID.COMMON_NAME, name)])
+    names = [(cx.NameOID.COUNTRY_NAME, "DE"), (cx.NameOID.COMMON_NAME, name), *more]
+    subject = cx.Name([cx.NameAttribute(*one) for one in names])
     issuer_key, issuer_name = issuer or (key, subject)
     builder = (
         cx.CertificateBuilder()
@@ -122,11 +123,11 @@ def clock(authority):
     return _certificate("Muster Zeit", authority[:2], stamps=True)
 
 
-def _sign(pdf: bytes, made, authority, clock=None, field: str = "Signature1") -> bytes:
+def _sign(pdf: bytes, made, authority, clock=None, field: str = "Signature1", at=None) -> bytes:
     stamper = None
     if clock is not None:
         one = _signer(clock, [authority[2]])
-        stamper = DummyTimeStamper(clock[2], one.signing_key, certs_to_embed=one.cert_registry)
+        stamper = DummyTimeStamper(clock[2], one.signing_key, certs_to_embed=one.cert_registry, fixed_dt=at)
     out = signers.sign_pdf(
         IncrementalPdfFileWriter(io.BytesIO(pdf), strict=False),
         signers.PdfSignatureMetadata(field_name=field, md_algorithm="sha256"),
@@ -279,6 +280,21 @@ def test_the_trusted_list(client, db_session, authority, anna, clock, case) -> N
     expected = {"stamped": "qualified", "not_qualified": "other", "unknown": "other", "no_list": "unchecked"}
     assert signer["issuer_state"] == expected.get(case, case)
     assert signer["stamped"] is (case == "stamped")
+
+
+def test_the_certificate_of_the_time_stamp_may_have_expired(authority) -> None:
+    """Remote signatures: a certificate for minutes, and a stamp whose issuer stands on the list instead of itself."""
+    then = NOW - 20 * DAY
+    stamps = _certificate("Muster Zeit CA")
+    clock = _certificate("Muster Zeit 7", stamps[:2], end=NOW - 10 * DAY, stamps=True)
+    short = _certificate("Karla Beispiel", authority[:2], start=then - DAY / 24, end=then + DAY / 24, qualified=1)
+    out = io.BytesIO()
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(200, 200)
+    writer.write(out)
+    [signature] = signed_letter._signatures(_sign(out.getvalue(), short, authority, clock, at=then))
+    assert signed_letter.issuer_state(signature, _registry(authority, stamps)) == "qualified"
+    assert signed_letter.issuer_state(signature, _registry(authority)) == "expired"
 
 
 def test_the_pipeline_never_changes_a_signed_file(client, db_session, authority, anna) -> None:

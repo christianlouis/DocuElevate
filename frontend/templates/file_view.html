@@ -2,6 +2,8 @@
 {% block title %}{{ file.document_title or file.original_filename or 'Document' }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
+  <link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">
+  <script src="/static/js/signatures.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <script src="/static/js/metadata-form.js"></script>
@@ -252,6 +254,9 @@
       {% endif %}
 
       <!-- File info -->
+      {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe, can_edit = current_user_role in ["owner", "editor"] %}
+      {% include "components/signatures.html" %}
+      {% endwith %}
       <div class="doc-card">
         <div class="doc-card-title"><i class="fas fa-info-circle" aria-hidden="true" style="color:#6b7280;margin-right:0.4rem;"></i>File Info</div>
         <div class="info-row">

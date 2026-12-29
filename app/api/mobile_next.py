@@ -138,8 +138,8 @@ def letters(
 ) -> dict[str, Any]:
     """Return the letters of *person* that the caller may see, newest first; 404 for somebody outside their Tribes.
 
-    ``show`` limits them to ``new`` (dated this week), ``added`` (what else came in this week), ``open`` (the caller is asked something about them) or ``shared`` (they also lie
-    with somebody else). ``counts`` says how many there are of each.
+    ``show`` limits them to ``new`` (dated this week), ``added`` (what else came in this week), ``open`` (the caller is
+    asked something about them), ``shared`` (they also lie with somebody else) or ``signed`` (electronically signed). ``counts`` says how many there are of each.
     """
     people = tribe_people(db, owner_id)
     chosen = next((one for one in people if one.user_id == person), None)
@@ -159,6 +159,7 @@ def letters(
                 "sender": one.sender,
                 "arrived": one.arrived,
                 "is_new": one.is_new,
+                "signature": one.signature,
                 "people": [_person(holder) for holder in one.people],
                 "question": {"kind": one.question.kind, "item_id": one.question.item_id} if one.question else None,
             }

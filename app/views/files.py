@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.services.document_signatures import report_of
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
@@ -444,6 +445,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "file": file_record,
                 "gpt_metadata": gpt_metadata,
                 "completeness": completeness_detail(file_record),
+                "signatures": report_of(file_record),
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "scan_archive_available": scan_archive_available,
@@ -564,6 +566,7 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
                 "request": request,
                 "file": file_record,
                 "gpt_metadata": gpt_metadata,
+                "signatures": report_of(file_record),
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "step_summary": step_summary,

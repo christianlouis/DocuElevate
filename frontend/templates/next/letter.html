@@ -4,6 +4,7 @@
 {% block title %}{{ fields.title.shown }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">
+    {% if signatures %}<link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">{% endif %}
     {% if can_delete %}<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">{% endif %}
     {% if can_edit %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
@@ -34,6 +35,7 @@
       <h1>{% if can_edit %}<button type="button" class="edit-title" data-field="title" data-edit="{{ fields.title.edit }}" data-stored="{{ fields.title.stored }}">{{ fields.title.shown }}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 20) }}</button>{% else %}{{ fields.title.shown }}{% endif %}</h1>
       {% if state %}<p class="state">{{ _("next.letter.state_" ~ state) }}{% if state != "reading" %} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a>{% endif %}</p>{% endif %}
       {% if paid_on %}<p class="state">{{ _("upcoming.paid_on", date=format_date_l10n(paid_on)) }}. <a href="/payments/{{ paid_on.year }}">{{ _("next.letter.paid_more") }}</a></p>{% endif %}
+      {% with signature_icon = ui.icon("sign", 24) %}{% include "components/signatures.html" %}{% endwith %}
       {% include "next/_sent_letters.html" %}
       {% if question %}<a class="warning" href="{{ ask_path }}?kind={{ question }}">{{ ui.icon("question") }}{{ _("next.start.ask.assign_person") if question == "who" else _("next.letter.page_missing") }}{{ ui.icon("next") }}</a>{% endif %}
       <div class="fields">
@@ -187,7 +189,8 @@
 {% endcall %}
 {% endif %}
 {% endblock %}
-{% block js %}{% if can_split %}<script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
+{% block js %}{% if signatures and can_edit %}<script src="/static/js/signatures.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if can_split %}<script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_delete %}<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>

@@ -1437,6 +1437,28 @@ def signed_pdfs_command(
     _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "documents": done, "queued": queued}, "json")
 
 
+@cli.command("signatures")
+@click.option("--owner", required=True, help="Account whose own documents should be read.")
+@click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")
+@click.option("--limit", type=click.IntRange(min=1), help="At most this many documents.")
+def signatures_command(owner: str, file_ids: tuple[int, ...], limit: int | None) -> None:
+    """Read who signed the documents that came in earlier. Only this information is stored, no file changes. No AI."""
+    from collections import Counter
+    from functools import cache
+    from itertools import islice
+
+    from app.database import SessionLocal
+    from app.services import document_signatures as signatures
+    from app.services.signed_letter import trusted_lists
+
+    found: Counter[str] = Counter()
+    lists = cache(trusted_lists)
+    for file_id in islice(signatures.unread(owner, list(file_ids)), limit):
+        with SessionLocal() as db:
+            found[signatures.note(db, file_id, lists) or "none"] += 1
+    _output({"count": sum(found.values()), "levels": dict(found)}, "json")
+
+
 @cli.command("payments-close")
 @click.option("--owner", required=True, help="Account whose own paid invoices should be closed.")
 @click.option("--apply", "apply_", is_flag=True, help="Close the reminders (default: only show what would happen).")

@@ -368,6 +368,21 @@ Start with a small `--limit` and look at some documents at their destinations. T
 `text-layer` above; `null` means that the copy still waits. Documents in the trash or under a legal hold are left out.
 Paperless keeps the file it got: its copy cannot be replaced from outside.
 
+### `signatures` — Read who signed earlier documents
+
+New documents are read by themselves. This command reads the electronic signatures of the documents an account already has,
+newest first, and stores [who signed and the level](howto/SignedPdfs.md#who-signed-and-of-what-level). No file changes. It
+uses no AI, but fetches the trusted lists of the European Union. Run it on a host with the application's database settings
+and work directory.
+
+```bash
+docuelevate signatures --owner ACCOUNT --limit 20      # the 20 newest signed documents that were not read yet
+docuelevate signatures --owner ACCOUNT                 # all of them
+docuelevate signatures --owner ACCOUNT --file-id 42    # this one, also again
+```
+
+The result says how many documents have which level.
+
 ### `matters-link` — Link older letters that share a number
 
 Links the letters of one account that are dated in the last days into [matters](howto/Matters.md). It uses no AI. Run it on

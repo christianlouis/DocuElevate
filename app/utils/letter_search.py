@@ -25,9 +25,10 @@ SHOW_NEW = "new"
 SHOW_ADDED = "added"
 SHOW_OPEN = "open"
 SHOW_SHARED = "shared"
-SHOWS = (SHOW_NEW, SHOW_ADDED, SHOW_OPEN, SHOW_SHARED)
+SHOW_SIGNED = "signed"
+SHOWS = (SHOW_NEW, SHOW_ADDED, SHOW_OPEN, SHOW_SHARED, SHOW_SIGNED)
 """What a list can be limited to: letters from this week, what else came in this week, letters with an open question,
-letters that lie with several people."""
+letters that lie with several people, letters that were signed electronically."""
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Found:
     arrived: datetime | None
     is_new: bool = False
     question: OpenQuestion | None = None
+    signature: str | None = None  # the level, see app.services.document_signatures
 
 
 @dataclass
@@ -202,6 +204,7 @@ def find_letters(
         SHOW_ADDED: newness == ADDED,
         SHOW_OPEN: FileRecord.id.in_(questions),
         SHOW_SHARED: _lies_with_several(people, person),
+        SHOW_SIGNED: FileRecord.signature_level.isnot(None),
     }
     numbers = query.with_entities(
         func.count(FileRecord.id), *(func.sum(case((limit, 1), else_=0)) for limit in limits.values())
@@ -219,6 +222,7 @@ def find_letters(
         FileRecord.ai_metadata,
         FileRecord.created_at,
         FileRecord.is_private,
+        FileRecord.signature_level,
     )
     found = (
         query.options(load_only(*columns))
@@ -240,6 +244,7 @@ def find_letters(
                 arrived=row.created_at,
                 is_new=bool(fresh),
                 question=questions.get(int(row.id)),
+                signature=str(row.signature_level) if row.signature_level else None,
             )
         )
     return result
