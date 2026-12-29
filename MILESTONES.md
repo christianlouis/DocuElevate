@@ -13,7 +13,7 @@ milestone of the same name; the order of work and the reasons are in
 |---|---|---|---|
 | 1.0 | Familienpost | Kernjob, Trennung, Alltag | In work |
 | Major candidates | named when they ship | Vorgänge, SaaS, and Belege und Steuer, Kontext für Agenten, Selbstbetrieb. Each is a whole new aspect; the one that is completely done first becomes 2.0, the next 3.0 | The last three are built except for a few open issues. Vorgänge: planned. SaaS: waits for the legal texts |
-| Minor | no names | Vollständig, Antworten, Briefe schreiben, Geld zurück, Verbreiten, Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche, and noticeable parts of a major candidate | In work |
+| Minor | no names | Vollständig, Antworten, Briefe schreiben, Aktenablage, Geld zurück, Verbreiten, Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche, and noticeable parts of a major candidate | In work |
 
 ## The next stages
 
@@ -27,6 +27,7 @@ of the stages 4 to 6 is a proposal.
 | 3 | `Vollständig` | minor | DocuElevate notices what did not arrive and knows where the paper is | One really missing document was found with the list (epic #1946) |
 | 4 | `Antworten` | minor | A letter can be answered from DocuElevate, with proof | One real contract was cancelled this way (epic #1941) |
 | – | `Briefe schreiben` | minor | Any letter is written, laid out, signed, sent and followed in DocuElevate | One real registered letter was written, sent and tracked this way (epic #2070) |
+| – | `Aktenablage` | minor | Every incoming document is kept as it arrived, with a time stamp, and can still be split, turned and corrected as a new version | One real scan was edited and its proof was checked outside DocuElevate (epic #2080) |
 | 5 | `Geld zurück` | minor | Refunds are tracked from the invoice to the money | Decision made (#1953); if yes, one real refund tracked (epic #1952) |
 | 6 | `Verbreiten` | minor | Other households use DocuElevate | Five other households still use it after four weeks (epic #1954) |
 
