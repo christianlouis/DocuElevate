@@ -1,9 +1,9 @@
-# Send a Document as a Printed Letter
+# Send a Document as a Printed Letter or by E-Mail
 
 DocuElevate can hand a document to a letter service that prints it, puts it in an envelope, adds the stamp and posts it.
 The service is [LetterXpress](https://www.letterxpress.de/). Every person uses their own account there. Letters cost
 money and cannot be taken back once they are printed, so each letter goes out only after you have seen it with its price
-and confirmed it.
+and confirmed it. LetterXpress can also send the document by e-mail, alone or together with the letter.
 
 ## Set it up
 
@@ -23,17 +23,33 @@ on.
 
 ## Send a letter
 
-1. Open a document of yours and choose **Send as a letter**.
-2. Enter the recipient. For a letter abroad also fill in the country.
+1. Open a document of yours and choose **Send by letter or e-mail**.
+2. Choose **As a printed letter**, or one of the ways [by e-mail](#send-by-e-mail). Enter the recipient. For a letter abroad also fill in the country.
    When DocuElevate [wrote the letter](WriteLetters.md), the address is filled in already and the extra sheet is off.
 3. Choose how it is printed:
     - **Sheet with the address in front** is on by default. Switch it off only when the document is a letter with the
       address in the right place for the window.
     - Both sides, colour, and registered letter (within Germany only).
-4. Click **Show letter and price**. You see the first page with the window of the envelope marked in blue.
+4. Click **Show preview and price**. You see the first page with the window of the envelope marked in blue.
 5. Click **Send for …**. The price comes from LetterXpress and may be shown without VAT. Your list shows what was charged.
 
 Pages of another size are fitted onto upright A4. A letter holds at most 94 sheets and 20 MB.
+
+## Send by e-mail
+
+LetterXpress calls this SMART@MAIL. Set it up once in the customer area there, under **Funktionen > LXP SMART@MAIL**:
+the sender, the address for replies, the subject, the text and the signature. You can use the domain of LetterXpress as
+sender, which needs no DNS entries, or your own. DocuElevate cannot see or change that text.
+
+| Choice | What happens | What it costs |
+|---|---|---|
+| By e-mail only | The PDF goes out as an attachment. No postal address is needed | the e-mail |
+| By e-mail, as a letter if the e-mail cannot be delivered | LetterXpress prints and posts it when the e-mail comes back | the e-mail, plus the letter if it is needed |
+| By e-mail and as a letter | Both at once | both |
+
+The receiver sees the name of the attached PDF. It is the title of the document unless you enter another one. An e-mail
+is not a registered letter and proves nothing about its arrival. It is often gone within seconds, so it can rarely be
+taken back. Send the first one to yourself, also while real letters are still switched off.
 
 ## Afterwards
 
@@ -57,5 +73,6 @@ then, you get [one reminder](Matters.md#when-a-reply-does-not-arrive).
 - Documents of [protection level E](ProtectionLevels.md) are never sent.
 - A confirmed letter is handed over once. When the document, the sender, the mode or the price has changed since the
   preview, nothing is sent and you see the letter again.
-- LetterXpress gets the finished letter, including name and address of the recipient, but not the name of the file. The
+- LetterXpress gets the finished letter, including name and address of the recipient, but not the name of the
+  file. For an e-mail it also gets the e-mail address and the name of the attachment. The
   contract about it is between you and LetterXpress.

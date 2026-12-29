@@ -1,4 +1,4 @@
-"""Send a document as a printed letter through a letter service.
+"""Send a document as a printed letter or by e-mail through a letter service.
 
 Money and paper cannot be taken back, so a letter goes out in two steps. ``prepare`` builds the print file, asks for the
 price and stores both. ``send`` takes exactly that letter, once: it is marked as being sent before the upload starts, and
@@ -20,8 +20,18 @@ from sqlalchemy.orm import Session
 
 from app.models import FileRecord, LetterAccount, SentLetter
 from app.services.letter_pdf import Address, LetterError, build_letter, first_page_image, sheets
-from app.services.letterxpress import CANCEL_MINUTES, PROVIDER, AnswerLost, Job, LetterXpress, Options
+from app.services.letterxpress import (
+    CANCEL_MINUTES,
+    MAIL_ONLY,
+    PRINT,
+    PROVIDER,
+    AnswerLost,
+    Job,
+    LetterXpress,
+    Options,
+)
 from app.utils.encryption import decrypt_value, encrypt_value, is_encrypted, is_encryption_available
+from app.utils.filename_utils import sanitize_filename
 from app.utils.protection import LEVEL_E
 
 logger = logging.getLogger(__name__)
@@ -34,6 +44,10 @@ SENDING_FOR = timedelta(minutes=10)
 UNCLEAR_FOR = timedelta(hours=1)
 #: The state of a letter is asked for during this time.
 FOLLOWED_FOR = timedelta(days=30)
+#: An e-mail can come back after it was sent. Its state is asked for a little longer.
+MAIL_FOLLOWED_FOR = timedelta(days=3)
+#: The clock of the service may differ this much from ours.
+CLOCK_SLACK = timedelta(minutes=2)
 OPEN = ("unclear", "accepted", "held")
 
 
@@ -149,6 +163,7 @@ def _options(choice: dict[str, Any]) -> Options:
         duplex=choice["duplex"],
         abroad=bool(choice["recipient"]["country"]),
         registered=choice["registered"],
+        delivery=choice.get("delivery", PRINT),
     )
 
 
@@ -156,17 +171,26 @@ def prepare(
     db: Session,
     owner_id: str,
     record: FileRecord,
-    recipient: Address,
+    recipient: Address | None,
     *,
     cover: bool,
     color: bool,
     duplex: bool,
     registered: str,
+    delivery: str = PRINT,
+    email: str = "",
+    attachment: str = "",
 ) -> dict[str, Any]:
-    """Build the letter, ask for its price and store both. Nothing leaves DocuElevate except the number of pages."""
+    """Build the letter, ask for its price and store both. Nothing leaves DocuElevate except the number of pages.
+
+    *delivery* other than ``print`` also needs *email*. ``maildirect`` is never printed, so it has no *recipient* and
+    none of the options for paper.
+    """
     account = account_of(db, owner_id)
     if account is None:
         raise LetterError("not_connected")
+    if delivery == MAIL_ONLY or recipient is None:
+        recipient, cover, color, duplex, registered = Address("", "", "", ""), False, False, False, ""
     if registered and recipient.country:
         raise LetterError("registered_abroad")
     choice = {
@@ -176,15 +200,20 @@ def prepare(
         "duplex": duplex,
         "registered": registered,
     }
+    title = str(record.document_title or record.original_filename or "")
+    if delivery != PRINT:
+        name = sanitize_filename(re.sub(r"\.pdf$", "", (attachment or title).strip(), flags=re.IGNORECASE)[:100])
+        choice |= {"delivery": delivery, "email": email, "attachment": f"{name}.pdf"}
     pdf, pages = _build(record, account, choice)
-    image = first_page_image(pdf)
+    image = first_page_image(pdf, window=delivery != MAIL_ONLY)
     quoted = _client(account, live=bool(account.live)).price_cents(pages, _options(choice))
     letter = SentLetter(
         owner_id=owner_id,
         file_id=record.id,
-        title=str(record.document_title or record.original_filename or "")[:300],
+        title=title[:300],
         provider=PROVIDER,
         reference=f"DE-{secrets.token_hex(12)}",
+        delivery=delivery,
         status="prepared",
         is_test=not account.live,
         options=json.dumps(choice, ensure_ascii=False),
@@ -208,10 +237,19 @@ def _address_matches(job: Job, recipient: dict[str, str]) -> bool:
     return not read or (_norm(recipient["zip"]) in read and _norm(recipient["city"]) in read)
 
 
+def _wrong_target(job: Job, choice: dict[str, Any]) -> str | None:
+    """Return ``address`` or ``receiver`` when the service would send the letter somewhere else."""
+    if not _address_matches(job, choice["recipient"]):
+        return "address"
+    if job.receiver and job.receiver.casefold() != choice.get("email", "").casefold():
+        return "receiver"
+    return None
+
+
 def _apply(letter: SentLetter, job: Job) -> None:
     letter.provider_id = job.id
     letter.status = job.status
-    letter.error = None
+    letter.error = job.error
     letter.checked_at = _now()
     if job.charged_cents is not None:
         letter.charged_cents = job.charged_cents
@@ -255,7 +293,7 @@ def send(db: Session, owner_id: str, letter: SentLetter, record: FileRecord | No
         raise LetterError("already")
     db.refresh(letter)
     try:
-        job = client.submit(pdf, options, str(letter.reference))
+        job = client.submit(pdf, options, str(letter.reference), choice.get("email", ""), choice.get("attachment", ""))
     except LetterError as exc:
         letter.status, letter.error = "failed", exc.key
         db.commit()
@@ -268,18 +306,32 @@ def send(db: Session, owner_id: str, letter: SentLetter, record: FileRecord | No
         return
     _apply(letter, job)
     db.commit()
-    if not _address_matches(job, choice["recipient"]):
-        _stop_wrong_address(db, client, letter)
+    wrong = _wrong_target(job, choice)
+    if wrong:
+        _stop_wrong_address(db, client, letter, wrong)
     logger.info("Letter %s handed over (%s, %s pages)", letter.id, letter.status, letter.pages)
 
 
-def _stop_wrong_address(db: Session, client: LetterXpress, letter: SentLetter) -> None:
-    """Take a letter back whose address the service read differently."""
-    try:
+def _take_back(client: LetterXpress, letter: SentLetter) -> None:
+    """Stop a letter, its e-mail or both, and note what could not be stopped."""
+    if letter.delivery == PRINT:
         client.cancel(str(letter.provider_id))
-        letter.status, letter.error = "cancelled", "address"
+        mail = paper = True
+    else:
+        mail, paper = client.cancel_mail(str(letter.provider_id), str(letter.delivery), str(letter.reference))
+    if mail and paper:
+        letter.status, letter.error = "cancelled", None
+    else:
+        letter.status, letter.error = "sent", "mail_gone" if paper else "letter_not_stopped"
+
+
+def _stop_wrong_address(db: Session, client: LetterXpress, letter: SentLetter, reason: str) -> None:
+    """Take a letter back that the service would send somewhere else. *reason*: ``address`` or ``receiver``."""
+    try:
+        _take_back(client, letter)
+        letter.error = reason if letter.status == "cancelled" else f"{reason}_not_stopped"
     except LetterError:
-        letter.error = "address_not_stopped"
+        letter.error = f"{reason}_not_stopped"
     db.commit()
 
 
@@ -297,21 +349,35 @@ def cancel(db: Session, owner_id: str, letter: SentLetter) -> None:
         raise LetterError("not_connected")
     if not can_cancel(letter):
         raise LetterError("too_late")
-    _client(account, live=not letter.is_test).cancel(str(letter.provider_id))
-    letter.status, letter.checked_at = "cancelled", _now()
+    _take_back(_client(account, live=not letter.is_test), letter)
+    letter.checked_at = _now()
     db.commit()
+
+
+def _find(db: Session, client: LetterXpress, letter: SentLetter, choice: dict[str, Any]) -> Job | None:
+    """Look for a letter whose upload got no answer."""
+    if letter.delivery == PRINT:
+        return client.find(str(letter.reference))
+    others = db.query(SentLetter.provider_id).filter(
+        SentLetter.owner_id == letter.owner_id, SentLetter.delivery != PRINT, SentLetter.provider_id.isnot(None)
+    )
+    known = {str(row.provider_id) for row in others}
+    return client.find_mail(choice["email"], str(letter.delivery), _utc(letter.confirmed_at) - CLOCK_SLACK, known)
 
 
 def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
     """Ask the service for the state of one letter."""
     client = _client(account, live=not letter.is_test)
+    choice = json.loads(str(letter.options))
     if letter.provider_id:
-        job = client.get(str(letter.provider_id))
+        number = str(letter.provider_id)
+        job = client.get(number) if letter.delivery == PRINT else client.get_mail(number)
         _apply(letter, job)
-        if not _address_matches(job, json.loads(str(letter.options))["recipient"]):
-            letter.error = "address_not_stopped"
+        wrong = _wrong_target(job, choice)
+        if wrong:
+            letter.error = f"{wrong}_not_stopped"
     else:
-        job = client.find(str(letter.reference))
+        job = _find(db, client, letter, choice)
         if job is not None:
             _apply(letter, job)
         elif _utc(letter.confirmed_at) < _now() - UNCLEAR_FOR:
@@ -335,10 +401,19 @@ def refresh_open(db: Session, limit: int = 200) -> dict[str, int]:
         SentLetter.tracking_code.isnot(None),
         ~func.coalesce(SentLetter.tracking_status, "").like("Zugestellt%"),
     )
+    mail_may_come_back = and_(
+        SentLetter.status == "sent",
+        SentLetter.delivery != PRINT,
+        SentLetter.error.is_(None),
+        SentLetter.confirmed_at > now - MAIL_FOLLOWED_FOR,
+    )
     rows = (
         db.query(SentLetter, LetterAccount)
         .join(LetterAccount, LetterAccount.owner_id == SentLetter.owner_id)
-        .filter(or_(SentLetter.status.in_(OPEN), registered_on_its_way), SentLetter.confirmed_at > now - FOLLOWED_FOR)
+        .filter(
+            or_(SentLetter.status.in_(OPEN), registered_on_its_way, mail_may_come_back),
+            SentLetter.confirmed_at > now - FOLLOWED_FOR,
+        )
         .order_by(SentLetter.checked_at.is_(None).desc(), SentLetter.checked_at)
         .limit(limit)
         .all()
@@ -361,7 +436,9 @@ def letter_view(letter: SentLetter) -> dict[str, Any]:
         "id": letter.id,
         "file_id": letter.file_id,
         "title": letter.title,
-        "recipient": ", ".join(Address(**choice["recipient"]).lines()),
+        "recipient": ", ".join([*Address(**choice["recipient"]).lines(), *filter(None, [choice.get("email")])]),
+        "delivery": letter.delivery,
+        "attachment": choice.get("attachment"),
         "status": letter.status,
         "test": bool(letter.is_test),
         "pages": letter.pages,

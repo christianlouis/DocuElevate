@@ -12,7 +12,8 @@
 <div class="max-w-3xl" x-data="letterAccount()" x-cloak>
   {{ ui.page_header(_("account.nav.letters"), subtitle=_("letters.intro"), icon="fas fa-envelope") }}
   <div x-ref="messages" data-error="{{ _('letters.failed') }}" data-saved="{{ _('letters.saved') }}"
-       data-removed="{{ _('letters.disconnected') }}" data-cancelled="{{ _('letters.cancelled') }}" data-own="{{ _('reply.own_saved') }}"
+       data-removed="{{ _('letters.disconnected') }}" data-cancelled="{{ _('letters.cancelled') }}" data-mail-cancelled="{{ _('letters.mail_cancelled') }}"
+       data-partly="{{ _('letters.cancelled_partly') }}" data-own="{{ _('reply.own_saved') }}"
        data-pages="{{ _('letters.pages') }}" data-credit="{{ _('letters.credit') }}">
     <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
     <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
@@ -75,9 +76,16 @@
         x-ref="words" data-states="{{ {
           'sending': _('letters.state_sending'), 'unclear': _('letters.state_unclear'), 'accepted': _('letters.state_accepted'),
           'held': _('letters.state_held'), 'sent': _('letters.state_sent'), 'cancelled': _('letters.state_cancelled'),
-          'failed': _('letters.state_failed'), 'checked': _('letters.state_checked')} | tojson | forceescape }}"
+          'failed': _('letters.state_failed'), 'checked': _('letters.state_checked'),
+          'mail_unclear': _('letters.mail_state_unclear'), 'mail_accepted': _('letters.mail_state_accepted'), 'mail_sent': _('letters.mail_state_sent'),
+          'mail_cancelled': _('letters.mail_state_cancelled'), 'mail_checked': _('letters.mail_state_checked')} | tojson | forceescape }}"
         data-errors="{{ {'address': _('letters.error_address'), 'address_not_stopped': _('letters.error_address_not_stopped'),
-          'not_arrived': _('letters.error_not_arrived')} | tojson | forceescape }}">
+          'not_arrived': _('letters.error_not_arrived'), 'undeliverable': _('letters.error_undeliverable'),
+          'mail_to_letter': _('letters.error_mail_to_letter'), 'mail_gone': _('letters.error_mail_gone'),
+          'letter_not_stopped': _('letters.error_letter_not_stopped'), 'receiver': _('letters.error_receiver'),
+          'receiver_not_stopped': _('letters.error_receiver_not_stopped')} | tojson | forceescape }}"
+        data-ways="{{ {'maildirect': _('letters.delivery_maildirect'), 'mailsecure': _('letters.delivery_mailsecure'),
+          'mailplus': _('letters.delivery_mailplus')} | tojson | forceescape }}">
       <template x-for="letter in letters" :key="letter.id">
         <li class="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
           <div class="min-w-0">
@@ -86,6 +94,7 @@
               <template x-if="!letter.file_id"><span x-text="letter.title"></span></template>
             </p>
             <p class="break-words text-sm text-gray-700" x-text="letter.recipient"></p>
+            <p class="text-sm text-gray-600" x-show="way(letter)" x-text="way(letter)"></p>
             <p class="text-sm text-gray-600" x-text="details(letter)"></p>
             <p class="text-sm text-gray-900" x-text="state(letter)"></p>
             <p class="break-words text-sm text-red-700" x-show="problemOf(letter)" x-text="problemOf(letter)"></p>

@@ -2370,19 +2370,22 @@ once.
 All of them answer 404 for another user's webhook. Payload, signature and retries:
 [Send Documents to Any Service](howto/OutgoingWebhook.md).
 
-### Printed letters
+### Printed letters and e-mails through LetterXpress
 
 Letters cost money, so these endpoints need a full sign-in or a token without limits. See
-[Send a Document as a Printed Letter](howto/SendLetters.md).
+[Send a Document as a Printed Letter or by E-Mail](howto/SendLetters.md).
 
 - `GET`, `PUT` and `DELETE /api/letters/account`: access to LetterXpress with `username`, `apikey`, `sender` (`name`,
   `street`, `zip`, `city`) and `live`. With `"live": false`, the default, nothing is printed. The key is never returned.
 - `POST /api/files/{id}/letters` with `recipient` (`name`, `extra`, `street`, `zip`, `city`, `country`), `cover`, `color`,
   `duplex` and `registered` (`""`, `drop` or `hand`) returns `id`, `price_cents`, `sheets` and a picture of the first
-  page. Nothing is sent.
+  page. Nothing is sent. `delivery` is `print` (default), `maildirect` (only by e-mail), `mailsecure` (printed if the
+  e-mail cannot be delivered; `price_cents` leaves out that letter) or `mailplus` (both). All but `print` need `email`,
+  and `attachment` names the PDF in the e-mail. `maildirect` needs no `recipient`.
 - `POST /api/letters/{id}/send` sends exactly this letter, once, within one hour. Status `unclear` means that the service
   did not answer. Do not prepare the letter again then; the state follows by itself.
-- `POST /api/letters/{id}/cancel` takes a letter back within 15 minutes.
+- `POST /api/letters/{id}/cancel` takes a letter back within 15 minutes. When only the e-mail or only the letter of
+  `mailplus` could be stopped, `status` is `sent` and `error` is `letter_not_stopped` or `mail_gone`.
 - `GET /api/letters` returns the latest 100 letters.
 
 ### Drafts of own letters

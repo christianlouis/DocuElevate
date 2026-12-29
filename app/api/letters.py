@@ -1,5 +1,6 @@
-"""Send documents as printed letters: the access to the letter service, preparing, confirming and following a letter."""
+"""Send documents as printed letters or by e-mail: the access to the letter service, preparing, confirming and following a letter."""
 
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -11,6 +12,7 @@ from app.database import get_db
 from app.models import FileRecord, SentLetter
 from app.services import letters
 from app.services.letter_pdf import Address, LetterError
+from app.services.letterxpress import MAIL_ONLY, PRINT
 from app.utils.audit_service import record_event_from_request
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
@@ -20,6 +22,8 @@ router = APIRouter(tags=["letters"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 Line = Annotated[str, Field(max_length=80)]
+#: One plain address. ``;`` and ``:`` would have a meaning for the letter service.
+_EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z0-9-]{2,63}")
 
 
 class _Text(BaseModel):
@@ -63,11 +67,17 @@ class AccountBody(BaseModel):
     live: bool = Field(default=False, description="False: the service checks letters but prints nothing")
 
 
-class LetterBody(BaseModel):
-    """One letter: who gets it and how it is printed."""
+class LetterBody(_Text):
+    """One letter: who gets it and how it goes out."""
 
-    model_config = ConfigDict(extra="forbid")
-    recipient: Recipient
+    delivery: str = Field(
+        default=PRINT,
+        pattern="^(print|maildirect|mailsecure|mailplus)$",
+        description="maildirect: only by e-mail, mailsecure: printed if the e-mail cannot be delivered, mailplus: both",
+    )
+    recipient: Recipient | None = Field(default=None, description="Needed unless delivery is maildirect")
+    email: str = Field(default="", max_length=254, description="Who gets the e-mail")
+    attachment: str = Field(default="", max_length=100, description="Name of the PDF in the e-mail, or its title")
     cover: bool = Field(default=True, description="Put a sheet with the address in front")
     color: bool = False
     duplex: bool = False
@@ -110,7 +120,13 @@ def _audit(db: Session, request: Request, action: str, letter: SentLetter) -> No
         action=action,
         resource_type="file",
         resource_id=str(letter.file_id),
-        details={"letter": letter.id, "status": letter.status, "test": letter.is_test, "cents": letter.quoted_cents},
+        details={
+            "letter": letter.id,
+            "status": letter.status,
+            "test": letter.is_test,
+            "delivery": letter.delivery,
+            "cents": letter.quoted_cents,
+        },
     )
 
 
@@ -170,8 +186,12 @@ def prepare_letter(request: Request, file_id: int, body: LetterBody, db: DbSessi
     """
     owner = _owner(request)
     record = own_document(request, db, file_id)
-    recipient = Address(**body.recipient.model_dump())
-    if not recipient.country and not (len(recipient.zip) == 5 and recipient.zip.isdigit()):
+    if body.delivery != PRINT and not _EMAIL.fullmatch(body.email):
+        raise _refused(request, LetterError("email"))
+    recipient = Address(**body.recipient.model_dump()) if body.recipient and body.delivery != MAIL_ONLY else None
+    if recipient is None and body.delivery != MAIL_ONLY:
+        raise _refused(request, LetterError("recipient"))
+    if recipient and not recipient.country and not (len(recipient.zip) == 5 and recipient.zip.isdigit()):
         raise _refused(request, LetterError("zip"))
     try:
         return letters.prepare(
@@ -183,9 +203,14 @@ def prepare_letter(request: Request, file_id: int, body: LetterBody, db: DbSessi
             color=body.color,
             duplex=body.duplex,
             registered=body.registered,
+            delivery=body.delivery,
+            email=body.email if body.delivery != PRINT else "",
+            attachment=body.attachment,
         )
     except LetterError as exc:
-        raise _refused(request, exc) from exc
+        # The usual reason here is that SMART@MAIL was never set up at the service.
+        by_mail = exc.key == "refused" and body.delivery != PRINT
+        raise _refused(request, LetterError("mail_refused") if by_mail else exc) from exc
 
 
 @router.post("/letters/{letter_id}/send", summary="Send a prepared letter")
@@ -201,7 +226,8 @@ def send_letter(request: Request, letter_id: int, db: DbSession) -> dict[str, An
     try:
         letters.send(db, owner, letter, record)
     except LetterError as exc:
-        raise _refused(request, exc) from exc
+        by_mail = exc.key == "refused" and letter.delivery != PRINT
+        raise _refused(request, LetterError("mail_refused") if by_mail else exc) from exc
     _audit(db, request, "letter_sent", letter)
     return letters.letter_view(letter)
 

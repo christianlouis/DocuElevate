@@ -152,8 +152,8 @@ def sheets(pages: int, duplex: bool) -> int:
     return (pages + 1) // 2 if duplex else pages
 
 
-def first_page_image(pdf: bytes) -> str:
-    """Return the first page as a ``data:`` image with the address window marked."""
+def first_page_image(pdf: bytes, *, window: bool = True) -> str:
+    """Return the first page as a ``data:`` image, with the address window marked if there will be an envelope."""
     from pdf2image import convert_from_bytes
     from pdf2image.exceptions import PDFInfoNotInstalledError
     from PIL import ImageDraw
@@ -165,8 +165,9 @@ def first_page_image(pdf: bytes) -> str:
         raise LetterError("preview") from exc
     except Exception as exc:  # noqa: BLE001 - poppler reports a broken page in many ways
         raise LetterError("pdf") from exc
-    left, top, width, height = (round(value / 25.4 * _PREVIEW_DPI) for value in WINDOW_MM)
-    ImageDraw.Draw(image).rectangle((left, top, left + width, top + height), outline=(37, 99, 235), width=2)
+    if window:
+        left, top, width, height = (round(value / 25.4 * _PREVIEW_DPI) for value in WINDOW_MM)
+        ImageDraw.Draw(image).rectangle((left, top, left + width, top + height), outline=(37, 99, 235), width=2)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
