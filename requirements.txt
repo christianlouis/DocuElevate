@@ -60,6 +60,7 @@ aiohttp>=3.14.3,<4.0.0
 filelock>=4.2.1,<5.0
 
 # Typesetting of own letters (#2056)
+fonttools>=4.60,<5  # Checks own fonts for letters; fpdf2 needs it as well
 typst>=0.15.2,<0.16  # Apache-2.0; wheels for x86_64 and aarch64, no LaTeX needed
 
 # Self-hosted OCR engines (optional – only required when the provider is enabled)

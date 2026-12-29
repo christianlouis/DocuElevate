@@ -256,6 +256,9 @@ FEATURES: tuple[Feature, ...] = (
             ),
         ),
     ),
+    Feature("letter_look", _day(12, 29), (Trace(m.LetterLook.updated_at, m.LetterLook.owner_id),)),
+    Feature("letter_font", _day(12, 29), (Trace(m.LetterFont.created_at, m.LetterFont.owner_id),)),
+    Feature("letter_signature", _day(12, 29), (Trace(m.LetterSignature.updated_at, m.LetterSignature.owner_id),)),
     Feature("letters", _day(12, 24), (Trace(m.SentLetter.confirmed_at, m.SentLetter.owner_id),)),
     Feature(
         "notification_channels",
@@ -401,6 +404,22 @@ def _insert(db: Session, values: dict[str, Any], on_conflict: dict[str, Any] | N
         db.execute(statement.on_conflict_do_update(index_elements=key, set_=on_conflict))
 
 
+def counted(db: Session, name: str) -> int:
+    """Return how often *name* was counted this month."""
+    row = db.query(m.FeatureUsage.uses).filter_by(feature=name, month=f"{_today():%Y-%m}").scalar()
+    return int(row or 0)
+
+
+def count_up(db: Session, name: str) -> None:
+    """Add one to the counter *name* of this month. The caller commits."""
+    today = _today()
+    _insert(
+        db,
+        {"feature": name, "month": f"{today:%Y-%m}", "uses": 1, "last_used_on": today},
+        on_conflict={"uses": m.FeatureUsage.uses + 1, "last_used_on": today},
+    )
+
+
 def record_use(feature: str) -> None:
     """Count one use of *feature* in this month. Never raises, so counting cannot stop what it counts."""
     from app.database import SessionLocal
@@ -410,13 +429,8 @@ def record_use(feature: str) -> None:
         return
     try:
         with SessionLocal() as db:
-            today = _today()
             _start_counting(db)
-            _insert(
-                db,
-                {"feature": feature, "month": f"{today:%Y-%m}", "uses": 1, "last_used_on": today},
-                on_conflict={"uses": m.FeatureUsage.uses + 1, "last_used_on": today},
-            )
+            count_up(db, feature)
             db.commit()
     except Exception as exc:  # noqa: BLE001 - counting must never stop the work it counts
         logger.warning("Could not count the use of %s: %s", feature, type(exc).__name__)

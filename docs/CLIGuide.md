@@ -361,6 +361,18 @@ docuelevate matters-link --owner ACCOUNT --days 90 --apply   # links them; needs
 
 The result lists the counts and each matter with its letters. It can be repeated: letters already in a matter stay there.
 
+### `addresses-read` — Fill the address book from older letters
+
+New letters feed the [address book](howto/WriteLetters.md#address-book) by themselves. This command reads the letters an
+account already has. It uses fixed rules and no AI, and it never overwrites what the person entered.
+
+```bash
+docuelevate addresses-read --owner <account id> --days 365           # trial run, shows only numbers
+docuelevate addresses-read --owner <account id> --days 365 --apply   # store the addresses
+```
+
+Run it on the server. The API token must belong to the account.
+
 ### `payments-close` — Close reminders of invoices that were paid earlier
 
 Closes the payment reminders of one account's invoices whose payment was linked before links did that themselves. The

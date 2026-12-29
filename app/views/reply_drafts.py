@@ -12,9 +12,9 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import matters
+from app.services import address_check, letter_fonts, letter_looks, matters, signature
 from app.services import reply_drafts as service
-from app.services.letter_layout import DESIGNS, page_count
+from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
 from app.services.letters import sent_as
 from app.services.reply_letter import (
@@ -24,9 +24,9 @@ from app.services.reply_letter import (
     REPLY,
     closing_of,
     day_text,
+    look_in,
     missing,
     pieces,
-    render_pdf,
 )
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
@@ -59,12 +59,23 @@ def _source_text(
     return {"text": translate(f"reply.from_{source}", language), "file_id": None}
 
 
-def _pages(draft: LetterDraft, content: dict[str, Any]) -> int:
-    """Return the number of pages, or 0 when the letter cannot be drawn. The page then shows its text."""
+def _pages(db: Session, draft: LetterDraft, content: dict[str, Any]) -> tuple[int, str]:
+    """Return the number of pages and a key for their look. Without pages the letter cannot be drawn, only its text."""
     try:
-        return page_count(render_pdf(content, service.day_of(draft)))
+        pdf = service.pdf_of(db, draft, content)
+        return page_count(pdf), hashlib.sha256(pdf).hexdigest()[:12]
     except LetterError:
-        return 0
+        return 0, ""
+
+
+def _gallery(db: Session, owner: str) -> list[dict[str, Any]]:
+    """Return the cards of the gallery: the person's own templates first."""
+    own = [{**one, "mood": "own"} for one in letter_looks.own_looks(db, owner)]
+    known = [
+        {"id": None, "name": "", "look": look_of({"template": name}), "mood": template["mood"]}
+        for name, template in LOOKS["templates"].items()
+    ]
+    return [{**one, "picture": letter_looks.picture_url(one["look"])} for one in own + known]
 
 
 def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
@@ -82,6 +93,8 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         names.append("end" if draft.kind == CANCELLATION else "notice_day")
     language = detect_language(request)
     until = service.deadline(db, draft)
+    pages, print_key = _pages(db, draft, content)
+    gallery = _gallery(db, str(draft.owner_id)) if draft.filed_at is None else []
     return {
         "draft": draft,
         "content": content,
@@ -92,11 +105,17 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         ],
         "subject": pieces(content["subject"]),
         "closing": closing_of(content),
-        "design": content.get("design") or DESIGNS[0],
-        "designs": DESIGNS,
-        "pages": _pages(draft, content),
+        "look": look_in(content),
+        "looks": LOOKS,
+        "look_picture": letter_looks.picture_url(look_in(content)),
+        "looks_gallery": gallery,
+        "own_fonts": letter_fonts.fonts_of(db, str(draft.owner_id)),
+        "gallery_has_own": any(one["id"] for one in gallery),
+        "signature": content.get("signature") or signature.NONE,
+        "has_signature": signature.exists(db, str(draft.owner_id)),
+        "pages": pages,
         # A new address for a new content, so that the browser does not show the picture it already has.
-        "print_key": hashlib.sha256(f"{draft.content}{service.day_of(draft)}".encode()).hexdigest()[:12],
+        "print_key": print_key,
         "sent_letters": sent_as(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), []) if filed else [],
         "written_on": day_text(service.day_of(draft).isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},
@@ -184,7 +203,14 @@ def draft_page(request: Request, draft_id: int, db: Session = Depends(get_db)) -
         return RedirectResponse(CLASSIC_PATH, status_code=302)
     draft = own_draft(request, db, draft_id)
     name = "letter_write.html" if draft.kind == LETTER and draft.filed_at is None else "reply_draft.html"
-    page = render_next_page(request, name, lambda: _draft_context(request, db, draft), db)
+
+    def context() -> dict[str, Any]:
+        return {
+            **_draft_context(request, db, draft),
+            "address_check": draft.filed_at is None and address_check.enabled(db, author(request)),
+        }
+
+    page = render_next_page(request, name, context, db)
     if page is None:
         raise HTTPException(status_code=500, detail="The draft cannot be shown")
     return page

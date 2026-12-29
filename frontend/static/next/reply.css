@@ -47,3 +47,31 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
 }
 
 .actions.begin { margin: 14px 0 26px; }
+
+/* The gallery of looks (#2072). The pictures stay paper in dark mode too. */
+.popup.looks { max-width: 900px; }
+.moods { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.moods button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: calc(22px * var(--round, 1)); color: var(--ink); font-weight: 620; }
+.moods button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr)); gap: 16px 14px; margin: 0; padding: 0; border: 0; }
+.look-card { position: relative; min-width: 0; }
+.look-card label { position: relative; display: block; margin: 0; cursor: pointer; }
+.look-card input { position: absolute; opacity: 0; }
+.look-card img, #look-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.look-card img { aspect-ratio: 6 / 7; object-fit: cover; object-position: top; }
+.look-card span { display: block; margin-top: 6px; font-size: 16px; text-align: center; overflow-wrap: anywhere; }
+.look-card input:checked + img { outline: 3px solid var(--blue); outline-offset: 2px; }
+.look-card input:focus-visible + img { outline: 3px solid var(--ink); outline-offset: 2px; }
+.look-card .round { position: absolute; top: 4px; right: 4px; background: var(--surface); }
+.adjust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; margin-top: 26px; }
+.adjust fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.adjust legend { padding: 0; font-size: 20px; font-weight: 700; }
+.adjust input[type="color"] { width: 100%; min-height: 48px; padding: 4px; }
+.looks .use { position: sticky; bottom: -28px; padding: 12px 0 28px; background: var(--surface); }
+.looks .use button { width: 100%; }
+#look-save { display: grid; gap: 10px; margin-top: 12px; }
+
+@media (max-width: 760px) {
+  .adjust { grid-template-columns: minmax(0, 1fr); }
+  #look-preview { max-width: 260px; margin: 0 auto; }
+}

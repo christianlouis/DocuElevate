@@ -1,0 +1,20 @@
+{# What Google Maps says about an address (#2071). address-check.js fills and shows it. Google wants its name next to the
+   result, and links to its terms. The classes are in address-suggest.css, for both interfaces. #}
+{% macro panel() -%}
+<div class="address-check" data-address-check role="alert" tabindex="-1" hidden>
+  <p data-corrected><strong>{{ _("addresses.check_corrected") }}</strong></p>
+  <p data-unknown><strong>{{ _("addresses.check_unknown") }}</strong></p>
+  <dl data-corrected><dt>{{ _("addresses.check_mine") }}</dt><dd data-mine></dd>
+    <dt>{{ _("addresses.check_theirs") }}</dt><dd data-theirs></dd></dl>
+  <div class="address-check-ways">
+    <button type="button" data-take data-corrected>{{ _("addresses.check_take") }}</button>
+    <button type="button" data-keep>{{ _("addresses.check_keep") }}</button>
+  </div>
+  <small translate="no">Google Maps</small>
+</div>
+{%- endmacro %}
+{% macro hint(classes="hint") -%}
+<p class="{{ classes }}">{{ _("addresses.check_hint") }} <a class="underline" href="/account/addresses#check">{{ _("addresses.check_off") }}</a>
+  · Google: <a class="underline" href="https://cloud.google.com/maps-platform/terms/" target="_blank" rel="noopener noreferrer">{{ _("addresses.check_terms") }}</a>,
+  <a class="underline" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{{ _("addresses.check_privacy") }}</a></p>
+{%- endmacro %}

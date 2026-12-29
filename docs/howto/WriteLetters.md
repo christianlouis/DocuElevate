@@ -33,14 +33,83 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
 
 - What you type is saved by itself. Date, closing and your name are added.
 - A blank line starts a new paragraph. Formatting inside the text, such as bold, is not possible yet.
-- **Look:** choose Modern or Classic. The next letter starts with your last choice. Both use free fonts that come with
-  DocuElevate.
+- **Look:** choose one of 20 templates, see [below](#the-look-of-your-letters). The next letter starts with your last
+  choice.
 - The letter carries the date of the day on which you file it.
 - **Open as a PDF** shows the letter before it is filed.
 - **File and send** makes it a document and opens the page where you choose how it goes out and see the price.
   **File as a PDF** only files it.
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
+
+## The look of your letters
+
+**Look** opens a gallery of 20 templates, on every letter you write here, also on cancellations and replies. The buttons
+above it show only calm, classic, business or colourful ones. Below the gallery you change a template:
+
+- the letterhead, the colour (eight, or any of your own), the font, where date and reference number stand, and whether
+  the text is justified. The picture beside it shows an example letter with your choices.
+- A colour that is hard to read on paper gets a hint.
+- **Save as my template** keeps the look under a name of yours. It then comes first in the gallery, only for you.
+  Removing it changes no letter.
+
+Every template keeps the address in the window of the envelope. The fonts in the list are free ones that come
+with DocuElevate.
+
+### Your own font
+
+Under **Account > Send letters > Own fonts** you upload a font you have a licence for: the file for regular text and, if
+you have it, the one for bold. It then stands first in the list of fonts under **Look**.
+
+- TTF and OTF files up to 5 MB work. Variable fonts, web fonts and collections do not.
+- Your licence has to allow this use, you confirm that when you upload. A font whose maker forbids embedding is refused.
+- The files are stored for you alone and cannot be downloaded again. A letter contains only the characters it needs.
+- Characters the font lacks come from a free one. When you remove the font, open letters use the one of their template.
+
+## Your signature
+
+Sign on white paper, take a photo or a scan of it and upload it under **Account > Send letters > Signature**. The paper
+is removed and the size is set so that it fits; the slider makes it wider or narrower.
+
+- You choose it for each letter under **Signature**: no picture, your picture, or room to sign by hand. A new letter
+  always starts without it, and neither the AI nor an assistant can add it.
+- A picture is not a signature by hand and not a qualified electronic signature. When the letter may need one, for
+  example the notice for a flat, the page says so. Leave room then, print the letter and sign it.
+- The picture is stored encrypted, only you can see it, and the photo you uploaded is not kept. Without
+  encryption on the server it cannot be stored. Letters you filed keep the picture when you remove it.
+- PNG, JPEG and WebP up to 10 MB work. Dark ink on plain white paper gives the best result.
+
+## Address book
+
+DocuElevate reads the sender's address from the letters you receive and suggests it while you type a name, a street or
+a town in the recipient field. This also works when you [send a document](SendLetters.md). It uses fixed rules and no AI.
+
+- Below each suggestion you see where it comes from: a letter with its date, or you. Entries you made or used come first.
+- The newest letter wins when somebody moves. What you entered or changed yourself is never overwritten.
+- **Account > Address book** lists all entries. You can add, change and remove them. A removed sender is not read again.
+- Only you see your address book, also within your Tribe. Letters of [protection level E](ProtectionLevels.md), copies
+  and deleted documents do not feed it.
+- There is one address for each sender. A company that writes from two places shows the one of the newest letter.
+
+Letters you had before this feature came are read once by the operator, see `addresses-read` in the
+[CLI guide](../CLIGuide.md).
+
+## Address check
+
+Swapped digits in a postcode cost the postage and sometimes a deadline. When the operator has set it up, Google Maps
+checks a German address before you file a letter you wrote or see the price of a document you send.
+
+- If Google Maps knows the address differently, you see both and choose. If it does not find it, you see a hint. You can
+  always keep your own address and go on.
+- Only street, postcode and town go to Google. The name and the letter do not. DocuElevate does not store the answer.
+- An address you already sent a letter to, a post office box and an address abroad are not checked.
+- **Account > Address book** has a switch that turns the check off for your account.
+
+**For operators:** create a project in the [Google Cloud console](https://console.cloud.google.com/) with billing, enable
+the **Address Validation API**, create an API key that is restricted to this API and to the address of your server, and
+enter it as `GOOGLE_ADDRESS_VALIDATION_API_KEY`. DocuElevate stops at `ADDRESS_CHECK_MONTHLY_LIMIT` checks a month, 4,500
+by default. Google does not charge for the first 5,000 a month
+([prices](https://developers.google.com/maps/billing-and-pricing/pricing), checked in December 2026).
 
 ## Check it
 
@@ -49,7 +118,7 @@ with the original. The pencil changes a detail; **Change the text** lets you edi
 
 - **Yellow gaps** are details DocuElevate did not find for certain. It never makes one up. An address counts only when
   the name of the sender stands with it. The letter can be filed once no gap is left.
-- An address you enter is remembered for the next letter to the same place.
+- An address you enter goes into your address book for the next letter to the same place.
 - **Cancellation:** the letter names the end your contract has on record, and otherwise the next possible date. When the
   last day to cancel is over, the end is left out. With fewer than seven days left you see a warning, because a letter
   may arrive too late.
@@ -88,4 +157,4 @@ The page says how the letter should arrive:
 | A free reply | A letter or an e-mail, unless your signature matters |
 | Not clear | Sign it by hand, to be safe |
 
-LetterXpress prints no handwritten signature. Afterwards choose **Wait for a reply** to be reminded when none arrives.
+LetterXpress prints no handwritten signature, only the [picture of yours](#your-signature) if you chose it. Afterwards choose **Wait for a reply** to be reminded when none arrives.

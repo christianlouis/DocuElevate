@@ -30,8 +30,8 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import matters
-from app.services.letter_layout import MODERN
+from app.services import address_book, letter_fonts, matters, signature
+from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
     CANCELLATION,
@@ -41,6 +41,7 @@ from app.services.reply_letter import (
     REPLY,
     as_text,
     compose,
+    look_in,
     missing,
     render_pdf,
     rewrite,
@@ -85,17 +86,6 @@ def _as_dict(row: LetterAddress) -> dict[str, str]:
     return {key: str(getattr(row, key) or "") for key in _EMPTY}
 
 
-def remember(db: Session, owner_id: str, party_key: str, address: dict[str, str]) -> None:
-    """Keep an address the person wrote down, for the next letter. An empty *party_key* is the own address."""
-    row = _stored(db, owner_id, party_key)
-    if row is None:
-        row = LetterAddress(owner_id=owner_id, party_key=party_key[:200])
-        db.add(row)
-    for key in _EMPTY:
-        setattr(row, key, address.get(key, ""))
-    db.flush()
-
-
 def own_address(db: Session, owner_id: str) -> tuple[dict[str, str], str]:
     """Return the person's own address and where it comes from: ``account``, ``letterxpress`` or ``none``."""
     row = _stored(db, owner_id, "")
@@ -136,7 +126,7 @@ def _party_address(
 ) -> tuple[dict[str, str], str, int | None]:
     """Return the address of the other side, its source and the letter it stands in."""
     row = _stored(db, owner_id, provider_key(party)) if provider_key(party) else None
-    if row is not None:
+    if row is not None and row.source == address_book.PERSON and not row.hidden:
         return _as_dict(row), "remembered", None
     for letter in letters:
         found = reading.find_address(str(letter.ocr_text or ""), party, [Address(**own)])
@@ -250,15 +240,15 @@ def open_draft(
     return query.order_by(LetterDraft.id.desc()).first()
 
 
-def _last_design(db: Session, owner_id: str) -> str:
-    """Return the design of the letter the person changed last."""
+def _last_look(db: Session, owner_id: str) -> Look:
+    """Return the look of the letter the person changed last."""
     row = (
         db.query(LetterDraft.content)
         .filter(LetterDraft.owner_id == owner_id)
         .order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc())
         .first()
     )
-    return json.loads(row[0]).get("design", MODERN) if row else MODERN
+    return look_in(json.loads(row[0])) if row else look_of({})
 
 
 def create_letter(db: Session, owner_id: str) -> LetterDraft:
@@ -279,7 +269,7 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
         "subject": subject,
         "body": body,
         "closing": CLOSING,
-        "design": _last_design(db, owner_id),
+        "look": _last_look(db, owner_id),
         "edited": False,
         "sources": {"sender": source, "recipient": "none", "recipient_file": None, "number": "none"},
     }
@@ -365,6 +355,19 @@ def day_of(draft: LetterDraft) -> dt.date:
     return draft.filed_at.date() if draft.filed_at else dt.date.today()
 
 
+def pdf_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = None, day: dt.date | None = None) -> bytes:
+    """Return the draft as a PDF, with the picture of the signature when the person chose it.
+
+    Raises:
+        LetterError: The PDF cannot be made.
+    """
+    content = content or content_of(draft)
+    chosen = content.get("signature") == signature.PICTURE
+    owner_id = str(draft.owner_id)
+    picture = signature.load(db, owner_id) if chosen else None
+    return render_pdf(content, day or day_of(draft), picture, letter_fonts.load(db, owner_id, look_in(content)["font"]))
+
+
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
@@ -379,13 +382,13 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if "sender" in values:
         after["sender"] = {**_EMPTY, **values["sender"]}
         after["sources"]["sender"] = "account"
-        remember(db, owner_id, "", after["sender"])
+        address_book.keep(db, owner_id, after["sender"], "")
     if "recipient" in values:
         after["recipient"] = {**_EMPTY, **values["recipient"]}
         after["sources"].update(recipient="person", recipient_file=None)
         key = provider_key(before.get("party") or after["recipient"]["name"])
         if key and draft.kind != LETTER:  # that one is saved while the person still types, see file_draft
-            remember(db, owner_id, key, after["recipient"])
+            address_book.keep(db, owner_id, after["recipient"], key)
     details = [name for name in ("number", "end", "notice_day", "word") if name in values and name in before]
     for name in details:
         after[name] = values[name]
@@ -393,7 +396,14 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if "number" in details:
         after["no_number"] = not values["number"]
         after["number_label"] = values.get("number_label") or before["number_label"]
-    for name in ("closing", "design"):
+    if values.get("signature") == signature.PICTURE and not signature.exists(db, owner_id):
+        raise ReplyError("no_signature")
+    if "look" in values:
+        font = str(values["look"].get("font") or "")
+        if font.startswith(letter_fonts.PREFIX) and letter_fonts.find(db, owner_id, font) is None:
+            raise ReplyError("no_font")
+        after["look"] = look_of(values["look"])
+    for name in ("closing", "signature"):
         if name in values:
             after[name] = values[name]
     if values.get("reset"):
@@ -487,7 +497,7 @@ def _store(
     db: Session, draft: LetterDraft, source: FileRecord | None, content: dict[str, Any], day: dt.date
 ) -> tuple[FileRecord, str, str, dict[str, Any]]:
     """Create the document; return it with its working copy, text and details."""
-    pdf = render_pdf(content, day)
+    pdf = pdf_of(db, draft, content, day)
     text, metadata = as_text(content, day), _metadata(draft, content, day)
     base = str(uuid.uuid4())
     folders = [os.path.join(settings.workdir, name) for name in ("original", "tmp")]
@@ -571,7 +581,7 @@ def file_draft(db: Session, draft: LetterDraft, day: dt.date | None = None) -> F
         db.flush()
         _put_in_matter(db, record, source)
         if draft.kind == LETTER:
-            remember(db, str(draft.owner_id), provider_key(content["recipient"]["name"]), content["recipient"])
+            address_book.keep(db, str(draft.owner_id), content["recipient"])
         db.commit()
     except Exception:
         db.rollback()

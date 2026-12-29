@@ -10,17 +10,19 @@ import logging
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.letters import own_document
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
+from app.services import address_book
 from app.services import reply_drafts as service
-from app.services.letter_layout import page_count, page_image
+from app.services.letter_fonts import OWN_FONT
+from app.services.letter_layout import LOOKS, look_of, page_count, page_image
 from app.services.letter_pdf import Address, LetterError
-from app.services.reply_letter import LETTER, REPLY, missing, render_pdf
+from app.services.reply_letter import LETTER, REPLY, missing
 from app.utils import reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
@@ -87,6 +89,46 @@ class NewDraft(BaseModel):
         return self
 
 
+LookName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class LookBody(BaseModel):
+    """A template and what differs from it. Without a choice the one of the template counts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    template: str = "modern"
+    name: LookName | None = Field(default=None, description="The name of an own template")
+    layout: str | None = None
+    colour: str | None = Field(default=None, description="A name from the list or #rrggbb")
+    font: str | None = None
+    info: Literal["block", "line"] | None = None
+    justify: bool | None = None
+
+    @field_validator("template", "layout", "font")
+    @classmethod
+    def _known(cls, value: str | None, info: Any) -> str | None:
+        own = info.field_name == "font" and OWN_FONT.fullmatch(value or "")
+        if value is not None and not own and value not in LOOKS[f"{info.field_name}s"]:
+            raise ValueError("Unknown choice")
+        return value
+
+    @field_validator("colour")
+    @classmethod
+    def _colour(cls, value: str | None) -> str | None:
+        value = value.lower() if value else None
+        if value is not None and look_of({"colour": value})["colour"] != value:
+            raise ValueError("Unknown colour")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def _printable(cls, value: str | None) -> str | None:
+        if value is not None and not value.isprintable():
+            raise ValueError("Only one line of text")
+        return value
+
+
 class DraftBody(BaseModel):
     """What may be changed. Only the fields that are sent change."""
 
@@ -102,7 +144,10 @@ class DraftBody(BaseModel):
     subject: str | None = Field(default=None, max_length=300)
     body: str | None = Field(default=None, max_length=20_000)
     closing: str | None = Field(default=None, min_length=1, max_length=80, description="The words above the signature")
-    design: Literal["modern", "classic"] | None = Field(default=None, description="How the letter looks")
+    look: LookBody | None = Field(default=None, description="How the letter looks")
+    signature: Literal["none", "picture", "space"] | None = Field(
+        default=None, description="Above the typed name: nothing, the own picture, or room to sign by hand"
+    )
     reset: bool = Field(default=False, description="Go back to the text of the template")
     undo: bool = Field(default=False, description="Go back to the text before the last one of the AI")
 
@@ -236,7 +281,7 @@ def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) 
     """Return a picture of the page. ``X-Pages`` tells how many there are."""
     draft = own_draft(request, db, draft_id)
     try:
-        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+        pdf = service.pdf_of(db, draft)
         pages = page_count(pdf)
         if not 1 <= page <= pages:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such page")
@@ -257,7 +302,7 @@ def draft_pdf(request: Request, draft_id: int, db: DbSession) -> Response:
     """Return the letter as it stands, for a look in the PDF viewer. Gaps are marked, and nothing is filed."""
     draft = own_draft(request, db, draft_id)
     try:
-        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+        pdf = service.pdf_of(db, draft)
     except LetterError as exc:
         raise _refused(request, exc) from exc
     headers = {"Content-Disposition": 'inline; filename="letter.pdf"', "Cache-Control": "no-store"}
@@ -343,6 +388,6 @@ def get_own_address(request: Request, db: DbSession) -> dict[str, Any]:
 @require_login
 def put_own_address(request: Request, body: OwnAddress, db: DbSession) -> dict[str, Any]:
     """Keep the address for all further letters. Drafts that exist already keep theirs."""
-    service.remember(db, author(request), "", body.model_dump())
+    address_book.keep(db, author(request), body.model_dump(), "")
     db.commit()
     return get_own_address(request, db)

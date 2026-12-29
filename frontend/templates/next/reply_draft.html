@@ -2,12 +2,15 @@
    then takes the parts marked with data-fresh from the new page. The letter itself is always in German. #}
 {% extends "next/_layout.html" %}
 {% import "next/_own_letter_parts.html" as parts with context %}
+{% import "components/address_check.html" as google with context %}
 {% set name = content.word or _("reply.kind_" ~ draft.kind) %}
 {% set day_label = _("reply.letter_day") if draft.kind == "reply" else _("reply.notice_day") %}
 {% set home = "/files/" ~ letter.id if letter else "/reply-drafts" if draft.kind == "letter" else "/contracts" %}
 {% set filed_already = draft.filed_at is not none %}
+{% import "next/_letter_look.html" as looks_parts with context %}
 {% block title %}{{ name }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/address-suggest.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/reply.css?v={{ version | urlencode }}">{% endblock %}
 {% macro address(side) -%}
 {% set one = content[side] %}
@@ -49,6 +52,8 @@
         {% call line(day_label, "notice-day", sources.notice_day) %}{% if content.notice_day %}{{ format_date_l10n(days.notice_day) }}{% else %}{{ parts.gap("notice_day") }}{% endif %}{% endcall %}
         {% if draft.kind == "objection" %}{% call line(_("reply.word"), "word") %}{{ content.word }}<small>{{ _("reply.word_text") }}</small>{% endcall %}{% endif %}
         {% endif %}
+        {% if not draft.filed_at %}{{ looks_parts.field() }}{% endif %}
+        {% call line(_("signature.title"), "signature") %}{{ _("signature.way_" ~ signature) }}{% endcall %}
         {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else parts.gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}
@@ -64,9 +69,11 @@
       </div>
       {% endif %}
       <div class="state"><strong>{{ _("reply.way_title") }}</strong> {{ _("reply.way_" ~ way) }}{% if way == "text" %} {{ _("reply.way_button") }}{% endif %}</div>
+      {% if way == "signature" and signature == "picture" %}<p class="state soon">{{ _("signature.not_enough") }}</p>{% endif %}
       {% if check and not filed_already %}<p class="state soon"><strong>{{ _("reply.check") }}</strong> {{ check | join(" · ") }}</p>{% endif %}
       {% if not filed_already %}
       <p class="danger" id="reply-wrong" role="alert"></p>
+      {% if address_check %}{{ google.hint() }}<span hidden data-recipient="{{ content.recipient | tojson | forceescape }}"></span>{{ google.panel() }}{% endif %}
       <div class="actions">
         {% if can_write %}<button type="button" class="{{ 'outline' if content.by_ai else 'primary' }}" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
         <button type="button" class="{{ 'outline' if can_write and not content.by_ai else 'primary' }}" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
@@ -135,6 +142,11 @@
 </div>
 {% endcall %}
 {% endif %}
+{{ looks_parts.gallery() }}
+{% call ui.dialog("signature", _("signature.title")) %}
+<p>{{ _("signature.picture_hint") }} <a href="/account/letters#signature">{{ _("signature.manage") if has_signature else _("signature.upload") }}</a></p>
+<div id="signature-body" data-fresh>{% for one in ("none", "picture", "space") %}<button type="button" class="choice wide" data-set='{"signature": "{{ one }}"}'{% if one == "picture" and not has_signature %} disabled{% endif %}>{{ ui.info(_("signature.way_" ~ one)) }}{% if one == signature %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}</div>
+{% endcall %}
 {% call ui.dialog("text", _("reply.change_text"), "wide-dialog") %}
 <p>{{ _("reply.text_hint") }}</p>
 <div id="text-body" data-fresh>
@@ -157,4 +169,7 @@
 {% endcall %}
 {% endif %}
 {% endblock %}
-{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

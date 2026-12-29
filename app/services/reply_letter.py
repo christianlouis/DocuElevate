@@ -10,8 +10,10 @@ import datetime as dt
 import re
 from typing import Any
 
-from app.services.letter_layout import MODERN, typeset
+from app.services.letter_fonts import OwnFont
+from app.services.letter_layout import Look, look_of, typeset
 from app.services.letter_pdf import Address
+from app.services.signature import PICTURE, SPACE, Signature
 
 CANCELLATION = "cancellation"
 OBJECTION = "objection"
@@ -151,8 +153,17 @@ def typed(content: dict[str, Any]) -> bool:
     return bool(content.get("free"))
 
 
-def render_pdf(content: dict[str, Any], day: dt.date) -> bytes:
+def look_in(content: dict[str, Any]) -> Look:
+    """Return how the letter looks. Drafts from before the gallery only know ``modern`` or ``classic``."""
+    return look_of(content.get("look") or {"template": content.get("design")})
+
+
+def render_pdf(
+    content: dict[str, Any], day: dt.date, signature: Signature | None = None, own_font: OwnFont | None = None
+) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. Gaps are marked.
+
+    *signature* is only printed when the person chose it for this letter.
 
     Raises:
         LetterError: The fonts are missing, or an address line is too long for the window.
@@ -169,5 +180,8 @@ def render_pdf(content: dict[str, Any], day: dt.date) -> bytes:
         paragraphs=[[pieces(line) for line in part.split("\n")] for part in text],
         closing=closing_of(content),
         facts=facts,
-        design=content.get("design") or MODERN,
+        look=look_in(content),
+        signature=signature if content.get("signature") == PICTURE else None,
+        space=content.get("signature") == SPACE,
+        own_font=own_font,
     )

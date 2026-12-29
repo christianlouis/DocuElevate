@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     ApplicationSettings,
+    LetterAccount,
+    LetterSignature,
     LocalUserTotp,
     PdfPassword,
     SettingsAuditLog,
@@ -51,6 +53,8 @@ def _encrypted_columns(db: Session, *, lock_rows: bool) -> list[tuple[object, st
     rows.extend((row, "password") for row in _query_rows(db, UserImapAccount, lock_rows=lock_rows))
     rows.extend((row, "password_encrypted") for row in _query_rows(db, PdfPassword, lock_rows=lock_rows))
     rows.extend((row, "secret_encrypted") for row in _query_rows(db, LocalUserTotp, lock_rows=lock_rows))
+    rows.extend((row, "credentials_encrypted") for row in _query_rows(db, LetterAccount, lock_rows=lock_rows))
+    rows.extend((row, "picture_encrypted") for row in _query_rows(db, LetterSignature, lock_rows=lock_rows))
     return rows
 
 

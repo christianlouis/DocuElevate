@@ -548,6 +548,8 @@ Users connect their own bank and fetch transactions, read-only. How-to: [Connect
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `GOOGLE_ADDRESS_VALIDATION_API_KEY` | Key for the [Google Address Validation API](howto/WriteLetters.md#address-check). Checks the address of a letter before it is paid for. Empty: nothing is checked. | *(empty)* |
+| `ADDRESS_CHECK_MONTHLY_LIMIT` | At most this many address checks a month on the whole instance. `0` switches them off. | `4500` |
 | `FINTS_PRODUCT_ID` | Product registration number of the Deutsche Kreditwirtschaft. Empty: the feature is off and hidden. Treat it as a secret and never publish it. | *(empty)* |
 | `FINTS_BANK_LIST_PATH` | Path to the FinTS bank list (CSV) that registered manufacturers get by mail. Without it a short built-in list is used and other banks need their server address. | *(empty)* |
 | `BANK_PIN_STORAGE_ALLOWED` | Let users choose, per bank, that their PIN is kept encrypted. Nobody's PIN is kept unless they ask for it. `false`: nobody can choose it; PINs that were kept are no longer used and are deleted at the next visit of the page or fetch. | `true` |

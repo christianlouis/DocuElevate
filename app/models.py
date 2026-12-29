@@ -2042,6 +2042,8 @@ class UserProfile(Base):
     onboarding_journey_state = Column(Text, nullable=True)
     contact_email = Column(String(255), nullable=True)
     preferred_destination = Column(String(50), nullable=True)
+    # Google may check the address of a letter (#2071), once the operator has entered a key
+    address_check_enabled = Column(Boolean, nullable=False, default=True, server_default=sa_true())
     stripe_customer_id = Column(String(64), nullable=True)
     # Own topic folders (#1609): JSON list of up to 30 names the AI chooses from; NULL = none.
     topic_folders = Column(Text, nullable=True)
@@ -3950,8 +3952,50 @@ class LetterDraft(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class LetterSignature(Base):
+    """The picture of a person's signature for own letters (#2061), as an encrypted PNG on a clear background."""
+
+    __tablename__ = "letter_signatures"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    picture_encrypted = Column(Text, nullable=False)
+    width_mm = Column(Integer, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class LetterLook(Base):
+    """A look for own letters that a person saved under an own name (#2072): template, layout, colour, font."""
+
+    __tablename__ = "letter_looks"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_letter_looks_owner_name"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(40), nullable=False)
+    choices = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class LetterFont(Base):
+    """A font a person may use in own letters (#2060). Private: no route hands the files out."""
+
+    __tablename__ = "letter_fonts"
+    #: An id is never used twice, because looks name a font by its id.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(40), nullable=False)
+    family = Column(String(255), nullable=False)
+    bold_family = Column(String(255), nullable=False)
+    regular = Column(LargeBinary, nullable=False)
+    bold = Column(LargeBinary, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LetterAddress(Base):
-    """A postal address that a person wrote down for own letters (#1943).
+    """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 
     ``party_key`` is the normalised name of the other side, or empty for the person's own address.
     """
@@ -3968,6 +4012,12 @@ class LetterAddress(Base):
     zip = Column(String(12), nullable=False, default="", server_default="")
     city = Column(String(80), nullable=False, default="", server_default="")
     country = Column(String(80), nullable=False, default="", server_default="")
+    #: ``person``: written or used by the person, never overwritten. ``letter``: read from *file_id*.
+    source = Column(String(10), nullable=False, default="person", server_default="person")
+    #: Removed by the person. Only the name stays, so that the next letter does not bring the address back.
+    hidden = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    letter_day = Column(Date, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

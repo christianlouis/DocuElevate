@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from app.api.account import router as account_router
 from app.api.account_context import router as account_context_router  # Context profile for agents (#1579)
 from app.api.account_security import router as account_security_router  # Second factor, passkeys (#1710)
+from app.api.addresses import router as addresses_router  # Address book for letters (#2063)
 from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
@@ -54,6 +55,8 @@ from app.api.intake import router as intake_router
 from app.api.integration_folders import router as integration_folders_router
 from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
+from app.api.letter_fonts import router as letter_fonts_router  # Own fonts for letters (#2060)
+from app.api.letter_looks import router as letter_looks_router  # Looks of own letters (#2072)
 from app.api.letters import router as letters_router  # Printed letters
 from app.api.logs import router as logs_router
 from app.api.matters import router as matters_router
@@ -99,6 +102,7 @@ from app.api.sftp_intake import router as sftp_intake_router
 from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
+from app.api.signatures import router as signatures_router  # Picture of the own signature (#2061)
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.summary_backfill import router as summary_backfill_router
@@ -234,6 +238,10 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(addresses_router)
+router.include_router(signatures_router)
+router.include_router(letter_looks_router)
+router.include_router(letter_fonts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)

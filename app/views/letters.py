@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.letters import own_document
 from app.database import get_db
+from app.services import address_check
 from app.services.letters import account_of
 from app.services.matters import WAIT_DAYS
 from app.services.reply_drafts import recipient_for_letter
@@ -22,6 +23,19 @@ router = APIRouter()
 def letters_page(request: Request) -> HTMLResponse:
     """Render the access and the list; both come from ``/api/letters``."""
     return templates.TemplateResponse("account/letters.html", {"request": request})
+
+
+@router.get("/account/addresses", include_in_schema=False)
+@require_login
+def addresses_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Render the address book; its entries come from ``/api/letters/addresses``."""
+    owner = get_current_owner_id(request) or "default"
+    context = {
+        "request": request,
+        "check_available": address_check.available(),
+        "check_enabled": address_check.enabled(db, owner),
+    }
+    return templates.TemplateResponse("account/addresses.html", context)
 
 
 @router.get("/files/{file_id}/letter", include_in_schema=False)
@@ -40,6 +54,7 @@ def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_d
         "live": bool(account and account.live),
         # A letter written here has the address in the right place already.
         "written_to": recipient_for_letter(db, owner, file_id),
+        "address_check": address_check.enabled(db, owner),
         "today": today.isoformat(),
         "wait_until": (today + timedelta(days=WAIT_DAYS)).isoformat(),
     }

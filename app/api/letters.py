@@ -1,5 +1,6 @@
 """Send documents as printed letters or by e-mail: the access to the letter service, preparing, confirming and following a letter."""
 
+import json
 import re
 from typing import Annotated, Any
 
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FileRecord, SentLetter
-from app.services import letters
+from app.services import address_book, letters
 from app.services.letter_pdf import Address, LetterError
 from app.services.letterxpress import MAIL_ONLY, PRINT
 from app.utils.audit_service import record_event_from_request
@@ -228,6 +229,10 @@ def send_letter(request: Request, letter_id: int, db: DbSession) -> dict[str, An
     except LetterError as exc:
         by_mail = exc.key == "refused" and letter.delivery != PRINT
         raise _refused(request, LetterError("mail_refused") if by_mail else exc) from exc
+    recipient = json.loads(str(letter.options)).get("recipient") or {}
+    if recipient.get("name") and letter.status != "failed":
+        address_book.keep(db, owner, recipient)
+        db.commit()
     _audit(db, request, "letter_sent", letter)
     return letters.letter_view(letter)
 
