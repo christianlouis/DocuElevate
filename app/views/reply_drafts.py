@@ -23,6 +23,7 @@ from app.services import (
     letter_texts,
     matters,
     signature,
+    signed_letter,
 )
 from app.services import reply_drafts as service
 from app.services.letter_layout import LOOKS, look_of, page_count
@@ -43,6 +44,7 @@ from app.services.reply_letter import (
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
 from app.utils.attention_items import document_name
+from app.utils.fact_reminders import instance_now
 from app.utils.i18n import detect_language, format_date, translate
 from app.utils.ui_interface import NEXT, resolve_interface, show_new_page
 from app.utils.user_scope import apply_owner_filter
@@ -88,6 +90,15 @@ def _gallery(db: Session, owner: str) -> list[dict[str, Any]]:
         for name, template in LOOKS["templates"].items()
     ]
     return [{**one, "picture": letter_looks.picture_url(one["look"])} for one in own + known]
+
+
+def _signed(draft: LetterDraft) -> dict[str, Any] | None:
+    """Return who signed the letter, with the time as a time."""
+    report = signed_letter.report_of(draft)
+    if report is not None:
+        for one in report["signers"]:
+            one["time"] = instance_now(dt.datetime.fromisoformat(one["time"])) if one["time"] else None
+    return report
 
 
 def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
@@ -156,6 +167,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "until": {"day": format_date(until[0], language), "state": until[1]} if until else None,
         "way": service.way_of(db, draft),
         "letter": letter,
+        "signed": _signed(draft),
         "filed": filed,
         "matter": matters.linked_matter(db, int(filed.id)) if filed is not None else None,
         "today": dt.date.today(),

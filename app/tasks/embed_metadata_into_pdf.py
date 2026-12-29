@@ -24,6 +24,7 @@ from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_turns import stored_turns
+from app.utils.signed_pdf import is_signed
 from app.utils.text_repair import (
     _source_version,
     bind_repaired_output,
@@ -210,12 +211,25 @@ def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str
     return None
 
 
+def _signed_source(file_id: int | None) -> str | None:
+    """Return the signed PDF of a document. It is used byte for byte instead of the working copy of the pipeline."""
+    if not file_id:
+        return None
+    with SessionLocal() as db:
+        record = db.get(FileRecord, file_id)
+        places = (record.processed_file_path, record.original_file_path) if record is not None else ()
+    return next((path for path in places if is_signed(path)), None)
+
+
 def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> None:
-    """Write a copy of *source_path* with the document metadata to *target_path*.
+    """Write a copy of *source_path* with the document metadata to *target_path*. A signed PDF is copied as it is.
 
     The source is only read and the target only written, so a failure can never
     leave a half-written source behind.
     """
+    if is_signed(source_path):
+        shutil.copy(source_path, target_path)
+        return
     with open(source_path, "rb") as source:
         pdf_reader = pypdf.PdfReader(source)
         pdf_writer = pypdf.PdfWriter()
@@ -354,7 +368,8 @@ def embed_metadata_into_pdf(
     tmp_file.close()
 
     # Create a safe copy to work on
-    shutil.copy(original_file, processed_file)
+    signed_file = _signed_source(file_id)
+    shutil.copy(signed_file or original_file, processed_file)
 
     try:
         logger.info(f"[{task_id}] Embedding metadata into {processed_file}...")
@@ -373,7 +388,7 @@ def embed_metadata_into_pdf(
             # still saved to the database and the JSON sidecar below.
             metadata_embedded = False
             _remove_quietly(processed_file + ".out", task_id)
-            shutil.copy(original_file, processed_file)
+            shutil.copy(signed_file or original_file, processed_file)
             logger.warning(
                 "[%s] Could not embed PDF metadata into %s (%s); continuing without embedded metadata",
                 task_id,

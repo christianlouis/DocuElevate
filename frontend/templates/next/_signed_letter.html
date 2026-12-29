@@ -1,0 +1,19 @@
+{# The version of a filed letter that was signed electronically elsewhere (#2068): who signed, what is known, the way back. #}
+{% if signed %}
+<div class="state" id="signed-letter" data-signed="{{ signed.signers | map(attribute='issuer_state') | join(' ') }}">
+  <strong>{{ _("signed.title") }}</strong> {{ _("signed.unchanged") }}
+  {% for one in signed.signers %}
+  <p>{{ _("signed.by", name=one.name or _("signed.nameless")) }}{% if one.time %} {{ _("signed.time_stamp" if one.stamped else "signed.time_own", time=format_datetime_l10n(one.time)) }}{% endif %}<br>
+    {{ _("signed.issuer", name=one.issuer or _("signed.nameless")) }} {{ _("signed.issuer_" ~ one.issuer_state) }}</p>
+  {% endfor %}
+  <p>{{ _("signed.not_revoked") }}</p>
+  {% if signed.signers | selectattr("issuer_state", "in", ["unchecked", "pending"]) | list %}<button type="button" class="textbtn" data-signed-step="check">{{ _("signed.check_again") }}</button>{% endif %}
+  <button type="button" class="textbtn" data-signed-step="remove">{{ _("signed.remove") }}</button>
+</div>
+{% else %}
+<details class="state" id="signed-letter"><summary><strong>{{ _("signed.upload_title") }}</strong></summary>
+  <p>{{ _("signed.upload_text") }}</p>
+  <label class="outline">{{ _("signed.upload") }}<input type="file" accept="application/pdf" class="sr-only" data-signed-file></label>
+</details>
+{% endif %}
+<p class="danger" id="signed-wrong" role="alert"></p>

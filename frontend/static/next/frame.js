@@ -16,13 +16,14 @@
   async function api(path, { method = 'GET', body, keepalive = false } = {}) {
     const headers = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken();
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const form = body instanceof FormData; // the browser names the type itself, with the border between the parts
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
     const response = await fetch(path, {
       method,
       headers,
       credentials: 'same-origin',
       keepalive,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || form ? body : JSON.stringify(body),
     });
     if (!response.ok) {
       const error = new Error(`Request failed with status ${response.status}`);

@@ -218,6 +218,26 @@ A **free reply** starts with address, number and date filled in and an empty tex
 that letter also sees yours. It can no longer be changed then. A contract stays open and shows when you wrote the
 cancellation; set it to **Ended** once it is confirmed.
 
+## Sign it electronically
+
+Some letters need a signature by hand. A **qualified electronic signature** can replace it in most cases. DocuElevate does not
+sign, but it takes the letter back after you signed it with a provider of your choice:
+
+1. File the letter and download it.
+2. Sign exactly this file with your provider.
+3. Open the filed letter, choose **Sign electronically** and upload the signed PDF.
+
+DocuElevate checks that it is the same letter and that it was not changed after signing. It then shows who signed it and when,
+and looks the issuer up in the trusted list of the European Union (one request to `ec.europa.eu` and one to the country of the
+issuer; nothing from your letter is sent). What cannot be found out is shown as **not checked**. Whether the certificate was
+blocked is never checked.
+
+The signed file is kept byte for byte, and copies that were already delivered are replaced where the destination allows it.
+**Remove the signed version** brings the letter without the signature back. The signature exists only in the file: on paper it
+is lost, so send the letter by e-mail or upload it.
+
+This also holds for every signed PDF that comes in by another way: no step of the processing changes it.
+
 ## Follow a cancellation until it is confirmed
 
 **Your cancellations** (at the bottom of your open letters, and on the page of your contracts) lists every cancellation you

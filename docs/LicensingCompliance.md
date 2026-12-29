@@ -80,6 +80,7 @@ The table below summarizes the licenses of DocuElevate's key runtime dependencie
 | Alembic | MIT | https://github.com/sqlalchemy/alembic |
 | OpenAI Python | MIT | https://github.com/openai/openai-python |
 | pypdf | BSD | https://github.com/py-pdf/pypdf |
+| pyHanko | MIT | https://github.com/MatthiasValvekens/pyHanko |
 | Requests | Apache 2.0 | https://github.com/psf/requests |
 | **Paramiko** | **LGPL 2.1** | https://github.com/paramiko/paramiko |
 | **python-fints** | **LGPL 3.0** | https://github.com/raphaelm/python-fints |

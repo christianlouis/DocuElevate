@@ -34,10 +34,11 @@
       {% if filed %}
       <div class="actions">
         {% if way != "signature" %}<a class="primary" href="/files/{{ filed.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
-        <a class="{{ 'primary' if way == 'signature' else 'outline' }}" href="/api/files/{{ filed.id }}/download?version=original">{{ _("reply.download") }}</a>
+        <a class="{{ 'primary' if way == 'signature' else 'outline' }}" href="/api/files/{{ filed.id }}/download?version={{ 'processed' if signed else 'original' }}">{{ _("signed.download") if signed else _("reply.download") }}</a>
         <a class="textbtn" href="/files/{{ filed.id }}">{{ _("reply.open_filed") }}</a>
         {% if matter %}<a class="textbtn" href="/matters/{{ matter.id }}">{{ _("reply.open_matter") }}</a>{% endif %}
       </div>
+      {% include "next/_signed_letter.html" %}
       {% else %}<p>{{ _("reply.filed_gone") }}</p>{% endif %}
       {% else %}
       <p>{{ _("reply.nothing_sent") }}</p>
@@ -170,4 +171,5 @@
     <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>
-    <script src="/static/next/letter-text.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+    <script src="/static/next/letter-text.js?v={{ version | urlencode }}" defer></script>
+    {% if filed %}<script src="/static/next/signed-letter.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

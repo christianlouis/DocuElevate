@@ -24,6 +24,8 @@
     </div>
     {% if not live %}<div class="mb-4">{{ ui.alert(_("letters.test_mode"), tone="info") }}</div>{% endif %}
 
+    {% if signed %}<div class="mb-4" x-show="onPaper()">{{ ui.alert(_("signed.paper"), tone="warning") }}</div>{% endif %}
+
     <div x-show="step === 'address'">
       {% call ui.card(_("letters.recipient")) %}
         <form class="mt-4 grid gap-4 sm:grid-cols-2" @submit.prevent="prepare()">
