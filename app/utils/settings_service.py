@@ -4044,6 +4044,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "archive_pdf_enabled": {
+        "category": "PDF/A Archival",
+        "description": (
+            "File documents as PDF/A-2b. A document whose look or text would change stays an ordinary PDF. With time "
+            "stamps for new originals switched on, the filed copy also gets a time stamp inside."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "pdfa_timestamp_enabled": {
         "category": "PDF/A Archival",
         "description": (

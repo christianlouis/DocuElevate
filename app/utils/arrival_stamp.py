@@ -18,9 +18,10 @@ import time
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
+import redis
 import requests
 from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
@@ -41,6 +42,8 @@ LOOKBACK = timedelta(days=2)
 BATCH = 200
 #: From this age on, a document without a stamp means that something is wrong.
 OVERDUE = timedelta(hours=6)
+#: Seconds between two requests that the free default service asks for.
+DISTANCE = 15
 PENDING, QUALIFIED, OTHER = "pending", "qualified", "other"
 #: A list that cannot be loaded is tried again after this many seconds.
 _RETRY_LISTS = 900
@@ -79,16 +82,45 @@ def _check(token: Any, digest: bytes, trust: Any = None) -> Any:
     return TimestampSignatureStatus(**values)
 
 
-def request_token(digest: bytes) -> Any:
+class NotYet(StampError):
+    """Another request was sent a moment ago."""
+
+
+def _take_turn(wait: float) -> None:
+    """Keep the distance between two requests that a free service asks for, across all workers.
+
+    Without Redis the request is sent: a service that is asked too often refuses, and that is noticed.
+    """
+    if settings.arrival_stamp_per_run > 1:
+        return  # the operator uses a service without this limit
+    until = time.monotonic() + wait
+    try:
+        client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
+        while not client.set("arrival-stamp:turn", "1", nx=True, px=DISTANCE * 1000):
+            if time.monotonic() >= until:
+                raise NotYet("the service was asked a moment ago")
+            time.sleep(1)
+    except redis.RedisError as exc:
+        logger.warning("Cannot space out the requests for time stamps (%s)", type(exc).__name__)
+
+
+def token_time(token: Any) -> datetime:
+    """Return the time in a stamp."""
+    return cast(datetime, token["content"]["encap_content_info"]["content"].parsed["gen_time"].native)
+
+
+def request_token(digest: bytes, *, wait: float = 0) -> Any:
     """Ask the service for a stamp on a SHA-256 checksum and check the answer.
 
     Raises:
+        NotYet: It was not our turn within *wait* seconds.
         StampError: No answer, a refusal, or a stamp that does not hold.
     """
     from asn1crypto import tsp
     from pyhanko.sign.timestamps import TimeStamper
     from pyhanko.sign.timestamps.common_utils import handle_tsp_response
 
+    _take_turn(wait)
     nonce, query = TimeStamper().request_cms(digest, "sha256")
     try:
         answer = requests.post(
@@ -180,6 +212,8 @@ def stamp_new_originals() -> dict[str, int]:
         except OSError as exc:  # this file only, the others go on
             result["failed"] += 1
             logger.warning("Original of document %s cannot be read: %s", file_id, type(exc).__name__)
+        except NotYet:
+            break
         except StampError as exc:
             # The service is asked again in the next run, not by the next document.
             result["failed"] += 1

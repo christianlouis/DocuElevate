@@ -2536,6 +2536,31 @@ What the stamp proves, what it does not prove, and how others check it is explai
 
 The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after processing. It does not check the answer.
 
+## File Documents as PDF/A
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `ARCHIVE_PDF_ENABLED` | File documents as PDF/A-2b instead of an ordinary PDF. | `false` |
+
+With this switch, the copy that goes to the destinations is itself PDF/A, the format for long-term storage. There is no
+second file. The stored original is not touched. With `ARRIVAL_STAMP_ENABLED`, the filed copy also gets a time stamp
+inside, which PDF programs such as Adobe Acrobat show.
+
+- DocuElevate first adds only the formal parts of PDF/A and leaves text, fonts and pictures alone. Only if that is not
+  enough, for example because a font is missing in the file, OCRmyPDF and Ghostscript write the PDF anew.
+- Afterwards DocuElevate compares both files: the number of pages, the look of every page, and the words and spaces that
+  two PDF programs copy from it. If anything differs, the document is filed as an ordinary PDF.
+- Signed PDFs, encrypted PDFs, forms to fill in, and files above 200 MB or 500 pages stay as they are.
+- If the service does not answer, or has no free turn within 30 seconds, for example during a large upload, the PDF/A is
+  filed without a stamp inside. The original still gets its own time stamp later.
+- A document that is made smaller or cut into parts for a destination loses the stamp inside, because it is a different
+  file then.
+
+The step "archive_pdf" in the processing history says what happened. Documents from before the switch keep their copies
+until they are processed again. A copy that needs Ghostscript can be larger, because missing fonts are added.
+
+Do not switch on `ENABLE_PDFA_CONVERSION` below as well: it writes additional copies and does not compare the text.
+
 ## PDF/A Archival Conversion
 
 DocuElevate can optionally generate **PDF/A** archival copies of both the

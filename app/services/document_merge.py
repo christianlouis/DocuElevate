@@ -27,7 +27,7 @@ from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
 from app.utils.pdf_security import open_pdf_reader
 from app.utils.protection import inherit_protection
-from app.utils.signed_pdf import signed_file
+from app.utils.signed_pdf import add_page, signed_file
 
 logger = logging.getLogger(__name__)
 
@@ -213,7 +213,7 @@ def write_merged_pdf(records: list[FileRecord], out_path: str) -> str:
         with open(path, "rb") as fh:
             reader = open_pdf_reader(fh)
             for page in reader.pages:
-                writer.add_page(page)
+                add_page(writer, page)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as out:
         writer.write(out)
