@@ -182,7 +182,7 @@
   });
 
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-write], [data-set], [data-file-draft], [data-discard]');
+    const button = event.target.closest('[data-write], [data-set], [data-sender], [data-file-draft], [data-discard]');
     if (!button) return;
     const { write, file, set } = button.dataset;
     if (write) {
@@ -191,6 +191,13 @@
         location.assign(`/reply-drafts/${Number(draft.id)}`);
       });
     } else if (set) save(JSON.parse(set));
+    else if (button.dataset.sender) {
+      run(async () => {
+        await store();
+        await ui.api(path, { method: 'PATCH', body: { sender_id: Number(button.dataset.sender) } });
+        location.reload(); // closing and signature are fields of the form, which a refresh leaves alone
+      });
+    }
     else if ('discard' in button.dataset) {
       run(async () => {
         await ui.api(path, { method: 'DELETE' });

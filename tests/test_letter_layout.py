@@ -125,8 +125,9 @@ def _spots(pdf: bytes) -> list[tuple[str, float, float]]:
 
 @pytest.mark.parametrize("layout", LOOKS["layouts"])
 @pytest.mark.parametrize("info", ["block", "line"])
-def test_nothing_of_the_letterhead_reaches_the_window(layout: str, info: str) -> None:
-    long = Address("Dr. Maximiliane Hohenstein-Rautenberg", "Straße des 17. Juni 135", "10623", "Berlin")
+@pytest.mark.parametrize("extra", ["", "Verwalterin der Eigentümergemeinschaft Straße des 17. Juni 135"])
+def test_nothing_of_the_letterhead_reaches_the_window(layout: str, info: str, extra: str) -> None:
+    long = Address("Dr. Maximiliane Hohenstein-Rautenberg", "Straße des 17. Juni 135", "10623", "Berlin", extra=extra)
     pdf = typeset(
         sender=long,
         recipient=RECIPIENT,
@@ -134,7 +135,8 @@ def test_nothing_of_the_letterhead_reaches_the_window(layout: str, info: str) ->
         subject=[("Schlüssel", False)],
         paragraphs=[[[("Text.", False)]]],
         closing="Mit freundlichen Grüßen",
-        facts=[("Ihr Zeichen", "K-17")],
+        facts=[("Ihr Zeichen", "K-17"), ("Telefon", "030 1234567"), ("E-Mail", "maximiliane.hohenstein@example.org")],
+        under_name="Hausverwaltung" if extra else "",
         look={"layout": layout, "info": info},
     )
     left, top, width, height = WINDOW_MM
@@ -142,6 +144,7 @@ def test_nothing_of_the_letterhead_reaches_the_window(layout: str, info: str) ->
     assert "".join(inside).startswith("Dr. Maximiliane") and "50672" in "".join(inside)
     assert page_count(pdf) == 1
     assert not [y for text, _x, y in _spots(pdf) if 40 < y < top]
+    assert ("Hausverwaltung" in _texts(pdf)[0]) is ("Eigentümergemeinschaft" in _texts(pdf)[0]) is bool(extra)
 
 
 def test_a_look_is_its_template_and_what_differs() -> None:

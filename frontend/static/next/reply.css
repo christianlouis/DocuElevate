@@ -75,3 +75,4 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
   .adjust { grid-template-columns: minmax(0, 1fr); }
   #look-preview { max-width: 260px; margin: 0 auto; }
 }
+#sender h3 { margin: 24px 0 4px; }

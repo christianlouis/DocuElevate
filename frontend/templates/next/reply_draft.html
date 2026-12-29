@@ -97,7 +97,7 @@
 {% block dialogs %}
 {% if not filed_already %}
 {% call ui.dialog("recipient", _("reply.to")) %}<p>{{ _("reply.remember_other") }}</p><div id="recipient-body" data-fresh>{{ parts.address_form("recipient", content.recipient) }}</div>{% endcall %}
-{% call ui.dialog("sender", _("reply.from")) %}<p>{{ _("reply.remember_own") }}</p><div id="sender-body" data-fresh>{{ parts.address_form("sender", content.sender) }}</div>{% endcall %}
+{{ parts.sender_dialog() }}
 {% call ui.dialog("number", _("reply.number")) %}
 <p>{{ _("reply.number_text") }}</p>
 <div id="number-body" data-fresh>

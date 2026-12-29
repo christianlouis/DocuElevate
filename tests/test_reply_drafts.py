@@ -413,9 +413,9 @@ def test_a_contract_leads_to_its_cancellation_in_the_browser(client, db_session,
         page = browser.new_context().new_page()
         page.goto(f"{address}/account/letters")
         for name, value in OWN.items():
-            page.locator("#own-address input").nth(list(OWN).index(name)).fill(value)
-        page.locator("#own-address button").click()
-        page.get_by_text("Your address is saved.").wait_for()
+            page.locator(f'#senders [name="{name}"]').fill(value)
+        page.locator('#senders button[type="submit"]').click()
+        page.get_by_text("The sender is saved.").wait_for()
         page.goto(f"{address}/contracts")
         page.get_by_role("button", name="Write a cancellation").click()
         page.wait_for_url("**/reply-drafts/*")

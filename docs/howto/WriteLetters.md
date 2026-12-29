@@ -10,10 +10,19 @@ much depends on it, get legal advice.
 The pages have the look of the [new interface](NewInterface.md) and open from the classic interface too. They are missing
 only where the operator has switched the new interface off.
 
-## Enter your address once
+## Enter who writes
 
-Open **Account > Send letters** and fill in **Your address**. If you use LetterXpress, your sender address there is
-taken over. You can also enter it in the first letter you write.
+Open **Account > Send letters** and fill in your name and address under **Your senders**. If you use LetterXpress, your
+sender address there is taken over. You can also enter it in the first letter you write.
+
+You can add more senders, for example as the administrator of a building or for a relative:
+
+- A line below the name says what you write as, for example "Property management".
+- Under **Phone, closing, signature and look** a sender can have its own phone number, e-mail address, closing, line
+  below the signature, signature and look.
+- A new letter starts with the default sender. In the letter you pick another one under **From**.
+- A letter keeps a copy of its sender. When you change or remove a sender, letters you have written stay as they are.
+- Only you can see and use your senders, also within your Tribe.
 
 ## Start a letter
 

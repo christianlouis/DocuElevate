@@ -1,14 +1,28 @@
 {# Parts of the pages of an own letter: gaps in the text and the form of an address. Import it "with context". #}
+{% import "next/_ui.html" as ui with context %}
 {% macro gap(key) -%}<mark class="gap">{{ _("reply.gap_" ~ key) }}</mark>{%- endmacro %}
 {% macro words(parts) -%}{% for text, open in parts %}{% if open %}<mark class="gap">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{%- endmacro %}
 {% macro address_form(side, one) -%}
 <form data-save="{{ side }}">
   <label>{{ _("letters.name") }}<input name="name" data-address="name" {% if side == "recipient" %}data-suggest="{{ _('addresses.suggestions') }}" data-own="{{ _('addresses.own') }}" data-letter="{{ _('addresses.from_letter') }}" data-count="{{ _('addresses.count') }}"{% endif %} maxlength="80" required value="{{ one.name }}" autocomplete="{{ 'name' if side == 'sender' else 'off' }}"></label>
-  {% if side == "recipient" %}<label>{{ _("letters.extra") }}<input name="extra" data-address="extra" maxlength="80" value="{{ one.extra }}" autocomplete="off"></label>{% endif %}
+  <label>{{ _("letters.extra") if side == "recipient" else _("sender.extra") }}<input name="extra" data-address="extra" maxlength="80" value="{{ one.extra }}" autocomplete="off"></label>
   <label>{{ _("letters.street_or_box") if side == "recipient" else _("letters.street") }}<input name="street" data-address="street" maxlength="80" value="{{ one.street }}" autocomplete="{{ 'street-address' if side == 'sender' else 'off' }}"></label>
   <label>{{ _("letters.zip") }}<input name="zip" data-address="zip" {% if side == "sender" %}pattern="\d{5}" inputmode="numeric" {% endif %}maxlength="12" value="{{ one.zip }}" autocomplete="{{ 'postal-code' if side == 'sender' else 'off' }}"></label>
   <label>{{ _("letters.city") }}<input name="city" data-address="city" maxlength="80" value="{{ one.city }}" autocomplete="{{ 'address-level2' if side == 'sender' else 'off' }}"></label>
   {% if side == "recipient" %}<label>{{ _("letters.country") }}<input name="country" data-address="country" maxlength="80" value="{{ one.country }}" autocomplete="off"></label>{% endif %}
   <button type="submit" class="primary">{{ _("common.save") }}</button>
 </form>
+{%- endmacro %}
+{# Who writes: one of the senders, or the address of this one. #}
+{% macro sender_dialog() -%}
+{% call ui.dialog("sender", _("reply.from")) %}
+<div id="sender-body" data-fresh>
+  {% if senders | length > 1 %}
+  {% for one in senders %}<button type="button" class="choice wide" data-sender="{{ one.id }}">{{ ui.info(one.label or one.name, [one.name if one.label, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim] | select | join(", ")) }}{% if one.id == content.sender_id %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}
+  <h3>{{ _("sender.change_this") }}</h3>
+  {% endif %}
+  <p>{{ _("sender.remember") }} <a href="/account/letters#senders">{{ _("sender.manage") }}</a></p>
+  {{ address_form("sender", content.sender) }}
+</div>
+{% endcall %}
 {%- endmacro %}

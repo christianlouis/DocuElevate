@@ -4,7 +4,7 @@
 <img class="own-page" src="/api/reply-drafts/{{ draft.id }}/pages/{{ number }}?v={{ print_key }}" alt="{{ _('splits.viewer_page', n=number, pages=pages) }}" width="910" height="1287">
 {% endfor %}
 <article class="sheet{% if pages %} sr-only{% endif %}" lang="de" aria-label="{{ _('reply.paper') }}">
-  <p class="from">{{ [content.sender.name, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(" · ") }}</p>
+  <p class="from">{{ [content.sender.name, content.sender.extra, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(" · ") }}</p>
   <address>
     <span>{% if content.recipient.name %}{{ content.recipient.name }}{% else %}{{ parts.gap("recipient_name") }}{% endif %}</span>
     {% if content.recipient.extra %}<span>{{ content.recipient.extra }}</span>{% endif %}
@@ -12,9 +12,10 @@
     <span>{% if "recipient_zip" in gaps %}{{ parts.gap("recipient_zip") }}{% else %}{{ content.recipient.zip }}{% endif %} {% if "recipient_city" in gaps %}{{ parts.gap("recipient_city") }}{% else %}{{ content.recipient.city }}{% endif %}</span>
     {% if content.recipient.country %}<span>{{ content.recipient.country | upper }}</span>{% endif %}
   </address>
+  {% if content.contact %}<p>{{ content.contact.values() | join(" · ") }}</p>{% endif %}
   <p class="day">{% if content.sender.city %}{{ content.sender.city }}{% else %}{{ parts.gap("sender_city") }}{% endif %}, {{ written_on }}</p>
   <h2>{{ parts.words(subject) if subject else parts.gap("subject") }}</h2>
   {% for paragraph in paragraphs %}<p>{% for one in paragraph %}{% if not loop.first %}<br>{% endif %}{{ parts.words(one) }}{% endfor %}</p>{% else %}<p>{{ parts.gap("body") }}</p>{% endfor %}
   <p>{{ closing }}</p>
-  <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ parts.gap("sender_name") }}{% endif %}</p>
+  <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ parts.gap("sender_name") }}{% endif %}{% if content.under_name %}<br>{{ content.under_name }}{% endif %}</p>
 </article>

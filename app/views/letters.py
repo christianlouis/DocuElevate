@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 from app.api.letters import own_document
 from app.database import get_db
 from app.services import address_check
+from app.services.letter_layout import LOOKS, look_of
+from app.services.letter_looks import own_looks
 from app.services.letters import account_of
 from app.services.matters import WAIT_DAYS
 from app.services.reply_drafts import recipient_for_letter
+from app.utils.i18n import detect_language, translate
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, require_login, templates
 
@@ -20,9 +23,13 @@ router = APIRouter()
 
 @router.get("/account/letters", include_in_schema=False)
 @require_login
-def letters_page(request: Request) -> HTMLResponse:
-    """Render the access and the list; both come from ``/api/letters``."""
-    return templates.TemplateResponse("account/letters.html", {"request": request})
+def letters_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Render the senders, the access and the list; their contents come from ``/api/letters``."""
+    language = detect_language(request)
+    known = [(translate(f"look.template_{name}", language), look_of({"template": name})) for name in LOOKS["templates"]]
+    own = [(one["name"], one["look"]) for one in own_looks(db, get_current_owner_id(request) or "default")]
+    looks = [{"label": label, "look": look} for label, look in own + known]
+    return templates.TemplateResponse("account/letters.html", {"request": request, "sender_looks": looks})
 
 
 @router.get("/account/addresses", include_in_schema=False)

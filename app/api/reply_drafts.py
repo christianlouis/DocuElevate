@@ -17,7 +17,6 @@ from app.api.letters import own_document
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import address_book
 from app.services import reply_drafts as service
 from app.services.letter_fonts import OWN_FONT
 from app.services.letter_layout import LOOKS, look_of, page_count, page_image
@@ -51,6 +50,7 @@ class OwnAddress(_Lines):
     """The person's own address. Parts may stay empty; the letter shows them as gaps."""
 
     name: Line = ""
+    extra: Line = Field(default="", description="Below the name, for example an office")
     street: Line = ""
     zip: str = Field(default="", pattern=r"^(\d{5})?$")
     city: Line = ""
@@ -135,6 +135,7 @@ class DraftBody(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     recipient: PartyAddress | None = None
+    sender_id: int | None = Field(default=None, description="Write as this sender: address, contact, closing and look")
     sender: OwnAddress | None = None
     number: Line | None = Field(default=None, description="Empty: write without a number")
     number_label: str | None = Field(default=None, min_length=1, max_length=40)
@@ -388,6 +389,6 @@ def get_own_address(request: Request, db: DbSession) -> dict[str, Any]:
 @require_login
 def put_own_address(request: Request, body: OwnAddress, db: DbSession) -> dict[str, Any]:
     """Keep the address for all further letters. Drafts that exist already keep theirs."""
-    address_book.keep(db, author(request), body.model_dump(), "")
+    service.keep_sender(db, author(request), body.model_dump(exclude_unset=True))
     db.commit()
     return get_own_address(request, db)
