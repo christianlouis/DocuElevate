@@ -7,6 +7,7 @@ import re
 import shutil
 import tempfile
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pypdf
@@ -19,18 +20,19 @@ from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.finalize_document_storage import finalize_document_storage
 from app.tasks.retry_config import BaseTaskWithRetry
-from app.utils import get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
+from app.utils import archive_pdf, arrival_stamp, get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_turns import stored_turns
-from app.utils.signed_pdf import is_signed, signed_file
+from app.utils.signed_pdf import add_page, is_signed, signed_file
 from app.utils.text_repair import (
     _source_version,
     bind_repaired_output,
     public_metadata,
     retain_repair_history,
 )
+from app.utils.times import as_utc
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,8 @@ logger = logging.getLogger(__name__)
 # used (see line 70: tempfile.NamedTemporaryFile)
 TMP_SUBDIR = "tmp"
 PROCESSED_SUBDIR = "processed"
+#: Seconds a new document waits for its turn at the time stamping service.
+ARCHIVE_STAMP_WAIT = 30
 
 
 def _dispatch_metadata_updated_webhook(file_record: FileRecord, metadata: dict, task_id: str | None) -> None:
@@ -220,6 +224,17 @@ def _signed_source(file_id: int | None) -> str | None:
         return signed_file(record) if record is not None else None
 
 
+def _make_archive_copy(path: str, file_id: int | None, task_id: str | None) -> None:
+    """Turn the copy that gets filed into PDF/A with a time stamp. When that fails, it is filed as it is."""
+    with SessionLocal() as db:
+        arrived = db.query(FileRecord.created_at).filter(FileRecord.id == file_id).scalar() if file_id else None
+    # A new document waits for its turn at the service. Old ones that are processed again in bulk must not queue up.
+    recent = arrived is not None and as_utc(arrived) > datetime.now(UTC) - arrival_stamp.LOOKBACK
+    log_task_progress(task_id, "archive_pdf", "in_progress", "Making a PDF/A copy", file_id=file_id)
+    done, note = archive_pdf.archive_in_place(Path(path), wait=ARCHIVE_STAMP_WAIT if recent else 0)
+    log_task_progress(task_id, "archive_pdf", "success" if done else "skipped", note, file_id=file_id)
+
+
 def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> None:
     """Write a copy of *source_path* with the document metadata to *target_path*. A signed PDF is copied as it is.
 
@@ -233,7 +248,7 @@ def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> N
         pdf_reader = pypdf.PdfReader(source)
         pdf_writer = pypdf.PdfWriter()
         for page in pdf_reader.pages:
-            pdf_writer.add_page(page)
+            add_page(pdf_writer, page)
         pdf_writer.add_metadata(
             {
                 "/Title": str(metadata.get("filename") or "Unknown Document"),
@@ -405,6 +420,9 @@ def embed_metadata_into_pdf(
         else:
             logger.info(f"[{task_id}] Metadata embedded successfully in {processed_file}")
             log_task_progress(task_id, "modify_pdf", "success", "PDF metadata embedded", file_id=file_id)
+
+        if archive_pdf.enabled() and not signed_file:
+            _make_archive_copy(processed_file, file_id, task_id)
 
         # Use the suggested filename from metadata; if not provided, use the original basename.
         # SECURITY: Sanitize filename to prevent path traversal vulnerabilities

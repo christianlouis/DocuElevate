@@ -12,7 +12,7 @@ from typing import List, Optional
 
 from pypdf import PdfReader, PdfWriter
 
-from app.utils.signed_pdf import is_signed
+from app.utils.signed_pdf import add_page, is_signed
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ def split_pdf_by_size(pdf_path: str, max_size_bytes: int, output_dir: Optional[s
     for page_num in range(total_pages):
         # Add the page to current writer
         page = reader.pages[page_num]
-        current_writer.add_page(page)
+        add_page(current_writer, page)
         current_page_count += 1
 
         # Check size in memory without writing to disk (performance optimization)
@@ -102,7 +102,7 @@ def split_pdf_by_size(pdf_path: str, max_size_bytes: int, output_dir: Optional[s
             # Create a new writer without the last page
             previous_writer = PdfWriter()
             for prev_page_num in range(page_num - current_page_count + 1, page_num):
-                previous_writer.add_page(reader.pages[prev_page_num])
+                add_page(previous_writer, reader.pages[prev_page_num])
 
             # Save the previous chunk
             output_path = os.path.join(output_dir, f"{base_name}_part{part_number}.pdf")
@@ -115,7 +115,7 @@ def split_pdf_by_size(pdf_path: str, max_size_bytes: int, output_dir: Optional[s
             # Start new chunk with current page
             part_number += 1
             current_writer = PdfWriter()
-            current_writer.add_page(page)
+            add_page(current_writer, page)
             current_page_count = 1
         elif exceeds_limit and current_page_count == 1:
             # Single page exceeds limit - this is a problem

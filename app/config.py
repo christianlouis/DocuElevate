@@ -1450,6 +1450,14 @@ class Settings(BaseSettings):
         ),
     )
 
+    archive_pdf_enabled: bool = Field(
+        default=False,
+        description=(
+            "File documents as PDF/A-2b. A document whose look or text would change stays an ordinary PDF. With "
+            "ARRIVAL_STAMP_ENABLED the filed copy also gets a time stamp inside. Default: False."
+        ),
+    )
+
     imap_readonly_mode: bool = Field(
         default=False,
         description=(

@@ -10,6 +10,7 @@ from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.ai_quality import quality_kwargs
+from app.utils.signed_pdf import add_page
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +158,7 @@ def rotate_pdf_pages(
                             "but determined it doesn't need rotation"
                         )
 
-                pdf_writer.add_page(page)
+                add_page(pdf_writer, page)
 
             # Save the rotated PDF
             with open(pdf_path, "wb") as output_file:

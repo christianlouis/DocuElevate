@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.utils.einvoice_pdf import FONT
+from app.utils.signed_pdf import add_page
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +135,7 @@ def build_letter(path: str, sender: Address, recipient: Address, *, cover: bool,
             if duplex:
                 writer.add_blank_page(width=A4_POINTS[0], height=A4_POINTS[1])
         for page in reader.pages:
-            writer.add_page(upright_a4(page))
+            add_page(writer, upright_a4(page))
         pages = len(writer.pages)
         if sheets(pages, duplex) > MAX_SHEETS:
             raise LetterError("too_long", sheets=MAX_SHEETS)
