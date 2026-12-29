@@ -8,13 +8,12 @@ function letterSenders() {
   /** A look as text that is the same whatever the order of its parts. */
   const key = (look) => (look ? JSON.stringify(Object.keys(look).sort().map((name) => [name, look[name]])) : '');
   return {
-    senders: [], form: null, looks: [], first: true, busy: false, error: '', status: '',
+    senders: [], form: null, looks: [], busy: false, error: '', status: '',
 
     async init() {
       this.looks = JSON.parse(this.$root.dataset.looks).map((one) => ({ ...one, key: key(one.look) }));
       await this.run(url, 'GET');
-      this.first = !this.senders.length;
-      if (this.first) this.edit();
+      if (!this.senders.length) this.edit(null, false); // somebody may already be typing further down
     },
 
     /** Returns whether it worked. The answer is always the list of senders. */
@@ -43,14 +42,14 @@ function letterSenders() {
       return [one.name, one.extra, one.street, `${one.zip} ${one.city}`.trim()].filter(Boolean).join(', ');
     },
 
-    edit(one) {
+    edit(one, focus = true) {
       const look = key(one?.look);
       // An own look that is in no list stays, under its name.
       if (look && !this.looks.some((other) => other.key === look)) {
         this.looks.push({ label: one.look.name || this.$root.dataset.ownLook, look: one.look, key: look });
       }
       this.form = one ? { ...one, look } : { ...empty };
-      this.$nextTick(() => this.$root.querySelector('form [name="name"]')?.focus({ preventScroll: this.first }));
+      if (focus) this.$nextTick(() => this.$root.querySelector('form [name="name"]')?.focus());
     },
 
     async save() {

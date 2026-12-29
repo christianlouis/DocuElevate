@@ -189,6 +189,24 @@ def test_add_and_choose_in_the_browser(client, width) -> None:
         assert problems == []
 
 
+def test_the_empty_form_takes_nobody_out_of_another_field(client) -> None:
+    """It opens by itself once the senders are loaded; by then somebody may be typing further down."""
+    waiting = []
+    with signed_in(client, "anna"), live_app(client) as address, launch_browser() as browser:
+        page = browser.new_page()
+        page.route("**/api/letters/senders", waiting.append)
+        page.goto(f"{address}/account/letters")
+        field = page.locator("form:not(#senders form) input[type=text]").first
+        field.fill("karla")
+        while not waiting:
+            page.wait_for_timeout(20)
+        waiting.pop().continue_()
+        page.wait_for_selector("#senders form [name=name]")
+        page.wait_for_timeout(200)
+        page.keyboard.type("@lx")
+        assert field.input_value() == "karla@lx"
+
+
 def test_migration_takes_over_the_own_addresses() -> None:
     path = Path(__file__).parents[1] / "migrations" / "versions" / "189_letter_senders.py"
     spec = importlib.util.spec_from_file_location("migration_189", path)
