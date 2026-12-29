@@ -60,6 +60,7 @@ from app.views.reply_drafts import router as reply_drafts_router  # Own letters 
 from app.views.scanner_setup import router as scanner_setup_router  # Scanner setup guide
 from app.views.scheduled_jobs import router as scheduled_jobs_router  # Scheduled batch jobs
 from app.views.search import router as search_router
+from app.views.send_documents import router as send_documents_router  # Mail and links of a document
 from app.views.settings import router as settings_router
 from app.views.setup_hub import router as setup_hub_router  # Setup hub for every user
 from app.views.share import router as share_router
@@ -136,6 +137,7 @@ router.include_router(projects_router)  # /projects (#1564)
 router.include_router(financial_accounts_router)  # /account/financial-accounts (#1629)
 router.include_router(referrals_router)  # /account/recommend and /r/<code>
 router.include_router(reply_drafts_router)  # /reply-drafts and /files/<id>/reply
+router.include_router(send_documents_router)  # /files/<id>/send
 router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>

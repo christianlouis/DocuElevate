@@ -299,8 +299,15 @@ FEATURES: tuple[Feature, ...] = (
         (
             Trace(m.FileShare.created_at, m.FileShare.owner_id, standing=True),
             Trace(m.SharedLink.created_at, m.SharedLink.owner_id),
+            Trace(m.StorageLink.created_at, m.StorageLink.owner_id),
         ),
         switch="feature_sharing",
+    ),
+    Feature(
+        "document_mail",
+        _day(12, 29),
+        (Trace(m.SentMail.created_at, m.SentMail.owner_id),),
+        switch="feature_document_mail",
     ),
     Feature(
         "saved_searches",

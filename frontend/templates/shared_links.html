@@ -311,12 +311,33 @@
       </div>
     </template>
   </section>
+
+  <!-- Links that DocuElevate made at Dropbox, Google Drive, OneDrive or Nextcloud -->
+  <section x-show="storageLinks.length" x-cloak class="mt-6 bg-white dark:bg-gray-800 shadow rounded-lg p-6" aria-labelledby="storage-links-heading">
+    <h2 id="storage-links-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("send.storage_links") }}</h2>
+    <p role="alert" x-show="storageError" x-text="storageError" class="mt-2 text-sm text-red-700 dark:text-red-300"></p>
+    <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+      <template x-for="link in storageLinks" :key="link.id">
+        <li class="flex flex-wrap items-center gap-4 py-3 text-sm">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium text-gray-800 dark:text-gray-200" x-text="`${link.title} · ${link.storage}`"></p>
+            <a class="break-all text-blue-600 dark:text-blue-400 underline" :href="/^https?:/i.test(link.url) ? link.url : '#'" target="_blank" rel="noopener noreferrer" x-text="link.url"></a>
+            <p class="text-gray-600 dark:text-gray-400" x-text="formatExpiry(link)"></p>
+          </div>
+          <button type="button" @click="endStorageLink(link)" class="min-h-[44px] text-red-600 dark:text-red-400 underline"
+                  data-end="{{ _('send.end') }}" data-forget="{{ _('send.forget') }}" x-text="link.reachable ? $el.dataset.end : $el.dataset.forget"></button>
+        </li>
+      </template>
+    </ul>
+  </section>
 </div>
 
 <script>
 function sharedLinks() {
   return {
     links: [],
+    storageLinks: [],
+    storageError: '',
     loading: false,
     creating: false,
     createError: null,
@@ -335,6 +356,25 @@ function sharedLinks() {
       const params = new URLSearchParams(window.location.search);
       const fid = params.get('file_id');
       if (fid) this.newLink.file_id = parseInt(fid, 10);
+      this.loadStorageLinks();
+    },
+
+    async loadStorageLinks() {
+      const resp = await fetch('/api/storage-links').catch(() => null);
+      if (resp && resp.ok) this.storageLinks = await resp.json();
+    },
+
+    async endStorageLink(link) {
+      this.storageError = '';
+      const resp = await fetch(`/api/storage-links/${link.id}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+      }).catch(() => null);
+      if (!resp || !resp.ok) {
+        const answer = resp ? await resp.json().catch(() => ({})) : {};
+        this.storageError = typeof answer.detail === 'string' ? answer.detail : {{ _("send.failed") | tojson }};
+      }
+      await this.loadStorageLinks();
     },
 
     async loadLinks() {
