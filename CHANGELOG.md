@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.22 (2026-12-29)
+
+### Features
+
+- Write letters about anything, with real page preview and tracking
+  ([#2073](https://github.com/christianlouis/DocuElevate/pull/2073),
+  [`8efbd74`](https://github.com/christianlouis/DocuElevate/commit/8efbd740d970649f28b4b4d3f5f241e747a27b5f))
+
+
 ## v0.278.21 (2026-12-29)
 
 ### Bug Fixes
