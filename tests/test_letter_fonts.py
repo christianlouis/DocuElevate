@@ -155,6 +155,7 @@ def test_upload_and_choose_in_the_browser(client, db_session) -> None:
         box.get_by_role("button", name="Upload an own font").click()
         box.locator("li").get_by_text("Meine Schrift").wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
         page.goto(f"{address}/reply-drafts/{draft}")
         page.locator('[data-open="look"]').click()
@@ -162,6 +163,7 @@ def test_upload_and_choose_in_the_browser(client, db_session) -> None:
         page.wait_for_function("document.getElementById('look-preview').src.includes('own%3A')")
         page.get_by_role("button", name="Use this look").click()
         page.locator('[data-open="look"]').get_by_text("Modern, adjusted").wait_for()
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         look = json.dumps(client.get(f"/api/reply-drafts/{draft}").json()["look"])
         assert '"own:' in look and problems == []
 

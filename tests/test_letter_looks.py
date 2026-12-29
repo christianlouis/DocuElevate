@@ -156,6 +156,7 @@ def test_the_gallery_in_the_browser(client, db_session, browser, width) -> None:
         look.get_by_label("Name of the template").fill("Mein Brief")
         look.get_by_role("button", name="Save as my template").click()
         page.locator('[data-open="look"]').get_by_text("Mein Brief").wait_for()
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         assert client.get(path).json()["look"]["colour"] == "#3a2f6b"
         page.locator('[data-open="look"]').click()
         assert look.get_by_role("radio", name="Mein Brief").is_checked()
@@ -163,12 +164,14 @@ def test_the_gallery_in_the_browser(client, db_session, browser, width) -> None:
         look.get_by_role("button", name="Remove my template Mein Brief").click()
         look.get_by_role("radio", name="Mein Brief").wait_for(state="detached")
         # A reply has the same gallery.
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         reply = client.post("/api/reply-drafts", json={"kind": "reply", "file_id": letter}).json()["id"]
         page.goto(f"{address}/reply-drafts/{reply}")
         page.locator('[data-open="look"]').click()
         look.get_by_text("Manor").click()
         look.get_by_role("button", name="Use this look").click()
         page.locator('[data-open="look"]').get_by_text("Manor").wait_for()
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         assert client.get(f"/api/reply-drafts/{reply}").json()["look"]["layout"] == "monogram" and problems == []
 
 

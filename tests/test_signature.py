@@ -207,11 +207,13 @@ def test_upload_and_choose_in_the_browser(client, db_session, browser) -> None:
         page.goto(f"{address}/reply-drafts/{draft}")
         with page.expect_response(lambda one: one.request.method == "PATCH"):
             page.get_by_label("Signature").select_option("picture")
+        page.wait_for_load_state("networkidle")  # page and test share one database connection
         reply = client.post("/api/reply-drafts", json={"kind": "reply", "file_id": letter}).json()["id"]
         page.goto(f"{address}/reply-drafts/{reply}")
         page.locator('[data-open="signature"]').click()
         page.get_by_role("button", name="Leave room to sign by hand").click()
         page.locator('[data-open="signature"]').get_by_text("Leave room").wait_for()
+        page.wait_for_load_state("networkidle")
         assert client.get(f"/api/reply-drafts/{draft}").json()["signature"] == "picture"
         assert client.get(f"/api/reply-drafts/{reply}").json()["signature"] == "space" and problems == []
 
