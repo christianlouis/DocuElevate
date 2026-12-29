@@ -68,7 +68,7 @@ def _signer(signature: Any, registry: Any, last: bool) -> dict[str, Any]:
         return entry | {"level": CHANGED, "note": None}
     if not status.valid:
         return entry | {"level": UNCLEAR, "note": INVALID}
-    if letters._country(certificate) not in letters._COUNTRIES:
+    if letters.country_of(certificate) not in letters.COUNTRIES:
         state = letters.OTHER  # only the European Union has qualified signatures
     elif registry is None:
         state = letters.UNCHECKED
@@ -100,7 +100,7 @@ def read(data: bytes, lists: Callable[[frozenset[str]], Any] | None = None) -> l
     """
     try:
         signatures = letters._signatures(data)[: letters.MAX_SIGNATURES]
-        countries = frozenset(letters._country(one.signer_cert) for one in signatures) & letters._COUNTRIES
+        countries = frozenset(letters.country_of(one.signer_cert) for one in signatures) & letters.COUNTRIES
         registry = None
         if countries:
             try:
