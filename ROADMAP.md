@@ -143,6 +143,7 @@ is.
 | #1949 | Put a number on paper originals that are kept | Vollständig | medium |
 | #1950 | Advise whether a paper original should be kept | Vollständig | medium |
 | #1953 | Decide whether and for whom refunds are tracked | Geld zurück | low |
+| #2069 | Sign letters electronically through a provider | Briefe schreiben | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -219,13 +220,29 @@ Epic: #1946. Open: 2 blocked, 2 needs decision.
 
 ### Antworten
 
-Epic: #1941. Open: 2 blocked, 1 needs decision.
+Epic: #1941. Open: 2 ready, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1944 | Collect the documents a letter asks for and attach them to the reply | blocked | medium |
-| #1945 | File a sent letter and its proof in the matter | blocked | medium |
+| #1944 | Collect the documents a letter asks for and attach them to the reply | ready | medium |
+| #1945 | File a sent letter and its proof in the matter | ready | medium |
 | #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
+
+### Briefe schreiben
+
+Epic: #2070. Open: 1 ready, 7 blocked, 1 needs decision.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #2061 | Put a picture of the signature below a letter | ready | high |
+| #2058 | Manage senders: several names, addresses and letterheads per person | blocked | high |
+| #2059 | Write on behalf of somebody, with the power of attorney attached | blocked | high |
+| #2065 | Add documents from the archive as enclosures | blocked | high |
+| #2062 | Bold text, lists and simple tables in letters | blocked | medium |
+| #2064 | Let AI draft a letter from a few notes, and keep own templates | blocked | medium |
+| #2067 | Overview of cancellations until the confirmation is there | blocked | medium |
+| #2068 | Take back an electronically signed letter and check the signature | blocked | medium |
+| #2069 | Sign letters electronically through a provider | needs decision | low |
 
 ### Geld zurück
 
@@ -247,12 +264,13 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 2 ready.
+Open: 2 ready, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
 | #2021 | Make each scheduled database dump only once | ready | low |
+| #2047 | Find out why browser tests in CI stall by chance | blocked | medium |
 
 ### Kontext für Agenten
 
