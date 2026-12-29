@@ -10,6 +10,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.27 (2026-12-29)
+
+### Bug Fixes
+
+- Keep signed PDFs unchanged on every way through the pipeline
+  ([#2079](https://github.com/christianlouis/DocuElevate/pull/2079),
+  [`b695fb5`](https://github.com/christianlouis/DocuElevate/commit/b695fb5bd182c27b2d4b324d562ab34ce640a762))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`6f84531`](https://github.com/christianlouis/DocuElevate/commit/6f845316c58fcd9d31b4e0840e694c3f0e7cd3da))
+
+- **changelog**: Update changelog [skip ci]
+  ([`d52e876`](https://github.com/christianlouis/DocuElevate/commit/d52e8760e5a0b7ada0f5bb7b4ea38de911f9a221))
+
+- **roadmap**: Add the milestone Aktenablage for secured originals
+  ([#2090](https://github.com/christianlouis/DocuElevate/pull/2090),
+  [`8216ecd`](https://github.com/christianlouis/DocuElevate/commit/8216ecdf695debd97af933b84060a4a9d2e9c2cd))
+
+- **roadmap**: Park signing through a provider until the EUDI wallet
+  ([#2078](https://github.com/christianlouis/DocuElevate/pull/2078),
+  [`8d4e51a`](https://github.com/christianlouis/DocuElevate/commit/8d4e51a6616067437ad29cc4a0682cd378da558b))
+
+
 ## Unreleased
 
 ### Documentation
