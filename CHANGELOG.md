@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.24 (2026-12-29)
+
+### Features
+
+- Several senders and enclosures for own letters
+  ([#2075](https://github.com/christianlouis/DocuElevate/pull/2075),
+  [`cd22685`](https://github.com/christianlouis/DocuElevate/commit/cd22685d23788cfc79b26ef0d4d0a40a867cdb77))
+
+
 ## v0.278.23 (2026-12-29)
 
 ### Features
