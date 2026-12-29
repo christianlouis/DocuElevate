@@ -30,7 +30,10 @@
       {%- if added %}<a class="link" href="/files?show=added">{{ amount("imported", added) }}</a>{% endif -%}
     </p>
     {% else %}<p>{{ _("next.start.week_none") }}</p>{% endif %}
-    {% if lead %}<a class="primary" href="{{ lead.path }}">{{ lead.action }}{{ ui.icon("next") }}</a>{% endif %}
+    <div class="starts">
+      {% if lead %}<a class="primary" href="{{ lead.path }}">{{ lead.action }}{{ ui.icon("next") }}</a>{% endif %}
+      <button type="button" class="outline" data-write="letter">{{ ui.icon("pen", 18) }}{{ _("reply.new_letter") }}</button>
+    </div>
   </div>
   {# Up to four people stand in one row, five and six in rows of three, more in rows of four. #}
   <ul class="shelf{% if count > 6 %} many{% endif %}{% if count == 1 %} single{% endif %}" style="--columns:{{ count if count <= 4 else (3 if count <= 6 else 4) }}">
@@ -84,4 +87,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block js %}{% if checklist %}<script src="/static/next/start.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}
+{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% if checklist %}<script src="/static/next/start.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

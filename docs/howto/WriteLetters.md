@@ -28,7 +28,7 @@ You can add more senders, for example as the administrator of a building or for 
 
 | Where | What you can write |
 |---|---|
-| **Write letters > Write a letter** in the account menu | A letter about anything |
+| **Write a letter** on the start page, under **New post**, or in the account menu under **Write letters** | A letter about anything |
 | **Contracts > Write a cancellation** | A cancellation of this contract |
 | A letter you received **> Write a reply** | A cancellation, an objection to an official notice, or a free reply |
 | The page of a [matter](Matters.md) **> Write a reply** | The same, for the newest letter you received there |

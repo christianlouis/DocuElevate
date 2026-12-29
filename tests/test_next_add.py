@@ -233,3 +233,19 @@ class TestLooks:
             })"""
         )
         assert found == {"wide": 0, "small": []}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("start", ["/", PATH])
+def test_a_letter_is_begun_from_the_start_page_and_from_new_post(client, db_session, tribe, browser, start) -> None:
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        problems: list[str] = []
+        page.on("pageerror", lambda error: problems.append(str(error)))
+        page.goto(f"{address}{start}")
+        page.wait_for_load_state("networkidle")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Write a letter").click()
+        page.wait_for_url("**/reply-drafts/*")
+        page.locator("textarea[name=body]").wait_for()
+        assert problems == []

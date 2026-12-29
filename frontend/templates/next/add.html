@@ -31,6 +31,7 @@
       <a class="primary" href="{{ scanner_path }}">{{ ui.icon("scan") }}{{ _("next.add.scan_setup") }}</a>
       {% endif %}
       <div class="ways">
+        <button type="button" class="way" data-write="letter">{{ ui.icon("pen", 22) }}<b>{{ _("reply.new_letter") }}</b></button>
         <button type="button" class="way narrow" data-pick="files">{{ ui.icon("folder", 22) }}<b>{{ _("next.add.file") }}</b></button>
         {% if addresses %}
         <button type="button" class="way" data-open="mail">{{ ui.icon("mail", 22) }}<b>{{ _("next.add.mail") }}</b><small>{{ addresses[0] }}</small></button>
@@ -102,5 +103,6 @@
 {% include "components/upload_texts.html" %}
 <script src="/static/js/upload.js?v={{ version | urlencode }}" defer></script>
 <script src="/static/js/upload-bulk.js?v=upload-i18n-1" defer></script>
+<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>
 <script src="/static/next/add.js?v={{ version | urlencode }}" defer></script>
 {% endblock %}
