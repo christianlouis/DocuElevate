@@ -278,6 +278,7 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
     subject, body = compose(LETTER, {})
     content = {
         "free": True,
+        "marks": True,
         "recipient": dict(_EMPTY),
         "party": "",
         "number": "",
@@ -467,6 +468,8 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     for name in ("subject", "body"):
         if name in values:
             text = values[name].strip()
+            if name == "body" and text != after[name]:
+                after["marks"] = True
             after["edited"] = after["edited"] or text != after[name]
             after[name] = text
     if values.get("undo") and before.get("body_before") is not None:
@@ -480,7 +483,9 @@ def take_text(db: Session, draft: LetterDraft, text: str, without_basis: list[st
     if draft.filed_at is not None:
         raise ReplyError("filed")
     content = content_of(draft)
-    content.update(body_before=content["body"], body=text, edited=True, by_ai=True, notes=notes, check=without_basis)
+    content.update(
+        body_before=content["body"], body=text, edited=True, by_ai=True, marks=True, notes=notes, check=without_basis
+    )
     draft.content = json.dumps(content, ensure_ascii=False)
     db.flush()
 

@@ -25,6 +25,7 @@ from app.services import (
 from app.services import reply_drafts as service
 from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
+from app.services.letter_text import blocks, pieces
 from app.services.letters import account_of, sent_as
 from app.services.reply_letter import (
     CANCELLATION,
@@ -35,7 +36,7 @@ from app.services.reply_letter import (
     closing_of,
     day_text,
     look_in,
-    pieces,
+    marked,
 )
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
@@ -118,9 +119,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "capacity": capacity(content),
         "shows_price": account_of(db, str(draft.owner_id)) is not None,
         "days": {name: dt.date.fromisoformat(content[name]) for name in ("end", "notice_day") if content.get(name)},
-        "paragraphs": [
-            [pieces(line) for line in paragraph.split("\n")] for paragraph in content["body"].split("\n\n") if paragraph
-        ],
+        "blocks": blocks(content["body"], marked(content)),
         "subject": pieces(content["subject"]),
         "closing": closing_of(content),
         "look": look_in(content),

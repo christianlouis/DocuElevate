@@ -155,7 +155,8 @@
 <div id="text-body" data-fresh>
   <form data-save="text">
     <label>{{ _("reply.subject") }}<input name="subject" maxlength="300" required lang="de" value="{{ content.subject }}" autocomplete="off"></label>
-    <label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" required rows="12" lang="de">{{ content.body }}</textarea></label>
+    {{ parts.text_tools() }}
+<label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" required rows="12" lang="de">{{ content.body }}</textarea></label>
     <button type="submit" class="primary">{{ _("common.save") }}</button>
   </form>
   {% if content.body_before is defined %}<button type="button" class="outline" data-set='{"undo": true}'>{{ _("reply.text_undo") }}</button>{% elif content.edited and draft.kind != "reply" %}<button type="button" class="outline" data-set='{"reset": true}'>{{ _("reply.text_reset") }}</button>{% endif %}
@@ -176,4 +177,5 @@
     <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
-    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/letter-text.js?v={{ version | urlencode }}" defer></script>{% endblock %}

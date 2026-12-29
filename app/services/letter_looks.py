@@ -23,8 +23,8 @@ _SAMPLE: dict[str, Any] = {
     "recipient": Address("Kursbüro Beispiel", "Musterstraße 5", "50670", "Köln", extra="Frau Lindner"),
     "day": dt.date(2027, 1, 4),
     "subject": [("Anmeldung zum Kurs im Frühjahr", False)],
-    "paragraphs": [
-        [[(text, False)]]
+    "blocks": [
+        {"kind": "text", "lines": [[(text, False, "")]]}
         for text in (
             "Sehr geehrte Frau Lindner,",
             "vielen Dank für das freundliche Gespräch am vergangenen Dienstag. Wie besprochen möchte ich den Kurs im "

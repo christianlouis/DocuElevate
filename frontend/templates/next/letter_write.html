@@ -31,8 +31,9 @@
           <legend>{{ _("reply.paper") }}</legend>
           <label>{{ _("reply.subject") }}<input name="subject" maxlength="300" lang="de" value="{{ content.subject }}" autocomplete="off"></label>
           <label>{{ _("reply.reference") }}<input name="number" maxlength="80" value="{{ content.number }}" autocomplete="off"></label>
-          <label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" rows="14" lang="de" aria-describedby="write-hint">{{ content.body }}</textarea></label>
-          <p class="hint" id="write-hint">{{ _("reply.write_hint") }}</p>
+          {{ parts.text_tools() }}
+<label>{{ _("reply.text") }}<textarea name="body" maxlength="20000" rows="14" lang="de" aria-describedby="write-hint">{{ content.body }}</textarea></label>
+          <p class="hint" id="write-hint">{{ _("reply.write_hint") }} {{ _("format.hint") }}</p>
           <label>{{ _("reply.closing") }}<input name="closing" maxlength="80" lang="de" value="{{ closing }}" autocomplete="off"></label>
           <label>{{ _("signature.title") }}<select name="signature" aria-describedby="signature-hint">{% for one in ("none", "picture", "space") %}<option value="{{ one }}"{% if one == signature %} selected{% endif %}{% if one == "picture" and not has_signature %} disabled{% endif %}>{{ _("signature.way_" ~ one) }}</option>{% endfor %}</select></label>
           <p class="hint" id="signature-hint">{{ _("signature.picture_hint") }} <a href="/account/letters#signature">{{ _("signature.manage") if has_signature else _("signature.upload") }}</a></p>
@@ -79,4 +80,5 @@
     <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
-    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/letter-text.js?v={{ version | urlencode }}" defer></script>{% endblock %}

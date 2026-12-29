@@ -14,6 +14,7 @@ from app.services.letter_fonts import OwnFont
 from app.services.letter_layout import Look, look_of, typeset
 from app.services.letter_pdf import Address
 from app.services.letter_proxy import line_of
+from app.services.letter_text import GAP, blocks, pieces, plain
 from app.services.signature import PICTURE, SPACE, Signature
 
 CANCELLATION = "cancellation"
@@ -26,8 +27,6 @@ KINDS = (CANCELLATION, OBJECTION, REPLY, LETTER)
 
 GREETING = "Sehr geehrte Damen und Herren,"
 CLOSING = "Mit freundlichen Grüßen"
-#: What stands in the text where a detail is missing. Every such mark keeps the letter from being filed.
-GAP = re.compile(r"\[[^\[\]\n]{1,40} fehlt\]")
 NEXT_POSSIBLE = "zum nächstmöglichen Zeitpunkt"
 
 
@@ -128,15 +127,6 @@ def missing(content: dict[str, Any]) -> list[str]:
     return gaps
 
 
-def pieces(text: str) -> list[tuple[str, bool]]:
-    """Split *text* into its words and its gaps, for a page that marks the gaps."""
-    parts, at = [], 0
-    for gap in GAP.finditer(text):
-        parts += [(text[at : gap.start()], False), (gap.group(0)[1:-1], True)]
-        at = gap.end()
-    return [part for part in [*parts, (text[at:], False)] if part[0]]
-
-
 def as_text(content: dict[str, Any], day: dt.date) -> str:
     """Return the whole letter as plain text, for the search."""
     lines = [
@@ -145,7 +135,7 @@ def as_text(content: dict[str, Any], day: dt.date) -> str:
         f"{content['sender']['city']}, {day:%d.%m.%Y}",
         *([f"{content['number_label']}: {content['number']}"] if typed(content) and content.get("number") else []),
         "\n".join(line for line in (content["subject"], capacity(content)) if line),
-        content["body"],
+        plain(content["body"], marked(content)),
         closing_of(content),
         "\n".join(line for line in (content["sender"]["name"], content.get("under_name"), line_of(content)) if line),
         *(
@@ -165,6 +155,11 @@ def capacity(content: dict[str, Any]) -> str:
 def enclosed(content: dict[str, Any]) -> list[str]:
     """Return the names of the documents behind the letter."""
     return [one["title"] for one in content.get("enclosures") or []]
+
+
+def marked(content: dict[str, Any]) -> bool:
+    """Return whether the signs for bold, lists and tables count. Texts from before they existed stay as they were."""
+    return bool(content.get("marks"))
 
 
 def typed(content: dict[str, Any]) -> bool:
@@ -187,9 +182,9 @@ def render_pdf(
     Raises:
         LetterError: The fonts are missing, or an address line is too long for the window.
     """
-    text = [part for part in re.split(r"\n{2,}", content["body"].strip()) if part.strip()]
-    if typed(content) and text == [GREETING]:
-        text.append("[Text fehlt]")
+    body = content["body"].strip()
+    if typed(content) and body == GREETING:
+        body = f"{GREETING}\n\n[Text fehlt]"
     facts = [(content["number_label"], content["number"])] if typed(content) and content.get("number") else []
     contact = content.get("contact") or {}
     facts += [(label, contact[key]) for key, label in (("phone", "Telefon"), ("email", "E-Mail")) if contact.get(key)]
@@ -198,7 +193,7 @@ def render_pdf(
         recipient=Address(**content["recipient"]),
         day=day,
         subject=pieces(content["subject"]),
-        paragraphs=[[pieces(line) for line in part.split("\n")] for part in text],
+        blocks=blocks(body, marked(content)),
         closing=closing_of(content),
         under_name=content.get("under_name") or "",
         behalf=line_of(content),

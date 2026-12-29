@@ -2,6 +2,17 @@
 {% import "next/_ui.html" as ui with context %}
 {% macro gap(key) -%}<mark class="gap">{{ _("reply.gap_" ~ key) }}</mark>{%- endmacro %}
 {% macro words(parts) -%}{% for text, open in parts %}{% if open %}<mark class="gap">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{%- endmacro %}
+{% macro runs(line) -%}{% for text, open, style in line %}{% if "b" in style %}<b>{% endif %}{% if "i" in style %}<i>{% endif %}{{ words([(text, open)]) }}{% if "i" in style %}</i>{% endif %}{% if "b" in style %}</b>{% endif %}{% endfor %}{%- endmacro %}
+{# Buttons above the text, see letter-text.js. #}
+{% macro text_tools() -%}
+<div class="text-tools" role="group" aria-label="{{ _('format.title') }}" data-text-tools data-first="{{ _('format.first') }}" data-second="{{ _('format.second') }}">
+  <button type="button" data-text-do="bold" aria-label="{{ _('format.bold') }}" title="{{ _('format.bold') }}"><b aria-hidden="true">B</b></button>
+  <button type="button" data-text-do="slanted" aria-label="{{ _('format.slanted') }}" title="{{ _('format.slanted') }}"><i aria-hidden="true">I</i></button>
+  <button type="button" data-text-do="bullets">{{ _("format.bullets") }}</button>
+  <button type="button" data-text-do="numbers">{{ _("format.numbers") }}</button>
+  <button type="button" data-text-do="table">{{ _("format.table") }}</button>
+</div>
+{%- endmacro %}
 {% macro address_form(side, one) -%}
 <form data-save="{{ side }}">
   <label>{{ _("letters.name") }}<input name="name" data-address="name" {% if side == "recipient" %}data-suggest="{{ _('addresses.suggestions') }}" data-own="{{ _('addresses.own') }}" data-letter="{{ _('addresses.from_letter') }}" data-count="{{ _('addresses.count') }}"{% endif %} maxlength="80" required value="{{ one.name }}" autocomplete="{{ 'name' if side == 'sender' else 'off' }}"></label>

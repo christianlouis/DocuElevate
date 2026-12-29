@@ -18,6 +18,7 @@ from typing import Any
 
 from app.services.letter_fonts import OWN_FONT, OwnFont
 from app.services.letter_pdf import Address, LetterError
+from app.services.letter_text import Block
 from app.services.signature import Signature
 from app.utils.einvoice_pdf import FONT
 
@@ -94,12 +95,20 @@ def _initials(name: str) -> str:
     return "".join(word[0] for word in (words if len(words) < 3 else [words[0], words[-1]])).upper()
 
 
-def _soft(parts: list[Piece]) -> list[Piece]:
-    """Let very long words break instead of leaving the page."""
+def _soft(parts: list[Any]) -> list[Any]:
+    """Let very long words break instead of leaving the page. Takes pieces with or without a style."""
     return [
-        (_LONG_WORD.sub(lambda word: "\u200b".join(re.findall(".{1,20}", word.group(0))), text), gap)
-        for text, gap in parts
+        (_LONG_WORD.sub(lambda word: "\u200b".join(re.findall(".{1,20}", word.group(0))), text), *rest)
+        for text, *rest in parts
     ]
+
+
+def _soft_block(block: Block) -> Block:
+    """Return a block whose long words may break."""
+    parts = {key: [_soft(line) for line in block[key]] for key in ("lines", "items", "head") if key in block}
+    if "rows" in block:
+        parts["rows"] = [[_soft(cell) for cell in row] for row in block["rows"]]
+    return block | parts
 
 
 def _breaking(value: str) -> str:
@@ -127,7 +136,7 @@ def typeset(
     recipient: Address,
     day: dt.date,
     subject: list[Piece],
-    paragraphs: list[list[list[Piece]]],
+    blocks: list[Block],
     closing: str,
     facts: list[tuple[str, str]],
     under_name: str = "",
@@ -146,7 +155,7 @@ def typeset(
         recipient: Who gets it. Missing parts appear as gaps.
         day: The date of the letter.
         subject: The subject in pieces.
-        paragraphs: The text: paragraphs of lines of pieces.
+        blocks: The text, see :func:`app.services.letter_text.blocks`.
         closing: The words above the signature.
         facts: Label and value for the block on the right, below the date.
         under_name: A line below the typed name.
@@ -165,8 +174,9 @@ def typeset(
 
     street = [part for part in (sender.street, f"{sender.zip} {sender.city}".strip()) if part]
     known = sender.name and sender.street and sender.zip and sender.city
-    text = [[_soft(line) for line in paragraph] for paragraph in paragraphs] or [[[("Text fehlt", True)]]]
-    last = sum(len(piece[0]) for line in text[-1] for piece in line)
+    text = [_soft_block(block) for block in blocks] or [{"kind": "text", "lines": [[("Text fehlt", True, "")]]}]
+    ending = text[-1].get("lines") or text[-1].get("items") or [cell for row in text[-1]["rows"] for cell in row]
+    last = sum(len(piece[0]) for line in ending for piece in line)
     letter: dict[str, Any] = {
         "look": _drawn(look or {}, own_font.families if own_font else None),
         "title": "".join(piece[0] for piece in subject),
@@ -186,8 +196,8 @@ def typeset(
         "facts": [("Datum", f"{day:%d.%m.%Y}"), *((label, _breaking(value)) for label, value in facts)],
         "capacity": behalf[:1].upper() + behalf[1:],
         "subject": _soft(subject) or [("Betreff fehlt", True)],
-        "paragraphs": text,
-        "keep_last": last <= _SHORT and len(text[-1]) <= 8,
+        "blocks": text,
+        "keep_last": last <= _SHORT and len(ending) <= 8,
         "closing": closing,
         "enclosures": [_soft([(one, False)])[0][0] for one in enclosures or []],
         "signature": "space" if space else None,

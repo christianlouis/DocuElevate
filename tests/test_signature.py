@@ -160,7 +160,7 @@ def test_the_picture_stands_above_the_name() -> None:
         "recipient": Address("Karla", "Weg 2", "50667", "Köln"),
         "day": dt.date(2026, 12, 29),
         "subject": [("Hallo", False)],
-        "paragraphs": [[[("Alles Gute.", False)]]],
+        "blocks": [{"kind": "text", "lines": [[("Alles Gute.", False, "")]]}],
         "closing": "Mit freundlichen Grüßen",
         "facts": [],
     }
