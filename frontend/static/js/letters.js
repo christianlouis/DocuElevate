@@ -5,6 +5,11 @@ function letterMoney(cents) {
   return new Intl.NumberFormat(letterLanguage(), { style: 'currency', currency: 'EUR' }).format(cents / 100);
 }
 
+// The text for a state; what goes out by e-mail has some of its own.
+function letterState(texts, letter) {
+  return (letter.delivery !== 'print' && texts[`mail_${letter.status}`]) || texts[letter.status] || '';
+}
+
 // Answers of the server; an Error carries the text for the person when the server gave one.
 async function letterCall(method, path, body) {
   const options = { method, cache: 'no-store' };
@@ -94,12 +99,18 @@ function letterAccount() {
       await this.run(async () => {
         const changed = await letterCall('POST', `/api/letters/${letter.id}/cancel`);
         this.letters = this.letters.map((one) => (one.id === changed.id ? changed : one));
-        this.status = this.$refs.messages.dataset.cancelled;
+        const words = this.$refs.messages.dataset;
+        if (changed.status !== 'cancelled') this.status = words.partly;
+        else this.status = changed.delivery === 'print' ? words.cancelled : words.mailCancelled;
       });
     },
 
     state(letter) {
-      return JSON.parse(this.$refs.words.dataset.states)[letter.status] || '';
+      return letterState(JSON.parse(this.$refs.words.dataset.states), letter);
+    },
+
+    way(letter) {
+      return JSON.parse(this.$refs.words.dataset.ways)[letter.delivery] || '';
     },
 
     problemOf(letter) {
@@ -122,7 +133,7 @@ function letterForm(fileId) {
     step: 'address', busy: false, error: '', letter: null, result: '', sent: false, waiting: false,
     form: {
       recipient: { name: '', extra: '', street: '', zip: '', city: '', country: '' },
-      cover: true, color: false, duplex: true, registered: '',
+      cover: true, color: false, duplex: true, registered: '', delivery: 'print', email: '', attachment: '',
     },
 
     init() {
@@ -132,12 +143,22 @@ function letterForm(fileId) {
       this.form.cover = false; // the address is on the letter itself
     },
 
+    byMail() {
+      return this.form.delivery !== 'print';
+    },
+
+    onPaper() {
+      return this.form.delivery !== 'maildirect';
+    },
+
     async prepare() {
       if (this.busy) return;
       this.busy = true;
       this.error = '';
       try {
-        this.letter = await letterCall('POST', `/api/files/${fileId}/letters`, this.form);
+        this.letter = await letterCall('POST', `/api/files/${fileId}/letters`, {
+          ...this.form, recipient: this.onPaper() ? this.form.recipient : null,
+        });
         this.step = 'check';
         this.$nextTick(() => this.$refs.send.focus());
       } catch (problem) {
@@ -149,6 +170,10 @@ function letterForm(fileId) {
 
     sheets() {
       return this.$refs.messages.dataset.sheets.replace('{count}', this.letter.sheets);
+    },
+
+    attached() {
+      return this.$refs.messages.dataset.attachment.replace('{name}', () => this.letter.attachment);
     },
 
     sendLabel() {
@@ -167,7 +192,8 @@ function letterForm(fileId) {
       try {
         const sent = await letterCall('POST', `/api/letters/${this.letter.id}/send`);
         this.sent = !sent.test && ['accepted', 'held', 'sent', 'unclear'].includes(sent.status);
-        this.finish(JSON.parse(this.$refs.done.dataset.states)[sent.status] || '');
+        const texts = JSON.parse(this.$refs.done.dataset.states);
+        this.finish(texts[sent.error] || letterState(texts, sent));
       } catch (problem) {
         if (problem.text) {
           this.back();
