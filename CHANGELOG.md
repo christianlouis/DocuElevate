@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Chores
+
+- **deps**: Raise node-forge to 1.5.0 in the mobile app [skip ios]
+  ([#2053](https://github.com/christianlouis/DocuElevate/pull/2053),
+  [`11388e6`](https://github.com/christianlouis/DocuElevate/commit/11388e6db704bb740df133c8b0583b0136d58313))
+
+
 ## v0.278.19 (2026-12-28)
 
 ### Features
