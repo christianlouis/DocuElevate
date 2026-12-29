@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, LetterAccount, SentLetter
+from app.models import FileRecord, LetterAccount, LetterDraft, SentLetter
 from app.services.letter_pdf import Address, LetterError, build_letter, first_page_image, sheets
 from app.services.letterxpress import (
     CANCEL_MINUTES,
@@ -31,7 +31,9 @@ from app.services.letterxpress import (
     Options,
 )
 from app.utils.encryption import decrypt_value, encrypt_value, is_encrypted, is_encryption_available
+from app.utils.fact_reminders import language_of_owner
 from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import translate
 from app.utils.protection import LEVEL_E
 
 logger = logging.getLogger(__name__)
@@ -49,6 +51,10 @@ MAIL_FOLLOWED_FOR = timedelta(days=3)
 #: The clock of the service may differ this much from ours.
 CLOCK_SLACK = timedelta(minutes=2)
 OPEN = ("unclear", "accepted", "held")
+#: Shows one registered letter. The number goes there only when the person follows the link.
+TRACKING_URL = "https://www.deutschepost.de/de/s/sendungsverfolgung/verfolgen.html?piececode={code}"
+DELIVERED = "delivered"
+RETURNED = "returned"
 
 
 def _now() -> datetime:
@@ -134,19 +140,23 @@ def balance_of(account: LetterAccount) -> int | None:
     return _client(account, live=bool(account.live)).balance_cents()
 
 
-def _source(record: FileRecord) -> str:
+def _source(db: Session, record: FileRecord) -> str:
     """Return the PDF to print, or raise when there is none."""
     if record.protection_level == LEVEL_E:
         raise LetterError("level_e")
     original_is_pdf = str(record.mime_type or "") == "application/pdf"
     paths = [record.processed_file_path, record.original_file_path if original_is_pdf else None]
+    if db.query(LetterDraft.id).filter(LetterDraft.filed_file_id == record.id).first() is not None:
+        # Written here: the original is the letter as it was set. The processed copy may still appear between preview
+        # and sending, and then the letter would no longer be the one the person saw.
+        paths.reverse()
     for path in paths:
         if path and str(path).lower().endswith(".pdf") and os.path.isfile(str(path)):
             return str(path)
     raise LetterError("no_pdf")
 
 
-def _build(record: FileRecord, account: LetterAccount, choice: dict[str, Any]) -> tuple[bytes, int]:
+def _build(db: Session, record: FileRecord, account: LetterAccount, choice: dict[str, Any]) -> tuple[bytes, int]:
     sender = Address(
         name=str(account.sender_name),
         street=str(account.sender_street),
@@ -154,7 +164,7 @@ def _build(record: FileRecord, account: LetterAccount, choice: dict[str, Any]) -
         city=str(account.sender_city),
     )
     recipient = Address(**choice["recipient"])
-    return build_letter(_source(record), sender, recipient, cover=choice["cover"], duplex=choice["duplex"])
+    return build_letter(_source(db, record), sender, recipient, cover=choice["cover"], duplex=choice["duplex"])
 
 
 def _options(choice: dict[str, Any]) -> Options:
@@ -204,7 +214,7 @@ def prepare(
     if delivery != PRINT:
         name = sanitize_filename(re.sub(r"\.pdf$", "", (attachment or title).strip(), flags=re.IGNORECASE)[:100])
         choice |= {"delivery": delivery, "email": email, "attachment": f"{name}.pdf"}
-    pdf, pages = _build(record, account, choice)
+    pdf, pages = _build(db, record, account, choice)
     image = first_page_image(pdf, window=delivery != MAIL_ONLY)
     quoted = _client(account, live=bool(account.live)).price_cents(pages, _options(choice))
     letter = SentLetter(
@@ -246,6 +256,35 @@ def _wrong_target(job: Job, choice: dict[str, Any]) -> str | None:
     return None
 
 
+def tracking_url(letter: SentLetter) -> str | None:
+    """Return the page of the Deutsche Post about a registered letter, if its number looks like one."""
+    code = re.sub(r"\s", "", str(letter.tracking_code or ""))
+    return TRACKING_URL.format(code=code) if re.fullmatch(r"[A-Za-z0-9]{8,40}", code) else None
+
+
+def arrival(letter: SentLetter) -> str | None:
+    """Return ``delivered`` or ``returned`` when the Deutsche Post says so. Everything else is still on its way."""
+    text = str(letter.tracking_status or "").casefold()
+    if text.startswith("zugestellt"):
+        return DELIVERED
+    return RETURNED if re.search(r"\bzurück(?!gestellt)|rücksendung", text) else None
+
+
+def _tell(db: Session, letter: SentLetter, news: str) -> None:
+    """Tell the person once that a registered letter arrived or comes back. The text names nobody."""
+    from app.utils.user_notification import dispatch_user_notification
+
+    owner_id = str(letter.owner_id)
+    language = language_of_owner(db, owner_id)
+    dispatch_user_notification(
+        owner_id,
+        f"letter.{news}",
+        translate(f"letters.{news}_title", language),
+        translate(f"letters.{news}_text", language),
+        file_id=int(letter.file_id) if letter.file_id else None,
+    )
+
+
 def _apply(letter: SentLetter, job: Job) -> None:
     letter.provider_id = job.id
     letter.status = job.status
@@ -275,7 +314,7 @@ def send(db: Session, owner_id: str, letter: SentLetter, record: FileRecord | No
     if bool(letter.is_test) == bool(account.live) or letter.provider != account.provider:
         raise LetterError("changed")
     choice = json.loads(str(letter.options))
-    pdf, _pages = _build(record, account, choice)
+    pdf, _pages = _build(db, record, account, choice)
     if hashlib.sha256(pdf).hexdigest() != letter.sha256:
         raise LetterError("changed")
     client = _client(account, live=not letter.is_test)
@@ -369,6 +408,7 @@ def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
     """Ask the service for the state of one letter."""
     client = _client(account, live=not letter.is_test)
     choice = json.loads(str(letter.options))
+    before = arrival(letter)
     if letter.provider_id:
         number = str(letter.provider_id)
         job = client.get(number) if letter.delivery == PRINT else client.get_mail(number)
@@ -383,7 +423,10 @@ def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
         elif _utc(letter.confirmed_at) < _now() - UNCLEAR_FOR:
             letter.status, letter.error = "failed", "not_arrived"
         letter.checked_at = _now()
+    news = arrival(letter)
     db.commit()
+    if news and news != before and not letter.is_test:
+        _tell(db, letter, news)
 
 
 def refresh_open(db: Session, limit: int = 200) -> dict[str, int]:
@@ -396,9 +439,12 @@ def refresh_open(db: Session, limit: int = 200) -> dict[str, int]:
         {"status": "unclear", "error": "unclear"}, synchronize_session=False
     )
     db.commit()
+    # The number of a registered letter often comes hours after the letter was handed to the post.
+    registered = SentLetter.options.like('%"registered": "drop"%') | SentLetter.options.like('%"registered": "hand"%')
     registered_on_its_way = and_(
         SentLetter.status == "sent",
-        SentLetter.tracking_code.isnot(None),
+        SentLetter.is_test.is_(False),
+        SentLetter.tracking_code.isnot(None) | registered,
         ~func.coalesce(SentLetter.tracking_status, "").like("Zugestellt%"),
     )
     mail_may_come_back = and_(
@@ -447,9 +493,26 @@ def letter_view(letter: SentLetter) -> dict[str, Any]:
         "error": letter.error,
         "tracking_code": letter.tracking_code,
         "tracking_status": letter.tracking_status,
+        "tracking_url": tracking_url(letter),
+        "arrival": arrival(letter),
+        "registered": choice.get("registered", ""),
         "can_cancel": can_cancel(letter),
         "sent_at": _utc(letter.confirmed_at) if letter.confirmed_at else None,
     }
+
+
+def sent_as(db: Session, owner_id: str, file_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    """Return for each document how its owner sent it, the newest first. Tests and stopped letters are left out."""
+    rows = (
+        db.query(SentLetter)
+        .filter(SentLetter.owner_id == owner_id, SentLetter.file_id.in_(file_ids), SentLetter.is_test.is_(False))
+        .filter(SentLetter.status.notin_(("prepared", "cancelled")))
+        .order_by(SentLetter.id.desc())
+    )
+    found: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        found.setdefault(int(row.file_id), []).append(letter_view(row))
+    return found
 
 
 def letters_of(db: Session, owner_id: str, limit: int = 100) -> list[dict[str, Any]]:

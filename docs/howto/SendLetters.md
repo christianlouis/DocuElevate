@@ -30,6 +30,7 @@ on.
     - **Sheet with the address in front** is on by default. Switch it off only when the document is a letter with the
       address in the right place for the window.
     - Both sides, colour, and registered letter (within Germany only).
+      The tracking number usually arrives on the evening of the posting day, see [Follow a registered letter](#follow-a-registered-letter).
 4. Click **Show preview and price**. You see the first page with the window of the envelope marked in blue.
 5. Click **Send for …**. The price comes from LetterXpress and may be shown without VAT. Your list shows what was charged.
 
@@ -76,3 +77,13 @@ then, you get [one reminder](Matters.md#when-a-reply-does-not-arrive).
 - LetterXpress gets the finished letter, including name and address of the recipient, but not the name of the
   file. For an e-mail it also gets the e-mail address and the name of the attachment. The
   contract about it is between you and LetterXpress.
+
+## Follow a registered letter
+
+DocuElevate asks LetterXpress twice an hour about letters that are on their way, for up to 30 days. As soon as the
+number is there, you see it with the document, in its [matter](Matters.md) and under **Account > Send letters**, together
+with the latest state. The link opens the tracking page of the Deutsche Post; the number goes there only when you follow
+it.
+
+You get one message when the letter was delivered, and one when it comes back. Save the delivery receipt from the page of
+the Deutsche Post or from your LetterXpress account soon: DocuElevate does not fetch it.

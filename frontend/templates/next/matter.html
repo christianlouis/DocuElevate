@@ -68,6 +68,9 @@
           {% for fact in one.facts %}
           <span class="{{ 'bad' if fact.late else 'step' if fact.open and not fact.replaced else 'over' }}">{{ [fact.label, fact.amount, due(fact) if fact.open else _("upcoming.paid_on", date=format_date_l10n(fact.paid)) if fact.paid else _("next.matters.fact_done")] | select | join(" · ") }}</span>
           {% endfor %}
+          {% for sent in one.sent %}
+          <span class="step">{{ [_("letters.sent_on", date=format_date_l10n(sent.sent_at)), _("letters.kind_" ~ sent.registered) if sent.registered else "", _("letters." ~ sent.arrival ~ "_title") if sent.arrival else ""] | select | join(" · ") }}{% if sent.tracking_url %} · <a href="{{ sent.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ _("letters.track", code=sent.tracking_code) }}</a>{% endif %}</span>
+          {% endfor %}
         </div>
         {% if own %}<button type="button" class="round" data-move aria-label="{{ _('next.matters.move_label', title=one.title) }}" title="{{ _('next.matters.move') }}">{{ ui.icon("out", 19) }}</button>{% endif %}
       </li>

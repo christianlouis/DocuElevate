@@ -29,6 +29,8 @@ ALLOWED_PHRASES: dict[str, tuple[str, ...]] = {
     "cookie_policy.s1_p1": ("Sie werden häufig verwendet",),
     # "Sie" = the destructive actions ("They cannot be undone.").
     "system_reset.danger_desc": ("Sie können nicht rückgängig gemacht werden",),
+    # Quotes the line that is printed in the letter to somebody else.
+    "reply.reference": ("„Ihr Zeichen“",),
 }
 
 

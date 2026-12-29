@@ -767,6 +767,101 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
     assert problems == []
 
 
+def _follow(db: Session, service: Service, letter: dict, **item) -> SentLetter:
+    row = db.get(SentLetter, letter["id"])
+    job = service.jobs[int(row.provider_id)]
+    job["status"] = "done"
+    job["items"][0].update(item)
+    letters.refresh_open(db)
+    db.refresh(row)
+    return row
+
+
+def test_a_registered_letter_is_followed_until_it_arrives(
+    alice, db_session: Session, tmp_path: Path, service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[tuple] = []
+    monkeypatch.setattr("app.utils.user_notification.dispatch_user_notification", lambda *a, **k: told.append((a, k)))
+    _connect(alice)
+    record = _document(db_session, tmp_path)
+    letter = _prepare(alice, record, registered="drop")
+    alice.post(f"/api/letters/{letter['id']}/send")
+    row = _follow(db_session, service, letter)
+    assert row.status == "sent" and letters.letter_view(row)["tracking_url"] is None
+
+    # The number comes hours after the letter was printed, so the service is asked again.
+    row = _follow(db_session, service, letter, tracking_code="RT123456789DE", tracking_status="In Zustellung")
+    view = letters.letter_view(row)
+    assert view["tracking_url"].endswith("?piececode=RT123456789DE") and view["arrival"] is None and told == []
+
+    row = _follow(db_session, service, letter, tracking_status="Zugestellt am 30.12.2026")
+    assert letters.letter_view(row)["arrival"] == "delivered"
+    ((args, options),) = told
+    assert args[:2] == ("alice", "letter.delivered") and options == {"file_id": record.id}
+    assert RECIPIENT["name"] not in " ".join(args)
+    calls = len(service.calls)
+    letters.refresh_open(db_session)
+    assert len(service.calls) == calls and len(told) == 1
+    (shown,) = letters.sent_as(db_session, "alice", [record.id])[record.id]
+    assert shown["registered"] == "drop" and letters.sent_as(db_session, "bob", [record.id]) == {}
+
+
+def test_a_letter_written_here_goes_out_as_it_was_shown(
+    alice, db_session: Session, tmp_path: Path, service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    monkeypatch.setattr("app.tasks.embed_metadata_into_pdf.embed_metadata_into_pdf.delay", lambda *_a, **_k: None)
+    _connect(alice, live=False)
+    draft = alice.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
+    text = {"subject": "Schlüssel", "body": "Guten Tag,\n\nder Schlüssel liegt bereit."}
+    changed = alice.patch(f"/api/reply-drafts/{draft}", json={"recipient": RECIPIENT, "sender": SENDER, **text})
+    assert changed.status_code == 200, changed.text
+    record = db_session.get(FileRecord, alice.post(f"/api/reply-drafts/{draft}/file").json()["file_id"])
+    letter = _prepare(alice, record, cover=False)
+    assert letter["price_cents"] == 90 and letter["sheets"] == 1 and service.uploads() == []
+    # The processed copy appears between the preview and the confirmation. The letter stays the one that was shown.
+    record.processed_file_path = str(_pdf(tmp_path / "processed.pdf", 2))
+    db_session.commit()
+    assert alice.post(f"/api/letters/{letter['id']}/send").json()["status"] == "checked"
+    sent = PdfReader(io.BytesIO(base64.b64decode(service.uploads()[0]["base64_file"])))
+    assert "der Schlüssel liegt bereit." in sent.pages[0].extract_text()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Zugestellt", "delivered"),
+        ("Die Sendung geht zurück an den Absender", "returned"),
+        ("Rücksendung eingeleitet", "returned"),
+        ("Zustellung zurückgestellt", None),
+        ("Nicht zugestellt", None),
+        ("", None),
+    ],
+)
+def test_only_clear_words_of_the_post_count(text: str, expected: str | None) -> None:
+    assert letters.arrival(SentLetter(tracking_status=text)) == expected
+
+
+@pytest.mark.parametrize("code", ["", "RT 12", "abc/../../x12345", "12345678&x=1", "<script>alert(1)"])
+def test_a_strange_number_makes_no_link(code: str) -> None:
+    assert letters.tracking_url(SentLetter(tracking_code=code)) is None
+
+
+def test_a_test_letter_is_not_reported(
+    alice, db_session: Session, tmp_path: Path, service: Service, monkeypatch
+) -> None:
+    told: list = []
+    monkeypatch.setattr("app.utils.user_notification.dispatch_user_notification", lambda *a, **k: told.append(a))
+    _connect(alice, live=False)
+    record = _document(db_session, tmp_path)
+    letter = _prepare(alice, record, registered="hand")
+    alice.post(f"/api/letters/{letter['id']}/send")
+    row = db_session.get(SentLetter, letter["id"])
+    service.jobs[int(row.provider_id)]["items"][0]["tracking_status"] = "Zugestellt"
+    letters.refresh(db_session, row, db_session.query(LetterAccount).one())
+    assert told == [] and letters.sent_as(db_session, "alice", [record.id]) == {}
+
+
 def _migration(name: str):
     path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)

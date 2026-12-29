@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.models import DocumentFact, FileRecord, Matter, MatterDocument
 from app.services import matters as service
+from app.services.letters import sent_as
 from app.services.payment_reminders import claims_of, describe, describe_extra, replaced_payments
 from app.utils.attention_items import document_name
 from app.utils.i18n import detect_language
@@ -209,12 +210,13 @@ def _context(request: Request, db: Session, matter: Matter) -> dict[str, Any]:
     letters = _letters(db, request, [int(matter.id)]).get(int(matter.id), [])
     replaced = replaced_payments(db, matter_ids=[int(matter.id)])
     facts = _facts(db, [one["id"] for one in letters], language, today, own, replaced)
+    sent = sent_as(db, str(matter.owner_id or "default"), [one["id"] for one in letters]) if own else {}
     numbers = [number for letter in letters for number in letter["numbers"]]
     return {
         "matter": matter,
         "own": own,
         "answer": next((one["id"] for one in reversed(letters) if not one["out"]), None) if own else None,
-        "letters": [{**one, "facts": facts.get(one["id"], [])} for one in letters],
+        "letters": [{**one, "facts": facts.get(one["id"], []), "sent": sent.get(one["id"], [])} for one in letters],
         "numbers": list(dict.fromkeys(numbers)),
         "step": _next_step(letters, facts),
         "claim": _claim(db, matter, language) if own else None,

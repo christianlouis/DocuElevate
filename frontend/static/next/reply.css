@@ -30,3 +30,20 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
   .sheet .from { padding-top: 28px; font-size: 10px; }
   .reply-field > span:first-child { width: 30%; }
 }
+
+/* The pages as they will be printed (#2056). The words stay for screen readers. */
+.own-pages { position: relative; display: grid; gap: 18px; min-width: 0; }
+.own-page { display: block; width: 100%; height: auto; border-radius: 3px; background: #fff; box-shadow: 0 1px 3px rgb(var(--shade) / .2), 0 8px 16px -4px rgb(var(--shade) / .25); }
+.sheet.sr-only { position: absolute; width: 1px; height: 1px; aspect-ratio: auto; }
+.writing { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.writing fieldset { min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
+.writing legend { padding: 0; color: var(--ink); font-size: 20px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 14px; }
+.pair .whole { grid-column: 1 / -1; }
+.pair label { align-content: end; }
+
+@media (max-width: 760px) {
+  .writing { grid-template-columns: minmax(0, 1fr); }
+}
+
+.actions.begin { margin: 14px 0 26px; }

@@ -1,4 +1,4 @@
-"""Write a cancellation, an objection or a free reply (#1943): start a draft, change it, and file it as a document.
+"""Write a letter, about a document or contract (#1943) or about anything (#2057): start, change, look at it, file it.
 
 Only the author sees a draft, also within a Tribe. AI writes the text of a free reply, only when asked. Nothing is sent from here.
 """
@@ -9,7 +9,7 @@ import datetime as dt
 import logging
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
@@ -18,8 +18,9 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import reply_drafts as service
+from app.services.letter_layout import page_count, page_image
 from app.services.letter_pdf import Address, LetterError
-from app.services.reply_letter import REPLY, missing
+from app.services.reply_letter import LETTER, REPLY, missing, render_pdf
 from app.utils import reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
@@ -65,16 +66,20 @@ class PartyAddress(_Lines):
 
 
 class NewDraft(BaseModel):
-    """What to write: about a letter or about a contract."""
+    """What to write: about a letter or about a contract. ``letter`` is about neither."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["cancellation", "objection", "reply"]
+    kind: Literal["cancellation", "objection", "reply", "letter"]
     file_id: int | None = None
     contract_id: int | None = None
 
     @model_validator(mode="after")
     def _one_source(self) -> NewDraft:
+        if self.kind == "letter":
+            if self.file_id is not None or self.contract_id is not None:
+                raise ValueError("A free letter belongs to no document; use reply")
+            return self
         if (self.file_id is None) == (self.contract_id is None):
             raise ValueError("Give either file_id or contract_id")
         if self.contract_id is not None and self.kind != "cancellation":
@@ -96,6 +101,8 @@ class DraftBody(BaseModel):
     word: Literal["Widerspruch", "Einspruch"] | None = None
     subject: str | None = Field(default=None, max_length=300)
     body: str | None = Field(default=None, max_length=20_000)
+    closing: str | None = Field(default=None, min_length=1, max_length=80, description="The words above the signature")
+    design: Literal["modern", "classic"] | None = Field(default=None, description="How the letter looks")
     reset: bool = Field(default=False, description="Go back to the text of the template")
     undo: bool = Field(default=False, description="Go back to the text before the last one of the AI")
 
@@ -107,7 +114,7 @@ class DraftBody(BaseModel):
             value = value.replace("\u00a0", " ").replace("\u202f", " ").replace("\u00ad", "").replace("\u200b", "")
         return value
 
-    @field_validator("number", "number_label", "subject")
+    @field_validator("number", "number_label", "subject", "closing")
     @classmethod
     def _one_line(cls, value: str | None) -> str | None:
         if value is not None and not value.isprintable():
@@ -200,6 +207,10 @@ def create_draft(request: Request, body: NewDraft, db: DbSession) -> dict[str, A
     An open draft of the same kind for the same letter or contract is returned instead of a second one.
     """
     owner = author(request)
+    if body.kind == LETTER:
+        draft = service.create_letter(db, owner)
+        db.commit()
+        return draft_to_dict(draft)
     record: FileRecord | None = own_document(request, db, body.file_id) if body.file_id is not None else None
     contract = own_contract(request, db, body.contract_id) if body.contract_id is not None else None
     draft = service.create(db, owner, body.kind, record=record, contract=contract)
@@ -212,6 +223,45 @@ def create_draft(request: Request, body: NewDraft, db: DbSession) -> dict[str, A
 def get_draft(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
     """Return one draft of the caller."""
     return draft_to_dict(own_draft(request, db, draft_id))
+
+
+@router.get(
+    "/reply-drafts/{draft_id}/pages/{page}",
+    summary="One page as it will be printed",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+@require_login
+def draft_page_image(request: Request, draft_id: int, page: int, db: DbSession) -> Response:
+    """Return a picture of the page. ``X-Pages`` tells how many there are."""
+    draft = own_draft(request, db, draft_id)
+    try:
+        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+        pages = page_count(pdf)
+        if not 1 <= page <= pages:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No such page")
+        image = page_image(pdf, page)
+    except LetterError as exc:
+        raise _refused(request, exc) from exc
+    return Response(image, media_type="image/png", headers={"X-Pages": str(pages), "Cache-Control": "no-store"})
+
+
+@router.get(
+    "/reply-drafts/{draft_id}/pdf",
+    summary="The letter as a PDF",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+@require_login
+def draft_pdf(request: Request, draft_id: int, db: DbSession) -> Response:
+    """Return the letter as it stands, for a look in the PDF viewer. Gaps are marked, and nothing is filed."""
+    draft = own_draft(request, db, draft_id)
+    try:
+        pdf = render_pdf(service.content_of(draft), service.day_of(draft))
+    except LetterError as exc:
+        raise _refused(request, exc) from exc
+    headers = {"Content-Disposition": 'inline; filename="letter.pdf"', "Cache-Control": "no-store"}
+    return Response(pdf, media_type="application/pdf", headers=headers)
 
 
 @router.patch("/reply-drafts/{draft_id}", summary="Change a draft")

@@ -1,4 +1,6 @@
-"""Drafts of cancellations, objections and free replies (#1943): fill them in, change them, and file them as a document.
+"""Drafts of cancellations, objections, free replies (#1943) and letters without an occasion (#2057).
+
+Fill them in, change them, and file them as a document.
 
 The details come from the contract, the letter and the account, each with its source. What is not known stays a visible
 gap. Nothing is sent from here: a filed letter is an ordinary document that the person may send as a letter afterwards.
@@ -29,8 +31,20 @@ from app.models import (
     UserProfile,
 )
 from app.services import matters
+from app.services.letter_layout import MODERN
 from app.services.letter_pdf import Address
-from app.services.reply_letter import CANCELLATION, OBJECTION, REPLY, as_text, compose, missing, render_pdf, rewrite
+from app.services.reply_letter import (
+    CANCELLATION,
+    CLOSING,
+    LETTER,
+    OBJECTION,
+    REPLY,
+    as_text,
+    compose,
+    missing,
+    render_pdf,
+    rewrite,
+)
 from app.utils import letter_reading as reading
 from app.utils.contracts import provider_key
 from app.utils.file_operations import hash_file
@@ -236,6 +250,49 @@ def open_draft(
     return query.order_by(LetterDraft.id.desc()).first()
 
 
+def _last_design(db: Session, owner_id: str) -> str:
+    """Return the design of the letter the person changed last."""
+    row = (
+        db.query(LetterDraft.content)
+        .filter(LetterDraft.owner_id == owner_id)
+        .order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc())
+        .first()
+    )
+    return json.loads(row[0]).get("design", MODERN) if row else MODERN
+
+
+def create_letter(db: Session, owner_id: str) -> LetterDraft:
+    """Return a new letter about anything, with the own address and nothing else filled in. The caller commits.
+
+    Several of them may be open side by side. One that was never touched is taken again instead of a second empty one.
+    """
+    sender, source = own_address(db, owner_id)
+    subject, body = compose(LETTER, {})
+    content = {
+        "free": True,
+        "sender": sender,
+        "recipient": dict(_EMPTY),
+        "party": "",
+        "number": "",
+        "number_label": "Ihr Zeichen",
+        "no_number": True,
+        "subject": subject,
+        "body": body,
+        "closing": CLOSING,
+        "design": _last_design(db, owner_id),
+        "edited": False,
+        "sources": {"sender": source, "recipient": "none", "recipient_file": None, "number": "none"},
+    }
+    text = json.dumps(content, ensure_ascii=False)
+    known = db.query(LetterDraft).filter_by(owner_id=owner_id, kind=LETTER, filed_at=None, content=text).first()
+    if known is not None:
+        return known
+    draft = LetterDraft(owner_id=owner_id, kind=LETTER, content=text)
+    db.add(draft)
+    db.flush()
+    return draft
+
+
 def create(
     db: Session,
     owner_id: str,
@@ -303,6 +360,11 @@ def content_of(draft: LetterDraft) -> dict[str, Any]:
     return json.loads(str(draft.content))
 
 
+def day_of(draft: LetterDraft) -> dt.date:
+    """Return the date on the letter: the day it was filed, until then today."""
+    return draft.filed_at.date() if draft.filed_at else dt.date.today()
+
+
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
@@ -322,7 +384,7 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         after["recipient"] = {**_EMPTY, **values["recipient"]}
         after["sources"].update(recipient="person", recipient_file=None)
         key = provider_key(before.get("party") or after["recipient"]["name"])
-        if key:
+        if key and draft.kind != LETTER:  # that one is saved while the person still types, see file_draft
             remember(db, owner_id, key, after["recipient"])
     details = [name for name in ("number", "end", "notice_day", "word") if name in values and name in before]
     for name in details:
@@ -331,9 +393,12 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if "number" in details:
         after["no_number"] = not values["number"]
         after["number_label"] = values.get("number_label") or before["number_label"]
+    for name in ("closing", "design"):
+        if name in values:
+            after[name] = values[name]
     if values.get("reset"):
         after["edited"] = False
-    if details or values.get("reset"):
+    if (details or values.get("reset")) and draft.kind != LETTER:
         rewrite(str(draft.kind), before, after)
     for name in ("subject", "body"):
         if name in values:
@@ -373,7 +438,7 @@ def deadline(db: Session, draft: LetterDraft, today: dt.date | None = None) -> t
 def way_of(db: Session, draft: LetterDraft) -> str:
     """Return how the letter has to arrive, see :func:`app.utils.letter_reading.way_to_send`."""
     content = content_of(draft)
-    if draft.kind == REPLY:
+    if draft.kind in (REPLY, LETTER):
         return "reply"
     if draft.kind == OBJECTION:
         office = "finanzamt" in f"{content.get('party')} {content['recipient']['name']}".lower()
@@ -395,13 +460,13 @@ def way_of(db: Session, draft: LetterDraft) -> str:
 
 def _word(draft: LetterDraft, content: dict[str, Any]) -> str:
     """Return the kind of letter, as it stands in title and type of the document."""
-    return {CANCELLATION: "Kündigung", REPLY: "Antwort"}.get(str(draft.kind)) or content["word"]
+    return {CANCELLATION: "Kündigung", REPLY: "Antwort", LETTER: "Brief"}.get(str(draft.kind)) or content["word"]
 
 
 def _metadata(draft: LetterDraft, content: dict[str, Any], day: dt.date) -> dict[str, Any]:
     """Return what the AI would otherwise read from the letter; nobody has to, because it was written here."""
     word, recipient = _word(draft, content), content["recipient"]["name"]
-    title = f"{word} {recipient}"
+    title = f"{content['subject']} ({recipient})" if draft.kind == LETTER else f"{word} {recipient}"
     return {
         "filename": f"{day.isoformat()}_{sanitize_filename(title).replace(' ', '_')}",
         "title": title,
@@ -450,6 +515,8 @@ def _store(
         ai_metadata=json.dumps(metadata, ensure_ascii=False),
         document_title=metadata["title"],
         ai_source_locked=bool(source is not None and source.ai_source_locked),
+        # Nobody else knows about a letter that answers nothing. Its author may share it later.
+        is_private=draft.kind == LETTER and owner_id is not None,
         **scope,
     )
     if source is not None:
@@ -503,6 +570,8 @@ def file_draft(db: Session, draft: LetterDraft, day: dt.date | None = None) -> F
         draft.filed_file_id = record.id
         db.flush()
         _put_in_matter(db, record, source)
+        if draft.kind == LETTER:
+            remember(db, str(draft.owner_id), provider_key(content["recipient"]["name"]), content["recipient"])
         db.commit()
     except Exception:
         db.rollback()

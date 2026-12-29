@@ -1,4 +1,4 @@
-"""Text and paper of an own letter (#1943): fixed German templates, visible gaps, and the PDF after DIN 5008.
+"""Text and paper of an own letter (#1943): fixed German templates, visible gaps, and what the layout gets.
 
 ``content`` is the JSON of a :class:`app.models.LetterDraft`. The letters are in German whatever language the app
 speaks, because their readers are German companies and authorities. No AI is used in this module.
@@ -8,17 +8,18 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from datetime import datetime, timezone
 from typing import Any
 
-from app.services.letter_pdf import WINDOW_MM, Address, LetterError, address_field
-from app.utils.einvoice_pdf import FONT, FONT_BOLD
+from app.services.letter_layout import MODERN, typeset
+from app.services.letter_pdf import Address
 
 CANCELLATION = "cancellation"
 OBJECTION = "objection"
 #: A free reply. The person writes its text, or the AI does after a click, see ``app/utils/reply_ai.py``.
 REPLY = "reply"
-KINDS = (CANCELLATION, OBJECTION, REPLY)
+#: A letter without any occasion in DocuElevate: every word is the person's own (#2057).
+LETTER = "letter"
+KINDS = (CANCELLATION, OBJECTION, REPLY, LETTER)
 
 GREETING = "Sehr geehrte Damen und Herren,"
 CLOSING = "Mit freundlichen Grüßen"
@@ -40,9 +41,16 @@ def _number(content: dict[str, Any]) -> str:
     return f"{label} {content['number']}" if content.get("number") else f"[{label} fehlt]"
 
 
+def closing_of(content: dict[str, Any]) -> str:
+    """Return the words above the signature."""
+    return str(content.get("closing") or CLOSING)
+
+
 def _phrases(kind: str, content: dict[str, Any]) -> dict[str, str]:
     """Return the parts of the text that come from a detail."""
     phrases = {"number": _number(content)}
+    if kind == LETTER:
+        return {}
     if kind == CANCELLATION:
         end = day_text(content.get("end"))
         phrases["end"] = f"fristgerecht zum {end}, hilfsweise {NEXT_POSSIBLE}" if end else NEXT_POSSIBLE
@@ -55,6 +63,8 @@ def _phrases(kind: str, content: dict[str, Any]) -> dict[str, str]:
 
 def compose(kind: str, content: dict[str, Any]) -> tuple[str, str]:
     """Return subject and text of the template with the details filled in."""
+    if kind == LETTER:
+        return "", GREETING
     part = _phrases(kind, content)
     number = f", {part['number']}" if part["number"] else ""
     if kind == CANCELLATION:
@@ -105,7 +115,7 @@ def missing(content: dict[str, Any]) -> list[str]:
             gaps.append(f"{side}_zip")
     if not content["subject"].strip():
         gaps.append("subject")
-    if not content["body"].strip():
+    if not content["body"].strip() or (typed(content) and content["body"].strip() == GREETING):
         gaps.append("body")
     elif GAP.search(content["subject"] + content["body"]):
         gaps.append("text")
@@ -127,54 +137,37 @@ def as_text(content: dict[str, Any], day: dt.date) -> str:
         ", ".join(Address(**content["sender"]).lines()),
         "\n".join(Address(**content["recipient"]).lines()),
         f"{content['sender']['city']}, {day:%d.%m.%Y}",
+        *([f"{content['number_label']}: {content['number']}"] if typed(content) and content.get("number") else []),
         content["subject"],
         content["body"],
-        CLOSING,
+        closing_of(content),
         content["sender"]["name"],
     ]
     return "\n\n".join(lines)
 
 
+def typed(content: dict[str, Any]) -> bool:
+    """Return whether the letter has no template: its number stands beside the address, not in the text."""
+    return bool(content.get("free"))
+
+
 def render_pdf(content: dict[str, Any], day: dt.date) -> bytes:
-    """Return the letter as a PDF whose address stands in the window of an envelope.
+    """Return the letter as a PDF whose address stands in the window of an envelope. Gaps are marked.
 
     Raises:
         LetterError: The fonts are missing, or an address line is too long for the window.
     """
-    from fpdf import FPDF
-
-    if not FONT.is_file() or not FONT_BOLD.is_file():
-        raise LetterError("font")
-    sender = Address(**content["sender"])
-    pdf = FPDF(unit="mm", format="A4")
-    pdf.set_creation_date(datetime(day.year, day.month, day.day, tzinfo=timezone.utc))
-    pdf.set_title(content["subject"])
-    pdf.set_author(sender.name)
-    pdf.set_lang("de")
-    pdf.set_margins(25, 25, 20)
-    pdf.set_auto_page_break(True, 25)
-    pdf.add_font("Letter", fname=str(FONT))
-    pdf.add_font("Letter", style="B", fname=str(FONT_BOLD))
-    pdf.add_page()
-    pdf.c_margin = 0
-    address_field(pdf, sender, Address(**content["recipient"]))
-
-    def write(text: str, style: str = "") -> None:
-        pdf.set_font("Letter", style=style, size=10)
-        pdf.multi_cell(0, 5.2, text, align="L", new_x="LMARGIN", new_y="NEXT")
-
-    pdf.set_font("Letter", size=10)
-    pdf.set_xy(25, WINDOW_MM[1] + WINDOW_MM[3] + 6)
-    pdf.cell(0, 5.2, f"{sender.city}, {day:%d.%m.%Y}", align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(8)
-    write(content["subject"], "B")
-    pdf.ln(6)
-    for paragraph in re.split(r"\n{2,}", content["body"].strip()):
-        write(paragraph)
-        pdf.ln(3.5)
-    if pdf.get_y() > pdf.h - 25 - 32:
-        pdf.add_page()  # the signature stays with the closing
-    write(CLOSING)
-    pdf.ln(17)
-    write(sender.name)
-    return bytes(pdf.output())
+    text = [part for part in re.split(r"\n{2,}", content["body"].strip()) if part.strip()]
+    if typed(content) and text == [GREETING]:
+        text.append("[Text fehlt]")
+    facts = [(content["number_label"], content["number"])] if typed(content) and content.get("number") else []
+    return typeset(
+        sender=Address(**content["sender"]),
+        recipient=Address(**content["recipient"]),
+        day=day,
+        subject=pieces(content["subject"]),
+        paragraphs=[[pieces(line) for line in part.split("\n")] for part in text],
+        closing=closing_of(content),
+        facts=facts,
+        design=content.get("design") or MODERN,
+    )

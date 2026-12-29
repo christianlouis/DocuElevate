@@ -13,6 +13,7 @@
     </select></label>
   {% endif %}
   {{ ui.row("/matters", "layers", _("next.matters.title")) }}
+  {{ ui.row("/reply-drafts", "pen", _("nav.letters")) }}
   {% if feature_enabled("tax_and_deadlines") %}
   {{ ui.row("/upcoming", "calendar", _("next.upcoming.title")) }}
   {{ ui.row("/tax", "receipt", _("next.tax.nav")) }}

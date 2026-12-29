@@ -1,6 +1,7 @@
 """Pages for own letters (#1943): what to write about a letter, the open drafts, and one draft as it will be printed."""
 
 import datetime as dt
+import hashlib
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request
@@ -13,7 +14,20 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import matters
 from app.services import reply_drafts as service
-from app.services.reply_letter import CANCELLATION, CLOSING, OBJECTION, REPLY, day_text, missing, pieces
+from app.services.letter_layout import DESIGNS, page_count
+from app.services.letter_pdf import LetterError
+from app.services.letters import sent_as
+from app.services.reply_letter import (
+    CANCELLATION,
+    LETTER,
+    OBJECTION,
+    REPLY,
+    closing_of,
+    day_text,
+    missing,
+    pieces,
+    render_pdf,
+)
 from app.utils import letter_reading as reading
 from app.utils import reply_ai
 from app.utils.attention_items import document_name
@@ -45,6 +59,14 @@ def _source_text(
     return {"text": translate(f"reply.from_{source}", language), "file_id": None}
 
 
+def _pages(draft: LetterDraft, content: dict[str, Any]) -> int:
+    """Return the number of pages, or 0 when the letter cannot be drawn. The page then shows its text."""
+    try:
+        return page_count(render_pdf(content, service.day_of(draft)))
+    except LetterError:
+        return 0
+
+
 def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
     content = service.content_of(draft)
     contract = db.get(Contract, draft.contract_id) if draft.contract_id else None
@@ -54,9 +76,10 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         if draft.filed_file_id
         else None
     )
-    day = draft.filed_at.date() if draft.filed_at else dt.date.today()
     note = reading.find_objection_note(str(letter.ocr_text or "")) if letter and draft.kind == OBJECTION else ""
-    names = ("recipient", "sender", "number", "end" if draft.kind == CANCELLATION else "notice_day")
+    names = ["recipient", "sender", "number"]
+    if draft.kind != LETTER:
+        names.append("end" if draft.kind == CANCELLATION else "notice_day")
     language = detect_language(request)
     until = service.deadline(db, draft)
     return {
@@ -68,8 +91,14 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
             [pieces(line) for line in paragraph.split("\n")] for paragraph in content["body"].split("\n\n") if paragraph
         ],
         "subject": pieces(content["subject"]),
-        "closing": CLOSING,
-        "written_on": day_text(day.isoformat()),
+        "closing": closing_of(content),
+        "design": content.get("design") or DESIGNS[0],
+        "designs": DESIGNS,
+        "pages": _pages(draft, content),
+        # A new address for a new content, so that the browser does not show the picture it already has.
+        "print_key": hashlib.sha256(f"{draft.content}{service.day_of(draft)}".encode()).hexdigest()[:12],
+        "sent_letters": sent_as(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), []) if filed else [],
+        "written_on": day_text(service.day_of(draft).isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},
         "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(
             str(draft.kind), tuple(dict.fromkeys(reading.OBJECTION_LABELS + reading.CANCELLATION_LABELS))
@@ -102,6 +131,7 @@ def _drafts(db: Session, owner: str, file_id: int | None = None) -> list[dict[st
             "to": content["recipient"]["name"],
             "day": row.updated_at,
             "word": content.get("word"),
+            "subject": content["subject"] if row.kind == LETTER else "",
         }
         for row in rows
         for content in [service.content_of(row)]
@@ -153,7 +183,8 @@ def draft_page(request: Request, draft_id: int, db: Session = Depends(get_db)) -
     if resolve_interface(request) != NEXT:
         return RedirectResponse(CLASSIC_PATH, status_code=302)
     draft = own_draft(request, db, draft_id)
-    page = render_next_page(request, "reply_draft.html", lambda: _draft_context(request, db, draft), db)
+    name = "letter_write.html" if draft.kind == LETTER and draft.filed_at is None else "reply_draft.html"
+    page = render_next_page(request, name, lambda: _draft_context(request, db, draft), db)
     if page is None:
         raise HTTPException(status_code=500, detail="The draft cannot be shown")
     return page

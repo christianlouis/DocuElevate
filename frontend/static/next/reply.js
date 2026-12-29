@@ -7,6 +7,17 @@
   const path = data && `/api/reply-drafts/${Number(data.draft)}`;
   let busy = false;
   let refreshing = Promise.resolve();
+  const auto = document.querySelector('form[data-auto]');
+  let timer = 0;
+  let changed = false;
+  let saving = null;
+
+  function complain(error) {
+    const text = error.status === 409 && typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
+    const place = document.getElementById('reply-wrong');
+    if (place && !document.querySelector('dialog[open]')) place.textContent = text;
+    else ui.notice(text);
+  }
 
   /** Run one step at a time. A refusal of the server carries a text for the person. */
   async function run(step) {
@@ -14,12 +25,10 @@
     busy = true;
     try {
       await refreshing;
+      await saving?.catch(() => {}); // an automatic save under way; what it could not store is stored with the next one
       await step();
     } catch (error) {
-      const text = error.status === 409 && typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
-      const place = document.getElementById('reply-wrong');
-      if (place && !document.querySelector('dialog[open]')) place.textContent = text;
-      else ui.notice(text);
+      complain(error);
     } finally {
       busy = false;
     }
@@ -29,10 +38,19 @@
     const response = await fetch(location.href, { credentials: 'same-origin' });
     if (!response.ok) throw new Error('refresh');
     const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
-    document.querySelectorAll('[data-fresh]').forEach((part) => {
-      if (part.closest('dialog[open]')) return; // the person may already be typing in the next dialog
+    const parts = [...document.querySelectorAll('[data-fresh]')].map((part) => {
       const other = fresh.getElementById(part.id);
-      if (other) part.replaceChildren(...other.childNodes);
+      return [part, other ? [...document.importNode(other, true).childNodes] : null];
+    });
+    // The old pages stay until the new ones are drawn, so nothing flickers while somebody types.
+    const images = parts.flatMap(([, nodes]) => nodes || []).filter((node) => node.nodeName === 'IMG');
+    await Promise.all(images.map((image) => image.decode().catch(() => {})));
+    parts.forEach(([part, nodes]) => {
+      if (!nodes || part.closest('dialog[open]')) return; // the person may already be typing there
+      // What is the same stays, so that a click under way does not lose its button.
+      if (nodes.length !== part.childNodes.length || nodes.some((node, i) => !node.isEqualNode(part.childNodes[i]))) {
+        part.replaceChildren(...nodes);
+      }
     });
     document.title = fresh.title;
   }
@@ -42,6 +60,57 @@
     document.querySelector('dialog[open]')?.close();
     // Not awaited: the next dialog can be saved meanwhile, its step waits for this.
     refreshing = refresh().then(() => ui.notice(data.saved), () => ui.notice(document.body.dataset.error));
+  });
+
+  /** What stands in the form of a free letter. `recipient.name` becomes a field of `recipient`. */
+  function typed() {
+    const body = { recipient: {} };
+    for (const [name, value] of new FormData(auto)) {
+      const [group, field] = name.split('.');
+      if (field) body[group][field] = value;
+      else body[name] = value;
+    }
+    if (!body.closing.trim()) delete body.closing;
+    return body;
+  }
+
+  /** Save what was typed, one request after the other. Resolves once the last change is stored. */
+  function store() {
+    clearTimeout(timer);
+    if (!auto || (!changed && !saving)) return Promise.resolve(); // else the empty run below would stay in `saving`
+    saving ||= (async () => {
+      try {
+        while (changed) {
+          changed = false;
+          try {
+            await ui.api(path, { method: 'PATCH', body: typed() });
+          } catch (error) {
+            changed = true;
+            throw error;
+          }
+          document.getElementById('reply-wrong').textContent = '';
+          await refresh();
+        }
+      } finally {
+        saving = null;
+      }
+    })();
+    return saving;
+  }
+
+  /** Save a moment after the last key. While another step runs, wait for it: both would change the same draft. */
+  function later() {
+    clearTimeout(timer);
+    timer = setTimeout(() => (busy ? later() : store().catch(complain)), 700);
+  }
+
+  auto?.addEventListener('input', () => {
+    changed = true;
+    later();
+  });
+  auto?.addEventListener('submit', (event) => event.preventDefault());
+  window.addEventListener('pagehide', () => {
+    if (auto && changed) ui.api(path, { method: 'PATCH', body: typed(), keepalive: true }).catch(() => {});
   });
 
   /** Let the AI write. It takes a while, so the dialog stays open and says so; a refusal appears there too. */
@@ -92,19 +161,22 @@
     const { write, file, set } = button.dataset;
     if (write) {
       run(async () => {
-        const draft = await ui.api('/api/reply-drafts', { method: 'POST', body: { kind: write, file_id: Number(file) } });
+        const draft = await ui.api('/api/reply-drafts', { method: 'POST', body: file ? { kind: write, file_id: Number(file) } : { kind: write } });
         location.assign(`/reply-drafts/${Number(draft.id)}`);
       });
     } else if (set) save(JSON.parse(set));
     else if ('discard' in button.dataset) {
       run(async () => {
         await ui.api(path, { method: 'DELETE' });
+        changed = false;
         location.assign(data.back);
       });
     } else {
       run(async () => {
-        await ui.api(`${path}/file`, { method: 'POST' });
-        location.reload();
+        await store();
+        const filed = await ui.api(`${path}/file`, { method: 'POST' });
+        if (button.dataset.fileDraft === 'send') location.assign(`/files/${Number(filed.file_id)}/letter`);
+        else location.reload();
       });
     }
   });
