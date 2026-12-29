@@ -12,6 +12,8 @@ from typing import List, Optional
 
 from pypdf import PdfReader, PdfWriter
 
+from app.utils.signed_pdf import is_signed
+
 logger = logging.getLogger(__name__)
 
 
@@ -148,7 +150,7 @@ def split_pdf_by_size(pdf_path: str, max_size_bytes: int, output_dir: Optional[s
 
 def should_split_file(file_path: str, max_single_file_size: Optional[int]) -> bool:
     """
-    Determine if a file should be split based on its size and configuration.
+    Determine if a file should be split based on its size and configuration. A signed PDF never is.
 
     Args:
         file_path: Path to the file to check
@@ -164,4 +166,4 @@ def should_split_file(file_path: str, max_single_file_size: Optional[int]) -> bo
         return False
 
     file_size = os.path.getsize(file_path)
-    return file_size > max_single_file_size
+    return file_size > max_single_file_size and not is_signed(file_path)

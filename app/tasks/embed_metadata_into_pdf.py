@@ -24,7 +24,7 @@ from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_turns import stored_turns
-from app.utils.signed_pdf import is_signed
+from app.utils.signed_pdf import is_signed, signed_file
 from app.utils.text_repair import (
     _source_version,
     bind_repaired_output,
@@ -217,8 +217,7 @@ def _signed_source(file_id: int | None) -> str | None:
         return None
     with SessionLocal() as db:
         record = db.get(FileRecord, file_id)
-        places = (record.processed_file_path, record.original_file_path) if record is not None else ()
-    return next((path for path in places if is_signed(path)), None)
+        return signed_file(record) if record is not None else None
 
 
 def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> None:

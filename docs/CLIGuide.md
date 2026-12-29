@@ -349,6 +349,25 @@ file DocuElevate delivered. A copy that was moved, renamed, edited or deleted th
 | `own_text` | Paperless reads scans itself and already has its own searchable version. |
 | `not_possible` | Mail, webhooks and other destinations that cannot replace a file. Nothing is sent again. |
 
+### `signed-pdfs` — Repair older copies of signed PDFs
+
+Until December 2026, filing a document wrote its title into the PDF. That broke the signature of a PDF that was signed
+electronically. The originals were never changed. This command puts the signed original in the place of the processed copy
+and replaces the copies that were already delivered. It uses no AI. Run it on a host with the application's database
+settings and work directory.
+
+```bash
+docuelevate signed-pdfs --owner ACCOUNT --limit 10                  # lists the documents, changes nothing
+docuelevate signed-pdfs --owner ACCOUNT --limit 10 --apply          # repairs them
+docuelevate signed-pdfs --owner ACCOUNT --file-id 42 --results      # what happened at each destination
+docuelevate signed-pdfs --owner ACCOUNT --file-id 42 --apply --take-back   # puts the copy from before back
+```
+
+Start with a small `--limit` and look at some documents at their destinations. The copy from before is kept in
+`<workdir>/text-layer/<file id>/`. Delivered copies are replaced under the same rules and with the same results as for
+`text-layer` above; `null` means that the copy still waits. Documents in the trash or under a legal hold are left out.
+Paperless keeps the file it got: its copy cannot be replaced from outside.
+
 ### `matters-link` — Link older letters that share a number
 
 Links the letters of one account that are dated in the last days into [matters](howto/Matters.md). It uses no AI. Run it on
