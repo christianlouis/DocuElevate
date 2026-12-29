@@ -7,6 +7,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
 from app.utils.ai_consent import ai_owner_scope
+from app.utils.signed_pdf import is_signed
 from app.utils.text_repair import repair_text
 from app.utils.user_scope import has_file_role
 
@@ -24,6 +25,8 @@ def repair_backlog_document(self, file_id: int, owner_id: str) -> str:
         if not path.is_relative_to((Path(settings.workdir) / "processed").resolve()):
             return "skipped"
         if record.original_file_path and path == Path(record.original_file_path).resolve():
+            return "skipped"
+        if is_signed(path):
             return "skipped"
         text = record.ocr_text
     with ai_owner_scope(owner_id):

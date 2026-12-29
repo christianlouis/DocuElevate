@@ -48,6 +48,7 @@ from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import translate
 from app.utils.page_turns import PageTurnError, count_pages
 from app.utils.pass_on import address_to, addressees, take_back, takers
+from app.utils.signed_pdf import signed_file
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
     LOCKED_STATUSES,
@@ -582,6 +583,8 @@ def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
         path = source_pdf_path(record)
         if path is None:
             raise _cannot_start(request, "split_document.error_no_file")
+        if signed_file(record):
+            raise _cannot_start(request, "split_document.error_signed")
         db.rollback()  # nothing is held while the PDF is read
         try:
             pages = count_pages(path)
@@ -662,6 +665,8 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
             status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner or an editor can split this scan"
         )
     _require_editable(row)
+    if signed_file(record):
+        raise _cannot_start(request, "split_document.error_signed")
     if len(body.parts) < 2:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A split needs two or more parts")
     people = [part.people for part in body.parts]

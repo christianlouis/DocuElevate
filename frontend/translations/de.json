@@ -7898,6 +7898,7 @@
   "split_document.button": "In Briefe aufteilen",
   "split_document.error_no_file": "Zu diesem Dokument gibt es kein PDF, das sich aufteilen lässt.",
   "split_document.error_one_page": "Dieses Dokument hat nur eine Seite.",
+  "split_document.error_signed": "Dieses PDF ist elektronisch unterschrieben. In Teilen wäre die Unterschrift nicht mehr gültig, deshalb bleibt es ganz.",
   "turn_pages.button": "Seiten drehen",
   "turn_pages.title": "Seiten drehen",
   "turn_pages.intro": "Dreh jede Seite, bis du sie lesen kannst. DocuElevate liest das Dokument danach ganz neu ein.",

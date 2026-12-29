@@ -94,6 +94,7 @@ from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_del
 from app.utils.project_delivery import NOT_IN_PROJECT
 from app.utils.project_delivery import blocked as project_blocked
 from app.utils.receipt_inbox import PATTERN_KEY, SKIPPED_REASON, attachment_name, confirmed_item, is_receipt_inbox
+from app.utils.signed_pdf import deliver_whole
 
 logger = logging.getLogger(__name__)
 
@@ -862,6 +863,8 @@ def _upload_email(
             msg.attach(part)
         return msg
 
+    # The recipient of a mail may have no account here, so a link is never sent unasked.
+    cfg = deliver_whole(file_path, cfg, link=False)
     policy = str(cfg.get("size_policy") or cfg.get("oversize_policy") or "stop").lower()
     if policy not in {"stop", "link", "split"}:
         raise ValueError("Email size policy must be stop, link, or split")

@@ -175,6 +175,25 @@ def add_layer(file_id: int, owner_id: str) -> str:
     return "added"
 
 
+def put_processed(file_id: int, path: Path, data: bytes) -> None:
+    """Replace the processed PDF at *path*. The file before it is kept, because that one lies at the destinations."""
+    kept = kept_pdf(file_id)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(suffix=".pdf", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        partial = kept.with_suffix(".part")
+        shutil.copy2(path, partial)
+        for result in kept.parent.glob("*.json"):
+            result.unlink()
+        os.replace(partial, kept)
+        shutil.copymode(path, name)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def take_back_layer(file_id: int, owner_id: str) -> str:
     """Put the kept PDF without the text layer back. Returns ``taken_back`` or ``skipped``."""
     kept = kept_pdf(file_id)

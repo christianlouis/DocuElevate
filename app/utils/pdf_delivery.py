@@ -12,6 +12,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.utils.pdf_repair import _run
+from app.utils.signed_pdf import is_signed
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +24,10 @@ def shrink_pdf(
 
     With ``best_effort`` the smallest result is returned even when it is still
     above ``target_bytes``, as long as it is smaller than the source. The caller
-    then splits that copy into parts instead of the larger original.
+    then splits that copy into parts instead of the larger original. A signed PDF is never made smaller.
     """
+    if is_signed(file_path):
+        return None
     deadline = time.monotonic() + budget_seconds
     if target_bytes <= 0:
         return None

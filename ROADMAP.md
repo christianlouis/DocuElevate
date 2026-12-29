@@ -56,7 +56,7 @@ A hosted offer sells operation, not locked features.
 |---|---|---|---|
 | **1.0** | Familienpost | Mail arrives safely, stacks are split, incomplete scans are noticed, and every document reaches the right person. Two family members have received their documents out of the shared history. One household has run all its mail through it for a month. | Kernjob, Trennung, Alltag |
 | **Major candidates** | named when they ship | A whole new aspect of the product is finished: one large milestone complete, with the Definition of Done met. Whichever is finished first becomes 2.0, the next one 3.0, and so on. | Vorgänge, SaaS; also Belege und Steuer, Kontext für Agenten and Selbstbetrieb, which are built except for a few open issues |
-| Minor | no names | A smaller milestone, or a part of a large one that users notice | Vollständig, Antworten, Geld zurück, Verbreiten; also Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche |
+| Minor | no names | A smaller milestone, or a part of a large one that users notice | Vollständig, Antworten, Aktenablage, Geld zurück, Verbreiten; also Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche |
 
 Only 1.0 has a fixed number and name. The maintainer decided on 2026-12-20
 that a major release stands for a whole new aspect that is completely done,
@@ -78,7 +78,9 @@ Proposed on 2026-12-24, after a comparison with other products and a check of
 the code. The maintainer chose `Vorgänge` as the stage after 1.0 on the same
 day and liked `Vollständig` as well, so it comes next. The order of the stages
 4 to 6 is still a proposal. On 2026-12-29 the maintainer asked for letters that are
-written in the product at any time; this milestone runs next to the stages.
+written in the product at any time; this milestone runs next to the stages. The
+same day the maintainer asked for clean filing with secured originals that can still be
+worked with (`Aktenablage`). Its place in the order is not decided.
 
 Most of what the roadmap of 2026-12-20 asked for is built. The biggest gap is
 now **proof in daily use**, not another feature. After that, a letter should
@@ -91,6 +93,7 @@ end in a finished matter and not in a folder.
 | 3 | `Vollständig` | DocuElevate notices what did not arrive and knows where the paper is | #1946 |
 | 4 | `Antworten` | Draft, check and send the reply; the proof lands in the matter | #1941 |
 | – | `Briefe schreiben` | Write any letter, choose its look and sender, send it and follow it to the door | #2070 |
+| – | `Aktenablage` | The document stays as it arrived; turning, splitting and correcting make a new version with its own time stamp | #2080 |
 | 5 | `Geld zurück` | No invoice that somebody else pays back is forgotten. Starts with a decision | #1952 |
 | 6 | `Verbreiten` | Other households use DocuElevate. Starts after 1.0 | #1954 |
 
@@ -138,6 +141,7 @@ is.
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
 | #1942 | Calculate deadlines by fixed rules and show how | Antworten | high |
 | #1955 | Find five test households and learn where they get stuck | Verbreiten | high |
+| #2083 | Keep an original as long as something made from it exists | Aktenablage | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1949 | Put a number on paper originals that are kept | Vollständig | medium |
@@ -230,6 +234,22 @@ Epic: #1941. Open: 2 ready, 1 needs decision.
 ### Briefe schreiben
 
 Epic: #2070. Open: only the epic.
+
+### Aktenablage
+
+Epic: #2080. Open: 2 ready, 6 blocked, 1 needs decision.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #2081 | Keep the received file when a PDF password is removed | ready | high |
+| #2082 | Keep every version of a document and what it was made from | ready | high |
+| #2084 | Give every version made by a person its own time stamp | blocked | high |
+| #2085 | Show the versions of a letter, compare them and go back | blocked | medium |
+| #2086 | Split, unpack and merge secured documents with their origin | blocked | medium |
+| #2087 | Edit the pages of a document: turn, mirror, order, leave out, crop | blocked | medium |
+| #2088 | Correct the recognised text of a scan by hand | blocked | medium |
+| #2089 | Download the proof of a document: original, versions, time stamps, log | blocked | medium |
+| #2083 | Keep an original as long as something made from it exists | needs decision | high |
 
 ### Geld zurück
 

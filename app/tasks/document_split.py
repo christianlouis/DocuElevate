@@ -33,6 +33,7 @@ from app.utils.document_boundaries import (
 )
 from app.utils.intake_people import people_decide_ai
 from app.utils.separator_codes import find_separator_codes
+from app.utils.signed_pdf import signed_file
 from app.utils.split_ai import AI_REVIEW_BELOW, AISplitResult, ai_split, feedback_text, ocr_page_texts
 from app.utils.split_edit import (
     LOCKED_STATUSES,
@@ -95,6 +96,8 @@ def analyse_file(
     path = source_pdf_path(record)
     if not path:
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
+    if signed_file(record):
+        return {"status": STATUS_SKIPPED, "detail": "signed"}
     if getattr(record, "ai_source_locked", False):
         owner_allows_ai = False
     elif getattr(record, "tribe_intake", False):
