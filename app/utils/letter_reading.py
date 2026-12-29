@@ -98,7 +98,9 @@ def find_address(text: str | None, name: str, own: Iterable[Address] = ()) -> Ad
             if key in mine:
                 continue
             found[key] += 1
-            shown.setdefault(key, Address(name=name[:80], street=street, zip=town.group(1), city=town.group(2)[:80]))
+            shown.setdefault(
+                key, Address(name=name[:80], street=street, zip=town.group(1), city=town.group(2)[:80].rstrip("- "))
+            )
             if single:
                 in_line.add(key)
     if not found:

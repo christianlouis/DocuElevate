@@ -13,6 +13,7 @@ from alembic.operations import Operations
 from app.config import settings
 from app.models import FileRecord, LetterAccount, LetterAddress
 from app.services import address_book
+from app.utils.letter_reading import find_address
 from tests.browser import launch_browser
 from tests.live_app import live_app
 from tests.next_pages import make_letter, make_tribe, signed_in
@@ -257,3 +258,8 @@ def test_the_switch_of_the_address_check_comes_and_goes() -> None:
             module.downgrade()
             assert len(sa.inspect(connection).get_columns("user_profiles")) == 1
     engine.dispose()
+
+
+def test_a_line_drawn_behind_the_town_is_no_part_of_it() -> None:
+    found = find_address("Muster GmbH\nLindenweg 4\n50667 Nidda---------", "Muster GmbH")
+    assert found is not None and found.city == "Nidda"
