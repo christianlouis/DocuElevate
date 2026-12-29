@@ -2,6 +2,7 @@
    then takes the parts marked with data-fresh from the new page. The letter itself is always in German. #}
 {% extends "next/_layout.html" %}
 {% import "next/_own_letter_parts.html" as parts with context %}
+{% import "components/address_check.html" as google with context %}
 {% set name = content.word or _("reply.kind_" ~ draft.kind) %}
 {% set day_label = _("reply.letter_day") if draft.kind == "reply" else _("reply.notice_day") %}
 {% set home = "/files/" ~ letter.id if letter else "/reply-drafts" if draft.kind == "letter" else "/contracts" %}
@@ -68,6 +69,7 @@
       {% if check and not filed_already %}<p class="state soon"><strong>{{ _("reply.check") }}</strong> {{ check | join(" · ") }}</p>{% endif %}
       {% if not filed_already %}
       <p class="danger" id="reply-wrong" role="alert"></p>
+      {% if address_check %}{{ google.hint() }}<span hidden data-recipient="{{ content.recipient | tojson | forceescape }}"></span>{{ google.panel() }}{% endif %}
       <div class="actions">
         {% if can_write %}<button type="button" class="{{ 'outline' if content.by_ai else 'primary' }}" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
         <button type="button" class="{{ 'outline' if can_write and not content.by_ai else 'primary' }}" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
@@ -159,4 +161,5 @@
 {% endif %}
 {% endblock %}
 {% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

@@ -43,6 +43,7 @@ _VENDORS: dict[str, dict[str, str]] = {
     "sentry": {"name": "Sentry (Functional Software)", "url": "https://sentry.io/privacy/"},
     "enable_banking": {"name": "Enable Banking", "url": "https://enablebanking.com/terms"},
     "cloudflare_copies": {"name": "Cloudflare", "url": "https://www.cloudflare.com/privacypolicy/"},
+    "google_addresses": {"name": "Google Maps Platform", "url": "https://policies.google.com/privacy"},
     "stripe": {"name": "Stripe", "url": "https://stripe.com/privacy"},
 }
 
@@ -225,6 +226,18 @@ def list_data_processors() -> list[dict[str, Any]]:
                 "processors.data_mail_copies",
                 ai=False,
                 note="processors.note_mail_copies",
+            )
+        )
+    from app.services.address_check import available as address_check_available
+
+    if address_check_available():
+        detected.append(
+            _entry(
+                "google_addresses",
+                "processors.purpose_addresses",
+                "processors.data_addresses",
+                ai=False,
+                note="processors.note_addresses",
             )
         )
     if getattr(settings, "stripe_secret_key", None):

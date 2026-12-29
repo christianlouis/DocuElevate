@@ -2409,10 +2409,13 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.
-- `GET /api/letters/addresses/suggest?q=` returns up to eight entries of your address book, own entries first. Each has
+- `GET /api/letters/addresses/suggest?q=` returns up to six entries of your address book, own entries first. Each has
   `id`, `address`, `source` (`person` or `letter`), `file_id` and `letter_day` of the letter it was read from.
 - `GET /api/letters/addresses` lists the address book (`entries`, `total`); `POST` adds an address, `PUT` and `DELETE
   /api/letters/addresses/{id}` change and remove one. Entries of other people answer `404`.
+- `POST /api/letters/addresses/check` with `street`, `zip`, `city`, `country` asks Google Maps whether a German address
+  exists. `result` is `ok`, `corrected` (with `suggestion`), `unknown` or `skipped` (not set up, switched off, limit
+  reached, already used, service down). `PUT` with `enabled` switches the check for your account.
 - `GET` and `PUT /api/letters/address`: your own address (`name`, `street`, `zip`, `city`).
 
 ### Companion files for AI assistants

@@ -69,5 +69,17 @@
     </ul>
     <div class="mt-4" x-show="entries.length < total">{{ ui.button(_("addresses.more"), variant="secondary", attrs={"@click": "load(true)"}) }}</div>
   {% endcall %}
+
+  {% if check_available %}
+  <div id="check" x-data="addressCheckChoice({{ check_enabled | tojson }})">
+    {% call ui.card(_("addresses.check_title"), extra_class="mt-6") %}
+      <label class="mt-3 flex items-center gap-2 text-sm font-medium text-gray-900">
+        <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="on" @change="save()" :disabled="saving"
+               aria-describedby="check-text" />{{ _("addresses.check_setting") }}</label>
+      <p id="check-text" class="mt-1 text-sm text-gray-600">{{ _("addresses.check_setting_text") }}</p>
+      <p role="alert" class="mt-1 text-sm text-red-700" x-show="failed" x-cloak>{{ _("addresses.failed") }}</p>
+    {% endcall %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

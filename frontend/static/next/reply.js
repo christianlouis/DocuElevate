@@ -134,6 +134,32 @@
     }
   });
 
+  /** Take the address that Google Maps suggested, in the form or on the server. */
+  async function takeAddress(recipient, suggestion) {
+    if (auto) {
+      for (const [name, value] of Object.entries(suggestion)) auto.elements[`recipient.${name}`].value = value;
+      changed = true;
+      return;
+    }
+    await ui.api(path, { method: 'PATCH', body: { recipient: { ...recipient, ...suggestion } } });
+    await refresh();
+  }
+
+  /** File the letter once its address is checked, and go on to sending it when asked to. */
+  const fileDraft = (send, first) => run(async () => {
+    await first?.();
+    await store();
+    const recipient = auto ? typed().recipient : JSON.parse(document.querySelector('[data-recipient]')?.dataset.recipient || '{}');
+    const fits = await window.addressCheck.passes(recipient, {
+      take: (suggestion) => fileDraft(send, () => takeAddress(recipient, suggestion)),
+      keep: () => fileDraft(send),
+    });
+    if (!fits) return;
+    const filed = await ui.api(`${path}/file`, { method: 'POST' });
+    if (send) location.assign(`/files/${Number(filed.file_id)}/letter`);
+    else location.reload();
+  });
+
   document.addEventListener('submit', (event) => {
     const { save: part } = event.target.dataset;
     const waits = 'wait' in event.target.dataset;
@@ -172,12 +198,7 @@
         location.assign(data.back);
       });
     } else {
-      run(async () => {
-        await store();
-        const filed = await ui.api(`${path}/file`, { method: 'POST' });
-        if (button.dataset.fileDraft === 'send') location.assign(`/files/${Number(filed.file_id)}/letter`);
-        else location.reload();
-      });
+      fileDraft(button.dataset.fileDraft === 'send');
     }
   });
 })();

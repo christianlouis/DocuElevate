@@ -140,6 +140,7 @@ function letterForm(fileId) {
       const written = JSON.parse(this.$root.dataset.recipient || '{}');
       if (!written.name) return;
       Object.assign(this.form.recipient, written);
+      this.printed = JSON.stringify(this.form.recipient);
       this.form.cover = false; // the address is on the letter itself
     },
 
@@ -151,11 +152,25 @@ function letterForm(fileId) {
       return this.form.delivery !== 'maildirect';
     },
 
+    // An address that is printed on the letter was checked while the letter was written.
+    async addressFits() {
+      const { recipient } = this.form;
+      if (!this.onPaper() || JSON.stringify(recipient) === this.printed) return true;
+      return window.addressCheck.passes(recipient, {
+        take: (suggestion) => {
+          Object.assign(recipient, suggestion);
+          this.prepare();
+        },
+        keep: () => this.prepare(),
+      });
+    },
+
     async prepare() {
       if (this.busy) return;
       this.busy = true;
       this.error = '';
       try {
+        if (!(await this.addressFits())) return;
         this.letter = await letterCall('POST', `/api/files/${fileId}/letters`, {
           ...this.form, recipient: this.onPaper() ? this.form.recipient : null,
         });

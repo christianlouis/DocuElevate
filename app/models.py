@@ -2042,6 +2042,8 @@ class UserProfile(Base):
     onboarding_journey_state = Column(Text, nullable=True)
     contact_email = Column(String(255), nullable=True)
     preferred_destination = Column(String(50), nullable=True)
+    # Google may check the address of a letter (#2071), once the operator has entered a key
+    address_check_enabled = Column(Boolean, nullable=False, default=True, server_default=sa_true())
     stripe_customer_id = Column(String(64), nullable=True)
     # Own topic folders (#1609): JSON list of up to 30 names the AI chooses from; NULL = none.
     topic_folders = Column(Text, nullable=True)

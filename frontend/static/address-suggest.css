@@ -7,3 +7,17 @@
 .dark .address-list, [data-scheme="dark"] .address-list { background: #16243a; color: #eef3fa; border-color: #5b6f8a; }
 .dark .address-list li small, [data-scheme="dark"] .address-list li small { color: #b4c2d4; }
 .dark .address-list li:hover, .dark .address-list li[aria-selected="true"], [data-scheme="dark"] .address-list li:hover, [data-scheme="dark"] .address-list li[aria-selected="true"] { background: #274066; }
+
+/* What Google Maps says about an address. */
+.address-check { margin: 14px 0; padding: 14px 16px; border: 1px solid #c98a00; border-radius: 10px; background: #fff7df; color: #10233f; font-size: 15px; overflow-wrap: anywhere; }
+.address-check[hidden], .address-check [hidden] { display: none; }
+.address-check p { margin: 0 0 8px; }
+.address-check dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; }
+.address-check dt { color: #4b5d75; }
+.address-check dd { margin: 0; font-weight: 600; }
+.address-check-ways { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.address-check button { min-height: 44px; padding: 8px 14px; border: 1px solid #174ea6; border-radius: 8px; background: #fff; color: #174ea6; font-weight: 600; cursor: pointer; }
+.address-check button[data-take] { background: #174ea6; color: #fff; }
+.address-check small { color: #4b5d75; font-family: Roboto, Arial, sans-serif; }
+.dark .address-check, [data-scheme="dark"] .address-check { background: #33290f; color: #fdf3d6; }
+.dark .address-check :is(dt, small), [data-scheme="dark"] .address-check :is(dt, small) { color: #dccfa8; }

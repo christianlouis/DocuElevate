@@ -1179,6 +1179,18 @@ class Settings(BaseSettings):
             "address (PUBLIC_BASE_URL)."
         ),
     )
+    google_address_validation_api_key: str | None = Field(
+        default=None,
+        description=(
+            "Key for the Google Address Validation API. DocuElevate then checks the address of a letter before it is "
+            "paid for. Empty: nothing is checked."
+        ),
+    )
+    address_check_monthly_limit: int = Field(
+        default=4500,
+        ge=0,
+        description="At most this many address checks a month on the whole instance. 0 switches them off.",
+    )
     fints_product_id: str | None = Field(
         default=None,
         description=(

@@ -8,12 +8,13 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.reply_drafts import DbSession, PartyAddress, author
 from app.auth import require_login
 from app.models import LetterAddress
 from app.services import address_book as service
+from app.services import address_check
 
 router = APIRouter(prefix="/letters/addresses", tags=["letters"])
 
@@ -75,6 +76,43 @@ def add_address(request: Request, body: BookAddress, db: DbSession) -> dict[str,
     row = _kept(service.keep(db, author(request), body.model_dump()))
     db.commit()
     return service.as_dict(row)
+
+
+class Place(BaseModel):
+    """What is checked. A name is refused, so that none goes to Google."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    street: str = Field(max_length=80)
+    zip: str = Field(default="", max_length=12)
+    city: str = Field(max_length=80)
+    country: str = Field(default="", max_length=80)
+
+
+class CheckChoice(BaseModel):
+    """Whether Google may check the addresses of this person."""
+
+    enabled: bool
+
+
+@router.post("/check", summary="Check an address")
+@require_login
+def check_address(request: Request, body: Place, db: DbSession) -> dict[str, Any]:
+    """Ask Google whether a German address exists. The answer is not stored.
+
+    ``result`` is ``ok``, ``corrected`` (with a ``suggestion``), ``unknown``, or ``skipped`` when nobody was asked.
+    """
+    result, suggestion = address_check.check(db, author(request), body.model_dump())
+    return {"result": result, "suggestion": suggestion}
+
+
+@router.put("/check", summary="Switch the address check on or off")
+@require_login
+def switch_check(request: Request, body: CheckChoice, db: DbSession) -> dict[str, bool]:
+    """Choose for the own account whether Google checks addresses."""
+    address_check.switch(db, author(request), body.enabled)
+    db.commit()
+    return {"enabled": body.enabled}
 
 
 @router.put("/{entry_id}", summary="Correct an address")

@@ -12,7 +12,7 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import matters
+from app.services import address_check, matters
 from app.services import reply_drafts as service
 from app.services.letter_layout import DESIGNS, page_count
 from app.services.letter_pdf import LetterError
@@ -184,7 +184,14 @@ def draft_page(request: Request, draft_id: int, db: Session = Depends(get_db)) -
         return RedirectResponse(CLASSIC_PATH, status_code=302)
     draft = own_draft(request, db, draft_id)
     name = "letter_write.html" if draft.kind == LETTER and draft.filed_at is None else "reply_draft.html"
-    page = render_next_page(request, name, lambda: _draft_context(request, db, draft), db)
+
+    def context() -> dict[str, Any]:
+        return {
+            **_draft_context(request, db, draft),
+            "address_check": draft.filed_at is None and address_check.enabled(db, author(request)),
+        }
+
+    page = render_next_page(request, name, context, db)
     if page is None:
         raise HTTPException(status_code=500, detail="The draft cannot be shown")
     return page

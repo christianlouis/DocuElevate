@@ -3150,6 +3150,25 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "google_address_validation_api_key": {
+        "category": "Feature Flags",
+        "description": (
+            "API key for the Google Address Validation API. Checks the address of a letter before it is paid for; "
+            "empty means off."
+        ),
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
+    "address_check_monthly_limit": {
+        "category": "Feature Flags",
+        "description": "At most this many address checks a month (Google: 5,000 are free). 0 means off.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "fints_product_id": {
         "category": "Feature Flags",
         "description": (

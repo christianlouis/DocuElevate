@@ -57,6 +57,23 @@ a town in the recipient field. This also works when you [send a document](SendLe
 Letters you had before this feature came are read once by the operator, see `addresses-read` in the
 [CLI guide](../CLIGuide.md).
 
+## Address check
+
+Swapped digits in a postcode cost the postage and sometimes a deadline. When the operator has set it up, Google Maps
+checks a German address before you file a letter you wrote or see the price of a document you send.
+
+- If Google Maps knows the address differently, you see both and choose. If it does not find it, you see a hint. You can
+  always keep your own address and go on.
+- Only street, postcode and town go to Google. The name and the letter do not. DocuElevate does not store the answer.
+- An address you already sent a letter to, a post office box and an address abroad are not checked.
+- **Account > Address book** has a switch that turns the check off for your account.
+
+**For operators:** create a project in the [Google Cloud console](https://console.cloud.google.com/) with billing, enable
+the **Address Validation API**, create an API key that is restricted to this API and to the address of your server, and
+enter it as `GOOGLE_ADDRESS_VALIDATION_API_KEY`. DocuElevate stops at `ADDRESS_CHECK_MONTHLY_LIMIT` checks a month, 4,500
+by default. Google does not charge for the first 5,000 a month
+([prices](https://developers.google.com/maps/billing-and-pricing/pricing), checked in December 2026).
+
 ## Check it
 
 On the left you see the letter, on the right every detail with the place it comes from. Follow the link to compare it

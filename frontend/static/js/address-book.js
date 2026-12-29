@@ -80,3 +80,26 @@ function addressBook() {
     },
   };
 }
+
+// The switch below the address book: whether Google Maps checks addresses for this account.
+function addressCheckChoice(enabled) {
+  return {
+    on: enabled, saving: false, failed: false,
+
+    async save() {
+      this.saving = true;
+      this.failed = false;
+      try {
+        const response = await fetch('/api/letters/addresses/check', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: this.on }),
+        });
+        if (!response.ok) throw new Error('refused');
+      } catch {
+        this.on = !this.on;
+        this.failed = true;
+      } finally {
+        this.saving = false;
+      }
+    },
+  };
+}

@@ -238,3 +238,22 @@ def test_migration_up_and_down() -> None:
             assert connection.execute(sa.text("SELECT count(*) FROM letter_addresses")).scalar() == 1
             assert "source" not in {c["name"] for c in sa.inspect(connection).get_columns("letter_addresses")}
     engine.dispose()
+
+
+def test_the_switch_of_the_address_check_comes_and_goes() -> None:
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "185_address_check.py"
+    spec = importlib.util.spec_from_file_location("migration_185", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(sa.text("CREATE TABLE user_profiles (id INTEGER PRIMARY KEY)"))
+        connection.execute(sa.text("INSERT INTO user_profiles (id) VALUES (1)"))
+        with Operations.context(MigrationContext.configure(connection)):
+            module.upgrade()
+            module.upgrade()
+            assert connection.execute(sa.text("SELECT address_check_enabled FROM user_profiles")).scalar() == 1
+            module.downgrade()
+            assert len(sa.inspect(connection).get_columns("user_profiles")) == 1
+    engine.dispose()

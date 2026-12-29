@@ -2,6 +2,7 @@
    person types and then takes the parts marked with data-fresh from the new page. The letter itself is in German. #}
 {% extends "next/_layout.html" %}
 {% import "next/_own_letter_parts.html" as parts with context %}
+{% import "components/address_check.html" as google with context %}
 {% block title %}{{ _("reply.new_letter") }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/address-suggest.css?v={{ version | urlencode }}">
@@ -23,6 +24,7 @@
             <label>{{ _("letters.city") }}<input name="recipient.city" data-address="city" maxlength="80" value="{{ content.recipient.city }}" autocomplete="off"></label>
             <label class="whole">{{ _("letters.country") }}<input name="recipient.country" data-address="country" maxlength="80" value="{{ content.recipient.country }}" autocomplete="off"></label>
           </div>
+          {% if address_check %}{{ google.hint() }}{% endif %}
         </fieldset>
         <fieldset>
           <legend>{{ _("reply.paper") }}</legend>
@@ -41,6 +43,7 @@
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>
       </div>
       <p class="danger" id="reply-wrong" role="alert"></p>
+      {% if address_check %}{{ google.panel() }}{% endif %}
       <div id="write-end" data-fresh>
         <div class="actions">
           <button type="button" class="primary" data-file-draft="send"{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file_send") }}</button>
@@ -66,4 +69,5 @@
 {% endcall %}
 {% endblock %}
 {% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
