@@ -8357,5 +8357,7 @@
   "cancellations.none_text": "Schreib eine aus einem Vertrag oder aus einem Brief des Anbieters.",
   "cancellations.remind_title": "Eine Kündigung ist noch nicht bestätigt",
   "cancellations.remind_text": "Zu deiner Kündigung an {name} gibt es noch keine Bestätigung.",
-  "cancellations.remind_push": "Eine Kündigung ist noch nicht bestätigt. Öffne DocuElevate für mehr."
+  "cancellations.remind_push": "Eine Kündigung ist noch nicht bestätigt. Öffne DocuElevate für mehr.",
+  "file_input.choose": "Datei auswählen",
+  "file_input.none": "Noch keine Datei ausgewählt"
 }

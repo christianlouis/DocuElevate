@@ -8353,5 +8353,7 @@
   "cancellations.none_text": "Write one from a contract or from a letter of the provider.",
   "cancellations.remind_title": "A cancellation is not confirmed yet",
   "cancellations.remind_text": "There is no confirmation for your cancellation to {name} yet.",
-  "cancellations.remind_push": "A cancellation is not confirmed yet. Open DocuElevate for details."
+  "cancellations.remind_push": "A cancellation is not confirmed yet. Open DocuElevate for details.",
+  "file_input.choose": "Choose a file",
+  "file_input.none": "No file chosen yet"
 }

@@ -137,6 +137,8 @@ def test_buttons_keys_and_pasting_in_the_browser(client, db_session, tmp_path, p
     with signed_in(client, "anna"), live_app(client) as address, launch_browser() as browser:
         path = _letter(client, "Guten Tag,")
         page = browser.new_page(viewport={"width": 390, "height": 900})
+        asked: list[str] = []
+        page.on("request", lambda request: asked.append(request.url))
         page.goto(f"{address}{path.removeprefix('/api')}")
         area = page.locator("textarea[name=body]")
 
@@ -172,10 +174,14 @@ def test_buttons_keys_and_pasting_in_the_browser(client, db_session, tmp_path, p
         assert not page.evaluate(
             paste,
             "<style>p{}</style><h2>Titel</h2><p onclick='x()'>Ein <b>fettes</b> <a href='http://x'>Wort</a><script>alert(1)</script></p>"
-            "<ul><li>a<li>b</ul><ol><li>c</ol><table><tr><th>K</th><th>W</th></tr><tr><td>1</td><td>2</td></tr></table><img src=x>",
+            "<ul><li>a<li>b</ul><ol><li>c</ol><table><tr><th>K</th><th>W</th></tr><tr><td>1</td><td>2</td></tr></table>"
+            "<img src='/pasted.png' onerror='window.ran = 1'><svg onload='window.ran = 1'></svg>",
         )
         want = "**Titel**\n\nEin **fettes** Wort\n\n- a\n- b\n\n1. c\n\n| K | W |\n| 1 | 2 |"
         assert area.input_value() == want
+        page.wait_for_timeout(200)
+        assert page.evaluate("window.ran") is None  # nothing in what was pasted runs or is loaded
+        assert not any("/pasted.png" in address for address in asked)
         fresh()
         assert page.evaluate(paste, "<p>nur <span>Text</span></p>")  # left to the browser, which takes the plain text
         area.fill(BODY)

@@ -257,3 +257,36 @@ window.showLocalTimes = function (root = document) {
   });
 };
 window.showLocalTimes();
+
+// ---------------------------------------------------------------------------
+// Choice of a file (components/file_input.html)
+// ---------------------------------------------------------------------------
+(function () {
+  const show = (picker) => {
+    const name = picker.querySelector('[data-file-name]');
+    const files = [...picker.querySelector('input[type="file"]').files];
+    name.textContent = files.map((file) => file.name).join(', ') || name.dataset.none;
+  };
+  const pickerOf = (event) => event.target.closest?.('[data-file-picker]');
+
+  document.addEventListener('change', (event) => {
+    const picker = pickerOf(event);
+    if (picker) show(picker);
+  });
+  document.addEventListener('reset', (event) => {
+    // The fields are empty only after this event.
+    setTimeout(() => event.target.querySelectorAll('[data-file-picker]').forEach(show));
+  });
+  document.addEventListener('dragover', (event) => {
+    if (pickerOf(event)) event.preventDefault();
+  });
+  document.addEventListener('drop', (event) => {
+    const picker = pickerOf(event);
+    if (!picker) return;
+    event.preventDefault();
+    const input = picker.querySelector('input[type="file"]');
+    if (input.disabled || event.dataTransfer.files.length !== 1) return;
+    input.files = event.dataTransfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+})();

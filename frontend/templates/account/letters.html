@@ -10,6 +10,7 @@
 
 {% block account_content %}
 {% import "components/ui.html" as ui %}
+{% from "components/file_input.html" import file_input with context %}
 {% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
 {% set label = "block text-sm font-medium text-gray-700" %}
 <div class="max-w-3xl" x-data="letterAccount()" x-cloak>
@@ -121,8 +122,9 @@
     </div>
     <p role="alert" class="mt-3 text-sm text-red-700" x-show="error" x-text="error" x-cloak></p>
     <div class="mt-4 flex flex-wrap items-center gap-3">
-      <label class="{{ label }}"><span x-text="stored ? $el.dataset.other : $el.dataset.first" data-first="{{ _('signature.upload') }}" data-other="{{ _('signature.replace') }}"></span>
-        <input type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-sm text-gray-900" @change="upload($event.target)" :disabled="busy" /></label>
+      <label class="relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500">
+        <i class="fas fa-upload" aria-hidden="true"></i><span x-text="stored ? $el.dataset.other : $el.dataset.first" data-first="{{ _('signature.upload') }}" data-other="{{ _('signature.replace') }}"></span>
+        <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="upload($event.target)" :disabled="busy" /></label>
       <button type="button" class="text-sm text-red-700 underline" x-show="stored" x-cloak @click="remove()" :disabled="busy">{{ _("signature.remove") }}</button>
     </div>
   {% endcall %}
@@ -137,8 +139,8 @@
     </ul>
     <form class="mt-4 space-y-3" @submit.prevent="upload($el)">
       <label class="{{ label }}">{{ _("font.name") }}<input name="name" required maxlength="40" class="{{ field }}" autocomplete="off" /></label>
-      <label class="{{ label }}">{{ _("font.regular") }}<input type="file" name="regular" required accept=".ttf,.otf" class="mt-1 block w-full text-sm text-gray-900" /></label>
-      <label class="{{ label }}">{{ _("font.bold") }}<input type="file" name="bold" accept=".ttf,.otf" class="mt-1 block w-full text-sm text-gray-900" /></label>
+      {{ file_input(_("font.regular"), name="regular", accept=".ttf,.otf", required=True) }}
+      {{ file_input(_("font.bold"), name="bold", accept=".ttf,.otf") }}
       <label class="flex items-start gap-2 text-sm text-gray-900"><input type="checkbox" name="licensed" value="true" required class="mt-0.5" /><span>{{ _("font.licensed") }}</span></label>
       <p role="alert" class="text-sm text-red-700" x-show="error" x-text="error" x-cloak></p>
       {{ ui.button(_("font.upload"), type="submit", variant="secondary") }}

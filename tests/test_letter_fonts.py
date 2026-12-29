@@ -147,13 +147,27 @@ def test_upload_and_choose_in_the_browser(client, db_session) -> None:
         page.goto(f"{address}/account/letters")
         box = page.locator("#fonts")
         box.get_by_label("Name of the font").fill("Meine Schrift")
-        box.locator('[name="regular"]').set_input_files({**file, "buffer": b"nichts"})
+        picker = box.locator("[data-file-picker]").first
+        picker.get_by_text("No file chosen yet").wait_for()
+        with page.expect_file_chooser() as chooser:
+            picker.get_by_text("Choose a file").click()
+        chooser.value.set_files({**file, "buffer": b"nichts"})
+        picker.get_by_text("a.ttf").wait_for()
         box.get_by_label("My licence").check()
         box.get_by_role("button", name="Upload an own font").click()
         box.get_by_text("Only TTF and OTF").wait_for()
         box.locator('[name="regular"]').set_input_files(file)
         box.get_by_role("button", name="Upload an own font").click()
         box.locator("li").get_by_text("Meine Schrift").wait_for()
+        picker.get_by_text("No file chosen yet").wait_for()  # the form is empty again
+        picker.evaluate(
+            """(picker) => {
+              const data = new DataTransfer();
+              data.items.add(new File(['x'], 'dropped.otf'));
+              picker.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+            }"""
+        )
+        picker.get_by_text("dropped.otf").wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.wait_for_load_state("networkidle")  # page and test share one database connection
         draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
