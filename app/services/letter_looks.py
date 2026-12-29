@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models import LetterLook
 from app.services import letter_fonts
-from app.services.letter_layout import Look, look_of, page_image, typeset
+from app.services.letter_layout import Look, look_of, typeset
 from app.services.letter_pdf import Address
 
 MAX_OWN = 50
@@ -41,7 +41,7 @@ _SAMPLE: dict[str, Any] = {
 
 @functools.lru_cache(maxsize=128)
 def _picture(choices: str) -> bytes:
-    return page_image(typeset(**_SAMPLE, look=json.loads(choices)), 1, _PICTURE_DPI)
+    return typeset(**_SAMPLE, look=json.loads(choices), picture_dpi=_PICTURE_DPI)
 
 
 def picture(db: Session, owner_id: str, look: Look) -> bytes:
@@ -52,7 +52,7 @@ def picture(db: Session, owner_id: str, look: Look) -> bytes:
     """
     choices = {key: value for key, value in look_of(look).items() if key not in ("template", "name")}
     if font := letter_fonts.load(db, owner_id, choices["font"]):
-        return page_image(typeset(**_SAMPLE, look=choices, own_font=font), 1, _PICTURE_DPI)
+        return typeset(**_SAMPLE, look=choices, own_font=font, picture_dpi=_PICTURE_DPI)
     return _picture(json.dumps(choices, sort_keys=True))
 
 

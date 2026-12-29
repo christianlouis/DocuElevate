@@ -128,6 +128,7 @@ def typeset(
     signature: Signature | None = None,
     space: bool = False,
     own_font: OwnFont | None = None,
+    picture_dpi: int | None = None,
 ) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. The same letter gives the same bytes.
 
@@ -143,6 +144,7 @@ def typeset(
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
         own_font: The files, when the look names an own font.
+        picture_dpi: Return the first page as a PNG in this resolution instead. This needs no other program.
 
     Raises:
         LetterError: The fonts are missing, an address line is too long, or the letter cannot be set.
@@ -178,14 +180,17 @@ def typeset(
         letter["signature"] = {"png": list(signature.png), "width": signature.width_mm}
     try:
         with own_font.folder() if own_font else contextlib.nullcontext() as folder:
-            return typst.compile(
+            result = typst.compile(
                 str(_FOLDER / "letter.typ"),
                 root=str(_FOLDER),
                 font_paths=_fonts(folder) if folder else _free_fonts(),
                 ignore_system_fonts=True,
                 sys_inputs={"letter": json.dumps(letter, ensure_ascii=False)},
                 timestamp=int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.UTC).timestamp()),
+                format="png" if picture_dpi else "pdf",
+                ppi=picture_dpi,
             )
+            return result[0] if isinstance(result, list) else result
     except typst.TypstError as exc:
         if "address_long" in str(exc):
             raise LetterError("address_long") from exc
