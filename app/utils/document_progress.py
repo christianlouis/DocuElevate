@@ -73,6 +73,7 @@ _PART_OF = {
     "call_ai_provider": "extract_metadata_with_gpt",
     "parse_metadata": "extract_metadata_with_gpt",
     "modify_pdf": "embed_metadata_into_pdf",
+    "archive_pdf": "embed_metadata_into_pdf",
     "move_to_processed": "embed_metadata_into_pdf",
     "save_metadata_json": "embed_metadata_into_pdf",
 }

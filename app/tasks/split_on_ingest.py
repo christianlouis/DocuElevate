@@ -49,6 +49,7 @@ from app.utils.logging import log_task_progress
 from app.utils.page_turns import stored_turns
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
+from app.utils.signed_pdf import add_page
 from app.utils.split_edit import dropped_pages, ranges_of
 from app.utils.split_start import seconds_left
 from app.utils.upcoming import invalidate_upcoming_counts
@@ -82,7 +83,7 @@ def write_parts(
             writer = PdfWriter()
             for page in range(first, last + 1):
                 if not dropped or page not in dropped:
-                    writer.add_page(reader.pages[page])
+                    add_page(writer, reader.pages[page])
             name = f"{safe_stem}_part{index:02d}of{total:02d}.pdf"
             path = os.path.join(out_dir, name)
             with open(path, "wb") as out:

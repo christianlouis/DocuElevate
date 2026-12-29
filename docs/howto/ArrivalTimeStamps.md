@@ -31,6 +31,14 @@ nothing about it.
 
 The original is stamped as it is. DocuElevate writes nothing into it, so existing signatures stay valid.
 
+## The filed copy
+
+The copy at your storage places is a different file from the original: it has a readable name, metadata and, for scans, a
+text layer. If the operator also files documents as PDF/A
+([Configuration Guide](../ConfigurationGuide.md#file-documents-as-pdfa)), this copy gets a time stamp of its own inside.
+It proves that the copy was not changed after DocuElevate filed it. PDF programs such as Adobe Acrobat show it under
+signatures. For the state on arrival, the original with its stamp counts.
+
 ## Give the proof to somebody else
 
 Choose **Download original with time stamp** on the document page. You get one file ending in `.asics`. This is a

@@ -94,7 +94,7 @@ from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_del
 from app.utils.project_delivery import NOT_IN_PROJECT
 from app.utils.project_delivery import blocked as project_blocked
 from app.utils.receipt_inbox import PATTERN_KEY, SKIPPED_REASON, attachment_name, confirmed_item, is_receipt_inbox
-from app.utils.signed_pdf import deliver_whole
+from app.utils.signed_pdf import add_page, deliver_whole
 
 logger = logging.getLogger(__name__)
 
@@ -965,7 +965,7 @@ def _upload_email(
                 split_messages = []
                 for page_number, page in enumerate(reader.pages, start=1):
                     writer = PdfWriter()
-                    writer.add_page(page)
+                    add_page(writer, page)
                     output = BytesIO()
                     writer.write(output)
                     part_message = _message(

@@ -32,6 +32,7 @@ from app.config import settings
 from app.models import BinderExport, FileRecord
 from app.utils import default_tree
 from app.utils.i18n import translate
+from app.utils.signed_pdf import add_page
 
 logger = logging.getLogger(__name__)
 
@@ -566,7 +567,7 @@ def render_binder(
                     pages = list(reader.pages)[: doc.pages]
                     overlay = _stamp_overlay([_upright_size(page) for page in pages], stamp)
                     for page, mark in zip(pages, overlay.pages, strict=True):
-                        added_page = writer.add_page(page)
+                        added_page = add_page(writer, page)
                         added_page.transfer_rotation_to_content()
                         added_page.merge_page(mark)
                         added += 1

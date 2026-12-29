@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FileRecord
 from app.services.letter_pdf import MAX_BYTES, MAX_SHEETS, LetterError, upright_a4
+from app.utils.signed_pdf import add_page
 
 #: So many documents may go along with one letter.
 MOST = 10
@@ -108,7 +109,7 @@ def put_behind(db: Session, letter: bytes, enclosed: Iterable[FileRecord]) -> by
         writer = PdfWriter(clone_from=PdfReader(io.BytesIO(letter)))
         for record in enclosed:
             for page in _pages_of(printable(db, record)):
-                writer.add_page(upright_a4(page))
+                add_page(writer, upright_a4(page))
         writer.write(buffer)
     except (PyPdfError, OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise LetterError("pdf") from exc
