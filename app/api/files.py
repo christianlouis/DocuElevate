@@ -42,6 +42,7 @@ from app.middleware.rate_limit import _get_auth_limiter
 from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.models import (
     FILE_SHARE_ROLE_EDITOR,
+    ArrivalStamp,
     BulkOperation,
     DocumentReviewItem,
     FileProcessingStep,
@@ -74,6 +75,7 @@ from app.utils.file_status import get_files_processing_status, pending_status_di
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
+from app.utils.kept_originals import documents_relying_on, letters_from, stored_original
 from app.utils.metadata_learning import record_corrections
 from app.utils.money import parse_money
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
@@ -791,13 +793,22 @@ class TrashSelection(BaseModel):
     file_ids: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] = Field(min_length=1, max_length=500)
 
 
-def _own_trash(request: Request, db: Session) -> OrmQuery:
-    """The signed-in user's trashed documents; Tribe members never see each other's trash."""
+class TrashDeletion(TrashSelection):
+    """Documents to delete for good; ``with_original`` also removes what would stay as proof for others (#2083)."""
+
+    with_original: StrictBool = False
+
+
+def _own_trash(request: Request, db: Session, *, kept: bool = False) -> OrmQuery:
+    """The signed-in user's trashed documents; Tribe members never see each other's trash.
+
+    With *kept* instead the originals that stay as proof for letters made from a deleted stack (#2083).
+    """
     query = trash.trashed_only(db.query(FileRecord))
     query = apply_owner_filter(query, request)
     if settings.multi_user_enabled:
         query = query.filter(FileRecord.owner_id == get_current_owner_id(request))
-    return query
+    return query.filter(FileRecord.kept_as_proof_at.isnot(None) if kept else FileRecord.kept_as_proof_at.is_(None))
 
 
 class CopySelection(BaseModel):
@@ -812,12 +823,20 @@ def list_copies(request: Request, body: CopySelection, db: DbSession) -> dict[st
     """Tell where the signed-in user's documents were filed, for the question "delete the copies too?".
 
     ``places`` are storages the copies can be deleted from, ``staying`` storages where they stay in any case.
-    ``others`` says that somebody else received a copy, which stays theirs.
+    ``others`` says that somebody else received a copy, which stays theirs. ``proof_for`` counts the other documents
+    for which the received file stays as proof.
     """
     owner_id = get_current_owner_id(request)
     query = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id.in_(set(body.file_ids)))
-    found = trashed_copies.find_places(db, [r for r in query if get_file_role(r, owner_id, db) == "owner"])
-    return {"places": found.names, "staying": found.staying, "others": found.others}
+    records = [r for r in query if get_file_role(r, owner_id, db) == "owner"]
+    found = trashed_copies.find_places(db, records)
+    relying = set().union(*documents_relying_on(db, [int(r.id) for r in records]).values())
+    return {
+        "places": found.names,
+        "staying": found.staying,
+        "others": found.others,
+        "proof_for": len(relying - set(body.file_ids)),
+    }
 
 
 def _trash_title(record: FileRecord) -> str | None:
@@ -829,8 +848,12 @@ def _trash_title(record: FileRecord) -> str | None:
     return str(title) if title else None
 
 
-def _trash_selection(request: Request, db: Session, file_ids: list[int]) -> list[FileRecord]:
+def _trash_selection(
+    request: Request, db: Session, file_ids: list[int], *, with_kept: bool = False
+) -> list[FileRecord]:
     records = _own_trash(request, db).filter(FileRecord.id.in_(set(file_ids))).all()
+    if with_kept:
+        records += _own_trash(request, db, kept=True).filter(FileRecord.id.in_(set(file_ids))).all()
     if len(records) != len(set(file_ids)):
         raise HTTPException(status_code=404, detail="Some documents are not in your trash")
     return records
@@ -839,9 +862,18 @@ def _trash_selection(request: Request, db: Session, file_ids: list[int]) -> list
 @router.get("/trash")
 @require_login
 def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
-    """List the signed-in user's documents in the trash, newest first."""
+    """List the signed-in user's documents in the trash, newest first.
+
+    ``kept`` lists the originals of deleted stacks that stay as proof for the letters made from them.
+    """
     records = _own_trash(request, db).order_by(FileRecord.deleted_at.desc(), FileRecord.id.desc()).limit(500).all()
     copies = trashed_copies.copies_in_trash(db, records)
+    kept = _own_trash(request, db, kept=True).order_by(FileRecord.kept_as_proof_at.desc()).limit(500).all()
+    sources = {int(r.id): r.original_file_path for r in kept}
+    stamps = db.query(ArrivalStamp.file_id, ArrivalStamp.source_path).filter(ArrivalStamp.file_id.in_(sources))
+    stamped = {int(file_id) for file_id, source in stamps if sources[int(file_id)] == source}
+    relying = documents_relying_on(db, [int(r.id) for r in records])
+    letters = letters_from(db, [int(r.id) for r in kept])
     return {
         "retention_days": trash.retention_days(),
         "items": [
@@ -851,11 +883,47 @@ def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
                 "title": _trash_title(r),
                 "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
                 "purge_after": (p.isoformat() if (p := trash.purge_after(r)) else None),
+                "proof_for": len(relying.get(int(r.id), ())),
                 **copies[int(r.id)],
             }
             for r in records
         ],
+        "kept": [
+            {
+                "id": r.id,
+                "filename": r.original_filename,
+                "received_at": r.created_at.isoformat() if r.created_at else None,
+                "letters": len(letters.get(int(r.id), ())),
+                "stamped": int(r.id) in stamped,
+            }
+            for r in kept
+        ],
     }
+
+
+@router.get("/trash/{file_id}/original")
+@require_login
+def download_kept_original(
+    request: Request,
+    file_id: int,
+    db: DbSession,
+    stamped: bool = Query(False, description="Together with its time stamp in one ASiC-S container"),
+) -> Response:
+    """Download the received file of a deleted stack that stays as proof for its letters; only for its owner."""
+    from fastapi.responses import FileResponse
+
+    record = _own_trash(request, db, kept=True).filter(FileRecord.id == file_id).first()
+    path = stored_original(record, Path(settings.workdir).resolve()) if record else None
+    if record is None or path is None:
+        raise HTTPException(status_code=404, detail="No kept original with this id")
+    if stamped:
+        return _stamped_original(request, db, record)
+    return FileResponse(
+        path=path,
+        media_type="application/octet-stream",
+        filename=sanitize_filename(record.original_filename or path.name),
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.post("/trash/restore")
@@ -901,18 +969,25 @@ def delete_copies_of_trashed(request: Request, body: TrashSelection, db: DbSessi
 
 @router.post("/trash/delete")
 @require_login
-def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> dict[str, Any]:
-    """Delete documents in the trash for good, without waiting for the purge."""
+def delete_from_trash(request: Request, body: TrashDeletion, db: DbSession) -> dict[str, Any]:
+    """Delete documents in the trash for good, without waiting for the purge.
+
+    The received file of a stack stays as proof while letters made from it exist, unless ``with_original`` is set.
+    """
     if not settings.allow_file_delete:
         raise HTTPException(status_code=403, detail="File deletion is disabled in the configuration")
-    records = _trash_selection(request, db, body.file_ids)
+    records = _trash_selection(request, db, body.file_ids, with_kept=body.with_original)
     if any(r.legal_hold for r in records):
         raise HTTPException(status_code=409, detail="Files under legal hold cannot be deleted")
     if trashed_copies.pending(db, [int(r.id) for r in records]):
         raise HTTPException(status_code=409, detail="The copies at the storages are still being deleted")
-    deleted = trash.delete_permanently(db, records)
+    deleted = trash.delete_permanently(db, records, with_original=body.with_original)
     record_change(
-        db, request, action="document.delete", resource_type="document", details={"count": len(deleted), "ids": deleted}
+        db,
+        request,
+        action="document.delete",
+        resource_type="document",
+        details={"count": len(deleted), "ids": deleted, "with_original": body.with_original},
     )
     if len(deleted) != len(records):
         raise HTTPException(

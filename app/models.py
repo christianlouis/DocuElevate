@@ -566,6 +566,9 @@ class FileRecord(Base):
     # trashed rows out (app.utils.trash); only the trash page, restore and the purge job ask for them explicitly.
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
     deleted_by = Column(String, nullable=True)
+    # A deleted stack whose received file stays as proof for the letters made from it (#2083, app.utils.kept_originals).
+    # ``deleted_at`` stays set as well, so it is hidden everywhere.
+    kept_as_proof_at = Column(DateTime(timezone=True), nullable=True, index=True)
 
     # Set when an old record was relinked to its stored original (#1780). The document reached its destinations
     # long ago, so processing it again adds text and metadata but sends nothing out.
@@ -2439,6 +2442,9 @@ class InboundMail(Base):
     attempts = Column(Integer, nullable=False, default=0, server_default="0")
     error = Column(String(255), nullable=True)
     attention_item_id = Column(Integer, nullable=True)
+    #: A document of this mail was deleted for good, and the mail stays for the others (#2083). It still holds the
+    #: deleted one, so only the person who received the mail may open it.
+    document_deleted = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     #: What became of the copy (#1634): ``copied``, or why there is none: ``auth``, ``cap``, ``failed``.
     copy_result = Column(String(10), nullable=True)
     received_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

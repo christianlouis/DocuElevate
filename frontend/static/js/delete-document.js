@@ -24,7 +24,7 @@
   }
 
   /** Offer both ways when there are copies to delete, and say which ones stay anyway. */
-  function show({ places, staying, others, unknown }) {
+  function show({ places, staying, others, unknown, proof_for: proofFor }) {
     const some = places.length > 0;
     button('everywhere').hidden = !some;
     button('here').hidden = !some;
@@ -38,6 +38,7 @@
     if (unknown) notes.push(texts.unknown);
     if (staying.length) notes.push(texts.staying.replace('{places}', () => staying.join(', ')));
     if (others) notes.push(texts.others);
+    if (proofFor) notes.push(texts.proof.replace('{count}', proofFor));
     note.textContent = notes.join(' ');
     note.hidden = !notes.length;
     looking.hidden = true;
