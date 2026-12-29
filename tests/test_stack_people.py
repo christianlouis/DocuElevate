@@ -107,7 +107,9 @@ class TestSplitting:
         assert reply.status_code == 202
         assert "julia" not in reply.text  # the outbox stays internal
 
-        monkeypatch.setattr(split_on_ingest, "_manual_source", lambda record, count: "scan.pdf")
+        monkeypatch.setattr(split_on_ingest, "_manual_source", lambda record, count: str(tmp_path / "scan.pdf"))
+        monkeypatch.setattr(split_on_ingest.settings, "workdir", str(tmp_path))
+        (tmp_path / "scan.pdf").write_bytes(b"scan")
         files = [(str(tmp_path / name), name) for name in ("one.pdf", "two.pdf")]
         for path, _name in files:
             open(path, "wb").close()

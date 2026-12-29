@@ -36,6 +36,7 @@ from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import (
+    document_versions,
     get_unique_filepath_with_counter,
     hash_file,
     log_task_progress,
@@ -971,6 +972,7 @@ def process_document(
             protect_new_file(db, new_record)
             db.add(new_record)
             _remember_created_record(db, task_id, new_record, "Creating file record")
+            document_versions.add_sources(db, new_record)
             db.commit()
             db.refresh(new_record)
             _link_conversion_log(db, self.request.parent_id, new_record.id)
@@ -1073,6 +1075,8 @@ def process_document(
                 "Reprocessing: using existing original",
                 file_id=new_record.id,
             )
+
+        document_versions.keep_received(db, new_record)
 
         # 3. Copy to /workdir/tmp for processing
         tmp_dir = os.path.join(settings.workdir, "tmp")

@@ -66,7 +66,7 @@ class TestEmbedMetadataIntoPdf:
 
     @patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage")
     @patch("app.tasks.embed_metadata_into_pdf.persist_metadata")
-    @patch("app.tasks.embed_metadata_into_pdf.shutil.move")
+    @patch("app.tasks.embed_metadata_into_pdf._put_in_place")
     @patch("app.tasks.embed_metadata_into_pdf.os.makedirs")
     @patch("app.tasks.embed_metadata_into_pdf.get_unique_filepath_with_counter")
     @patch("app.tasks.embed_metadata_into_pdf.sanitize_filename")
@@ -145,6 +145,7 @@ class TestEmbedMetadataIntoPdf:
 
                             mock_db.commit.side_effect = assert_commit_text_is_sanitized
                             with (
+                                patch("app.tasks.embed_metadata_into_pdf.document_versions.add_processed"),
                                 patch("app.utils.meilisearch_client.index_document") as mock_index,
                                 patch(
                                     "app.tasks.translate_to_default_language.translate_to_default_language"
@@ -204,7 +205,7 @@ class TestEmbedMetadataIntoPdf:
 
     @patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage")
     @patch("app.tasks.embed_metadata_into_pdf.persist_metadata")
-    @patch("app.tasks.embed_metadata_into_pdf.shutil.move")
+    @patch("app.tasks.embed_metadata_into_pdf._put_in_place")
     @patch("app.tasks.embed_metadata_into_pdf.os.makedirs")
     @patch("app.tasks.embed_metadata_into_pdf.get_unique_filepath_with_counter")
     @patch("app.tasks.embed_metadata_into_pdf.sanitize_filename")
@@ -290,7 +291,7 @@ class TestEmbedMetadataIntoPdf:
 
     @patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage")
     @patch("app.tasks.embed_metadata_into_pdf.persist_metadata")
-    @patch("app.tasks.embed_metadata_into_pdf.shutil.move")
+    @patch("app.tasks.embed_metadata_into_pdf._put_in_place")
     @patch("app.tasks.embed_metadata_into_pdf.os.makedirs")
     @patch("app.tasks.embed_metadata_into_pdf.get_unique_filepath_with_counter")
     @patch("app.tasks.embed_metadata_into_pdf.sanitize_filename")
@@ -358,7 +359,7 @@ class TestEmbedMetadataIntoPdf:
 
     @patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage")
     @patch("app.tasks.embed_metadata_into_pdf.persist_metadata")
-    @patch("app.tasks.embed_metadata_into_pdf.shutil.move")
+    @patch("app.tasks.embed_metadata_into_pdf._put_in_place")
     @patch("app.tasks.embed_metadata_into_pdf.os.makedirs")
     @patch("app.tasks.embed_metadata_into_pdf.get_unique_filepath_with_counter")
     @patch("app.tasks.embed_metadata_into_pdf.sanitize_filename")
@@ -430,7 +431,7 @@ class TestEmbedMetadataIntoPdf:
 
     @patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage")
     @patch("app.tasks.embed_metadata_into_pdf.persist_metadata")
-    @patch("app.tasks.embed_metadata_into_pdf.shutil.move")
+    @patch("app.tasks.embed_metadata_into_pdf._put_in_place")
     @patch("app.tasks.embed_metadata_into_pdf.os.makedirs")
     @patch("app.tasks.embed_metadata_into_pdf.get_unique_filepath_with_counter")
     @patch("app.tasks.embed_metadata_into_pdf.sanitize_filename")

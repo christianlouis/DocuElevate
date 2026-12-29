@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import DocumentMergeProposal, DocumentSplitProposal, FileRecord
 from app.utils.active_tribe import tribe_for_part
+from app.utils.document_versions import source_facts
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
@@ -201,9 +202,13 @@ def merge_dir() -> str:
     return os.path.join(settings.workdir, "tmp", "merged")
 
 
-def write_merged_pdf(records: list[FileRecord], out_path: str) -> str:
-    """Write the pages of *records*, in this order, to *out_path* and return the SHA-256 of the result."""
+def write_merged_pdf(db: Session, records: list[FileRecord], out_path: str) -> tuple[str, list[dict[str, Any]]]:
+    """Write the pages of *records*, in this order, to *out_path*.
+
+    Returns the SHA-256 of the result and what each source was at this moment. The caller commits.
+    """
     writer = PdfWriter()
+    sources = []
     for record in records:
         path = _source_pdf(record)
         if path is None:
@@ -214,6 +219,7 @@ def write_merged_pdf(records: list[FileRecord], out_path: str) -> str:
             reader = open_pdf_reader(fh)
             for page in reader.pages:
                 add_page(writer, page)
+            sources.append(source_facts(db, record, path, list(range(1, len(reader.pages) + 1))))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as out:
         writer.write(out)
@@ -221,7 +227,7 @@ def write_merged_pdf(records: list[FileRecord], out_path: str) -> str:
     with open(out_path, "rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+    return digest.hexdigest(), sources
 
 
 def merged_filename(records: list[FileRecord], proposal_id: int) -> str:

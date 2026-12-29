@@ -368,6 +368,22 @@ Start with a small `--limit` and look at some documents at their destinations. T
 `text-layer` above; `null` means that the copy still waits. Documents in the trash or under a legal hold are left out.
 Paperless keeps the file it got: its copy cannot be replaced from outside.
 
+### `versions` — Note the versions of older documents
+
+DocuElevate keeps every version of a document (see
+[Versions of a document](StorageArchitecture.md#versions-of-a-document)). Documents that were processed before get their
+rows when they change for the first time. This command writes them for all documents of an account at once. It uses no AI
+and changes no file. Run it on a host with the application's database settings and work directory.
+
+```bash
+docuelevate versions --owner ACCOUNT --limit 100            # counts, changes nothing
+docuelevate versions --owner ACCOUNT --limit 100 --apply    # writes the rows
+```
+
+It reads every file once for its checksum, so run large archives in portions. It can be repeated: documents that have
+their rows are left out. Files are linked, never copied. `not_linked` counts processed files that could not be linked
+because the storage has no hard links; `without_original` counts documents whose received file is missing.
+
 ### `matters-link` — Link older letters that share a number
 
 Links the letters of one account that are dated in the last days into [matters](howto/Matters.md). It uses no AI. Run it on

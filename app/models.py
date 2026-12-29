@@ -508,6 +508,8 @@ class FileRecord(Base):
     # Clockwise angle per page a person chose, relative to the original, as a JSON list (app.utils.page_turns).
     # NULL = nobody turned a page, the automatic orientation decides.
     page_turns = Column(Text, nullable=True)
+    # Who chose these angles; the version made from them names this person.
+    page_turns_by = Column(String(255), nullable=True)
 
     # Pre-computed text embedding vector stored as JSON array of floats
     embedding = Column(Text, nullable=True)
@@ -646,6 +648,8 @@ class DocumentMergeProposal(Base):
     merged_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True)
     merged_path = Column(Text, nullable=True)
     merged_filehash = Column(String(64), nullable=True, index=True)
+    # Checksum and pages of every source file at the moment of merging, as JSON (app.utils.document_versions).
+    merged_sources = Column(Text, nullable=True)
     resolved_by = Column(String(255), nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -3875,6 +3879,67 @@ class ArrivalStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+
+
+class DocumentVersion(Base):
+    """One state of a document's file (#2082). Rows are only ever added, see ``app.utils.document_versions``.
+
+    Number 0 is the received file, byte for byte. ``kind`` is ``received``, ``processed`` (made by the machine) or
+    ``edited`` (a person asked for the change). ``steps`` is a JSON list of what was done, relative to ``made_from``.
+    """
+
+    __tablename__ = "document_versions"
+    __table_args__ = (UniqueConstraint("file_id", "number", name="uq_document_versions_file_number"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
+    number = Column(Integer, nullable=False)
+    kind = Column(String(10), nullable=False)
+    #: NULL when the file was already gone when the row was written (a protected PDF that was unlocked before).
+    path = Column(String(1024), nullable=True, index=True)
+    sha256 = Column(String(64), nullable=False)
+    size_bytes = Column(BigInteger, nullable=True)
+    media_type = Column(String(255), nullable=False)
+    #: Number of the version it was made from.
+    made_from = Column(Integer, nullable=True)
+    steps = Column(Text, nullable=False)
+    #: The version of DocuElevate that wrote the row.
+    program = Column(String(40), nullable=False)
+    #: NULL for the machine, and when it is not known who it was.
+    made_by = Column(String(255), nullable=True, index=True)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class DocumentSource(Base):
+    """Where the pages of a document came from that was cut from a stack or merged from other documents (#2082).
+
+    ``sha256`` and ``pages`` stay when the source is deleted; only ``source_file_id`` becomes NULL then.
+    """
+
+    __tablename__ = "document_sources"
+    __table_args__ = (UniqueConstraint("file_id", "position", name="uq_document_sources_file_position"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
+    #: Order of the sources in the document, from 0.
+    position = Column(Integer, nullable=False)
+    source_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    #: Number of the version that was cut; NULL when the file cut was a working copy that no version names.
+    source_version = Column(Integer, nullable=True)
+    sha256 = Column(String(64), nullable=False)
+    #: JSON list of page numbers in the source, starting at 1.
+    pages = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+@_sa_event.listens_for(DocumentVersion, "before_update")
+@_sa_event.listens_for(DocumentVersion, "before_delete")
+@_sa_event.listens_for(DocumentSource, "before_update")
+@_sa_event.listens_for(DocumentSource, "before_delete")
+def _keep_history_as_written(_mapper: object, _connection: object, target: object) -> None:
+    """The history of a document is only added to. Deleting the document for good works on the tables."""
+    raise RuntimeError(f"{type(target).__name__} rows are never changed")
 
 
 class TrashedCopy(Base):
