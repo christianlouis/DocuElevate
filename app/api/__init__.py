@@ -29,6 +29,7 @@ from app.api.binders import router as binders_router  # Year binder to print (#1
 from app.api.branding import router as branding_router
 from app.api.bulk_upload import router as bulk_upload_router
 from app.api.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
+from app.api.cancellations import router as cancellations_router  # Cancellations until confirmed (#2067)
 from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
@@ -245,6 +246,7 @@ router.include_router(signatures_router)
 router.include_router(letter_looks_router)
 router.include_router(letter_fonts_router)
 router.include_router(letter_senders_router)
+router.include_router(cancellations_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])

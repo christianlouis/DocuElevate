@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import (
     address_check,
+    cancellations,
     letter_enclosures,
     letter_fonts,
     letter_looks,
@@ -207,6 +208,27 @@ def drafts_page(request: Request, db: Session = Depends(get_db)) -> Response:
     owner = author(request)
     page = render_next_page(request, "reply_drafts.html", lambda: {"letter": None, "drafts": _drafts(db, owner)}, db)
     return page or RedirectResponse(CLASSIC_PATH, status_code=302)
+
+
+@router.get("/cancellations", include_in_schema=False)
+@require_login
+def cancellations_page(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Show every cancellation until its confirmation is there."""
+    show_new_page(request)
+    owner = author(request)
+
+    def context() -> dict[str, Any]:
+        today = dt.date.today()
+        return {
+            "cancellations": cancellations.overview(db, owner, today),
+            "name_of": document_name,
+            "today": today,
+            "wait_until": today + dt.timedelta(days=cancellations.WAIT_DAYS),
+        }
+
+    return render_next_page(request, "cancellations.html", context, db) or RedirectResponse(
+        CLASSIC_PATH, status_code=302
+    )
 
 
 @router.get("/files/{file_id}/reply", include_in_schema=False)

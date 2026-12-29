@@ -218,6 +218,20 @@ A **free reply** starts with address, number and date filled in and an empty tex
 that letter also sees yours. It can no longer be changed then. A contract stays open and shows when you wrote the
 cancellation; set it to **Ended** once it is confirmed.
 
+## Follow a cancellation until it is confirmed
+
+**Your cancellations** (at the bottom of your open letters, and on the page of your contracts) lists every cancellation you
+filed. Each one shows where it stands: written, sent, delivered, came back, no confirmation yet, or confirmed.
+
+- DocuElevate waits 14 days for the confirmation. If none comes, you get one reminder. **Change the day** sets another date.
+- If you sent the letter without DocuElevate, press **I sent it myself**. The time starts then.
+- When a letter comes in that belongs to the same matter or contract, DocuElevate asks whether it is the confirmation.
+  You decide. With **Yes, confirmed** the contract counts as ended and the matter as done; **Not confirmed after all** takes
+  both back.
+- **Ask for the confirmation** writes a letter that asks for it. You check it and send it like every other letter.
+
+Only you see your cancellations. DocuElevate does not check whether a cancellation is legally valid.
+
 ## Send it yourself
 
 The page says how the letter should arrive:

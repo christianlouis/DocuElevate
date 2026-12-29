@@ -1,0 +1,17 @@
+/* Cancellations until their confirmation is there (#2067). */
+.cancellation { margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: calc(18px * var(--round, 1)); }
+.settings .cancellation h2 { margin: 0; font-size: 20px; }
+.cancellation h2 a { color: var(--text, inherit); }
+.cancellation p { margin: 4px 0 0; }
+.cancellation .bad { color: var(--danger); }
+.cancellation dl { display: grid; gap: 4px; margin: 14px 0; }
+.cancellation dl div { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.cancellation dt { flex: 0 0 210px; color: var(--muted); }
+.cancellation dd { margin: 0; overflow-wrap: anywhere; }
+.cancellation .sumup { gap: 12px; margin: 0 0 14px; }
+.cancellation summary { display: inline-flex; align-items: center; cursor: pointer; list-style: none; }
+.cancellation summary::-webkit-details-marker { display: none; }
+.cancellation details[open] { flex-basis: 100%; }
+.cancellation form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
+.cancellation a.primary { display: inline-flex; align-items: center; text-decoration: none; }
+@media (max-width: 600px) { .cancellation dt { flex-basis: 100%; } }
