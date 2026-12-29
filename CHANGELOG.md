@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Park signing through a provider until the EUDI wallet
+  ([#2078](https://github.com/christianlouis/DocuElevate/pull/2078),
+  [`8d4e51a`](https://github.com/christianlouis/DocuElevate/commit/8d4e51a6616067437ad29cc4a0682cd378da558b))
+
+
 ## v0.278.26 (2026-12-29)
 
 ### Features
