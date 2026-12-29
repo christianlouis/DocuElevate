@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **changelog**: Update changelog [skip ci]
+  ([`d52e876`](https://github.com/christianlouis/DocuElevate/commit/d52e8760e5a0b7ada0f5bb7b4ea38de911f9a221))
+
+- **roadmap**: Add the milestone Aktenablage for secured originals
+  ([#2090](https://github.com/christianlouis/DocuElevate/pull/2090),
+  [`8216ecd`](https://github.com/christianlouis/DocuElevate/commit/8216ecdf695debd97af933b84060a4a9d2e9c2cd))
+
+- **roadmap**: Park signing through a provider until the EUDI wallet
+  ([#2078](https://github.com/christianlouis/DocuElevate/pull/2078),
+  [`8d4e51a`](https://github.com/christianlouis/DocuElevate/commit/8d4e51a6616067437ad29cc4a0682cd378da558b))
+
+
+## Unreleased
+
+### Documentation
+
 - **roadmap**: Park signing through a provider until the EUDI wallet
   ([#2078](https://github.com/christianlouis/DocuElevate/pull/2078),
   [`8d4e51a`](https://github.com/christianlouis/DocuElevate/commit/8d4e51a6616067437ad29cc4a0682cd378da558b))
