@@ -15,8 +15,9 @@
   {% if content.contact %}<p>{{ content.contact.values() | join(" · ") }}</p>{% endif %}
   <p class="day">{% if content.sender.city %}{{ content.sender.city }}{% else %}{{ parts.gap("sender_city") }}{% endif %}, {{ written_on }}</p>
   <h2>{{ parts.words(subject) if subject else parts.gap("subject") }}</h2>
+  {% if capacity %}<p>{{ capacity }}</p>{% endif %}
   {% for paragraph in paragraphs %}<p>{% for one in paragraph %}{% if not loop.first %}<br>{% endif %}{{ parts.words(one) }}{% endfor %}</p>{% else %}<p>{{ parts.gap("body") }}</p>{% endfor %}
   <p>{{ closing }}</p>
-  <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ parts.gap("sender_name") }}{% endif %}{% if content.under_name %}<br>{{ content.under_name }}{% endif %}</p>
+  <p class="signed">{% if content.sender.name %}{{ content.sender.name }}{% else %}{{ parts.gap("sender_name") }}{% endif %}{% if content.under_name %}<br>{{ content.under_name }}{% endif %}{% if behalf %}<br>{{ behalf }}{% endif %}</p>
   {% if enclosures %}<p>{{ "Anlagen" if enclosures | length > 1 else "Anlage" }}{% for one in enclosures %}<br>{{ one.title }}{% endfor %}</p>{% endif %}
 </article>

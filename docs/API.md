@@ -2431,8 +2431,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `GET` and `PUT /api/letters/address`: the address of your default sender (`name`, `street`, `zip`, `city`).
 - `GET /api/letters/senders` lists your senders, the default first; `POST` adds one, `PATCH` and `DELETE
   /api/letters/senders/{id}` change and remove one, and all return the list. Fields: `label`, `name`, `extra`, `street`,
-  `zip`, `city`, `phone`, `email`, `closing`, `under_name`, `signature`, `look`, `is_default`. `sender_id` in a `PATCH`
-  of a draft copies a sender into the letter. Senders of other people answer `404`.
+  `zip`, `city`, `phone`, `email`, `closing`, `under_name`, `signature`, `look`, `is_default`, and for letters in
+  somebody else's name `on_behalf_of`, `manner` (`representation` or `order`), `proof_file_id` (an own document) and
+  `proof_until`. `sender_id` in a `PATCH` of a draft copies a sender into the letter and encloses its proof. Senders of other people answer `404`.
 
 ### Companion files for AI assistants
 

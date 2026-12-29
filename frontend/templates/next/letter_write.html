@@ -42,7 +42,7 @@
         {{ looks_parts.field() }}
         <button type="button" class="field reply-field" data-open="sender">
           <span>{{ _("reply.from") }}</span><b>{{ [content.sender.name, content.sender.extra, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(", ") }}
-          {%- for key in ("name", "street", "zip", "city") if "sender_" ~ key in gaps %} {{ parts.gap("sender_" ~ key) }}{% endfor %}<small>{{ sources.sender.text }}</small></b>
+          {%- for key in ("name", "street", "zip", "city") if "sender_" ~ key in gaps %} {{ parts.gap("sender_" ~ key) }}{% endfor %}{% if behalf %}, {{ behalf }}{% endif %}<small>{{ sources.sender.text }}</small></b>
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>
       </div>
       <div id="write-enclosures" data-fresh>{{ parts.enclosures_field() }}</div>

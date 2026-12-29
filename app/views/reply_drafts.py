@@ -17,6 +17,7 @@ from app.services import (
     letter_enclosures,
     letter_fonts,
     letter_looks,
+    letter_proxy,
     letter_senders,
     matters,
     signature,
@@ -30,6 +31,7 @@ from app.services.reply_letter import (
     LETTER,
     OBJECTION,
     REPLY,
+    capacity,
     closing_of,
     day_text,
     look_in,
@@ -108,6 +110,12 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "gaps": service.gaps_of(db, draft, content),
         "enclosures": content.get("enclosures") or [],
         "lost_enclosures": letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or []),
+        "proof": letter_proxy.state(
+            letter_senders.find(db, str(draft.owner_id), content.get("sender_id")) if draft.filed_at is None else None,
+            content,
+        ),
+        "behalf": letter_proxy.line_of(content),
+        "capacity": capacity(content),
         "shows_price": account_of(db, str(draft.owner_id)) is not None,
         "days": {name: dt.date.fromisoformat(content[name]) for name in ("end", "notice_day") if content.get(name)},
         "paragraphs": [

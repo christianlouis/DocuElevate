@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import address_book, letter_enclosures, letter_fonts, letter_senders, matters, signature
+from app.services import address_book, letter_enclosures, letter_fonts, letter_proxy, letter_senders, matters, signature
 from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -102,7 +102,9 @@ def _starting_sender(db: Session, owner_id: str) -> tuple[dict[str, Any], str]:
     """Return what a new letter takes from the default sender, and where the address comes from."""
     row = letter_senders.default(db, owner_id)
     if row is not None:
-        return letter_senders.for_letter(db, row), "account"
+        values = letter_senders.for_letter(db, row)
+        proof = letter_proxy.with_proof(db, owner_id, row, [])
+        return {**values, **({"enclosures": proof} if proof else {})}, "account"
     address, source = own_address(db, owner_id)
     return {"sender": address}, source
 
@@ -400,8 +402,11 @@ def printed(
 def gaps_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = None) -> list[str]:
     """Return what keeps the draft from being filed, see :func:`app.services.reply_letter.missing`."""
     content = content or content_of(draft)
-    gone = letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or [])
-    return missing(content) + (["enclosure"] if gone else [])
+    owner_id, enclosed = str(draft.owner_id), content.get("enclosures") or []
+    gone = letter_enclosures.lost(db, owner_id, enclosed)
+    row = letter_senders.find(db, owner_id, content.get("sender_id"))
+    over = any(letter_proxy.expired(row, one) for one in enclosed)
+    return missing(content) + ["enclosure"] * bool(gone) + ["proof"] * over
 
 
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
@@ -420,6 +425,7 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         if chosen is None:
             raise ReplyError("no_sender")
         after.update(letter_senders.for_letter(db, chosen))
+        after["enclosures"] = letter_proxy.with_proof(db, owner_id, chosen, before.get("enclosures") or [])
         after["sources"]["sender"] = "account"
     if "sender" in values:
         after["sender"] = {**_EMPTY, "extra": after["sender"].get("extra", ""), **values["sender"]}
@@ -448,13 +454,15 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         after["look"] = look_of(values["look"])
     if "enclosures" in values:
         chosen_files = [(one["file_id"], one.get("title")) for one in values["enclosures"]]
-        after["enclosures"] = letter_enclosures.take(db, owner_id, chosen_files)
+        sender = letter_senders.find(db, owner_id, after.get("sender_id"))
+        after["enclosures"] = letter_proxy.mark(sender, letter_enclosures.take(db, owner_id, chosen_files))
     for name in ("closing", "signature"):
         if name in values:
             after[name] = values[name]
     if values.get("reset"):
         after["edited"] = False
-    if (details or values.get("reset")) and draft.kind != LETTER:
+    other_name = before.get("behalf") != after.get("behalf") and not after["edited"]
+    if (details or other_name or values.get("reset")) and draft.kind != LETTER:
         rewrite(str(draft.kind), before, after)
     for name in ("subject", "body"):
         if name in values:
@@ -572,8 +580,9 @@ def _store(
         ai_metadata=json.dumps(metadata, ensure_ascii=False),
         document_title=metadata["title"],
         ai_source_locked=any(one.ai_source_locked for one in (source, *enclosed) if one is not None),
-        # Nobody else knows about a letter that answers nothing. Its author may share it later.
-        is_private=draft.kind == LETTER and owner_id is not None,
+        # Nobody else knows about a letter that answers nothing, or that is written for somebody else. Its author may
+        # share it later.
+        is_private=(draft.kind == LETTER or bool(content.get("behalf"))) and owner_id is not None,
         **scope,
     )
     inherit_protection(record, [one for one in (source, *enclosed) if one is not None])

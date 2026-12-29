@@ -4019,6 +4019,14 @@ class LetterSender(Base):
     signature = Column(String(10), nullable=False, default="none", server_default="none")
     look = Column(Text, nullable=True)
     is_default = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    #: Whom this sender writes for (#2059), and how the letter puts it: ``representation`` or ``order``.
+    on_behalf_of = Column(String(80), nullable=False, default="", server_default="")
+    manner = Column(String(20), nullable=False, default="representation", server_default="representation")
+    #: The power of attorney, one of the person's own documents, with its last day.
+    proof_file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True, index=True)
+    proof_until = Column(Date, nullable=True)
+    #: The last day that the reminder was sent for.
+    proof_reminded = Column(Date, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

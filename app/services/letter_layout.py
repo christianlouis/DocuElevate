@@ -131,6 +131,7 @@ def typeset(
     closing: str,
     facts: list[tuple[str, str]],
     under_name: str = "",
+    behalf: str = "",
     look: Look | None = None,
     signature: Signature | None = None,
     space: bool = False,
@@ -149,6 +150,7 @@ def typeset(
         closing: The words above the signature.
         facts: Label and value for the block on the right, below the date.
         under_name: A line below the typed name.
+        behalf: "in Vertretung von ..." for a letter in somebody else's name, below the subject and the typed name.
         look: What the person chose, see :func:`look_of`.
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
@@ -174,7 +176,7 @@ def typeset(
         "sender": {
             "name": sender.name,
             "extra": sender.extra,
-            "under": under_name,
+            "under": [line for line in (under_name, behalf) if line],
             "address": [(" · ".join(street), False)] if known else [("Absender unvollständig", True)],
             "stacked": [[(part, False)] for part in street] if known else [[("Absender unvollständig", True)]],
             "initials": _initials(sender.name),
@@ -182,6 +184,7 @@ def typeset(
         },
         "recipient": _recipient(recipient),
         "facts": [("Datum", f"{day:%d.%m.%Y}"), *((label, _breaking(value)) for label, value in facts)],
+        "capacity": behalf[:1].upper() + behalf[1:],
         "subject": _soft(subject) or [("Betreff fehlt", True)],
         "paragraphs": text,
         "keep_last": last <= _SHORT and len(text[-1]) <= 8,

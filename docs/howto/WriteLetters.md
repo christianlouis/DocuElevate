@@ -103,6 +103,22 @@ Under **Enclosures** you add up to ten of your documents to any letter you write
 - The filed letter gets the highest protection level of its enclosures. It is private as soon as one of them is, or
   belongs to another Tribe than the letter.
 
+## Write for somebody else
+
+You can write in the name of a relative or a friend. Add a sender under **Account > Send letters > Your senders** and open
+**Write for somebody else**:
+
+- Enter the name of the person. The address stays yours, so that the answer reaches you.
+- Choose the words: "in Vertretung von" or "im Auftrag von". They stand below the subject and below your name, and the
+  ready-made cancellations and objections speak in that person's name.
+- Choose the power of attorney from your documents. It goes along behind every letter of this sender, and you can take it
+  out of a single letter.
+- Enter its last day if it has one. You are reminded 30 days before. After that day it no longer goes along, and the page
+  of the letter says so.
+
+DocuElevate does not check whether the power of attorney covers the matter. Some recipients ask for the original. The
+filed letter belongs to you and is private until you share it.
+
 ## Address book
 
 DocuElevate reads the sender's address from the letters you receive and suggests it while you type a name, a street or

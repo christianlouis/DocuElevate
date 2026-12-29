@@ -154,6 +154,7 @@
 #v((if look.info == "line" { 108mm } else { 103mm }) - top-edge)
 #block(text(font: head-font, weight: 600, size: 1.12em, fill: accent, hyphenate: false,
   par(justify: false, words(letter.subject))))
+#if letter.capacity != "" { block(above: 2.5mm, text(hyphenate: false, par(justify: false, letter.capacity))) }
 #v(3mm)
 
 #let paragraph(lines) = par(lines.map(words).join(linebreak()))
@@ -168,7 +169,7 @@
   }
   par({
     letter.sender.name
-    if letter.sender.under != "" { linebreak(); text(size: 0.9em, letter.sender.under) }
+    for one in letter.sender.under { linebreak(); text(size: 0.9em, one) }
   })
   if letter.enclosures.len() > 0 {
     v(4mm)

@@ -13,6 +13,7 @@ from typing import Any
 from app.services.letter_fonts import OwnFont
 from app.services.letter_layout import Look, look_of, typeset
 from app.services.letter_pdf import Address
+from app.services.letter_proxy import line_of
 from app.services.signature import PICTURE, SPACE, Signature
 
 CANCELLATION = "cancellation"
@@ -69,10 +70,13 @@ def compose(kind: str, content: dict[str, Any]) -> tuple[str, str]:
         return "", GREETING
     part = _phrases(kind, content)
     number = f", {part['number']}" if part["number"] else ""
+    # In somebody else's name the letter must say so where it matters.
+    other = (content.get("behalf") or {}).get("name")
+    named = f" im Namen von {other}" if other else ""
     if kind == CANCELLATION:
-        subject = f"Kündigung meines Vertrags{number}"
+        subject = f"Kündigung {f'des Vertrags von {other}' if other else 'meines Vertrags'}{number}"
         paragraphs = [
-            f"hiermit kündige ich den oben genannten Vertrag {part['end']}.",
+            f"hiermit kündige ich{named} den oben genannten Vertrag {part['end']}.",
             "Bitte bestätigen Sie mir die Kündigung und das Datum, zu dem der Vertrag endet, schriftlich.",
         ]
         if content.get("debit"):
@@ -83,7 +87,7 @@ def compose(kind: str, content: dict[str, Any]) -> tuple[str, str]:
         notice = f"Ihren Bescheid vom {part['notice_day']}{number}"
         subject = f"{part['word']} gegen {notice}"
         paragraphs = [
-            f"gegen {notice}{',' if number else ''} lege ich {part['word']} ein. Eine Begründung reiche ich nach."
+            f"gegen {notice}{',' if number else ''} lege ich{named} {part['word']} ein. Eine Begründung reiche ich nach."
         ]
     return subject, "\n\n".join([GREETING, *paragraphs])
 
@@ -140,16 +144,22 @@ def as_text(content: dict[str, Any], day: dt.date) -> str:
         "\n".join(Address(**content["recipient"]).lines()),
         f"{content['sender']['city']}, {day:%d.%m.%Y}",
         *([f"{content['number_label']}: {content['number']}"] if typed(content) and content.get("number") else []),
-        content["subject"],
+        "\n".join(line for line in (content["subject"], capacity(content)) if line),
         content["body"],
         closing_of(content),
-        "\n".join(line for line in (content["sender"]["name"], content.get("under_name")) if line),
+        "\n".join(line for line in (content["sender"]["name"], content.get("under_name"), line_of(content)) if line),
         *(
             ["\n".join(["Anlagen:" if len(enclosed(content)) > 1 else "Anlage:", *enclosed(content)])]
             * bool(enclosed(content))
         ),
     ]
     return "\n\n".join(lines)
+
+
+def capacity(content: dict[str, Any]) -> str:
+    """Return the line below the subject of a letter in somebody else's name."""
+    line = line_of(content)
+    return line[:1].upper() + line[1:]
 
 
 def enclosed(content: dict[str, Any]) -> list[str]:
@@ -191,6 +201,7 @@ def render_pdf(
         paragraphs=[[pieces(line) for line in part.split("\n")] for part in text],
         closing=closing_of(content),
         under_name=content.get("under_name") or "",
+        behalf=line_of(content),
         facts=facts,
         look=look_in(content),
         signature=signature if content.get("signature") == PICTURE else None,

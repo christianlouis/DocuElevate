@@ -44,7 +44,7 @@
       {% endif %}
       <div class="fields">
         {% call line(_("reply.to"), "recipient", sources.recipient) %}{{ address("recipient") }}{% endcall %}
-        {% call line(_("reply.from"), "sender", sources.sender) %}{{ address("sender") }}{% endcall %}
+        {% call line(_("reply.from"), "sender", sources.sender) %}{{ address("sender") }}{% if behalf %}, {{ behalf }}{% endif %}{% endcall %}
         {% call line(content.number_label, "number", None if content.no_number else sources.number, "de") %}{% if content.number %}{{ content.number }}{% elif content.no_number %}{{ _("reply.no_number") }}{% else %}{{ parts.gap("number") }}{% endif %}{% endcall %}
         {% if draft.kind == "cancellation" %}
         {% call line(_("reply.end"), "end", sources.end) %}{{ format_date_l10n(days.end) if content.end else _("reply.next_possible") }}{% endcall %}

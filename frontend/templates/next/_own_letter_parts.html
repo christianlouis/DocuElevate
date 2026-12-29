@@ -23,7 +23,7 @@
     <li data-enclosure="{{ one.file_id }}">
       {% if open %}<label><span class="sr-only">{{ _("enclosure.name", n=loop.index) }}</span><input maxlength="120" lang="de" value="{{ one.title }}" autocomplete="off"></label>
       {% else %}<b>{{ one.title }}</b>{% endif %}
-      <small>{% if one.file_id in lost_enclosures %}{{ gap("enclosure") }}{% else %}<a href="/files/{{ one.file_id }}" target="_blank" rel="noopener">{{ _("enclosure.pages_one") if one.pages == 1 else _("enclosure.pages", n=one.pages) }}</a>{% endif %}</small>
+      <small>{% if one.file_id in lost_enclosures %}{{ gap("enclosure") }}{% elif "proof" in one and proof == "expired" %}{{ gap("proof") }}{% else %}<a href="/files/{{ one.file_id }}" target="_blank" rel="noopener">{{ _("enclosure.pages_one") if one.pages == 1 else _("enclosure.pages", n=one.pages) }}</a>{% endif %}</small>
       {% if open %}<span class="moves">
         {% if not loop.first %}<button type="button" class="round" data-enclosure-up aria-label="{{ _('enclosure.up', name=one.title) }}">{{ ui.icon("up", 20) }}</button>{% endif %}
         <button type="button" class="round" data-enclosure-remove aria-label="{{ _('enclosure.remove', name=one.title) }}">{{ ui.icon("close", 20) }}</button>
@@ -31,6 +31,7 @@
     </li>
     {% endfor %}
   </ol>
+  {% if open and proof %}<p class="hint" id="reply-proof">{{ _("proxy.state_" ~ proof, name=content.behalf.name) }} <a href="/account/letters#senders">{{ _("sender.manage") }}</a></p>{% endif %}
   {% if open %}{% if enclosures | length < 10 %}<button type="button" class="outline" data-open="letters">{{ ui.icon("plus", 18) }}{{ _("enclosure.add") }}</button>{% endif %}
   <p class="hint">{{ _("enclosure.text") }}</p>{% endif %}
 </div>
@@ -52,7 +53,7 @@
 {% call ui.dialog("sender", _("reply.from")) %}
 <div id="sender-body" data-fresh>
   {% if senders | length > 1 %}
-  {% for one in senders %}<button type="button" class="choice wide" data-sender="{{ one.id }}">{{ ui.info(one.label or one.name, [one.name if one.label, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim] | select | join(", ")) }}{% if one.id == content.sender_id %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}
+  {% for one in senders %}<button type="button" class="choice wide" data-sender="{{ one.id }}">{{ ui.info(one.label or one.name, [one.name if one.label, one.extra, one.street, (one.zip ~ " " ~ one.city) | trim, _("proxy.for", name=one.on_behalf_of) if one.on_behalf_of] | select | join(", ")) }}{% if one.id == content.sender_id %}{{ ui.icon("check", 18) }}{% endif %}</button>{% endfor %}
   <h3>{{ _("sender.change_this") }}</h3>
   {% endif %}
   <p>{{ _("sender.remember") }} <a href="/account/letters#senders">{{ _("sender.manage") }}</a></p>
