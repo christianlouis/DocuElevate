@@ -77,5 +77,6 @@
     if (chosen) finish(chosen === 'cancel' ? null : { copies: chosen === 'everywhere' });
   });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) finish(null); });
-  dialog.addEventListener('close', () => finish(null)); // Escape, or the cross in the new interface
+  // Escape, or the cross in the new interface. The event comes a moment later: by then the next question may be open.
+  dialog.addEventListener('close', () => { if (!dialog.open) finish(null); });
 })();

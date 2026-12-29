@@ -190,4 +190,7 @@
       choice.hidden = choice.disabled = filed;
     }).catch(() => { /* the steps also work without the numbers */ });
   }
+
+  // Everything that a click needs is there now.
+  for (const button of document.querySelectorAll('[data-waits]')) button.disabled = false;
 })();

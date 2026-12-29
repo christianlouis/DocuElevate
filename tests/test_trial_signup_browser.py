@@ -184,11 +184,19 @@ def test_first_document_by_mail(client, db_session, browser, monkeypatch):
     with signed_in(client, MIA, language="de"), live_app(client) as address:
         page = browser.new_context(locale="de-DE").new_page()
         page.set_default_timeout(15000)
-        page.goto(address + "/onboarding")
+        held: list = []
+        page.route("**/static/next/onboarding.js*", held.append)
+        page.goto(address + "/onboarding", wait_until="commit")
+        go_on = page.get_by_role("button", name=GERMAN["onboarding.continue"]).locator("visible=true")
+        go_on.wait_for()
+        while not held:
+            page.wait_for_timeout(50)
+        assert go_on.is_disabled()  # without the script a click would send the form nowhere
+        held[0].continue_()
         page.get_by_role("radio", name=re.compile(GERMAN["next.trial.mail"])).check()
         if (box := page.locator("form:not([hidden]) input[name=accepted]")).count():
             box.check()
-        page.get_by_role("button", name=GERMAN["onboarding.continue"]).locator("visible=true").click()
+        go_on.click()
         page.get_by_text(re.compile(r"^mia-muller\S*@in\.example\.com$")).wait_for()
         letter = make_letter(db_session, MIA, "Stromrechnung")
         page.wait_for_url(f"**/files/{letter}/process?onboarding=first-document")

@@ -40,7 +40,7 @@
     {% endif %}
     <input type="hidden" name="terms_version" value="{{ terms_version }}">
     <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
-    <button type="submit" class="primary">{{ _("next.first.to_post") }}</button>
+    <button type="submit" class="primary" data-waits disabled>{{ _("next.first.to_post") }}</button>
   </form>
   <p class="links">{{ _("welcome.later") }} <a href="/account/privacy">{{ _("welcome.later_ai") }}</a><a href="/account/devices">{{ _("welcome.later_app") }}</a></p>
 </div>
