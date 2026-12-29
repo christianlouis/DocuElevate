@@ -212,6 +212,9 @@
       {% if current_user_role == "owner" and ui_interface_mode != "off" %}
         {{ ui.button(_("reply.write"), variant="secondary", icon="fas fa-pen", href="/files/" ~ file.id ~ "/reply") }}
       {% endif %}
+      {% if current_user_role == "owner" and file.protection_level != "E" and (feature_enabled("document_mail") or feature_enabled("sharing")) %}
+        {{ ui.button(_("send.button"), variant="secondary", icon="fas fa-paper-plane", href="/files/" ~ file.id ~ "/send") }}
+      {% endif %}
       {% if processed_file_exists and current_user_role == "owner" %}
         {{ ui.button(_("letters.send_link"), variant="secondary", icon="fas fa-envelopes-bulk",
                      href="/files/" ~ file.id ~ "/letter") }}

@@ -74,6 +74,7 @@ The app secret and the refresh token are never shown again. To sign in again wit
 1. In your app's settings page, go to the "Permissions" tab
 2. Enable the following permissions:
    - `files.content.write` (to upload files)
+   - `sharing.write` (to make [links](howto/SendDocuments.md) to your documents; if you add it later, connect Dropbox again)
    - `files.content.read` (if you need to read file content)
 3. Click "Submit" to save changes
 

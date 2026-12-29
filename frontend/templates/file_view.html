@@ -367,9 +367,9 @@
             <i class="fas fa-envelopes-bulk" aria-hidden="true"></i> {{ _("letters.send_link") }}
           </a>
           {% endif %}
-          {% if multi_user_enabled and current_user_role == "owner" and feature_enabled("sharing") %}
-          <a href="/account/shared-links?file_id={{ file.id }}" class="action-btn btn-secondary">
-            <i class="fas fa-share-alt" aria-hidden="true"></i> Share
+          {% if current_user_role == "owner" and file.protection_level != "E" and (feature_enabled("document_mail") or feature_enabled("sharing")) %}
+          <a href="/files/{{ file.id }}/send" class="action-btn btn-secondary">
+            <i class="fas fa-paper-plane" aria-hidden="true"></i> {{ _("send.button") }}
           </a>
           {% endif %}
           {% if current_user_role == "owner" and (file.owner_id is not none or file.is_private) %}

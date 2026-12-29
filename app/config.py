@@ -1657,6 +1657,13 @@ class Settings(BaseSettings):
             "Handing documents to a Tribe member is not affected."
         ),
     )
+    feature_document_mail: bool = Field(
+        default=False,
+        description=(
+            "Let people send a document of theirs by e-mail from its page, through their own mail account or "
+            "through the mail server of this installation."
+        ),
+    )
     feature_emergency_folder: bool = Field(
         default=True,
         description=(

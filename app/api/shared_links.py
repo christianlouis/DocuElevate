@@ -13,7 +13,7 @@ import hashlib
 import logging
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -21,8 +21,11 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, SharedLink
+from app.utils.answer_links import base_url
+from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
 
@@ -146,14 +149,41 @@ def _is_link_valid(link: SharedLink) -> bool:
     return True
 
 
+def new_link(
+    file_id: int,
+    owner_id: str,
+    *,
+    hours: int | None,
+    label: str | None = None,
+    max_views: int | None = None,
+    password: str | None = None,
+) -> SharedLink:
+    """Build a link to a document. The caller has checked the rights, and adds and commits it."""
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    return SharedLink(
+        token=_generate_token(),
+        file_id=file_id,
+        owner_id=owner_id,
+        label=label,
+        expires_at=now + timedelta(hours=hours) if hours is not None else None,
+        max_views=max_views,
+        view_count=0,
+        password_hash=_hash_password(password) if password else None,
+    )
+
+
+def share_url(token: str, request: Request | None = None) -> str:
+    """Return the address of a link: the public address of this installation, or the one the person uses."""
+    known = settings.public_base_url or settings.external_hostname.partition(":")[0] != "localhost"
+    return f"{base_url() if known or request is None else str(request.base_url).rstrip('/')}/share/{token}"
+
+
 def _resolve_file_path(file_record: FileRecord) -> str | None:
     """Return the best available file path for *file_record*.
 
     Checks processed path first, then original, then local (tmp) path.
     Returns ``None`` when no file exists on disk.
     """
-    from app.config import settings
-
     workdir = os.path.realpath(settings.workdir)
     candidates = [
         file_record.processed_file_path,
@@ -246,6 +276,7 @@ class SharedLinkInfoResponse(BaseModel):
     view_count: int
     has_password: bool
     is_valid: bool
+    viewable: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -277,25 +308,13 @@ async def create_shared_link(
     if file_record.protection_level == "E":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=translate("protection.locked", None))
 
-    token = _generate_token()
-    expires_at = None
-    if body.expires_in_hours is not None:
-        expires_at = datetime.now(timezone.utc).replace(microsecond=0)
-        from datetime import timedelta
-
-        expires_at = expires_at + timedelta(hours=body.expires_in_hours)
-
-    password_hash = _hash_password(body.password) if body.password else None
-
-    db_link = SharedLink(
-        token=token,
-        file_id=body.file_id,
-        owner_id=owner_id,
+    db_link = new_link(
+        body.file_id,
+        owner_id,
+        hours=body.expires_in_hours,
         label=body.label,
-        expires_at=expires_at,
         max_views=body.max_views,
-        view_count=0,
-        password_hash=password_hash,
+        password=body.password,
     )
     try:
         db.add(db_link)
@@ -307,8 +326,7 @@ async def create_shared_link(
 
     logger.info("Shared link created: id=%s owner=%s file_id=%s", db_link.id, owner_id, body.file_id)
 
-    base_url = str(request.base_url).rstrip("/")
-    return _link_to_dict(db_link, base_url, file_record.original_filename)
+    return _link_to_dict(db_link, share_url(str(db_link.token), request), file_record.original_filename)
 
 
 @router.get("/", response_model=list[SharedLinkResponse])
@@ -328,10 +346,9 @@ async def list_shared_links(
         q = q.filter(SharedLink.is_active.is_(True))
     links_with_filenames = q.order_by(SharedLink.created_at.desc()).all()
 
-    base_url = str(request.base_url).rstrip("/")
     result = []
     for link, filename in links_with_filenames:
-        result.append(_link_to_dict(link, base_url, filename))
+        result.append(_link_to_dict(link, share_url(str(link.token), request), filename))
     return result
 
 
@@ -386,6 +403,8 @@ def get_shared_link_info(
 
     file_record = db.query(FileRecord).filter(FileRecord.id == link.file_id).first()
     filename = file_record.original_filename if file_record else None
+    valid = _is_link_valid(link)
+    path = _resolve_file_path(file_record) if file_record and valid and link.password_hash is None else None
 
     return {
         "token": link.token,
@@ -395,7 +414,8 @@ def get_shared_link_info(
         "max_views": link.max_views,
         "view_count": link.view_count,
         "has_password": link.password_hash is not None,
-        "is_valid": _is_link_valid(link),
+        "is_valid": valid,
+        "viewable": bool(path and viewable_type(path)),
     }
 
 
@@ -413,6 +433,12 @@ def download_via_shared_link(
     serving the file.
     """
     return _serve_shared_file(token, db, password=None)
+
+
+@public_router.get("/share/{token}/view")
+def view_via_shared_link(token: str, db: DbSession) -> FileResponse:
+    """Show a PDF or a picture in the browser, for a link without a password. Counts like a download."""
+    return _serve_shared_file(token, db, password=None, inline=True)
 
 
 class PasswordBody(BaseModel):
@@ -435,8 +461,8 @@ def download_via_shared_link_with_password(
     return _serve_shared_file(token, db, password=body.password)
 
 
-def _serve_shared_file(token: str, db: Session, password: str | None) -> FileResponse:
-    """Core download logic shared by the GET and POST download endpoints."""
+def _serve_shared_file(token: str, db: Session, password: str | None, *, inline: bool = False) -> FileResponse:
+    """Core logic shared by the view and download endpoints."""
     link = db.query(SharedLink).filter(SharedLink.token == token).first()
     if not link:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found or expired")
@@ -462,6 +488,12 @@ def _serve_shared_file(token: str, db: Session, password: str | None) -> FileRes
     if not file_path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not available on disk")
 
+    shown_as = viewable_type(file_path)
+    if inline and shown_as is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="This file can only be downloaded"
+        )
+
     # Increment view count — fail the request if this cannot be persisted so
     # that view-limited links are not bypassed during temporary DB outages.
     try:
@@ -477,10 +509,11 @@ def _serve_shared_file(token: str, db: Session, password: str | None) -> FileRes
 
     return FileResponse(
         path=file_path,
-        media_type=file_record.mime_type or "application/octet-stream",
-        headers={
-            "Content-Disposition": f'attachment; filename="{file_record.original_filename or "document"}"',
-        },
+        media_type=shown_as or file_record.mime_type or "application/octet-stream",
+        filename=shared_name(file_record, file_path),
+        content_disposition_type="inline" if inline else "attachment",
+        # Without ranges a browser asks once, so one look counts as one view.
+        headers={"Accept-Ranges": "none", "Cache-Control": "private, no-store"},
     )
 
 
@@ -489,7 +522,30 @@ def _serve_shared_file(token: str, db: Session, password: str | None) -> FileRes
 # ---------------------------------------------------------------------------
 
 
-def _link_to_dict(link: SharedLink, base_url: str, original_filename: str | None) -> dict[str, Any]:
+#: What a browser may show itself. Anything else, HTML and SVG above all, could run scripts on this address.
+_VIEWABLE = {
+    b"%PDF-": "application/pdf",
+    b"\x89PNG": "image/png",
+    b"\xff\xd8\xff": "image/jpeg",
+    b"GIF8": "image/gif",
+}
+
+
+def viewable_type(path: str) -> str | None:
+    """Return the type of a file a browser can show safely, read from its content, or ``None``."""
+    with open(path, "rb") as stream:
+        start = stream.read(8)
+    return next((kind for magic, kind in _VIEWABLE.items() if start.startswith(magic)), None)
+
+
+def shared_name(record: FileRecord, path: str) -> str:
+    """Return the file name a receiver sees: the title of the document with the ending of the file."""
+    title = sanitize_filename(str(record.document_title or record.original_filename or "document"))
+    ending = os.path.splitext(path)[1].lower()
+    return title if title.lower().endswith(ending) else f"{title[:150]}{ending}"
+
+
+def _link_to_dict(link: SharedLink, url: str, original_filename: str | None) -> dict[str, Any]:
     """Serialise a ``SharedLink`` ORM row to a plain dict."""
     return {
         "id": link.id,
@@ -503,6 +559,6 @@ def _link_to_dict(link: SharedLink, base_url: str, original_filename: str | None
         "is_active": link.is_active,
         "created_at": link.created_at,
         "revoked_at": link.revoked_at,
-        "share_url": f"{base_url}/share/{link.token}",
+        "share_url": url,
         "original_filename": original_filename,
     }

@@ -119,6 +119,11 @@ def require_legal_pages() -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
+def sending_enabled() -> bool:
+    """Return whether the page that sends a document by mail or as a link has anything to offer."""
+    return feature_enabled("document_mail") or feature_enabled("sharing")
+
+
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 

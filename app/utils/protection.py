@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FileRecord, SharedLink
 from app.utils.metadata_prompt import filename_date
+from app.utils.storage_link_end import end_soon
 
 logger = logging.getLogger(__name__)
 
@@ -307,3 +308,4 @@ def set_manual_level(db: Session, record: FileRecord, level: str, *, is_owner: b
     db.query(SharedLink).filter(SharedLink.file_id == record.id, SharedLink.is_active.is_(True)).update(
         {SharedLink.is_active: False, SharedLink.revoked_at: datetime.now(timezone.utc)}, synchronize_session="fetch"
     )
+    end_soon(db, [int(record.id)])

@@ -44,6 +44,7 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/share/{token}"): "public share page, protected by an unguessable token",
     ("GET", "/api/share/{token}/info"): "public share link, protected by an unguessable token",
     ("GET", "/api/share/{token}/download"): "public share link, protected by an unguessable token",
+    ("GET", "/api/share/{token}/view"): "public share link, protected by an unguessable token",
     ("POST", "/api/share/{token}/download"): "public share link with password, protected by an unguessable token",
 }
 
