@@ -2396,8 +2396,8 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 
 - `POST /api/reply-drafts` with `kind` `letter` starts a letter about anything, without `file_id` and `contract_id`.
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
-  `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `design` (`modern` or `classic`)
-  and `signature` (`none`, `picture` or `space`; `409` when no picture is stored).
+  `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `look`
+  (`template` and what differs from it: `layout`, `colour`, `font`, `info`, `justify`) and `signature` (`none`, `picture` or `space`; `409` when no picture is stored).
 - `POST /api/reply-drafts` with `kind` (`cancellation`, `objection` or `reply`) and `file_id`, or `contract_id` for a
   cancellation, returns the draft. A draft that is still open for the same letter or contract is returned again.
 - `GET /api/reply-drafts` lists the open drafts, `GET /api/reply-drafts/{id}` returns one with `sources` (where each
@@ -2410,6 +2410,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.
+- `GET /api/letters/looks` lists the `templates`, your `own` ones and all choices. `POST` with `name` and `look` saves an
+  own template (`409` above 50), `DELETE /api/letters/looks/{id}` removes it. `GET /api/letters/looks/picture` draws an
+  example letter; it takes the choices as parameters.
 - `GET /api/letters/signature` returns `stored`, `picture` (a data URL) and `width_mm` of your own signature. `PUT` takes
   a photo as `file`, `PATCH` changes `width_mm` (15 to 80), `DELETE` removes it. Nobody else can read it.
 - `GET /api/letters/addresses/suggest?q=` returns up to six entries of your address book, own entries first. Each has

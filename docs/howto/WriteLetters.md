@@ -33,14 +33,27 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
 
 - What you type is saved by itself. Date, closing and your name are added.
 - A blank line starts a new paragraph. Formatting inside the text, such as bold, is not possible yet.
-- **Look:** choose Modern or Classic. The next letter starts with your last choice. Both use free fonts that come with
-  DocuElevate.
+- **Look:** choose one of 20 templates, see [below](#the-look-of-your-letters). The next letter starts with your last
+  choice.
 - The letter carries the date of the day on which you file it.
 - **Open as a PDF** shows the letter before it is filed.
 - **File and send** makes it a document and opens the page where you choose how it goes out and see the price.
   **File as a PDF** only files it.
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
+
+## The look of your letters
+
+**Look** opens a gallery of 20 templates, on every letter you write here, also on cancellations and replies. The buttons
+above it show only calm, classic, business or colourful ones. Below the gallery you change a template:
+
+- the letterhead, the colour (eight, or any of your own), the font, where date and reference number stand, and whether
+  the text is justified. The picture beside it shows an example letter with your choices.
+- A colour that is hard to read on paper gets a hint.
+- **Save as my template** keeps the look under a name of yours. It then comes first in the gallery, only for you.
+  Removing it changes no letter.
+
+Every template keeps the address in the window of the envelope. All fonts are free ones that come with DocuElevate.
 
 ## Your signature
 

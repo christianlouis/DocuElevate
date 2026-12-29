@@ -21,14 +21,19 @@ from app.utils.einvoice_pdf import FONT
 logger = logging.getLogger(__name__)
 
 MODERN = "modern"
-CLASSIC = "classic"
-DESIGNS = (MODERN, CLASSIC)
 PREVIEW_DPI = 110
 _FOLDER = Path(__file__).resolve().parent.parent / "data" / "letter"
 #: A last paragraph up to this length moves to the next page together with the closing.
 _SHORT = 500
 #: Longer words, for example web addresses, may break anywhere.
 _LONG_WORD = re.compile(r"\S{41,}")
+
+#: Layouts, colours, fonts and the templates, which are only named choices of them.
+LOOKS: dict[str, Any] = json.loads((_FOLDER / "looks.json").read_text(encoding="utf-8"))
+INFOS = ("block", "line")
+_COLOUR = re.compile(r"#[0-9a-f]{6}")
+#: ``template``, for an own template its ``name``, and where it differs from the template ``layout``, ``colour``, ``font``, ``info`` and ``justify``.
+Look = dict[str, Any]
 
 #: A piece of text and whether it is a gap.
 Piece = tuple[str, bool]
@@ -44,6 +49,35 @@ def _fonts() -> Any:
         raise LetterError("font")
     paths = [fonts, *([FONT.parent] if FONT.is_file() else [])]
     return typst.Fonts(include_system_fonts=False, include_embedded_fonts=False, font_paths=paths)
+
+
+def look_of(chosen: Look) -> Look:
+    """Return every choice of a look. What is missing or unknown comes from its template."""
+    name = chosen.get("template") if chosen.get("template") in LOOKS["templates"] else MODERN
+    look = {key: value for key, value in LOOKS["templates"][name].items() if key != "mood"}
+    known: dict[str, Any] = {"layout": LOOKS["layouts"], "font": LOOKS["fonts"], "info": INFOS}
+    look |= {key: chosen[key] for key, values in known.items() if chosen.get(key) in values}
+    colour = str(chosen.get("colour") or "")
+    if colour in LOOKS["colours"] or _COLOUR.fullmatch(colour):
+        look["colour"] = colour
+    if isinstance(chosen.get("justify"), bool):
+        look["justify"] = chosen["justify"]
+    own = str(chosen.get("name") or "")[:40]
+    return {"template": name, **look, **({"name": own} if own else {})}
+
+
+def _drawn(chosen: Look) -> dict[str, Any]:
+    look = look_of(chosen)
+    return look | {
+        "colour": LOOKS["colours"].get(look["colour"], look["colour"]),
+        "font": LOOKS["fonts"][look["font"]],
+    }
+
+
+def _initials(name: str) -> str:
+    """Return up to two letters for the monogram."""
+    words = [word for word in re.split(r"[\s-]+", name) if word[:1].isalnum()]
+    return "".join(word[0] for word in (words if len(words) < 3 else [words[0], words[-1]])).upper()
 
 
 def _soft(parts: list[Piece]) -> list[Piece]:
@@ -77,7 +111,7 @@ def typeset(
     paragraphs: list[list[list[Piece]]],
     closing: str,
     facts: list[tuple[str, str]],
-    design: str = MODERN,
+    look: Look | None = None,
     signature: Signature | None = None,
     space: bool = False,
 ) -> bytes:
@@ -91,7 +125,7 @@ def typeset(
         paragraphs: The text: paragraphs of lines of pieces.
         closing: The words above the signature.
         facts: Label and value for the block on the right, below the date.
-        design: One of :data:`DESIGNS`.
+        look: What the person chose, see :func:`look_of`.
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
 
@@ -105,7 +139,7 @@ def typeset(
     text = [[_soft(line) for line in paragraph] for paragraph in paragraphs] or [[[("Text fehlt", True)]]]
     last = sum(len(piece[0]) for line in text[-1] for piece in line)
     letter: dict[str, Any] = {
-        "design": design if design in DESIGNS else MODERN,
+        "look": _drawn(look or {}),
         "title": "".join(piece[0] for piece in subject),
         "day": {"year": day.year, "month": day.month, "day": day.day},
         "date": f"{day:%d.%m.%Y}",
@@ -113,6 +147,8 @@ def typeset(
         "sender": {
             "name": sender.name,
             "address": [(" · ".join(street), False)] if known else [("Absender unvollständig", True)],
+            "stacked": [[(part, False)] for part in street] if known else [[("Absender unvollständig", True)]],
+            "initials": _initials(sender.name),
             "line": " · ".join(sender.lines()),
         },
         "recipient": _recipient(recipient),
@@ -151,7 +187,7 @@ def page_count(pdf: bytes) -> int:
     return len(PdfReader(io.BytesIO(pdf)).pages)
 
 
-def page_image(pdf: bytes, page: int) -> bytes:
+def page_image(pdf: bytes, page: int, dpi: int = PREVIEW_DPI) -> bytes:
     """Return one page as a PNG.
 
     Raises:
@@ -163,7 +199,7 @@ def page_image(pdf: bytes, page: int) -> bytes:
     from pdf2image.exceptions import PDFInfoNotInstalledError
 
     try:
-        image = convert_from_bytes(pdf, dpi=PREVIEW_DPI, first_page=page, last_page=page, timeout=30)[0]
+        image = convert_from_bytes(pdf, dpi=dpi, first_page=page, last_page=page, timeout=30)[0]
     except PDFInfoNotInstalledError as exc:
         logger.error("Letters need poppler (pdfinfo, pdftoppm) on this server")
         raise LetterError("preview") from exc

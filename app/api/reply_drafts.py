@@ -10,7 +10,7 @@ import logging
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.letters import own_document
@@ -19,7 +19,7 @@ from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
 from app.services import address_book
 from app.services import reply_drafts as service
-from app.services.letter_layout import page_count, page_image
+from app.services.letter_layout import LOOKS, look_of, page_count, page_image
 from app.services.letter_pdf import Address, LetterError
 from app.services.reply_letter import LETTER, REPLY, missing
 from app.utils import reply_ai
@@ -88,6 +88,45 @@ class NewDraft(BaseModel):
         return self
 
 
+LookName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class LookBody(BaseModel):
+    """A template and what differs from it. Without a choice the one of the template counts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    template: str = "modern"
+    name: LookName | None = Field(default=None, description="The name of an own template")
+    layout: str | None = None
+    colour: str | None = Field(default=None, description="A name from the list or #rrggbb")
+    font: str | None = None
+    info: Literal["block", "line"] | None = None
+    justify: bool | None = None
+
+    @field_validator("template", "layout", "font")
+    @classmethod
+    def _known(cls, value: str | None, info: Any) -> str | None:
+        if value is not None and value not in LOOKS[f"{info.field_name}s"]:
+            raise ValueError("Unknown choice")
+        return value
+
+    @field_validator("colour")
+    @classmethod
+    def _colour(cls, value: str | None) -> str | None:
+        value = value.lower() if value else None
+        if value is not None and look_of({"colour": value})["colour"] != value:
+            raise ValueError("Unknown colour")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def _printable(cls, value: str | None) -> str | None:
+        if value is not None and not value.isprintable():
+            raise ValueError("Only one line of text")
+        return value
+
+
 class DraftBody(BaseModel):
     """What may be changed. Only the fields that are sent change."""
 
@@ -103,7 +142,7 @@ class DraftBody(BaseModel):
     subject: str | None = Field(default=None, max_length=300)
     body: str | None = Field(default=None, max_length=20_000)
     closing: str | None = Field(default=None, min_length=1, max_length=80, description="The words above the signature")
-    design: Literal["modern", "classic"] | None = Field(default=None, description="How the letter looks")
+    look: LookBody | None = Field(default=None, description="How the letter looks")
     signature: Literal["none", "picture", "space"] | None = Field(
         default=None, description="Above the typed name: nothing, the own picture, or room to sign by hand"
     )

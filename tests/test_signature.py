@@ -164,8 +164,8 @@ def test_the_picture_stands_above_the_name() -> None:
         "closing": "Mit freundlichen Grüßen",
         "facts": [],
     }
-    for design in letter_layout.DESIGNS:
-        pdf = letter_layout.typeset(**letter, design=design, signature=signature.Signature(png, 50))
+    for design in letter_layout.LOOKS["templates"]:
+        pdf = letter_layout.typeset(**letter, look={"template": design}, signature=signature.Signature(png, 50))
         assert letter_layout.page_count(pdf) == 1 and _pictures(pdf) == 1
 
 

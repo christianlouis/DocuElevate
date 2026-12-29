@@ -441,7 +441,7 @@ def test_a_letter_without_an_occasion(client, db_session) -> None:
         page = client.get(f"/reply-drafts/{draft['id']}").text
         assert 'name="recipient.street"' in page and "Text missing" in page
         assert client.post(f"/api/reply-drafts/{draft['id']}/file").status_code == 409
-        draft = _free(client, **FREE, number="K-17", closing="Viele Grüße", design="classic")
+        draft = _free(client, **FREE, number="K-17", closing="Viele Grüße", look={"template": "classic"})
         assert draft["gaps"] == [] and "Schlüssel" in client.get("/reply-drafts").text
         pdf = client.get(f"/api/reply-drafts/{draft['id']}/pdf")
         text = PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text()
@@ -453,8 +453,7 @@ def test_a_letter_without_an_occasion(client, db_session) -> None:
         assert "has not been sent yet" in client.get(f"/reply-drafts/{draft['id']}").text
         following = _free(client)
         assert (
-            following["id"] != draft["id"]
-            and 'value="classic" selected' in client.get(f"/reply-drafts/{following['id']}").text
+            following["id"] != draft["id"] and "<b>Classic</b>" in client.get(f"/reply-drafts/{following['id']}").text
         )
 
 

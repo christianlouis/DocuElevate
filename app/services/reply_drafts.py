@@ -31,7 +31,7 @@ from app.models import (
     UserProfile,
 )
 from app.services import address_book, matters, signature
-from app.services.letter_layout import MODERN
+from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
     CANCELLATION,
@@ -41,6 +41,7 @@ from app.services.reply_letter import (
     REPLY,
     as_text,
     compose,
+    look_in,
     missing,
     render_pdf,
     rewrite,
@@ -239,15 +240,15 @@ def open_draft(
     return query.order_by(LetterDraft.id.desc()).first()
 
 
-def _last_design(db: Session, owner_id: str) -> str:
-    """Return the design of the letter the person changed last."""
+def _last_look(db: Session, owner_id: str) -> Look:
+    """Return the look of the letter the person changed last."""
     row = (
         db.query(LetterDraft.content)
         .filter(LetterDraft.owner_id == owner_id)
         .order_by(LetterDraft.updated_at.desc(), LetterDraft.id.desc())
         .first()
     )
-    return json.loads(row[0]).get("design", MODERN) if row else MODERN
+    return look_in(json.loads(row[0])) if row else look_of({})
 
 
 def create_letter(db: Session, owner_id: str) -> LetterDraft:
@@ -268,7 +269,7 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
         "subject": subject,
         "body": body,
         "closing": CLOSING,
-        "design": _last_design(db, owner_id),
+        "look": _last_look(db, owner_id),
         "edited": False,
         "sources": {"sender": source, "recipient": "none", "recipient_file": None, "number": "none"},
     }
@@ -395,7 +396,9 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         after["number_label"] = values.get("number_label") or before["number_label"]
     if values.get("signature") == signature.PICTURE and not signature.exists(db, owner_id):
         raise ReplyError("no_signature")
-    for name in ("closing", "design", "signature"):
+    if "look" in values:
+        after["look"] = look_of(values["look"])
+    for name in ("closing", "signature"):
         if name in values:
             after[name] = values[name]
     if values.get("reset"):

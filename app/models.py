@@ -3964,6 +3964,19 @@ class LetterSignature(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class LetterLook(Base):
+    """A look for own letters that a person saved under an own name (#2072): template, layout, colour, font."""
+
+    __tablename__ = "letter_looks"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_letter_looks_owner_name"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(40), nullable=False)
+    choices = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class LetterAddress(Base):
     """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 

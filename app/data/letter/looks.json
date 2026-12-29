@@ -1,0 +1,39 @@
+{
+  "layouts": ["line", "centre", "right", "band", "stripe", "monogram", "rules", "plain", "foot", "corner"],
+  "colours": {
+    "black": "#1a1a1a", "petrol": "#0f5a66", "navy": "#1d3a6b", "green": "#2f5d3a", "wine": "#7a1f35",
+    "copper": "#96481c", "plum": "#5b3372", "slate": "#465560"
+  },
+  "fonts": {
+    "source_sans": {"label": "Source Sans", "text": "Source Sans 3", "size": 11},
+    "fira": {"label": "Fira Sans", "text": "Fira Sans", "size": 10.3},
+    "inter": {"label": "Inter", "text": "Inter", "size": 9.8},
+    "source_serif": {"label": "Source Serif", "text": "Source Serif 4", "size": 10.5},
+    "garamond": {"label": "Garamond", "text": "EB Garamond", "size": 12},
+    "lora": {"label": "Lora", "text": "Lora", "size": 10.3},
+    "playfair": {"label": "Playfair + Source Sans", "text": "Source Sans 3", "head": "Playfair Display", "size": 11},
+    "typewriter": {"label": "Courier Prime", "text": "Courier Prime", "size": 11}
+  },
+  "templates": {
+    "modern": {"layout": "line", "colour": "petrol", "font": "source_sans", "info": "block", "justify": false, "mood": "calm"},
+    "classic": {"layout": "centre", "colour": "black", "font": "source_serif", "info": "block", "justify": true, "mood": "classic"},
+    "clear": {"layout": "plain", "colour": "black", "font": "inter", "info": "line", "justify": false, "mood": "calm"},
+    "nordic": {"layout": "corner", "colour": "slate", "font": "fira", "info": "line", "justify": false, "mood": "calm"},
+    "harbour": {"layout": "stripe", "colour": "navy", "font": "fira", "info": "block", "justify": false, "mood": "calm"},
+    "sage": {"layout": "right", "colour": "green", "font": "source_sans", "info": "line", "justify": false, "mood": "calm"},
+    "study": {"layout": "rules", "colour": "black", "font": "garamond", "info": "line", "justify": true, "mood": "classic"},
+    "salon": {"layout": "centre", "colour": "wine", "font": "playfair", "info": "line", "justify": false, "mood": "classic"},
+    "library": {"layout": "plain", "colour": "green", "font": "lora", "info": "line", "justify": true, "mood": "classic"},
+    "manor": {"layout": "monogram", "colour": "wine", "font": "garamond", "info": "block", "justify": true, "mood": "classic"},
+    "typewriter": {"layout": "plain", "colour": "black", "font": "typewriter", "info": "line", "justify": false, "mood": "classic"},
+    "chambers": {"layout": "rules", "colour": "navy", "font": "source_serif", "info": "block", "justify": true, "mood": "business"},
+    "office": {"layout": "foot", "colour": "navy", "font": "inter", "info": "block", "justify": false, "mood": "business"},
+    "consulting": {"layout": "foot", "colour": "slate", "font": "source_sans", "info": "block", "justify": true, "mood": "business"},
+    "studio": {"layout": "monogram", "colour": "black", "font": "inter", "info": "line", "justify": false, "mood": "business"},
+    "workshop": {"layout": "band", "colour": "slate", "font": "fira", "info": "block", "justify": false, "mood": "business"},
+    "copper": {"layout": "band", "colour": "copper", "font": "source_sans", "info": "block", "justify": false, "mood": "colourful"},
+    "plum": {"layout": "stripe", "colour": "plum", "font": "playfair", "info": "line", "justify": false, "mood": "colourful"},
+    "garden": {"layout": "monogram", "colour": "green", "font": "lora", "info": "block", "justify": false, "mood": "colourful"},
+    "terrace": {"layout": "corner", "colour": "copper", "font": "playfair", "info": "line", "justify": false, "mood": "colourful"}
+  }
+}

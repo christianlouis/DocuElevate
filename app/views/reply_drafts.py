@@ -12,9 +12,9 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import address_check, matters, signature
+from app.services import address_check, letter_looks, matters, signature
 from app.services import reply_drafts as service
-from app.services.letter_layout import DESIGNS, page_count
+from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
 from app.services.letters import sent_as
 from app.services.reply_letter import (
@@ -24,6 +24,7 @@ from app.services.reply_letter import (
     REPLY,
     closing_of,
     day_text,
+    look_in,
     missing,
     pieces,
 )
@@ -67,6 +68,16 @@ def _pages(db: Session, draft: LetterDraft, content: dict[str, Any]) -> tuple[in
         return 0, ""
 
 
+def _gallery(db: Session, owner: str) -> list[dict[str, Any]]:
+    """Return the cards of the gallery: the person's own templates first."""
+    own = [{**one, "mood": "own"} for one in letter_looks.own_looks(db, owner)]
+    known = [
+        {"id": None, "name": "", "look": look_of({"template": name}), "mood": template["mood"]}
+        for name, template in LOOKS["templates"].items()
+    ]
+    return [{**one, "picture": letter_looks.picture_url(one["look"])} for one in own + known]
+
+
 def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[str, Any]:
     content = service.content_of(draft)
     contract = db.get(Contract, draft.contract_id) if draft.contract_id else None
@@ -83,6 +94,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
     language = detect_language(request)
     until = service.deadline(db, draft)
     pages, print_key = _pages(db, draft, content)
+    gallery = _gallery(db, str(draft.owner_id)) if draft.filed_at is None else []
     return {
         "draft": draft,
         "content": content,
@@ -93,8 +105,11 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         ],
         "subject": pieces(content["subject"]),
         "closing": closing_of(content),
-        "design": content.get("design") or DESIGNS[0],
-        "designs": DESIGNS,
+        "look": look_in(content),
+        "looks": LOOKS,
+        "look_picture": letter_looks.picture_url(look_in(content)),
+        "looks_gallery": gallery,
+        "gallery_has_own": any(one["id"] for one in gallery),
         "signature": content.get("signature") or signature.NONE,
         "has_signature": signature.exists(db, str(draft.owner_id)),
         "pages": pages,

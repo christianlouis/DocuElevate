@@ -1,0 +1,54 @@
+{# How a letter looks (#2072): the line on the page, and the gallery behind it. letter-look.js turns the choices of the form
+   into the data-set of the button that reply.js saves. #}
+{% import "next/_ui.html" as ui with context %}
+
+{% macro called(one) -%}{{ one.name or _("look.template_" ~ one.template) }}{%- endmacro %}
+
+{% macro field() -%}
+{% set plain = looks.templates[look.template] %}
+{% set same = look.name or (look.layout == plain.layout and look.colour == plain.colour and look.font == plain.font and look.info == plain.info and look.justify == plain.justify) %}
+<button type="button" class="field reply-field" data-open="look">
+  <span>{{ _("look.title") }}</span><b>{{ called(look) if same else _("look.changed", name=called(look)) }}</b>
+  <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>
+{%- endmacro %}
+
+{% macro gallery() -%}
+{% call ui.dialog("look", _("look.title"), "wide-dialog looks") %}
+<p>{{ _("look.text") }}</p>
+<div id="look-body" data-fresh>
+  <form id="look-form" data-now="{{ look | tojson | forceescape }}" data-saved="{{ _('look.saved') }}">
+    <div class="moods" role="group" aria-label="{{ _('look.filter') }}">
+      {% for mood in ("all", "own", "calm", "classic", "business", "colourful") if mood != "own" or gallery_has_own %}<button type="button" data-mood="{{ mood }}" aria-pressed="{{ 'true' if mood == 'all' else 'false' }}">{{ _("look.mood_" ~ mood) }}</button>{% endfor %}
+    </div>
+    <fieldset class="templates">
+      <legend class="sr-only">{{ _("look.title") }}</legend>
+      {% for one in looks_gallery %}
+      <div class="look-card" data-mood="{{ one.mood }}">
+        <label><input type="radio" name="card" value="{{ loop.index0 }}" data-look="{{ one.look | tojson | forceescape }}"{% if one.look == look %} checked{% endif %}>
+          <img src="{{ one.picture }}" alt="" width="496" height="702" loading="lazy" decoding="async"><span>{{ called(one.look) }}</span></label>
+        {% if one.id %}<button type="button" class="round" data-remove-look="{{ one.id }}" aria-label="{{ _('look.remove', name=one.name) }}">{{ ui.icon("close", 18) }}</button>{% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="adjust">
+      <img id="look-preview" alt="{{ _('look.preview') }}" width="496" height="702" loading="lazy" src="{{ look_picture }}">
+      <fieldset>
+        <legend>{{ _("look.own_title") }}</legend>
+        <label>{{ _("look.layout") }}<select name="layout">{% for one in looks.layouts %}<option value="{{ one }}">{{ _("look.layout_" ~ one) }}</option>{% endfor %}</select></label>
+        <label>{{ _("look.colour") }}<select name="colour">{% for one, value in looks.colours.items() %}<option value="{{ one }}" data-value="{{ value }}">{{ _("look.colour_" ~ one) }}</option>{% endfor %}<option value="own">{{ _("look.own_colour") }}</option></select></label>
+        <label id="own-colour" hidden>{{ _("look.own_colour") }}<input type="color" name="own_colour" value="#0f5a66"></label>
+        <p class="hint" id="look-pale" role="status" hidden>{{ _("look.pale") }}</p>
+        <label>{{ _("look.font") }}<select name="font">{% for one, font in looks.fonts.items() %}<option value="{{ one }}">{{ font.label }}</option>{% endfor %}</select></label>
+        <label>{{ _("look.info") }}<select name="info">{% for one in ("block", "line") %}<option value="{{ one }}">{{ _("look.info_" ~ one) }}</option>{% endfor %}</select></label>
+        <label class="choice"><span>{{ _("look.justify") }}</span><input type="checkbox" name="justify"></label>
+      </fieldset>
+    </div>
+    <div class="use"><button type="button" class="primary" id="look-use" data-set="{}">{{ _("look.use") }}</button></div>
+  </form>
+  <form id="look-save">
+    <label>{{ _("look.name") }}<input name="name" maxlength="40" required autocomplete="off"></label>
+    <button type="submit" class="outline">{{ _("look.save") }}</button>
+  </form>
+</div>
+{% endcall %}
+{%- endmacro %}
