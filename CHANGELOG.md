@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.21 (2026-12-29)
+
+### Bug Fixes
+
+- Keep the delete question open and let the first setup wait for its script
+  ([#2055](https://github.com/christianlouis/DocuElevate/pull/2055),
+  [`c3fad4c`](https://github.com/christianlouis/DocuElevate/commit/c3fad4cd3016a7635338c7beb6112d1a9be87971))
+
+
 ## v0.278.20 (2026-12-29)
 
 ### Chores
