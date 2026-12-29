@@ -236,7 +236,7 @@ The signed file is kept byte for byte, and copies that were already delivered ar
 **Remove the signed version** brings the letter without the signature back. The signature exists only in the file: on paper it
 is lost, so send the letter by e-mail or upload it.
 
-This also holds for every signed PDF that comes in by another way: no step of the processing changes it.
+This also holds for every signed PDF that comes in by another way, see [Electronically signed PDFs](SignedPdfs.md).
 
 ## Follow a cancellation until it is confirmed
 

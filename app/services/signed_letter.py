@@ -13,10 +13,8 @@ import hashlib
 import io
 import json
 import logging
-import os
 import re
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -167,25 +165,13 @@ def report_of(draft: LetterDraft) -> dict[str, Any] | None:
 
 
 def _put(file_id: int, path: Path, data: bytes) -> None:
-    """Replace the processed PDF. The file before it is kept, because that one lies at the destinations."""
+    """Replace the processed PDF and keep the letter without a signature for the way back."""
     folder = copies.folder_of(file_id)
     folder.mkdir(parents=True, exist_ok=True)
-    kept, unsigned = copies.kept_pdf(file_id), folder / "unsigned.pdf"
+    unsigned = folder / "unsigned.pdf"
     if not unsigned.exists():
         shutil.copy2(path, unsigned)
-    descriptor, name = tempfile.mkstemp(suffix=".pdf", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(data)
-        partial = kept.with_suffix(".part")
-        shutil.copy2(path, partial)
-        for result in folder.glob("*.json"):
-            result.unlink()
-        os.replace(partial, kept)
-        shutil.copymode(path, name)
-        os.replace(name, path)
-    finally:
-        Path(name).unlink(missing_ok=True)
+    copies.put_processed(file_id, path, data)
 
 
 def _place(record: FileRecord) -> Path:

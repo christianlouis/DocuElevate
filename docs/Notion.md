@@ -60,7 +60,10 @@ Alternatively, choose **Stop** or **Send a DocuElevate link instead**
 when the file exceeds that limit. Link fallback requires a file ID and configured
 HTTPS DocuElevate URL; readers must authenticate and have document access.
 An unavailable workspace-limit lookup does not silently switch to a link.
-Optionally try lossless PDF optimization first; signed PDFs are left untouched.
+Optionally try lossless PDF optimization first.
+Signed PDFs are never optimized, reduced or split, because that would break the signature. With
+**Split the PDF into numbered parts**, a signed PDF above the limit becomes a link instead when an HTTPS URL is
+configured; otherwise the delivery stops with the size.
 The original file is never rewritten. Source-specific settings override the
 destination default when trusted source provenance is available.
 Oversized files with the stop policy fail before page creation. Redirects are

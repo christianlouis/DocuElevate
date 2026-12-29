@@ -7902,6 +7902,7 @@
   "split_document.button": "Split into letters",
   "split_document.error_no_file": "There is no PDF of this document that could be split.",
   "split_document.error_one_page": "This document has only one page.",
+  "split_document.error_signed": "This PDF is signed electronically. In parts the signature would no longer be valid, so it stays in one piece.",
   "turn_pages.button": "Turn pages",
   "turn_pages.title": "Turn pages",
   "turn_pages.intro": "Turn each page until you can read it. DocuElevate then reads the document again from the start.",

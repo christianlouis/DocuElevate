@@ -19,6 +19,7 @@ from typing import Any
 
 from app.utils.einvoice import MAX_XML_BYTES, extract_embedded_xml, parse_invoice, syntax_of
 from app.utils.i18n import translate
+from app.utils.signed_pdf import is_signed_data
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +130,9 @@ def render_invoice_pdf(xml: bytes, locale: str | None = None) -> bytes | None:
 
 
 def embed_invoice_xml(pdf_bytes: bytes, xml: bytes, name: str = EMBEDDED_NAME) -> bytes | None:
-    """Return the PDF with ``xml`` attached as ``name``, or None when that fails.  Never raises."""
+    """Return the PDF with ``xml`` attached as ``name``, or None when that fails or the PDF is signed.  Never raises."""
+    if is_signed_data(pdf_bytes):
+        return None  # attaching a file would break the signature
     try:
         from pypdf import PdfReader, PdfWriter
 

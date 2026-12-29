@@ -1399,6 +1399,44 @@ def text_layer_command(
     _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "queued": queued}, "json")
 
 
+@cli.command("signed-pdfs")
+@click.option("--owner", required=True, help="Account whose own documents should be handled.")
+@click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")
+@click.option("--limit", type=click.IntRange(min=1), default=10, show_default=True, help="At most this many documents.")
+@click.option("--apply", "apply_", is_flag=True, help="Replace the copies (default: only list the documents).")
+@click.option("--take-back", is_flag=True, help="With --apply and --file-id: put the copies from before back.")
+@click.option("--results", is_flag=True, help="With --file-id: show what happened at the destinations.")
+def signed_pdfs_command(
+    owner: str, file_ids: tuple[int, ...], limit: int, apply_: bool, take_back: bool, results: bool
+) -> None:
+    """Put signed originals in the place of older copies whose signature was broken by filing them. No AI."""
+    from itertools import islice
+
+    from app.tasks.signed_letters import replace_signed_copy
+    from app.utils import signed_restore
+    from app.utils import text_layer_backfill as copies
+
+    if take_back and not (apply_ and file_ids):
+        raise click.UsageError("--take-back needs --apply and --file-id.")
+    if results:
+        if not file_ids:
+            raise click.UsageError("--results needs --file-id.")
+        _output(signed_restore.results(list(file_ids)), "json")
+        return
+    ids = list(file_ids) or list(islice(signed_restore.candidates(owner), limit))
+    done: dict[int, str] = {}
+    queued = 0
+    for file_id in ids if apply_ else []:
+        change = copies.take_back_layer if take_back else signed_restore.restore
+        done[file_id] = change(file_id, owner)
+        if done[file_id] == "skipped":
+            continue
+        for integration_id in copies.open_destinations(file_id):
+            replace_signed_copy.delay(file_id, integration_id)
+            queued += 1
+    _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "documents": done, "queued": queued}, "json")
+
+
 @cli.command("payments-close")
 @click.option("--owner", required=True, help="Account whose own paid invoices should be closed.")
 @click.option("--apply", "apply_", is_flag=True, help="Close the reminders (default: only show what would happen).")

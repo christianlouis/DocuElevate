@@ -425,6 +425,7 @@ def test_limiter_outage_never_attempts_a_password(client: TestClient, locked: Fi
         "no_receipt",
         "malformed_output",
         "encrypted_output",
+        "signed",
     ],
 )
 def test_only_successful_current_run_can_retire_verified_sibling(
@@ -467,6 +468,7 @@ def test_only_successful_current_run_can_retire_verified_sibling(
     with (
         patch(FINALIZE + "SessionLocal", sessionmaker(bind=db_session.get_bind())),
         patch(FINALIZE + "log_task_progress"),
+        patch("app.utils.pdf_unlock.is_signed", return_value=case == "signed"),
         patch(FINALIZE + "apply_first_matching_privacy_rule", return_value=False),
         patch(FINALIZE + "get_configured_services_from_validator", return_value={}),
         patch(FINALIZE + "get_user_destination_count", return_value=0),
