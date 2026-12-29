@@ -106,6 +106,7 @@ from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
 from app.api.signatures import router as signatures_router  # Picture of the own signature (#2061)
+from app.api.signed_letters import router as signed_letters_router  # Letters signed elsewhere (#2068)
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.summary_backfill import router as summary_backfill_router
@@ -247,6 +248,7 @@ router.include_router(letter_looks_router)
 router.include_router(letter_fonts_router)
 router.include_router(letter_senders_router)
 router.include_router(cancellations_router)
+router.include_router(signed_letters_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])

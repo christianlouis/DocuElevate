@@ -15,6 +15,7 @@ from app.services.letters import account_of
 from app.services.matters import WAIT_DAYS
 from app.services.reply_drafts import recipient_for_letter
 from app.utils.i18n import detect_language, translate
+from app.utils.signed_pdf import is_signed
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, require_login, templates
 
@@ -62,6 +63,8 @@ def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_d
         # A letter written here has the address in the right place already.
         "written_to": recipient_for_letter(db, owner, file_id),
         "address_check": address_check.enabled(db, owner),
+        # On paper an electronic signature is gone.
+        "signed": is_signed(record.processed_file_path) or is_signed(record.original_file_path),
         "today": today.isoformat(),
         "wait_until": (today + timedelta(days=WAIT_DAYS)).isoformat(),
     }

@@ -38,6 +38,7 @@ from app.utils.folder_template import resolve_destination_config
 from app.utils.network import find_blocked_integration_host
 from app.utils.ocr_provider import embed_text_layer
 from app.utils.project_delivery import blocked as project_blocked
+from app.utils.signed_pdf import is_signed
 from app.utils.tribe_usage import count_pages
 from app.utils.user_scope import has_file_role
 
@@ -56,13 +57,13 @@ def results_root() -> Path:
     return Path(settings.workdir) / "text-layer"
 
 
-def _folder(file_id: int) -> Path:
+def folder_of(file_id: int) -> Path:
     return results_root() / str(int(file_id))
 
 
 def kept_pdf(file_id: int) -> Path:
     """Return where the PDF without the text layer is kept."""
-    return _folder(file_id) / "before.pdf"
+    return folder_of(file_id) / "before.pdf"
 
 
 def has_text_layer(path: str | Path) -> bool | None:
@@ -81,7 +82,7 @@ def has_text_layer(path: str | Path) -> bool | None:
     return len(b"".join(done.stdout.split())) >= MIN_TEXT
 
 
-def _processed_pdf(record: FileRecord) -> Path | None:
+def processed_pdf(record: FileRecord) -> Path | None:
     """Return the processed PDF of *record*, or ``None`` when there is none that may be changed."""
     if not record.processed_file_path or not record.processed_file_path.lower().endswith(".pdf"):
         return None
@@ -108,7 +109,7 @@ def candidates(owner_id: str) -> Iterator[int]:
             if before is not None:
                 query = query.filter(FileRecord.id < before)
             rows = query.order_by(FileRecord.id.desc()).limit(_PAGE_SIZE).all()
-            found = [(int(row.id), _processed_pdf(row)) for row in rows]
+            found = [(int(row.id), processed_pdf(row)) for row in rows]
         if not found:
             return
         before = found[-1][0]
@@ -135,8 +136,8 @@ def add_layer(file_id: int, owner_id: str) -> str:
             or not has_file_role(record, owner_id, db, minimum_role="owner")
         ):
             return "skipped"
-        path = _processed_pdf(record)
-    if path is None:
+        path = processed_pdf(record)
+    if path is None or is_signed(path):
         return "skipped"
     state = has_text_layer(path)
     if state is None:
@@ -180,7 +181,7 @@ def take_back_layer(file_id: int, owner_id: str) -> str:
     with database.SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id, owner_id=owner_id).first()
         allowed = record is not None and has_file_role(record, owner_id, db, minimum_role="owner")
-        path = _processed_pdf(record) if record is not None and allowed else None
+        path = processed_pdf(record) if record is not None and allowed else None
     if path is None or not kept.is_file():
         return "skipped"
     after = kept.with_name("after.pdf")
@@ -222,7 +223,7 @@ def delivered_to(db: Session, file_id: int) -> list[int]:
 
 
 def _store(file_id: int, integration_id: int, result: str) -> None:
-    target = _folder(file_id) / f"{int(integration_id)}.json"
+    target = folder_of(file_id) / f"{int(integration_id)}.json"
     partial = target.with_suffix(".part")
     partial.write_text(json.dumps({"result": result}), "utf-8")
     os.replace(partial, target)
@@ -231,7 +232,7 @@ def _store(file_id: int, integration_id: int, result: str) -> None:
 def stored_result(file_id: int, integration_id: int) -> str | None:
     """Return the stored result of this document at this destination, or ``None`` when it is still open."""
     try:
-        data = json.loads((_folder(file_id) / f"{int(integration_id)}.json").read_text("utf-8"))
+        data = json.loads((folder_of(file_id) / f"{int(integration_id)}.json").read_text("utf-8"))
     except (OSError, ValueError):
         return None
     return data.get("result")
@@ -250,7 +251,7 @@ def replace_at_destination(file_id: int, integration_id: int) -> str:
     with database.SessionLocal() as db:
         record = db.get(FileRecord, file_id)
         row = db.get(UserIntegration, integration_id)
-        path = _processed_pdf(record) if record is not None else None
+        path = processed_pdf(record) if record is not None else None
         if record is None or path is None or row is None or not kept.is_file() or record.deleted_at is not None:
             return "skipped"
         if not row.is_active or row.direction != IntegrationDirection.DESTINATION or row.paused_at is not None:
@@ -283,7 +284,7 @@ def replace_at_destination(file_id: int, integration_id: int) -> str:
 
 def store_outcome(file_id: int, outcome: str) -> None:
     """Remember what happened to the document itself."""
-    folder = _folder(file_id)
+    folder = folder_of(file_id)
     if outcome == "skipped" or (outcome == "present" and not folder.is_dir()):
         return
     folder.mkdir(parents=True, exist_ok=True)
@@ -293,7 +294,7 @@ def store_outcome(file_id: int, outcome: str) -> None:
 def stored_outcome(file_id: int) -> str | None:
     """Return what happened to the document itself, or ``None`` when it was not touched yet."""
     try:
-        return (_folder(file_id) / "outcome").read_text("utf-8")
+        return (folder_of(file_id) / "outcome").read_text("utf-8")
     except OSError:
         return None
 

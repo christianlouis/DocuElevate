@@ -3954,6 +3954,8 @@ class LetterDraft(Base):
     #: When the person said that it is confirmed, and by which letter.
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     confirmed_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    #: The version that was signed electronically elsewhere (#2068): its hash and who signed it, as JSON.
+    signed_report = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

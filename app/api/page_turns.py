@@ -21,6 +21,7 @@ from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import translate
 from app.utils.page_turns import MAX_PAGES, PageTurnError, count_pages, stored_turns, turns_after
+from app.utils.signed_pdf import is_signed
 from app.utils.start_page import invalidate_attention_counts
 from app.utils.user_scope import get_current_owner_id
 
@@ -54,6 +55,8 @@ def _files(request: Request, db: Session, file_id: int) -> tuple[FileRecord, str
 def _page_info(request: Request, db: Session, file_id: int) -> dict[str, int]:
     _, _, shown = _files(request, db, file_id)
     db.rollback()  # nothing changes, so the row is free again before the PDF is read
+    if is_signed(shown):
+        raise _refuse(request, 409, "signed")
     try:
         pages = count_pages(shown)
     except PageTurnError as error:
@@ -65,6 +68,8 @@ def _page_info(request: Request, db: Session, file_id: int) -> dict[str, int]:
 
 def _turn(request: Request, db: Session, file_id: int, clicks: dict[int, int]) -> dict[str, Any]:
     record, source, shown = _files(request, db, file_id)
+    if is_signed(shown):
+        raise _refuse(request, 409, "signed")
     before = record.page_turns
     known = stored_turns(record)
     db.rollback()  # comparing the pages takes seconds: do not hold the row meanwhile
