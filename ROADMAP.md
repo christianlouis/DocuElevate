@@ -143,7 +143,6 @@ is.
 | #1949 | Put a number on paper originals that are kept | Vollständig | medium |
 | #1950 | Advise whether a paper original should be kept | Vollständig | medium |
 | #1953 | Decide whether and for whom refunds are tracked | Geld zurück | low |
-| #2069 | Sign letters electronically through a provider | Briefe schreiben | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -230,12 +229,7 @@ Epic: #1941. Open: 2 ready, 1 needs decision.
 
 ### Briefe schreiben
 
-Epic: #2070. Open: 1 in progress, 1 needs decision.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #2068 | Take back an electronically signed letter and check the signature | in progress | medium |
-| #2069 | Sign letters electronically through a provider | needs decision | low |
+Epic: #2070. Open: only the epic.
 
 ### Geld zurück
 
@@ -326,9 +320,9 @@ Epic: #1501. Open: 2 blocked, 1 needs decision.
 
 ### Später
 
-Open: 2 needs concept, 1 parked.
+Open: 1 blocked, 2 needs concept, 1 parked.
 
-#1297, #1544, #1647
+#1297, #1544, #1647, #2069
 <!-- /generated:milestones -->
 
 ## Already done
