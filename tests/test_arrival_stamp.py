@@ -374,9 +374,9 @@ def test_the_stamp_goes_with_the_document(env: SimpleNamespace) -> None:
 def test_the_service_is_on_the_page_about_data_processors(
     env: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def names() -> set[str]:
-        return {entry["name"] for entry in list_data_processors()}
+    def listed() -> bool:
+        return any(entry["name"] == "timestamp.sectigo.com" for entry in list_data_processors())
 
-    assert "timestamp.sectigo.com" in names()
+    assert listed()
     monkeypatch.setattr(settings, "arrival_stamp_enabled", False)
-    assert "timestamp.sectigo.com" not in names()
+    assert not listed()
