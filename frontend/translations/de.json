@@ -8297,7 +8297,7 @@
   "proxy.for": "für {name}",
   "proxy.expired": "Die Vollmacht ist abgelaufen.",
   "proxy.state_attached": "Du schreibst für {name}. Die Vollmacht geht mit; manche Empfänger verlangen das Original.",
-  "proxy.state_expired": "Du schreibst für {name}, aber die Vollmacht ist abgelaufen. Sie geht nicht mit.",
+  "proxy.state_expired": "Du schreibst für {name}, aber die Vollmacht ist abgelaufen und geht deshalb nicht mit.",
   "proxy.state_none": "Du schreibst für {name}, und es ist noch keine Vollmacht hinterlegt.",
   "proxy.state_left_out": "Du schreibst für {name}. Die Vollmacht geht mit diesem Brief nicht mit.",
   "proxy.remind_title": "Eine Vollmacht läuft bald ab",
