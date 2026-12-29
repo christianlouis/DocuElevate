@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.25 (2026-12-29)
+
+### Features
+
+- Letters for somebody else, formatted text, letters from notes, cancellations
+  ([#2076](https://github.com/christianlouis/DocuElevate/pull/2076),
+  [`72fad5b`](https://github.com/christianlouis/DocuElevate/commit/72fad5bb941b4f72b05135d75fb7abf306010b73))
+
+
 ## v0.278.24 (2026-12-29)
 
 ### Features
