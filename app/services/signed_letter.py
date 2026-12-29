@@ -36,7 +36,8 @@ for _library in ("pyhanko", "pyhanko_certvalidator"):
 
 MAX_SIGNATURES = 10
 #: What is known about the certificate of a signer.
-PENDING, QUALIFIED, OTHER, EXPIRED, UNCHECKED = "pending", "qualified", "other", "expired", "unchecked"
+PENDING, QUALIFIED, SEAL, OTHER = "pending", "qualified", "seal", "other"
+EXPIRED, UNCHECKED = "expired", "unchecked"
 #: The countries whose lists the list of the European Union names.
 _COUNTRIES = frozenset(
     "AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split()
@@ -74,7 +75,7 @@ def _untouched(status: Any) -> bool:
     from pyhanko.sign.diff_analysis import ModificationLevel
     from pyhanko.sign.validation import SignatureCoverageLevel
 
-    if not status.intact or not status.valid or status.docmdp_ok is False:
+    if not status.intact or status.docmdp_ok is False:
         return False
     if status.coverage == SignatureCoverageLevel.ENTIRE_FILE:
         return True
@@ -119,6 +120,8 @@ def read(data: bytes) -> list[dict[str, Any]]:
             status = _status(signature)
             if not _untouched(status):
                 raise SignedLetterError("changed")
+            if not status.valid:
+                raise SignedLetterError("unreadable")
             when, stamped = _time(status)
             found.append(
                 {
@@ -270,8 +273,10 @@ def _issuer_state(signature: Any, registry: Any) -> str:
     if not status.trusted or status.validation_path is None:
         return OTHER
     result = QualificationAssessor(registry).check_entity_cert_qualified(status.validation_path, moment)
-    qualified = result.status.qualified and result.status.qc_key_security.is_qscd
-    return QUALIFIED if qualified and result.status.qc_type == QcCertType.QC_ESIGN else OTHER
+    if not result.status.qualified or not result.status.qc_key_security.is_qscd:
+        return OTHER
+    # A seal stands for an organisation. It does not replace the signature of a person.
+    return {QcCertType.QC_ESIGN: QUALIFIED, QcCertType.QC_ESEAL: SEAL}.get(result.status.qc_type, OTHER)
 
 
 def look_up(db: Session, draft_id: int) -> None:

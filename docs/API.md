@@ -2400,7 +2400,7 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `GET` and `POST /api/letters/texts` list and keep own texts (`draft_id`, `name`), `POST /api/letters/texts/{id}/use` puts one
   into a draft (`draft_id`), `DELETE /api/letters/texts/{id}` removes it.
 - `PUT /api/reply-drafts/{id}/signed` (`file`) takes the electronically signed version of a filed letter, `GET` returns its
-  `signers` with `issuer_state` (`pending`, `qualified`, `other`, `expired`, `unchecked`), `POST …/signed/check` looks the
+  `signers` with `issuer_state` (`pending`, `qualified`, `seal`, `other`, `expired`, `unchecked`), `POST …/signed/check` looks the
   issuers up again, `DELETE` brings the unsigned letter back.
 - `GET /api/cancellations` lists your filed cancellations with `state` (`written`, `sent`, `delivered`, `returned`, `missing`,
   `confirmed`) and `answers` (letters that may be the confirmation). `POST /api/cancellations/{id}/confirm` (`file_id`

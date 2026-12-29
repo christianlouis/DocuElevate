@@ -53,7 +53,7 @@ def _finish(db: Session, draft: LetterDraft, record: FileRecord) -> dict[str, An
 @router.get("", summary="Who signed a letter")
 @require_login
 def get_signed(request: Request, draft_id: int, db: DbSession) -> dict[str, Any]:
-    """Return the signers with ``issuer_state``: pending, qualified, other, expired or unchecked."""
+    """Return the signers with ``issuer_state``: pending, qualified, seal, other, expired or unchecked."""
     return {"signed": service.report_of(own_draft(request, db, draft_id))}
 
 

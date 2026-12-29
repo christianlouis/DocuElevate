@@ -45,17 +45,17 @@ TO = {"name": "FitWerk Studio GmbH", "street": "Ringstr. 12", "zip": "50672", "c
 pytestmark = pytest.mark.integration
 
 
-def _qc_statements() -> bytes:
+def _qc_statements(kind_of: int) -> bytes:
     def oid(last: int) -> bytes:
         return bytes([0x06, 0x06, 0x04, 0x00, 0x8E, 0x46, 0x01, last])
 
-    kind = bytes([0x06, 0x07, 0x04, 0x00, 0x8E, 0x46, 0x01, 0x06, 0x01])
+    kind = bytes([0x06, 0x07, 0x04, 0x00, 0x8E, 0x46, 0x01, 0x06, kind_of])
     parts = [oid(1), oid(4), oid(6) + bytes([0x30, len(kind)]) + kind]
     body = b"".join(bytes([0x30, len(one)]) + one for one in parts)
     return bytes([0x30, len(body)]) + body
 
 
-def _certificate(name: str, issuer=None, start=NOW - 30 * DAY, end=NOW + 300 * DAY, qualified=False, stamps=False):
+def _certificate(name: str, issuer=None, start=NOW - 30 * DAY, end=NOW + 300 * DAY, qualified=0, stamps=False):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = cx.Name([cx.NameAttribute(cx.NameOID.COUNTRY_NAME, "DE"), cx.NameAttribute(cx.NameOID.COMMON_NAME, name)])
     issuer_key, issuer_name = issuer or (key, subject)
@@ -85,7 +85,8 @@ def _certificate(name: str, issuer=None, start=NOW - 30 * DAY, end=NOW + 300 * D
     )
     if qualified:
         builder = builder.add_extension(
-            cx.UnrecognizedExtension(cx.ObjectIdentifier("1.3.6.1.5.5.7.1.3"), _qc_statements()), critical=False
+            cx.UnrecognizedExtension(cx.ObjectIdentifier("1.3.6.1.5.5.7.1.3"), _qc_statements(qualified)),
+            critical=False,
         )
     if stamps:
         builder = builder.add_extension(cx.ExtendedKeyUsage([cx.ExtendedKeyUsageOID.TIME_STAMPING]), critical=True)
@@ -113,7 +114,7 @@ def authority():
 
 @pytest.fixture(scope="module")
 def anna(authority):
-    return _certificate("Karla Beispiel", authority[:2], qualified=True)
+    return _certificate("Karla Beispiel", authority[:2], qualified=1)
 
 
 @pytest.fixture(scope="module")
@@ -228,11 +229,11 @@ def test_what_is_refused(client, db_session, authority, anna) -> None:
         writer.write(later)
         for data, words in (
             (letter, "no electronic signature"),
-            (touched, "changed after|cannot be read"),
+            (touched, "changed after|cannot be checked"),
             (later.getvalue(), "changed after"),
             (_sign(other, anna, authority), "not the same letter"),
-            (b"%PDF-1.7 /ByteRange /Contents nothing", "cannot be read"),
-            (b"no pdf", "cannot be read"),
+            (b"%PDF-1.7 /ByteRange /Contents nothing", "cannot be checked"),
+            (b"no pdf", "cannot be checked"),
         ):
             answer = _upload(client, draft_id, data)
             assert answer.status_code == 422, words
@@ -251,13 +252,15 @@ def test_two_people_may_sign(authority, anna) -> None:
     assert [one["name"] for one in signed_letter.read(data)] == ["Karla Beispiel", "Ben Beispiel"]
 
 
-@pytest.mark.parametrize("case", ["qualified", "stamped", "not_qualified", "expired", "unknown", "no_list"])
+@pytest.mark.parametrize("case", ["qualified", "seal", "stamped", "not_qualified", "expired", "unknown", "no_list"])
 def test_the_trusted_list(client, db_session, authority, anna, clock, case) -> None:
     signing = anna
     if case == "not_qualified":
         signing = _certificate("Karla Beispiel", authority[:2])
+    if case == "seal":
+        signing = _certificate("Muster GmbH", authority[:2], qualified=2)
     if case == "expired":
-        signing = _certificate("Karla Beispiel", authority[:2], end=NOW - DAY, qualified=True)
+        signing = _certificate("Karla Beispiel", authority[:2], end=NOW - DAY, qualified=1)
     registry = _registry(_certificate("Andere CA") if case == "unknown" else authority, clock)
     lists = {"side_effect": OSError("offline")} if case == "no_list" else {"return_value": registry}
     with signed_in(client, "anna"):
