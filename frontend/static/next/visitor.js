@@ -62,7 +62,9 @@
       if (!response.ok) return say(form, response.status === 403 ? form.dataset.wrong : form.dataset.gone);
       const link = document.createElement('a');
       link.href = URL.createObjectURL(await response.blob());
-      link.download = (response.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'document';
+      const names = response.headers.get('content-disposition') || '';
+      const encoded = names.match(/filename\*=utf-8''([^;]+)/i)?.[1];
+      link.download = encoded ? decodeURIComponent(encoded) : names.match(/filename="([^"]+)"/)?.[1] || 'document';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     } catch {

@@ -721,7 +721,7 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
         shot("account")
 
         page.goto(f"/files/{record.id}")
-        page.get_by_role("link", name="Als Brief oder E-Mail verschicken").click()
+        page.get_by_role("link", name="Als Brief schicken").click()
         page.get_by_label("Name oder Firma").fill(RECIPIENT["name"])
         page.get_by_label("Straße und Hausnummer oder Postfach").fill(RECIPIENT["street"])
         page.get_by_label("Postleitzahl").fill(RECIPIENT["zip"])

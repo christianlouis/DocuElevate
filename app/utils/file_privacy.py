@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FileRecord, PrivacyDecisionAudit, PrivacyRuleModel, SharedLink
 from app.utils.privacy_rules import PrivacyMatch, match_rule_to_file
+from app.utils.storage_link_end import end_soon
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ def apply_privacy_decision(
                 synchronize_session="fetch",
             )
         )
+        revoked_links += end_soon(db, [int(file_record.id)])
 
     file_record.is_private = is_private
     file_record.privacy_manual_override = manual_override

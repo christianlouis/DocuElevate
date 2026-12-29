@@ -105,6 +105,7 @@ celery.conf.task_routes = {
     "app.tasks.signed_letters.read_signatures": {"queue": LONG_JOB_QUEUE},
     "app.tasks.signed_letters.replace_signed_copy": {"queue": settings.celery_upload_queue},
     "app.tasks.letters.refresh_letters": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.storage_links.end_storage_links": {"queue": settings.celery_upload_queue},
     "app.tasks.matters.judge_matter_questions": {"queue": LONG_JOB_QUEUE},
     "app.tasks.paperless_import.run_paperless_import": {"queue": LONG_JOB_QUEUE},
     "app.tasks.projects.*": {"queue": LONG_JOB_QUEUE},
