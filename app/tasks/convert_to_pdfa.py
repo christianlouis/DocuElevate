@@ -36,6 +36,7 @@ from app.database import SessionLocal
 from app.models import FileRecord
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils import get_unique_filepath_with_counter, log_task_progress
+from app.utils.signed_pdf import signed_file
 
 logger = logging.getLogger(__name__)
 
@@ -246,6 +247,14 @@ def convert_to_pdfa(self, file_id: int) -> dict:
         original_path = file_record.original_file_path
         processed_path = file_record.processed_file_path
         owner_id = file_record.owner_id
+        signed = signed_file(file_record) is not None
+
+    if signed:
+        # Converting would break the signature. Many signed files are PDF/A already.
+        log_task_progress(
+            task_id, "convert_to_pdfa", "skipped", "Signed electronically, kept unchanged", file_id=file_id
+        )
+        return {"status": "skipped", "file_id": file_id}
 
     pdfa_format = settings.pdfa_format
     timestamp_enabled = settings.pdfa_timestamp_enabled

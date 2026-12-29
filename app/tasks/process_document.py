@@ -67,6 +67,7 @@ from app.utils.pdf_security import (
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.relink_files import archive_original
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
+from app.utils.signed_pdf import is_signed
 from app.utils.step_manager import close_old_conversion_failure, initialize_file_steps
 from app.utils.text_quality import TextSource, check_text_quality, detect_pdf_text_source
 from app.utils.text_repair import completed_repair_source
@@ -1219,6 +1220,7 @@ def process_document(
         and split_parent_id is None
         and getattr(settings, "split_on_ingest_enabled", False)
         and _pdf_page_count(new_local_path) >= 2
+        and not is_signed(new_local_path)  # its parts would lose the signature
     ):
         from app.tasks.split_on_ingest import split_incoming_document
 

@@ -1026,6 +1026,7 @@ def _act_split(db: Session, item: AttentionItem, key: str, actor: str | None, ch
 
     An assistant only notes the verdict: that new documents are made and delivered takes the person's own answer.
     """
+    from app.utils.signed_pdf import signed_file
     from app.utils.split_edit import LOCKED_STATUSES, load_data, ranges_of, recalc_pending
     from app.utils.split_start import queue_split, start_split
 
@@ -1037,7 +1038,8 @@ def _act_split(db: Session, item: AttentionItem, key: str, actor: str | None, ch
     if row.status in LOCKED_STATUSES:
         raise AlreadyAnswered("already being split")
     data = load_data(row)
-    if key == "correct" and channel != "mcp" and len(ranges_of(data)) > 1:
+    # A signed PDF stays in one piece: only the verdict is noted.
+    if key == "correct" and channel != "mcp" and len(ranges_of(data)) > 1 and not signed_file(record):
         if record.owner_id != item.owner_id:
             raise NotAllowed("the scan belongs to somebody else by now")
         if recalc_pending(data):

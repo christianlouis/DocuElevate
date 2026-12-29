@@ -23,6 +23,7 @@ from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 from app.utils.pdf_password_worker import PdfNotEncryptedError, save_unlocked
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
+from app.utils.signed_pdf import is_signed
 from app.utils.user_scope import has_file_role
 
 UNLOCKED_SUFFIX = ".unlocked.pdf"
@@ -503,6 +504,8 @@ def retire_encrypted_original(db: Session, file_id: int, owner_id: str | None, p
     sibling = unlocked.with_name(unlocked.name.removesuffix(UNLOCKED_SUFFIX) + extension)
     if not _inside_workdir(sibling) or not sibling.is_file():
         return
+    if is_signed(sibling):
+        return  # unlocking broke the signature, so only this file still proves it
     with pikepdf.open(output) as filed:
         if filed.is_encrypted or not filed.pages:
             return

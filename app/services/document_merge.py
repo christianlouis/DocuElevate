@@ -27,6 +27,7 @@ from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
 from app.utils.pdf_security import open_pdf_reader
 from app.utils.protection import inherit_protection
+from app.utils.signed_pdf import signed_file
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,7 @@ def collect_candidates(db: Session, owner_id: str | None, *, limit: int = DEFAUL
     for record in records:
         if record.id in taken or record.created_at is None:
             continue
-        if page_count(record, split_counts) != 1:
+        if page_count(record, split_counts) != 1 or signed_file(record):
             continue
         candidates.append(
             MergeCandidate(file_id=record.id, created_at=record.created_at, group=_group(record), text=record.ocr_text)
@@ -207,6 +208,8 @@ def write_merged_pdf(records: list[FileRecord], out_path: str) -> str:
         path = _source_pdf(record)
         if path is None:
             raise FileNotFoundError(f"no stored PDF for file {record.id}")
+        if signed_file(record):
+            raise ValueError(f"file {record.id} is signed")
         with open(path, "rb") as fh:
             reader = open_pdf_reader(fh)
             for page in reader.pages:

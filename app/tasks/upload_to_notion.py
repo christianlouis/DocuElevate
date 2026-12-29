@@ -20,6 +20,7 @@ from app.config import settings
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.pdf_delivery import SmallerCopyNeeded, size_message
+from app.utils.signed_pdf import deliver_whole
 
 logger = logging.getLogger(__name__)
 NOTION_API_URL = "https://api.notion.com"
@@ -273,6 +274,7 @@ def upload_to_notion(
     filename = os.path.basename(file_path)
     title = (_text(metadata.get("title")) or _text(metadata.get("filename")) or filename)[:200]
     document_url = _document_url(cfg, file_id)
+    cfg = deliver_whole(file_path, cfg, link=bool(document_url))
     attachment_ids: list[str] = []
     delivery_mode = "metadata"
     policy = str(cfg.get("size_policy") or cfg.get("oversize_policy") or "stop").lower()
