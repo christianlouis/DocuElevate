@@ -3,7 +3,8 @@
 Deleting a document moves it to the trash: the row stays, ``deleted_at`` is set, and the document leaves the text and
 vector search.  An ORM listener in ``app.models`` hides trashed rows from every query, so lists, counts, deliveries and
 workers no longer see them.  The owner can restore a document until ``TRASH_RETENTION_DAYS`` have passed; then the
-daily purge removes it for good, together with its files on disk (#1972).
+daily purge removes it for good, together with its files on disk (#1972).  The received file of a split stack stays
+while letters made from it exist (#2083, ``app.utils.kept_originals``).
 """
 
 from __future__ import annotations
@@ -196,23 +197,38 @@ def _release_references(db: Session, file_id: int) -> None:
             db.execute(delete(column.table).where(column == file_id))
 
 
-def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
+def _remove_files(file_id: int, paths: dict[Path, set[str]], users: dict[Path, set[int]], keep: Path | None) -> None:
+    """Remove the files of a document that no other document uses, except *keep*."""
+    kept = keep.resolve() if keep else None
+    for path in paths:
+        if path != kept and not users[path] - {file_id}:
+            path.unlink(missing_ok=True)
+
+
+def delete_permanently(db: Session, records: list[FileRecord], *, with_original: bool = False) -> list[int]:
     """Remove trashed *records* for good, together with their files in the working folder.  Commits.
 
     Each document goes on its own and is committed on its own: everything that belongs to it (history, original mail,
     references, files) goes with its row or stays with it.  A file that another document uses stays.  When a file or the
     row cannot be removed, that document stays in the trash and the others still go; the next purge tries again.
-    Returns the ids that are gone.
+
+    A stack leaves its received file behind as proof while a letter made from it exists, and a mail stays while another
+    document that came with it exists; *with_original* removes them too.  The last letter takes the kept file along.
+    Returns the ids that are gone from the trash.
     """
     if not records:
         return []
     from app.api.files import _delete_vector_chunks, _detach_processing_history
     from app.services.inbound_mail import drop_originals_of_files
     from app.tasks.agent_sidecar import property_memberships, queue_property_index
+    from app.utils.kept_originals import keep_only_original, letters_from, stored_original, without_letters
     from app.utils.pdf_delivery import discard_delivery_copies
     from app.utils.start_page import invalidate_attention_counts
 
+    # Letters before the stack they were cut from: when all go together, no original has to stay.
+    records = sorted(records, key=lambda r: r.split_parent_id is None)
     ids = [int(r.id) for r in records]
+    parents = {int(r.split_parent_id) for r in records if r.split_parent_id}
     root = Path(settings.workdir).resolve()
     own_files = {int(r.id): _own_files(r, root) for r in records}
     users = _users_of(db, list(own_files.values()))
@@ -222,20 +238,24 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     memberships = {int(r.id): (r.owner_id, property_memberships(db, r.id)) for r in records}
     gone: list[int] = []
     for file_id, record in zip(ids, records, strict=True):
+        needed = not with_original and bool(letters_from(db, [file_id]))
+        proof = stored_original(record, root) if needed else None
         try:
             with db.begin_nested():
                 _detach_processing_history(db, [file_id])
-                mail_files = drop_originals_of_files(db, [file_id])
+                # A kept original stays linked to its mail.
+                mail_files = [] if proof else drop_originals_of_files(db, [file_id], keep_for_others=not with_original)
                 # EmergencyDocument is not left to the foreign key: SQLite does not enforce it and gives ids out again,
                 # and a new document must never take the place of a deleted one in the emergency folder.
                 for table in (EmergencyDocument, MatterDocument, DocumentReference, MetadataCorrection, TrashedCopy):
                     db.query(table).filter(table.file_id == file_id).delete(synchronize_session=False)
-                _release_references(db, file_id)
-                db.delete(record)
+                if proof:
+                    keep_only_original(db, record, proof)
+                else:
+                    _release_references(db, file_id)
+                    db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone
-                for path in own_files[file_id]:
-                    if not users[path] - {file_id}:
-                        path.unlink(missing_ok=True)
+                _remove_files(file_id, own_files[file_id], users, proof)
         except OSError as exc:
             logger.warning("Could not remove the files of document %d, it stays: %s", file_id, type(exc).__name__)
             continue
@@ -247,7 +267,8 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
         db.commit()
         gone.append(file_id)
         for path in own_files[file_id]:
-            users[path].discard(file_id)
+            if not proof or path != proof.resolve():
+                users[path].discard(file_id)
         for path in mail_files:
             try:
                 path.unlink(missing_ok=True)
@@ -259,12 +280,15 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
         queue_property_index(owner_id, years)
         invalidate_attention_counts(owner_id)
     logger.info("Deleted %d file(s) permanently: %s", len(gone), gone)
+    if parents and gone:
+        delete_permanently(db, without_letters(db, parents))
     return gone
 
 
 def purge_expired(db: Session, now: datetime | None = None) -> int:
     """Delete documents whose retention is over; returns how many were removed."""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=retention_days())
+    from app.utils.kept_originals import without_letters
     from app.utils.trashed_copies import pending
 
     removed = 0
@@ -272,13 +296,19 @@ def purge_expired(db: Session, now: datetime | None = None) -> int:
     while True:
         batch = (
             trashed_only(db.query(FileRecord))
-            .filter(FileRecord.deleted_at < cutoff, FileRecord.legal_hold.isnot(True), FileRecord.id > last_id)
+            .filter(
+                FileRecord.deleted_at < cutoff,
+                FileRecord.kept_as_proof_at.is_(None),
+                FileRecord.legal_hold.isnot(True),
+                FileRecord.id > last_id,
+            )
             .order_by(FileRecord.id)
             .limit(PURGE_BATCH)
             .all()
         )
         if not batch:
-            return removed
+            # Letters can also go with an account; what was kept for them then has no use any more.
+            return removed + len(delete_permanently(db, without_letters(db)))
         last_id = int(batch[-1].id)  # a document that could not be removed waits for the next run
         waiting = pending(db, [int(record.id) for record in batch])  # their copies are still being deleted
         removed += len(delete_permanently(db, [record for record in batch if record.id not in waiting]))

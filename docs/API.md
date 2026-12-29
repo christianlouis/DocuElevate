@@ -1169,7 +1169,11 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 **GET** `/api/trash` lists your documents in the trash (newest first, at most 500) with `deleted_at` and `purge_after`.
 `copies` lists what happened at each destination: `place`, `state` (`open`, `working`, `removed`, `missing`, `kept`,
 `failed`) and for `kept` a `reason` (`changed`, `unclear`, `shared`, `no_trash`, `blocked`). `copies_left` names the
-destinations where copies can still be deleted.
+destinations where copies can still be deleted. `proof_for` counts the other documents for which the received file stays
+as proof: letters cut from this scan, and documents from the same mail. `kept` lists the originals of scans that were
+deleted for good while letters made from them exist (`id`, `filename`, `received_at`, `letters`).
+
+**GET** `/api/trash/{file_id}/original` downloads such a kept original. Only its owner can do that.
 
 **POST** `/api/trash/copies` with `{"file_ids": [1, 2]}` deletes those copies, or tries again after a failure.
 
@@ -1177,7 +1181,8 @@ destinations where copies can still be deleted.
 
 **POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files in `WORKDIR` (a file that another document uses stays), and with their comments, annotations, shares, links and review questions. It needs
 `ALLOW_FILE_DELETE` and refuses documents under legal hold or whose copies are still being deleted (`409`). Only documents in your own trash are accepted;
-any other ID returns `404`.
+any other ID returns `404`. The original of a scan with letters made from it, and a mail with other documents, stay as proof;
+`"with_original": true` removes them too and also accepts the IDs listed under `kept`.
 
 **Error Responses**:
 - `403`: File deletion is disabled in configuration
