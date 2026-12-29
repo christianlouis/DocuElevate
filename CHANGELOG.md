@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.20 (2026-12-29)
+
+### Chores
+
+- **deps**: Raise node-forge to 1.5.0 in the mobile app [skip ios]
+  ([#2053](https://github.com/christianlouis/DocuElevate/pull/2053),
+  [`11388e6`](https://github.com/christianlouis/DocuElevate/commit/11388e6db704bb740df133c8b0583b0136d58313))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`318639e`](https://github.com/christianlouis/DocuElevate/commit/318639ebc9be6bb2d6d8bef486f2c667fe3ae480))
+
+### Features
+
+- **letters**: Send documents by e-mail through LetterXpress SMART@MAIL
+  ([#2054](https://github.com/christianlouis/DocuElevate/pull/2054),
+  [`cad1226`](https://github.com/christianlouis/DocuElevate/commit/cad122680a8cad2b7afc08bef81e3d1dd14902d2))
+
+
 ## Unreleased
 
 ### Chores
