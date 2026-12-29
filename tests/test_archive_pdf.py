@@ -24,16 +24,25 @@ from app.utils.signed_pdf import is_signed
 from tests.test_arrival_stamp import NOW, Authority
 from tests.test_arrival_stamp import authority as authority  # noqa: PLC0414 - a fixture
 
-FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+FONT = Path(__file__).parents[1] / "app/data/letter/fonts/Inter-Regular.ttf"
 TEXT = ["Stadtwerke Köln GmbH", "Ihre Kundennummer: 4711-0815", "Abschlag in Höhe von 84,20 EUR bis 15.02.2026"]
 
-pytestmark = [
-    pytest.mark.unit,
-    pytest.mark.skipif(shutil.which("pdftotext") is None or not FONT.exists(), reason="needs Poppler and DejaVu Sans"),
-]
+pytestmark = pytest.mark.unit
 needs_ghostscript = pytest.mark.skipif(
     shutil.which("gs") is None or shutil.which("ocrmypdf") is None, reason="needs Ghostscript and OCRmyPDF"
 )
+
+
+def _pdfium_text(path: Path, _deadline: float) -> list[list[str]]:
+    with pypdfium2.PdfDocument(path) as pdf:
+        return [page.get_textpage().get_text_range().split() for page in pdf]
+
+
+@pytest.fixture(autouse=True)
+def _reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let PDFium stand in for Poppler where that is not installed, as on the CI runners."""
+    if shutil.which("pdftotext") is None:
+        monkeypatch.setattr(archive_pdf, "_poppler_text", _pdfium_text)
 
 
 @pytest.fixture()
