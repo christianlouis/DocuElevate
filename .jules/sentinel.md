@@ -665,3 +665,8 @@ Upstream UPPPDF `print()`s every discovered/tried password in clear text. Our wo
 at runtime, but the source-level flow is real and against the "never log passwords" rule, so the password values
 were redacted in the vendored copy (replaced with a `[redacted]` placeholder; no logic changed, recorded in the
 file's provenance header). This removes the finding at its source rather than suppressing it.
+
+## 2026-12-29 - [Update node-forge in mobile tooling]
+**Vulnerability:** node-forge 1.4.4 is in the range of GHSA-9qhm-wq3j-j774 (high): `forge.http` compares the host with the certificate's common name only and ignores subjectAltName. The package comes in through Expo's build tooling; the app code does not import it.
+**Learning:** `mobile/package.json` pins node-forge exactly under `overrides`, so a lockfile refresh alone never moves it.
+**Prevention:** Raise the override (now 1.5.0) together with the lockfile and check with `npm ls node-forge`.
