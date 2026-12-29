@@ -3856,6 +3856,27 @@ class OriginalCopy(Base):
     copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class ArrivalStamp(Base):
+    """A time stamp on the original of a document: proof that this file existed then and was not changed since.
+
+    ``token`` is the signed answer of the time stamping service (RFC 3161). ``issuer_state`` says what the trusted lists
+    of the European Union know about the service: ``pending`` (not looked up yet), ``qualified`` or ``other``.
+    """
+
+    __tablename__ = "arrival_stamps"
+    __table_args__ = (UniqueConstraint("file_id", "source_path", name="uq_arrival_stamps_file_source"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
+    #: The original that was stamped; an original that was replaced later gets a stamp of its own.
+    source_path = Column(String(1024), nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    token = Column(LargeBinary, nullable=False)
+    stamped_at = Column(DateTime(timezone=True), nullable=False)
+    authority = Column(String(255), nullable=False)
+    issuer_state = Column(String(12), nullable=False, index=True)
+
+
 class TrashedCopy(Base):
     """What happens to the copy of a deleted document at one storage destination.
 

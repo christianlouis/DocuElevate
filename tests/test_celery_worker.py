@@ -81,6 +81,13 @@ class TestCeleryWorkerConfig:
         assert mod.celery.conf.beat_schedule["copy-new-originals"]["schedule"] <= 60
         assert mod.celery.amqp.router.route({}, name)["queue"].name == "upload_maintenance"
 
+    def test_new_originals_get_their_time_stamp_on_a_worker_with_the_files(self) -> None:
+        mod = _reload_celery_worker()
+        name = "app.tasks.arrival_stamp.stamp_new_originals"
+        assert name in mod.celery.tasks
+        assert mod.celery.conf.beat_schedule["stamp-new-originals"]["schedule"] <= 60
+        assert mod.celery.amqp.router.route({}, name)["queue"].name == "upload_maintenance"
+
     def test_nothing_slow_shares_the_queue_of_upload_dispatch_and_original_copies(self) -> None:
         """That queue has one slot: a job of 15 minutes there would stop uploads and external copies as long."""
         from app.celery_app import LONGEST_MAINTENANCE_TASK_SECONDS
