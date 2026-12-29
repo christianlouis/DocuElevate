@@ -17,6 +17,7 @@ from app.api.letters import own_document
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
+from app.services import address_book
 from app.services import reply_drafts as service
 from app.services.letter_layout import page_count, page_image
 from app.services.letter_pdf import Address, LetterError
@@ -343,6 +344,6 @@ def get_own_address(request: Request, db: DbSession) -> dict[str, Any]:
 @require_login
 def put_own_address(request: Request, body: OwnAddress, db: DbSession) -> dict[str, Any]:
     """Keep the address for all further letters. Drafts that exist already keep theirs."""
-    service.remember(db, author(request), "", body.model_dump())
+    address_book.keep(db, author(request), body.model_dump(), "")
     db.commit()
     return get_own_address(request, db)

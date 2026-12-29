@@ -2409,6 +2409,10 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.
+- `GET /api/letters/addresses/suggest?q=` returns up to eight entries of your address book, own entries first. Each has
+  `id`, `address`, `source` (`person` or `letter`), `file_id` and `letter_day` of the letter it was read from.
+- `GET /api/letters/addresses` lists the address book (`entries`, `total`); `POST` adds an address, `PUT` and `DELETE
+  /api/letters/addresses/{id}` change and remove one. Entries of other people answer `404`.
 - `GET` and `PUT /api/letters/address`: your own address (`name`, `street`, `zip`, `city`).
 
 ### Companion files for AI assistants

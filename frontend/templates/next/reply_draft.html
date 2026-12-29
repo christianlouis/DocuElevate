@@ -8,6 +8,7 @@
 {% set filed_already = draft.filed_at is not none %}
 {% block title %}{{ name }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/address-suggest.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/reply.css?v={{ version | urlencode }}">{% endblock %}
 {% macro address(side) -%}
 {% set one = content[side] %}
@@ -157,4 +158,5 @@
 {% endcall %}
 {% endif %}
 {% endblock %}
-{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

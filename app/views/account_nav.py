@@ -93,6 +93,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
             AccountNavItem("letters", "/account/letters", "fas fa-envelope"),
+            AccountNavItem("addresses", "/account/addresses", "fas fa-address-book"),
             AccountNavItem("places", "/account/places", "fas fa-location-dot"),
             AccountNavItem("accuracy", "/account/accuracy", "fas fa-bullseye"),
             AccountNavItem("topic_folders", "/account/topic-folders", "fas fa-folder-tree"),

@@ -4,6 +4,7 @@
 {% import "next/_own_letter_parts.html" as parts with context %}
 {% block title %}{{ _("reply.new_letter") }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/address-suggest.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/reply.css?v={{ version | urlencode }}">{% endblock %}
 {% block content %}
 <div class="page letterpage">
@@ -15,12 +16,12 @@
         <fieldset>
           <legend>{{ _("reply.to") }}</legend>
           <div class="pair">
-            <label class="whole">{{ _("letters.name") }}<input name="recipient.name" maxlength="80" value="{{ content.recipient.name }}" autocomplete="off"></label>
-            <label class="whole">{{ _("letters.extra") }}<input name="recipient.extra" maxlength="80" value="{{ content.recipient.extra }}" autocomplete="off"></label>
-            <label class="whole">{{ _("letters.street_or_box") }}<input name="recipient.street" maxlength="80" value="{{ content.recipient.street }}" autocomplete="off"></label>
-            <label>{{ _("letters.zip") }}<input name="recipient.zip" maxlength="12" value="{{ content.recipient.zip }}" autocomplete="off"></label>
-            <label>{{ _("letters.city") }}<input name="recipient.city" maxlength="80" value="{{ content.recipient.city }}" autocomplete="off"></label>
-            <label class="whole">{{ _("letters.country") }}<input name="recipient.country" maxlength="80" value="{{ content.recipient.country }}" autocomplete="off"></label>
+            <label class="whole">{{ _("letters.name") }}<input name="recipient.name" data-address="name" data-suggest="{{ _('addresses.suggestions') }}" data-own="{{ _('addresses.own') }}" data-letter="{{ _('addresses.from_letter') }}" data-count="{{ _('addresses.count') }}" maxlength="80" value="{{ content.recipient.name }}" autocomplete="off"></label>
+            <label class="whole">{{ _("letters.extra") }}<input name="recipient.extra" data-address="extra" maxlength="80" value="{{ content.recipient.extra }}" autocomplete="off"></label>
+            <label class="whole">{{ _("letters.street_or_box") }}<input name="recipient.street" data-address="street" maxlength="80" value="{{ content.recipient.street }}" autocomplete="off"></label>
+            <label>{{ _("letters.zip") }}<input name="recipient.zip" data-address="zip" maxlength="12" value="{{ content.recipient.zip }}" autocomplete="off"></label>
+            <label>{{ _("letters.city") }}<input name="recipient.city" data-address="city" maxlength="80" value="{{ content.recipient.city }}" autocomplete="off"></label>
+            <label class="whole">{{ _("letters.country") }}<input name="recipient.country" data-address="country" maxlength="80" value="{{ content.recipient.country }}" autocomplete="off"></label>
           </div>
         </fieldset>
         <fieldset>
@@ -64,4 +65,5 @@
 <button type="button" class="primary" data-discard>{{ _("reply.discard") }}</button>
 {% endcall %}
 {% endblock %}
-{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

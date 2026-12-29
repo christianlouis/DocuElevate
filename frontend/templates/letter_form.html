@@ -1,7 +1,7 @@
 {# Send one document as a printed letter: address and options, then exactly what is printed with its price, then send. #}
 {% extends "base.html" %}
 {% block title %}{{ _("letters.send_title") }} - DocuElevate{% endblock %}
-{% block head_extra %}<style>[x-cloak] { display: none !important; }</style><script src="/static/js/letters.js"></script>{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style><link rel="stylesheet" href="/static/address-suggest.css"><script src="/static/js/letters.js"></script><script src="/static/js/address-suggest.js" defer></script>{% endblock %}
 {% block content %}
 {% import "components/ui.html" as ui %}
 {% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
@@ -45,17 +45,17 @@
           </template>
           <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2" x-show="onPaper()">
           <label class="{{ label }}">{{ _("letters.name") }}
-            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.name" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" data-address="name" autocomplete="off" data-suggest="{{ _('addresses.suggestions') }}" data-own="{{ _('addresses.own') }}" data-letter="{{ _('addresses.from_letter') }}" data-count="{{ _('addresses.count') }}" x-model="form.recipient.name" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.extra") }}
-            <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.extra" :disabled="busy" /></label>
+            <input type="text" maxlength="80" class="{{ field }}" data-address="extra" x-model="form.recipient.extra" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.street_or_box") }}
-            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.street" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" data-address="street" x-model="form.recipient.street" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.zip") }}
-            <input type="text" maxlength="12" class="{{ field }}" x-model="form.recipient.zip" :disabled="busy" /></label>
+            <input type="text" maxlength="12" class="{{ field }}" data-address="zip" x-model="form.recipient.zip" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.city") }}
-            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.city" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" data-address="city" x-model="form.recipient.city" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.country") }}
-            <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.country" :disabled="busy" /></label>
+            <input type="text" maxlength="80" class="{{ field }}" data-address="country" x-model="form.recipient.country" :disabled="busy" /></label>
           <div class="sm:col-span-2">
             <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
               <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="form.cover" :disabled="busy"

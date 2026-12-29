@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from app.api.account import router as account_router
 from app.api.account_context import router as account_context_router  # Context profile for agents (#1579)
 from app.api.account_security import router as account_security_router  # Second factor, passkeys (#1710)
+from app.api.addresses import router as addresses_router  # Address book for letters (#2063)
 from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
@@ -234,6 +235,7 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(addresses_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)

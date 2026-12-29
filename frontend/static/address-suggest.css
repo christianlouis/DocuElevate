@@ -1,0 +1,9 @@
+/* The list of suggestions from the address book, in both interfaces. */
+.address-list { position: relative; z-index: 20; grid-column: 1 / -1; max-height: 320px; margin: 4px 0 12px; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid #8293a8; border-radius: 10px; background: #fff; color: #10233f; box-shadow: 0 10px 24px rgb(15 35 65 / .18); }
+.address-list[hidden] { display: none; }
+.address-list li { display: grid; gap: 1px; padding: 8px 10px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; font-size: 15px; font-weight: 400; }
+.address-list li small { color: #4b5d75; font-size: 13px; }
+.address-list li:hover, .address-list li[aria-selected="true"] { background: #e3edff; }
+.dark .address-list, [data-scheme="dark"] .address-list { background: #16243a; color: #eef3fa; border-color: #5b6f8a; }
+.dark .address-list li small, [data-scheme="dark"] .address-list li small { color: #b4c2d4; }
+.dark .address-list li:hover, .dark .address-list li[aria-selected="true"], [data-scheme="dark"] .address-list li:hover, [data-scheme="dark"] .address-list li[aria-selected="true"] { background: #274066; }

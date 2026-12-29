@@ -24,6 +24,13 @@ def letters_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("account/letters.html", {"request": request})
 
 
+@router.get("/account/addresses", include_in_schema=False)
+@require_login
+def addresses_page(request: Request) -> HTMLResponse:
+    """Render the address book; its entries come from ``/api/letters/addresses``."""
+    return templates.TemplateResponse("account/addresses.html", {"request": request})
+
+
 @router.get("/files/{file_id}/letter", include_in_schema=False)
 @require_login
 def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_db)) -> HTMLResponse:

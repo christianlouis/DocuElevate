@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import matters
+from app.services import address_book, matters
 from app.services.letter_layout import MODERN
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -85,17 +85,6 @@ def _as_dict(row: LetterAddress) -> dict[str, str]:
     return {key: str(getattr(row, key) or "") for key in _EMPTY}
 
 
-def remember(db: Session, owner_id: str, party_key: str, address: dict[str, str]) -> None:
-    """Keep an address the person wrote down, for the next letter. An empty *party_key* is the own address."""
-    row = _stored(db, owner_id, party_key)
-    if row is None:
-        row = LetterAddress(owner_id=owner_id, party_key=party_key[:200])
-        db.add(row)
-    for key in _EMPTY:
-        setattr(row, key, address.get(key, ""))
-    db.flush()
-
-
 def own_address(db: Session, owner_id: str) -> tuple[dict[str, str], str]:
     """Return the person's own address and where it comes from: ``account``, ``letterxpress`` or ``none``."""
     row = _stored(db, owner_id, "")
@@ -136,7 +125,7 @@ def _party_address(
 ) -> tuple[dict[str, str], str, int | None]:
     """Return the address of the other side, its source and the letter it stands in."""
     row = _stored(db, owner_id, provider_key(party)) if provider_key(party) else None
-    if row is not None:
+    if row is not None and row.source == address_book.PERSON and not row.hidden:
         return _as_dict(row), "remembered", None
     for letter in letters:
         found = reading.find_address(str(letter.ocr_text or ""), party, [Address(**own)])
@@ -379,13 +368,13 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     if "sender" in values:
         after["sender"] = {**_EMPTY, **values["sender"]}
         after["sources"]["sender"] = "account"
-        remember(db, owner_id, "", after["sender"])
+        address_book.keep(db, owner_id, after["sender"], "")
     if "recipient" in values:
         after["recipient"] = {**_EMPTY, **values["recipient"]}
         after["sources"].update(recipient="person", recipient_file=None)
         key = provider_key(before.get("party") or after["recipient"]["name"])
         if key and draft.kind != LETTER:  # that one is saved while the person still types, see file_draft
-            remember(db, owner_id, key, after["recipient"])
+            address_book.keep(db, owner_id, after["recipient"], key)
     details = [name for name in ("number", "end", "notice_day", "word") if name in values and name in before]
     for name in details:
         after[name] = values[name]
@@ -571,7 +560,7 @@ def file_draft(db: Session, draft: LetterDraft, day: dt.date | None = None) -> F
         db.flush()
         _put_in_matter(db, record, source)
         if draft.kind == LETTER:
-            remember(db, str(draft.owner_id), provider_key(content["recipient"]["name"]), content["recipient"])
+            address_book.keep(db, str(draft.owner_id), content["recipient"])
         db.commit()
     except Exception:
         db.rollback()

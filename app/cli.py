@@ -1331,6 +1331,31 @@ def matters_link_command(ctx: click.Context, owner: str, days: int, apply_: bool
         _output(link_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
 
 
+@cli.command("addresses-read")
+@click.option("--owner", required=True, help="Account whose own older letters should be read.")
+@click.option("--days", type=click.IntRange(min=1, max=36500), default=90, show_default=True)
+@click.option("--apply", "apply_", is_flag=True, help="Store the addresses (default: only show how many there are).")
+@click.pass_context
+def addresses_read_command(ctx: click.Context, owner: str, days: int, apply_: bool) -> None:
+    """Fill the address book from older letters (#2063). A trial run unless --apply is given; no AI."""
+    import datetime as dt
+
+    from fastapi import Request
+
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.services.address_book import read_older
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    since = dt.date.today() - dt.timedelta(days=days)
+    with SessionLocal() as db:
+        _output(read_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
+
+
 @cli.command("text-layer")
 @click.option("--owner", required=True, help="Account whose own documents should be handled.")
 @click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")

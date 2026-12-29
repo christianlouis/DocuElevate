@@ -42,6 +42,21 @@ with fold marks, the hole mark and page numbers. The address stands where the wi
 - The filed letter is private: nobody else in your Tribe sees it until you share it. It is stored in your destinations
   like any other document of yours.
 
+## Address book
+
+DocuElevate reads the sender's address from the letters you receive and suggests it while you type a name, a street or
+a town in the recipient field. This also works when you [send a document](SendLetters.md). It uses fixed rules and no AI.
+
+- Below each suggestion you see where it comes from: a letter with its date, or you. Entries you made or used come first.
+- The newest letter wins when somebody moves. What you entered or changed yourself is never overwritten.
+- **Account > Address book** lists all entries. You can add, change and remove them. A removed sender is not read again.
+- Only you see your address book, also within your Tribe. Letters of [protection level E](ProtectionLevels.md), copies
+  and deleted documents do not feed it.
+- There is one address for each sender. A company that writes from two places shows the one of the newest letter.
+
+Letters you had before this feature came are read once by the operator, see `addresses-read` in the
+[CLI guide](../CLIGuide.md).
+
 ## Check it
 
 On the left you see the letter, on the right every detail with the place it comes from. Follow the link to compare it
@@ -49,7 +64,7 @@ with the original. The pencil changes a detail; **Change the text** lets you edi
 
 - **Yellow gaps** are details DocuElevate did not find for certain. It never makes one up. An address counts only when
   the name of the sender stands with it. The letter can be filed once no gap is left.
-- An address you enter is remembered for the next letter to the same place.
+- An address you enter goes into your address book for the next letter to the same place.
 - **Cancellation:** the letter names the end your contract has on record, and otherwise the next possible date. When the
   last day to cancel is over, the end is left out. With fewer than seven days left you see a warning, because a letter
   may arrive too late.

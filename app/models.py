@@ -3951,7 +3951,7 @@ class LetterDraft(Base):
 
 
 class LetterAddress(Base):
-    """A postal address that a person wrote down for own letters (#1943).
+    """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 
     ``party_key`` is the normalised name of the other side, or empty for the person's own address.
     """
@@ -3968,6 +3968,12 @@ class LetterAddress(Base):
     zip = Column(String(12), nullable=False, default="", server_default="")
     city = Column(String(80), nullable=False, default="", server_default="")
     country = Column(String(80), nullable=False, default="", server_default="")
+    #: ``person``: written or used by the person, never overwritten. ``letter``: read from *file_id*.
+    source = Column(String(10), nullable=False, default="person", server_default="person")
+    #: Removed by the person. Only the name stays, so that the next letter does not bring the address back.
+    hidden = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    letter_day = Column(Date, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
