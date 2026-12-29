@@ -4,7 +4,7 @@ import datetime as dt
 import importlib.util
 import io
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pypdf
 import pytest
@@ -192,11 +192,15 @@ def _upload(client, draft_id: int, data: bytes):
     return client.put(f"/api/reply-drafts/{draft_id}/signed", files={"file": ("x.pdf", data, "application/pdf")})
 
 
-def test_it_comes_back_byte_for_byte_and_can_be_taken_back(client, db_session, authority, anna, people) -> None:
+def test_it_comes_back_byte_for_byte_and_can_be_taken_back(
+    client, db_session, authority, anna, people, monkeypatch
+) -> None:
+    monkeypatch.setattr("app.views.letters.account_of", lambda db, owner: MagicMock(live=True))
     with signed_in(client, "anna"):
         draft_id, record, letter = _filed(client, db_session)
         place = Path(record.processed_file_path)
         unsigned = place.read_bytes()
+        assert "On paper the signature is lost" not in client.get(f"/files/{record.id}/letter").text
         data = _sign(letter, anna, authority)
         answer = _upload(client, draft_id, data)
         assert answer.status_code == 200, answer.text
@@ -208,7 +212,8 @@ def test_it_comes_back_byte_for_byte_and_can_be_taken_back(client, db_session, a
         people.assert_called_once_with(draft_id, record.id)
         assert client.get(f"/api/files/{record.id}/download?version=processed").content == data
         assert "Signed electronically" in client.get(f"/reply-drafts/{draft_id}").text
-        # On paper the signature is lost, turning the pages would break it.
+        assert "On paper the signature is lost" in client.get(f"/files/{record.id}/letter").text
+        # Turning the pages would break it.
         assert client.get(f"/api/files/{record.id}/page-turns").status_code in (404, 409)
         assert client.delete(f"/api/reply-drafts/{draft_id}/signed").json() == {"signed": None}
         assert place.read_bytes() == unsigned
