@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.26 (2026-12-29)
+
+### Features
+
+- Take back a letter that was signed electronically
+  ([#2077](https://github.com/christianlouis/DocuElevate/pull/2077),
+  [`4dc43b7`](https://github.com/christianlouis/DocuElevate/commit/4dc43b7ec225cf3b2ab210288ba34637cb578550))
+
+
 ## v0.278.25 (2026-12-29)
 
 ### Features
