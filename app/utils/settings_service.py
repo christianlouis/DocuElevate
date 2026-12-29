@@ -3470,6 +3470,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "feature_document_mail": {
+        "category": "Feature Flags",
+        "description": (
+            "Let people send a document of theirs by e-mail from its page, through their own mail account or through "
+            "the mail server of this installation (EMAIL_HOST). Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "feature_emergency_folder": {
         "category": "Feature Flags",
         "description": (

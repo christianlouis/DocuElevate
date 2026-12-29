@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_admin_user
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.services import storage_links
 from app.services.cloud_folders import CloudFolderError, open_account
 from app.services.file_server_connection import FILE_SERVER_TYPES, TARGET_KEYS, check_file_server
 from app.services.watch_folder_connection import check_watch_folder
@@ -1021,6 +1022,8 @@ def delete_integration(
     if not integration:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
     _refuse_mail_address(integration)
+    # Afterwards nobody could end the public links made there.
+    storage_links.end_all_at(db, integration.id)
 
     try:
         # Keep a source's AI block on its files: the delete nulls their source reference.

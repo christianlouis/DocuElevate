@@ -3931,6 +3931,54 @@ class SentLetter(Base):
     checked_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class SentMail(Base):
+    """One e-mail with a document that a person sent out of DocuElevate, as attachment or as a link."""
+
+    __tablename__ = "sent_mails"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    #: Made by the page for each mail, so that a repeated request never sends it twice.
+    request_id = Column(String(64), nullable=False)
+    #: JSON list of addresses.
+    recipients = Column(Text, nullable=False)
+    subject = Column(String(300), nullable=False)
+    sender = Column(String(255), nullable=False)
+    #: Went through the mail server of the operator; only these count towards the daily limit.
+    via_server = Column(Boolean, nullable=False)
+    shared_link_id = Column(Integer, nullable=True)
+    #: sending, sent, unclear (the server did not confirm it) or failed
+    status = Column(String(12), nullable=False)
+    error = Column(String(40), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+    __table_args__ = (UniqueConstraint("owner_id", "request_id", name="uq_sent_mails_owner_request"),)
+
+
+class StorageLink(Base):
+    """A public link that DocuElevate made at a storage service, for the copy of a document there.
+
+    ``remote`` is the JSON the service needs to end the link. Not every service ends a link by itself, so a worker
+    ends it once ``expires_at`` has passed.
+    """
+
+    __tablename__ = "storage_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    integration_id = Column(Integer, nullable=False)
+    #: Name of the destination at that time.
+    label = Column(String(255), nullable=False)
+    title = Column(String(300), nullable=False)
+    url = Column(Text, nullable=False)
+    remote = Column(Text, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    ended_at = Column(DateTime(timezone=True), nullable=True, index=True)
+
+
 class LetterDraft(Base):
     """A letter that a person writes: a cancellation, an objection or a free reply (#1943). Only its author sees it.
 

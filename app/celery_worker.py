@@ -103,6 +103,7 @@ from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.signed_letters import check_signed_letter, replace_signed_copy  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
+from app.tasks.storage_links import end_storage_links  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
 from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
@@ -178,6 +179,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.letters.refresh_letters",
         "schedule": crontab(minute="7,37"),
         "options": {"expires": 1500},
+    },
+    # Links made at Dropbox and other storages end on their last day, also where the service cannot do that itself.
+    "end-storage-links": {
+        "task": "app.tasks.storage_links.end_storage_links",
+        "schedule": crontab(minute="*/10"),
+        "options": {"expires": 500},
     },
     # Box ends a sign-in that was not used for 60 days; idle ones are renewed long before.
     "renew-box-sign-ins": {

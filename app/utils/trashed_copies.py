@@ -282,12 +282,8 @@ class _Job:
     integration_id: int
 
 
-def _prepare(db: Session, row: TrashedCopy, record: FileRecord) -> _Job | None:
-    """Collect all that is needed to reach the copy, so that no connection is held meanwhile."""
-    integration = db.get(UserIntegration, row.integration_id)
-    if integration is None or integration.owner_id != record.owner_id or integration.integration_type not in PLACES:
-        return None
-    itype = str(integration.integration_type)
+def describe_copy(db: Session, record: FileRecord, integration_id: int) -> DeliveredCopy | None:
+    """Tell what is known about the copy of *record* at one destination, or ``None`` when it has no file."""
     path = str(record.processed_file_path or record.local_filename or "")
     name = os.path.basename(path)
     if not name:
@@ -295,24 +291,46 @@ def _prepare(db: Session, row: TrashedCopy, record: FileRecord) -> _Job | None:
     local = Path(path) if os.path.isabs(path) else Path(settings.workdir) / path
     link = (
         db.query(FileDestinationLink.url)
-        .filter_by(file_id=record.id, destination=f"{_OWN_STEP}{integration.id}")
+        .filter_by(file_id=record.id, destination=f"{_OWN_STEP}{integration_id}")
         .scalar()
     )
-    if row.wanted == GONE and _is_shared(db, record, integration, name, link):
-        raise CopyKept(KEPT_SHARED)
-    cfg = resolve_destination_config(itype, json.loads(integration.config or "{}"), record)
+    companion = (
+        db.query(FileProcessingStep.id)
+        .filter_by(file_id=record.id, step_name=f"agent_sidecar_{integration_id}", status="success")
+        .first()
+    )
+    return DeliveredCopy(name, local, link, record.ai_metadata, sidecar_name(name) if companion else None)
+
+
+def reach(integration: UserIntegration, record: FileRecord | None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the settings for *record* and the credentials of a destination.
+
+    Without a record the placeholders of a folder stay empty; the address and the access do not need them.
+
+    Raises:
+        CopyKept: When its address is not allowed.
+    """
+    itype = str(integration.integration_type)
+    cfg = resolve_destination_config(itype, json.loads(str(integration.config or "{}")), record)
     if find_blocked_integration_host(itype, cfg):
         raise CopyKept(KEPT_BLOCKED)
     secret = decrypt_value(integration.credentials) if integration.credentials else None
-    creds = bound_credentials(itype, integration.id, json.loads(secret) if secret else {})
-    companion = (
-        db.query(FileProcessingStep.id)
-        .filter_by(file_id=record.id, step_name=f"agent_sidecar_{integration.id}", status="success")
-        .first()
-    )
-    copy = DeliveredCopy(name, local, link, record.ai_metadata, sidecar_name(name) if companion else None)
+    return cfg, bound_credentials(itype, integration.id, json.loads(secret) if secret else {})
+
+
+def _prepare(db: Session, row: TrashedCopy, record: FileRecord) -> _Job | None:
+    """Collect all that is needed to reach the copy, so that no connection is held meanwhile."""
+    integration = db.get(UserIntegration, row.integration_id)
+    if integration is None or integration.owner_id != record.owner_id or integration.integration_type not in PLACES:
+        return None
+    copy = describe_copy(db, record, int(integration.id))
+    if copy is None:
+        return None
+    if row.wanted == GONE and _is_shared(db, record, integration, copy.name, copy.link):
+        raise CopyKept(KEPT_SHARED)
+    cfg, creds = reach(integration, record)
     db.expunge(record)
-    return _Job(PLACES[itype](cfg, creds), copy, record, int(integration.id))
+    return _Job(PLACES[str(integration.integration_type)](cfg, creds), copy, record, int(integration.id))
 
 
 def _remember(row_id: int, undo: dict[str, Any]) -> None:
