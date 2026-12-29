@@ -249,7 +249,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                 # EmergencyDocument is not left to the foreign key: SQLite does not enforce it and gives ids out again,
                 # and a new document must never take the place of a deleted one in the emergency folder.
                 for table in (
-                    ArrivalStamp,
+                    *(() if proof else (ArrivalStamp,)),  # the stamp is what makes a kept original a proof
                     EmergencyDocument,
                     MatterDocument,
                     DocumentReference,

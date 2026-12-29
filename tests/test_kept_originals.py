@@ -1,5 +1,8 @@
 """The received file of a deleted stack stays as proof while letters made from it exist (#2083)."""
 
+import hashlib
+import io
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -9,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
+    ArrivalStamp,
     DocumentSplitProposal,
     FileRecord,
     FileShare,
@@ -172,6 +176,28 @@ def test_the_api_keeps_shows_and_removes_the_original(client: TestClient, db_ses
     assert client.post("/api/trash/delete", json=body | {"with_original": True}).status_code == 200
     assert not (tmp_path / "original/scan.pdf").exists()
     assert _rows(db_session) == {letter.id for letter in letters}
+
+
+def test_the_time_stamp_stays_with_the_original(client: TestClient, db_session: Session, monkeypatch, tmp_path):
+    scan, letters = _stack(db_session, tmp_path)
+    scan_id = scan.id
+    values = {"token": b"token", "stamped_at": OLD, "authority": "Test Authority", "issuer_state": "qualified"}
+    digest = hashlib.sha256(SCAN).hexdigest()
+    db_session.add(ArrivalStamp(file_id=scan_id, source_path=scan.original_file_path, sha256=digest, **values))
+    db_session.commit()
+    trash.purge_expired(db_session)
+    _as(monkeypatch, "alice")
+    assert [item["stamped"] for item in client.get("/api/trash").json()["kept"]] == [True]
+    url = f"/api/trash/{scan_id}/original?stamped=true"
+    with zipfile.ZipFile(io.BytesIO(client.get(url).content)) as package:
+        assert (package.read("scan.pdf"), package.read("META-INF/timestamp.tst")) == (SCAN, b"token")
+    _as(monkeypatch, "bob")
+    assert client.get(url).status_code == 404
+
+    for letter in letters:
+        _trash_letter(db_session, letter)
+    trash.purge_expired(db_session)
+    assert db_session.query(ArrivalStamp).count() == 0
 
 
 def test_everything_can_go_at_once(client: TestClient, db_session: Session, monkeypatch, tmp_path):

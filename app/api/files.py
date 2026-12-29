@@ -42,6 +42,7 @@ from app.middleware.rate_limit import _get_auth_limiter
 from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.models import (
     FILE_SHARE_ROLE_EDITOR,
+    ArrivalStamp,
     BulkOperation,
     DocumentReviewItem,
     FileProcessingStep,
@@ -868,6 +869,9 @@ def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
     records = _own_trash(request, db).order_by(FileRecord.deleted_at.desc(), FileRecord.id.desc()).limit(500).all()
     copies = trashed_copies.copies_in_trash(db, records)
     kept = _own_trash(request, db, kept=True).order_by(FileRecord.kept_as_proof_at.desc()).limit(500).all()
+    sources = {int(r.id): r.original_file_path for r in kept}
+    stamps = db.query(ArrivalStamp.file_id, ArrivalStamp.source_path).filter(ArrivalStamp.file_id.in_(sources))
+    stamped = {int(file_id) for file_id, source in stamps if sources[int(file_id)] == source}
     relying = documents_relying_on(db, [int(r.id) for r in records])
     letters = letters_from(db, [int(r.id) for r in kept])
     return {
@@ -890,6 +894,7 @@ def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
                 "filename": r.original_filename,
                 "received_at": r.created_at.isoformat() if r.created_at else None,
                 "letters": len(letters.get(int(r.id), ())),
+                "stamped": int(r.id) in stamped,
             }
             for r in kept
         ],
@@ -898,7 +903,12 @@ def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
 
 @router.get("/trash/{file_id}/original")
 @require_login
-def download_kept_original(request: Request, file_id: int, db: DbSession) -> Response:
+def download_kept_original(
+    request: Request,
+    file_id: int,
+    db: DbSession,
+    stamped: bool = Query(False, description="Together with its time stamp in one ASiC-S container"),
+) -> Response:
     """Download the received file of a deleted stack that stays as proof for its letters; only for its owner."""
     from fastapi.responses import FileResponse
 
@@ -906,6 +916,8 @@ def download_kept_original(request: Request, file_id: int, db: DbSession) -> Res
     path = stored_original(record, Path(settings.workdir).resolve()) if record else None
     if record is None or path is None:
         raise HTTPException(status_code=404, detail="No kept original with this id")
+    if stamped:
+        return _stamped_original(request, db, record)
     return FileResponse(
         path=path,
         media_type="application/octet-stream",

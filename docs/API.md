@@ -1171,9 +1171,9 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 `failed`) and for `kept` a `reason` (`changed`, `unclear`, `shared`, `no_trash`, `blocked`). `copies_left` names the
 destinations where copies can still be deleted. `proof_for` counts the other documents for which the received file stays
 as proof: letters cut from this scan, and documents from the same mail. `kept` lists the originals of scans that were
-deleted for good while letters made from them exist (`id`, `filename`, `received_at`, `letters`).
+deleted for good while letters made from them exist (`id`, `filename`, `received_at`, `letters`, `stamped`).
 
-**GET** `/api/trash/{file_id}/original` downloads such a kept original. Only its owner can do that.
+**GET** `/api/trash/{file_id}/original` downloads such a kept original, with `?stamped=true` together with its time stamp in one ASiC-S container. Only its owner can do that.
 
 **POST** `/api/trash/copies` with `{"file_ids": [1, 2]}` deletes those copies, or tries again after a failure.
 

@@ -63,11 +63,16 @@
                 <p class="truncate font-medium text-gray-900" x-text="item.filename"></p>
                 <p class="text-xs text-gray-500" x-text="labels.kept_detail.replace('{date}', formatDate(item.received_at)).replace('{count}', item.letters)"></p>
               </div>
-              <div class="flex shrink-0 gap-2">
+              <div class="flex shrink-0 flex-wrap gap-2">
                 <a :href="'/api/trash/' + item.id + '/original'"
                    class="inline-flex items-center rounded border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
                    style="min-height:36px;">
                   <i class="fas fa-download mr-1" aria-hidden="true"></i>{{ _("trash.kept_download") }}
+                </a>
+                <a x-show="item.stamped" :href="'/api/trash/' + item.id + '/original?stamped=true'" x-cloak
+                   class="inline-flex items-center rounded border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                   style="min-height:36px;">
+                  <i class="fas fa-stamp mr-1" aria-hidden="true"></i>{{ _("arrival_stamp.download") }}
                 </a>
                 <button type="button" @click="removeKept(item)" :disabled="busy"
                         class="inline-flex items-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
