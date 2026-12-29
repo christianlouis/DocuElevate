@@ -19,7 +19,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.models import FileRecord, LetterAccount, LetterDraft, SentLetter
-from app.services.letter_pdf import Address, LetterError, build_letter, first_page_image, sheets
+from app.services.letter_pdf import MAX_SHEETS, Address, LetterError, build_letter, first_page_image, sheets
 from app.services.letterxpress import (
     CANCEL_MINUTES,
     MAIL_ONLY,
@@ -140,7 +140,7 @@ def balance_of(account: LetterAccount) -> int | None:
     return _client(account, live=bool(account.live)).balance_cents()
 
 
-def _source(db: Session, record: FileRecord) -> str:
+def printable(db: Session, record: FileRecord) -> str:
     """Return the PDF to print, or raise when there is none."""
     if record.protection_level == LEVEL_E:
         raise LetterError("level_e")
@@ -164,7 +164,7 @@ def _build(db: Session, record: FileRecord, account: LetterAccount, choice: dict
         city=str(account.sender_city),
     )
     recipient = Address(**choice["recipient"])
-    return build_letter(_source(db, record), sender, recipient, cover=choice["cover"], duplex=choice["duplex"])
+    return build_letter(printable(db, record), sender, recipient, cover=choice["cover"], duplex=choice["duplex"])
 
 
 def _options(choice: dict[str, Any]) -> Options:
@@ -235,6 +235,21 @@ def prepare(
     db.add(letter)
     db.commit()
     return {**letter_view(letter), "sheets": sheets(pages, duplex), "image": image}
+
+
+def ordinary_price(db: Session, owner_id: str, pages: int, *, abroad: bool) -> dict[str, int]:
+    """Return the price in cents of an ordinary letter with so many pages, black and white and printed on one side.
+
+    Raises:
+        LetterError: The person has no access to the service, or it does not answer.
+    """
+    account = account_of(db, owner_id)
+    if account is None:
+        raise LetterError("not_connected")
+    if pages > MAX_SHEETS:
+        raise LetterError("too_long", sheets=MAX_SHEETS)
+    options = Options(abroad=abroad)
+    return {"pages": pages, "price_cents": _client(account, live=bool(account.live)).price_cents(pages, options)}
 
 
 def _norm(text: str) -> str:

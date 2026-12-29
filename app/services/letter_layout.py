@@ -7,6 +7,7 @@ so nothing a person writes can run or load anything.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime as dt
 import functools
 import json
@@ -101,6 +102,11 @@ def _soft(parts: list[Piece]) -> list[Piece]:
     ]
 
 
+def _breaking(value: str) -> str:
+    """Let a long e-mail address break after its signs instead of leaving its column."""
+    return re.sub(r"(?<=[@.\-_])(?=\S)", "\u200b", value) if len(value) > 22 else value
+
+
 def _recipient(address: Address) -> list[list[Piece]]:
     """Return the lines for the window, with a gap for each part that is missing."""
     postcode: list[Piece] = [(address.zip, False)] if address.zip or address.country else [("PLZ fehlt", True)]
@@ -124,10 +130,12 @@ def typeset(
     paragraphs: list[list[list[Piece]]],
     closing: str,
     facts: list[tuple[str, str]],
+    under_name: str = "",
     look: Look | None = None,
     signature: Signature | None = None,
     space: bool = False,
     own_font: OwnFont | None = None,
+    enclosures: list[str] | None = None,
     picture_dpi: int | None = None,
 ) -> bytes:
     """Return the letter as a PDF whose address stands in the window of an envelope. The same letter gives the same bytes.
@@ -140,10 +148,12 @@ def typeset(
         paragraphs: The text: paragraphs of lines of pieces.
         closing: The words above the signature.
         facts: Label and value for the block on the right, below the date.
+        under_name: A line below the typed name.
         look: What the person chose, see :func:`look_of`.
         signature: The picture above the typed name.
         space: Leave room to sign by hand instead.
         own_font: The files, when the look names an own font.
+        enclosures: The names of the documents behind the letter, listed below the name.
         picture_dpi: Return the first page as a PNG in this resolution instead. This needs no other program.
 
     Raises:
@@ -163,17 +173,20 @@ def typeset(
         "running": f"{sender.name} an {recipient.name}",
         "sender": {
             "name": sender.name,
+            "extra": sender.extra,
+            "under": under_name,
             "address": [(" · ".join(street), False)] if known else [("Absender unvollständig", True)],
             "stacked": [[(part, False)] for part in street] if known else [[("Absender unvollständig", True)]],
             "initials": _initials(sender.name),
-            "line": " · ".join(sender.lines()),
+            "line": " · ".join(dataclasses.replace(sender, extra="").lines()),
         },
         "recipient": _recipient(recipient),
-        "facts": [("Datum", f"{day:%d.%m.%Y}"), *facts],
+        "facts": [("Datum", f"{day:%d.%m.%Y}"), *((label, _breaking(value)) for label, value in facts)],
         "subject": _soft(subject) or [("Betreff fehlt", True)],
         "paragraphs": text,
         "keep_last": last <= _SHORT and len(text[-1]) <= 8,
         "closing": closing,
+        "enclosures": [_soft([(one, False)])[0][0] for one in enclosures or []],
         "signature": "space" if space else None,
     }
     if signature is not None:

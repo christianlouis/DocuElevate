@@ -56,6 +56,8 @@
         {% call line(_("signature.title"), "signature") %}{{ _("signature.way_" ~ signature) }}{% endcall %}
         {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else parts.gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
+      {{ parts.enclosures_field(not filed_already) }}
+      {{ parts.total() }}
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}
         {% endif %}<a href="/files/{{ sources[one].file_id }}">{{ {"recipient": _("reply.to"), "sender": _("reply.from"), "number": content.number_label, "notice_day": day_label}[one] }}</a>{% if not loop.last %}, {% else %}</p>{% endif %}{% endfor %}
       {% if until %}
@@ -97,7 +99,8 @@
 {% block dialogs %}
 {% if not filed_already %}
 {% call ui.dialog("recipient", _("reply.to")) %}<p>{{ _("reply.remember_other") }}</p><div id="recipient-body" data-fresh>{{ parts.address_form("recipient", content.recipient) }}</div>{% endcall %}
-{% call ui.dialog("sender", _("reply.from")) %}<p>{{ _("reply.remember_own") }}</p><div id="sender-body" data-fresh>{{ parts.address_form("sender", content.sender) }}</div>{% endcall %}
+{{ parts.sender_dialog() }}
+{{ parts.enclosure_dialog() }}
 {% call ui.dialog("number", _("reply.number")) %}
 <p>{{ _("reply.number_text") }}</p>
 <div id="number-body" data-fresh>
@@ -172,4 +175,5 @@
 {% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

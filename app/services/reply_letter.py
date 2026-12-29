@@ -143,9 +143,18 @@ def as_text(content: dict[str, Any], day: dt.date) -> str:
         content["subject"],
         content["body"],
         closing_of(content),
-        content["sender"]["name"],
+        "\n".join(line for line in (content["sender"]["name"], content.get("under_name")) if line),
+        *(
+            ["\n".join(["Anlagen:" if len(enclosed(content)) > 1 else "Anlage:", *enclosed(content)])]
+            * bool(enclosed(content))
+        ),
     ]
     return "\n\n".join(lines)
+
+
+def enclosed(content: dict[str, Any]) -> list[str]:
+    """Return the names of the documents behind the letter."""
+    return [one["title"] for one in content.get("enclosures") or []]
 
 
 def typed(content: dict[str, Any]) -> bool:
@@ -172,6 +181,8 @@ def render_pdf(
     if typed(content) and text == [GREETING]:
         text.append("[Text fehlt]")
     facts = [(content["number_label"], content["number"])] if typed(content) and content.get("number") else []
+    contact = content.get("contact") or {}
+    facts += [(label, contact[key]) for key, label in (("phone", "Telefon"), ("email", "E-Mail")) if contact.get(key)]
     return typeset(
         sender=Address(**content["sender"]),
         recipient=Address(**content["recipient"]),
@@ -179,9 +190,11 @@ def render_pdf(
         subject=pieces(content["subject"]),
         paragraphs=[[pieces(line) for line in part.split("\n")] for part in text],
         closing=closing_of(content),
+        under_name=content.get("under_name") or "",
         facts=facts,
         look=look_in(content),
         signature=signature if content.get("signature") == PICTURE else None,
         space=content.get("signature") == SPACE,
         own_font=own_font,
+        enclosures=enclosed(content),
     )

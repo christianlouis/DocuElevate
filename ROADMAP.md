@@ -77,7 +77,8 @@ the PR before it is cut:
 Proposed on 2026-12-24, after a comparison with other products and a check of
 the code. The maintainer chose `Vorgänge` as the stage after 1.0 on the same
 day and liked `Vollständig` as well, so it comes next. The order of the stages
-4 to 6 is still a proposal.
+4 to 6 is still a proposal. On 2026-12-29 the maintainer asked for letters that are
+written in the product at any time; this milestone runs next to the stages.
 
 Most of what the roadmap of 2026-12-20 asked for is built. The biggest gap is
 now **proof in daily use**, not another feature. After that, a letter should
@@ -89,6 +90,7 @@ end in a finished matter and not in a folder.
 | 2 | `Vorgänge` | Invoice, reminder and reply form one matter with a state and a next step | #1934 |
 | 3 | `Vollständig` | DocuElevate notices what did not arrive and knows where the paper is | #1946 |
 | 4 | `Antworten` | Draft, check and send the reply; the proof lands in the matter | #1941 |
+| – | `Briefe schreiben` | Write any letter, choose its look and sender, send it and follow it to the door | #2070 |
 | 5 | `Geld zurück` | No invoice that somebody else pays back is forgotten. Starts with a decision | #1952 |
 | 6 | `Verbreiten` | Other households use DocuElevate. Starts after 1.0 | #1954 |
 
@@ -141,6 +143,7 @@ is.
 | #1949 | Put a number on paper originals that are kept | Vollständig | medium |
 | #1950 | Advise whether a paper original should be kept | Vollständig | medium |
 | #1953 | Decide whether and for whom refunds are tracked | Geld zurück | low |
+| #2069 | Sign letters electronically through a provider | Briefe schreiben | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -217,13 +220,29 @@ Epic: #1946. Open: 2 blocked, 2 needs decision.
 
 ### Antworten
 
-Epic: #1941. Open: 2 blocked, 1 needs decision.
+Epic: #1941. Open: 2 ready, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1944 | Collect the documents a letter asks for and attach them to the reply | blocked | medium |
-| #1945 | File a sent letter and its proof in the matter | blocked | medium |
+| #1944 | Collect the documents a letter asks for and attach them to the reply | ready | medium |
+| #1945 | File a sent letter and its proof in the matter | ready | medium |
 | #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
+
+### Briefe schreiben
+
+Epic: #2070. Open: 1 ready, 7 blocked, 1 needs decision.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #2061 | Put a picture of the signature below a letter | ready | high |
+| #2058 | Manage senders: several names, addresses and letterheads per person | blocked | high |
+| #2059 | Write on behalf of somebody, with the power of attorney attached | blocked | high |
+| #2065 | Add documents from the archive as enclosures | blocked | high |
+| #2062 | Bold text, lists and simple tables in letters | blocked | medium |
+| #2064 | Let AI draft a letter from a few notes, and keep own templates | blocked | medium |
+| #2067 | Overview of cancellations until the confirmation is there | blocked | medium |
+| #2068 | Take back an electronically signed letter and check the signature | blocked | medium |
+| #2069 | Sign letters electronically through a provider | needs decision | low |
 
 ### Geld zurück
 
@@ -245,12 +264,13 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 2 ready.
+Open: 2 ready, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
 | #2021 | Make each scheduled database dump only once | ready | low |
+| #2047 | Find out why browser tests in CI stall by chance | blocked | medium |
 
 ### Kontext für Agenten
 

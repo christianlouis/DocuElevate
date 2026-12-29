@@ -12,11 +12,19 @@ from app.api.letters import own_document
 from app.api.reply_drafts import author, own_draft
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
-from app.services import address_check, letter_fonts, letter_looks, matters, signature
+from app.services import (
+    address_check,
+    letter_enclosures,
+    letter_fonts,
+    letter_looks,
+    letter_senders,
+    matters,
+    signature,
+)
 from app.services import reply_drafts as service
 from app.services.letter_layout import LOOKS, look_of, page_count
 from app.services.letter_pdf import LetterError
-from app.services.letters import sent_as
+from app.services.letters import account_of, sent_as
 from app.services.reply_letter import (
     CANCELLATION,
     LETTER,
@@ -25,7 +33,6 @@ from app.services.reply_letter import (
     closing_of,
     day_text,
     look_in,
-    missing,
     pieces,
 )
 from app.utils import letter_reading as reading
@@ -98,7 +105,10 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
     return {
         "draft": draft,
         "content": content,
-        "gaps": missing(content),
+        "gaps": service.gaps_of(db, draft, content),
+        "enclosures": content.get("enclosures") or [],
+        "lost_enclosures": letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or []),
+        "shows_price": account_of(db, str(draft.owner_id)) is not None,
         "days": {name: dt.date.fromisoformat(content[name]) for name in ("end", "notice_day") if content.get(name)},
         "paragraphs": [
             [pieces(line) for line in paragraph.split("\n")] for paragraph in content["body"].split("\n\n") if paragraph
@@ -111,6 +121,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "looks_gallery": gallery,
         "own_fonts": letter_fonts.fonts_of(db, str(draft.owner_id)),
         "gallery_has_own": any(one["id"] for one in gallery),
+        "senders": letter_senders.senders_of(db, str(draft.owner_id)) if draft.filed_at is None else [],
         "signature": content.get("signature") or signature.NONE,
         "has_signature": signature.exists(db, str(draft.owner_id)),
         "pages": pages,

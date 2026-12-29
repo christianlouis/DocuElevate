@@ -10,10 +10,19 @@ much depends on it, get legal advice.
 The pages have the look of the [new interface](NewInterface.md) and open from the classic interface too. They are missing
 only where the operator has switched the new interface off.
 
-## Enter your address once
+## Enter who writes
 
-Open **Account > Send letters** and fill in **Your address**. If you use LetterXpress, your sender address there is
-taken over. You can also enter it in the first letter you write.
+Open **Account > Send letters** and fill in your name and address under **Your senders**. If you use LetterXpress, your
+sender address there is taken over. You can also enter it in the first letter you write.
+
+You can add more senders, for example as the administrator of a building or for a relative:
+
+- A line below the name says what you write as, for example "Property management".
+- Under **Phone, closing, signature and look** a sender can have its own phone number, e-mail address, closing, line
+  below the signature, signature and look.
+- A new letter starts with the default sender. In the letter you pick another one under **From**.
+- A letter keeps a copy of its sender. When you change or remove a sender, letters you have written stay as they are.
+- Only you can see and use your senders, also within your Tribe.
 
 ## Start a letter
 
@@ -78,6 +87,21 @@ is removed and the size is set so that it fits; the slider makes it wider or nar
 - The picture is stored encrypted, only you can see it, and the photo you uploaded is not kept. Without
   encryption on the server it cannot be stored. Letters you filed keep the picture when you remove it.
 - PNG, JPEG and WebP up to 10 MB work. Dark ink on plain white paper gives the best result.
+
+## Enclosures
+
+Under **Enclosures** you add up to ten of your documents to any letter you write here, for example a receipt or a contract.
+
+- The arrow changes their order. You can change the name a document has in the letter; the document keeps its own.
+- The names are listed below your name, and the pages are printed behind the letter, each as an upright A4 page. The
+  documents themselves stay as they are. **Open as a PDF** shows everything together.
+- You see the number of pages and, with LetterXpress connected, the price as an ordinary letter in black and white. The
+  final price depends on what you choose when you send it.
+- You can enclose documents that belong to you and that DocuElevate has as a PDF. A document of
+  [protection level E](ProtectionLevels.md) cannot be enclosed. When one is deleted before you file the letter, a yellow
+  gap says so.
+- The filed letter gets the highest protection level of its enclosures. It is private as soon as one of them is, or
+  belongs to another Tribe than the letter.
 
 ## Address book
 

@@ -42,6 +42,7 @@ MILESTONE_ORDER = [
     "Vorgänge",
     "Vollständig",
     "Antworten",
+    "Briefe schreiben",
     "Geld zurück",
     "Verbreiten",
     "Selbstbetrieb",

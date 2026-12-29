@@ -2398,6 +2398,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `GET /api/reply-drafts/{id}/pages/{page}` returns a page as it will be printed (PNG; `X-Pages` is the number of pages),
   `GET /api/reply-drafts/{id}/pdf` the whole letter. `PATCH` also takes `closing`, `look`
   (`template` and what differs from it: `layout`, `colour`, `font`, `info`, `justify`) and `signature` (`none`, `picture` or `space`; `409` when no picture is stored).
+- `PATCH` with `enclosures`, a list of `file_id` and optional `title`, sets the documents behind the letter in this order
+  (at most ten of your own; `403` or `404` for others). `GET /api/reply-drafts/{id}/price` returns `pages` and
+  `price_cents` as an ordinary letter; `409` without LetterXpress.
 - `POST /api/reply-drafts` with `kind` (`cancellation`, `objection` or `reply`) and `file_id`, or `contract_id` for a
   cancellation, returns the draft. A draft that is still open for the same letter or contract is returned again.
 - `GET /api/reply-drafts` lists the open drafts, `GET /api/reply-drafts/{id}` returns one with `sources` (where each
@@ -2425,7 +2428,11 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/letters/addresses/check` with `street`, `zip`, `city`, `country` asks Google Maps whether a German address
   exists. `result` is `ok`, `corrected` (with `suggestion`), `unknown` or `skipped` (not set up, switched off, limit
   reached, already used, service down). `PUT` with `enabled` switches the check for your account.
-- `GET` and `PUT /api/letters/address`: your own address (`name`, `street`, `zip`, `city`).
+- `GET` and `PUT /api/letters/address`: the address of your default sender (`name`, `street`, `zip`, `city`).
+- `GET /api/letters/senders` lists your senders, the default first; `POST` adds one, `PATCH` and `DELETE
+  /api/letters/senders/{id}` change and remove one, and all return the list. Fields: `label`, `name`, `extra`, `street`,
+  `zip`, `city`, `phone`, `email`, `closing`, `under_name`, `signature`, `look`, `is_default`. `sender_id` in a `PATCH`
+  of a draft copies a sender into the letter. Senders of other people answer `404`.
 
 ### Companion files for AI assistants
 

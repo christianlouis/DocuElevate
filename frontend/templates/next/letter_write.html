@@ -41,12 +41,14 @@
       <div id="write-sender" data-fresh>
         {{ looks_parts.field() }}
         <button type="button" class="field reply-field" data-open="sender">
-          <span>{{ _("reply.from") }}</span><b>{{ [content.sender.name, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(", ") }}
+          <span>{{ _("reply.from") }}</span><b>{{ [content.sender.name, content.sender.extra, content.sender.street, (content.sender.zip ~ " " ~ content.sender.city) | trim] | select | join(", ") }}
           {%- for key in ("name", "street", "zip", "city") if "sender_" ~ key in gaps %} {{ parts.gap("sender_" ~ key) }}{% endfor %}<small>{{ sources.sender.text }}</small></b>
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>
       </div>
+      <div id="write-enclosures" data-fresh>{{ parts.enclosures_field() }}</div>
       <p class="danger" id="reply-wrong" role="alert"></p>
       {% if address_check %}{{ google.panel() }}{% endif %}
+      <div id="write-total" data-fresh>{{ parts.total() }}</div>
       <div id="write-end" data-fresh>
         <div class="actions">
           <button type="button" class="primary" data-file-draft="send"{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file_send") }}</button>
@@ -66,7 +68,8 @@
 {% endblock %}
 {% block dialogs %}
 {{ looks_parts.gallery() }}
-{% call ui.dialog("sender", _("reply.from")) %}<p>{{ _("reply.remember_own") }}</p><div id="sender-body" data-fresh>{{ parts.address_form("sender", content.sender) }}</div>{% endcall %}
+{{ parts.sender_dialog() }}
+{{ parts.enclosure_dialog() }}
 {% call ui.dialog("discard", _("reply.discard")) %}
 <p>{{ _("reply.discard_text") }}</p>
 <button type="button" class="primary" data-discard>{{ _("reply.discard") }}</button>
@@ -75,4 +78,5 @@
 {% block js %}<script src="/static/js/address-suggest.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/address-check.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-look.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% endblock %}

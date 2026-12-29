@@ -48,7 +48,13 @@
 #let at(x, y, width, body) = place(top + left, dx: x - left-edge, dy: y - top-edge, block(width: width, body))
 
 // Letterheads. Everything stays above 45 mm, where the field of the address begins, and inside the printable area.
-#let name(width, size, ..style) = fit(width, size, text(font: head-font, weight: 600, ..style, letter.sender.name))
+// Below the name stands what the person writes as, for example an office.
+#let name(width, size, extra: grey, ..style) = if letter.sender.extra == "" {
+  fit(width, size, text(font: head-font, weight: 600, ..style, letter.sender.name))
+} else {
+  stack(spacing: 1.7mm, fit(width, size, text(font: head-font, weight: 600, ..style, letter.sender.name)),
+    fit(width, 9.5pt, text(fill: extra, letter.sender.extra)))
+}
 #let address(width, size: 8.5pt, fill: grey) = fit(width, size, text(fill: fill, words(letter.sender.address)))
 #let stacked = letter.sender.stacked.map(one => fit(80mm, 9pt, text(fill: grey, words(one))))
 #let rule(width: 100%, stroke) = line(length: width, stroke: stroke + accent)
@@ -72,7 +78,7 @@
   })),
   band: () => at(20mm, 12mm, 170mm, block(width: 100%, height: 17mm, fill: accent, radius: 1.5mm, inset: (x: 5mm),
     align(horizon, grid(columns: (1fr, auto), column-gutter: 6mm, align: horizon,
-      name(90mm, 17pt, fill: white), address(64mm, fill: white))))),
+      name(90mm, 17pt, extra: white, fill: white), address(64mm, fill: white))))),
   stripe: () => {
     at(20mm, 13mm, 1.6mm, rect(width: 1.6mm, height: 22mm, fill: accent))
     at(left-edge, 14mm, 100mm, {
@@ -135,13 +141,13 @@
     set par(justify: false)
     grid(columns: letter.facts.map(_ => 1fr), column-gutter: 4mm, row-gutter: 1.4mm,
       ..letter.facts.map(((label, _)) => text(8pt, fill: grey, label)),
-      ..letter.facts.map(((_, value)) => text(9.5pt, value)))
+      ..letter.facts.map(((_, value)) => text(9.5pt, hyphenate: false, value)))
   })
 } else {
   at(125mm, 57mm, 65mm, {
     set par(justify: false)
     grid(columns: (22mm, 1fr), row-gutter: 2.2mm,
-      ..letter.facts.map(((label, value)) => (text(8.5pt, fill: grey, label), text(9.5pt, value))).flatten())
+      ..letter.facts.map(((label, value)) => (text(8.5pt, fill: grey, label), text(9.5pt, hyphenate: false, value))).flatten())
   })
 }
 
@@ -160,7 +166,19 @@
     image(bytes(letter.signature.png), format: "png", width: letter.signature.width * 1mm, alt: "Unterschrift")
     v(-3mm)
   }
-  par(letter.sender.name)
+  par({
+    letter.sender.name
+    if letter.sender.under != "" { linebreak(); text(size: 0.9em, letter.sender.under) }
+  })
+  if letter.enclosures.len() > 0 {
+    v(4mm)
+    set text(size: 0.9em, hyphenate: false)
+    set par(justify: false)
+    par({
+      strong(if letter.enclosures.len() > 1 { "Anlagen" } else { "Anlage" })
+      for one in letter.enclosures { linebreak(); one }
+    })
+  }
 }
 #for one in letter.paragraphs.slice(0, -1) { paragraph(one) }
 // The closing never stands alone on a page: a short last paragraph goes along with it, a long one sticks to it.

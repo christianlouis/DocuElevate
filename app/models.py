@@ -3994,10 +3994,39 @@ class LetterFont(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class LetterSender(Base):
+    """Somebody a person writes letters as (#2058): the person, an office of theirs, or a relative. Private."""
+
+    __tablename__ = "letter_senders"
+    #: An id is never used twice, because open drafts name their sender by it.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    #: How the person calls it. It never appears in a letter.
+    label = Column(String(40), nullable=False, default="", server_default="")
+    name = Column(String(80), nullable=False, default="", server_default="")
+    extra = Column(String(80), nullable=False, default="", server_default="")
+    street = Column(String(80), nullable=False, default="", server_default="")
+    zip = Column(String(12), nullable=False, default="", server_default="")
+    city = Column(String(80), nullable=False, default="", server_default="")
+    phone = Column(String(40), nullable=False, default="", server_default="")
+    email = Column(String(80), nullable=False, default="", server_default="")
+    closing = Column(String(80), nullable=False, default="", server_default="")
+    #: A line below the typed name, for example the office.
+    under_name = Column(String(80), nullable=False, default="", server_default="")
+    #: What a letter of this sender starts with: ``none``, ``picture`` or ``space``.
+    signature = Column(String(10), nullable=False, default="none", server_default="none")
+    look = Column(Text, nullable=True)
+    is_default = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class LetterAddress(Base):
     """An entry of a person's address book: written down for own letters (#1943) or read from a letter (#2063).
 
-    ``party_key`` is the normalised name of the other side, or empty for the person's own address.
+    ``party_key`` is the normalised name of the other side. Empty is the own address from before
+    :class:`LetterSender`, which nothing reads any more.
     """
 
     __tablename__ = "letter_addresses"

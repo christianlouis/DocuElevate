@@ -30,7 +30,7 @@ from app.models import (
     LetterDraft,
     UserProfile,
 )
-from app.services import address_book, letter_fonts, matters, signature
+from app.services import address_book, letter_enclosures, letter_fonts, letter_senders, matters, signature
 from app.services.letter_layout import Look, look_of
 from app.services.letter_pdf import Address
 from app.services.reply_letter import (
@@ -88,14 +88,30 @@ def _as_dict(row: LetterAddress) -> dict[str, str]:
 
 def own_address(db: Session, owner_id: str) -> tuple[dict[str, str], str]:
     """Return the person's own address and where it comes from: ``account``, ``letterxpress`` or ``none``."""
-    row = _stored(db, owner_id, "")
+    row = letter_senders.default(db, owner_id)
     if row is not None:
-        return _as_dict(row), "account"
+        return letter_senders.for_letter(db, row)["sender"], "account"
     access = db.query(LetterAccount).filter_by(owner_id=owner_id).one_or_none()
     if access is not None:
         return {**_EMPTY, **{key: str(getattr(access, f"sender_{key}")) for key in _SENDER_KEYS}}, "letterxpress"
     profile = db.query(UserProfile.display_name).filter(UserProfile.user_id == owner_id).scalar()
     return {**_EMPTY, "name": str(profile or "")[:80]}, "none"
+
+
+def _starting_sender(db: Session, owner_id: str) -> tuple[dict[str, Any], str]:
+    """Return what a new letter takes from the default sender, and where the address comes from."""
+    row = letter_senders.default(db, owner_id)
+    if row is not None:
+        return letter_senders.for_letter(db, row), "account"
+    address, source = own_address(db, owner_id)
+    return {"sender": address}, source
+
+
+def keep_sender(db: Session, owner_id: str, address: dict[str, str], sender_id: int | None = None) -> int | None:
+    """Keep the address a person wrote for a sender, or else for the default one. Returns its id. Caller commits."""
+    row = letter_senders.find(db, owner_id, sender_id) or letter_senders.default(db, owner_id)
+    saved = letter_senders.save(db, owner_id, address, row)
+    return int(saved.id) if saved is not None else None
 
 
 def _same_owner(column: Any, owner_id: str | None) -> Any:
@@ -256,11 +272,10 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
 
     Several of them may be open side by side. One that was never touched is taken again instead of a second empty one.
     """
-    sender, source = own_address(db, owner_id)
+    sender, source = _starting_sender(db, owner_id)
     subject, body = compose(LETTER, {})
     content = {
         "free": True,
-        "sender": sender,
         "recipient": dict(_EMPTY),
         "party": "",
         "number": "",
@@ -272,6 +287,7 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
         "look": _last_look(db, owner_id),
         "edited": False,
         "sources": {"sender": source, "recipient": "none", "recipient_file": None, "number": "none"},
+        **sender,
     }
     text = json.dumps(content, ensure_ascii=False)
     known = db.query(LetterDraft).filter_by(owner_id=owner_id, kind=LETTER, filed_at=None, content=text).first()
@@ -323,10 +339,10 @@ def create(
     file_owner = record.owner_id if record is not None else contract.owner_id if contract is not None else None
     have = {int(one.id) for one in letters}
     letters += [one for one in _letters_of_party(db, file_owner, party) if int(one.id) not in have]
-    sender, sender_source = own_address(db, owner_id)
-    recipient, recipient_source, recipient_file = _party_address(db, owner_id, party, letters, sender)
+    sender, sender_source = _starting_sender(db, owner_id)
+    recipient, recipient_source, recipient_file = _party_address(db, owner_id, party, letters, sender["sender"])
     content["sources"].update(sender=sender_source, recipient=recipient_source, recipient_file=recipient_file)
-    content.update(sender=sender, recipient=recipient, party=party, no_number=False, edited=False)
+    content.update(**sender, recipient=recipient, party=party, no_number=False, edited=False)
     content["subject"], content["body"] = compose(kind, content)
     draft = LetterDraft(
         owner_id=owner_id,
@@ -368,6 +384,26 @@ def pdf_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = Non
     return render_pdf(content, day or day_of(draft), picture, letter_fonts.load(db, owner_id, look_in(content)["font"]))
 
 
+def printed(
+    db: Session, draft: LetterDraft, content: dict[str, Any] | None = None, day: dt.date | None = None
+) -> bytes:
+    """Return the letter with its enclosures behind it, as it is filed and sent.
+
+    Raises:
+        LetterError: The PDF cannot be made, or an enclosure is gone.
+    """
+    content = content or content_of(draft)
+    enclosed = letter_enclosures.records(db, str(draft.owner_id), content.get("enclosures") or [])
+    return letter_enclosures.put_behind(db, pdf_of(db, draft, content, day), enclosed)
+
+
+def gaps_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = None) -> list[str]:
+    """Return what keeps the draft from being filed, see :func:`app.services.reply_letter.missing`."""
+    content = content or content_of(draft)
+    gone = letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or [])
+    return missing(content) + (["enclosure"] if gone else [])
+
+
 def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     """Take over what the person changed. The caller commits.
 
@@ -379,10 +415,17 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
     before = content_of(draft)
     after = {**before, "sources": dict(before["sources"])}
     owner_id = str(draft.owner_id)
-    if "sender" in values:
-        after["sender"] = {**_EMPTY, **values["sender"]}
+    if "sender_id" in values:
+        chosen = letter_senders.find(db, owner_id, values["sender_id"])
+        if chosen is None:
+            raise ReplyError("no_sender")
+        after.update(letter_senders.for_letter(db, chosen))
         after["sources"]["sender"] = "account"
-        address_book.keep(db, owner_id, after["sender"], "")
+    if "sender" in values:
+        after["sender"] = {**_EMPTY, "extra": after["sender"].get("extra", ""), **values["sender"]}
+        after["sources"]["sender"] = "account"
+        address = {key: after["sender"][key] for key in letter_senders.ADDRESS}
+        after["sender_id"] = keep_sender(db, owner_id, address, after.get("sender_id"))
     if "recipient" in values:
         after["recipient"] = {**_EMPTY, **values["recipient"]}
         after["sources"].update(recipient="person", recipient_file=None)
@@ -403,6 +446,9 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         if font.startswith(letter_fonts.PREFIX) and letter_fonts.find(db, owner_id, font) is None:
             raise ReplyError("no_font")
         after["look"] = look_of(values["look"])
+    if "enclosures" in values:
+        chosen_files = [(one["file_id"], one.get("title")) for one in values["enclosures"]]
+        after["enclosures"] = letter_enclosures.take(db, owner_id, chosen_files)
     for name in ("closing", "signature"):
         if name in values:
             after[name] = values[name]
@@ -497,7 +543,8 @@ def _store(
     db: Session, draft: LetterDraft, source: FileRecord | None, content: dict[str, Any], day: dt.date
 ) -> tuple[FileRecord, str, str, dict[str, Any]]:
     """Create the document; return it with its working copy, text and details."""
-    pdf = pdf_of(db, draft, content, day)
+    pdf = printed(db, draft, content, day)
+    enclosed = letter_enclosures.records(db, str(draft.owner_id), content.get("enclosures") or [])
     text, metadata = as_text(content, day), _metadata(draft, content, day)
     base = str(uuid.uuid4())
     folders = [os.path.join(settings.workdir, name) for name in ("original", "tmp")]
@@ -524,13 +571,15 @@ def _store(
         ocr_text=text,
         ai_metadata=json.dumps(metadata, ensure_ascii=False),
         document_title=metadata["title"],
-        ai_source_locked=bool(source is not None and source.ai_source_locked),
+        ai_source_locked=any(one.ai_source_locked for one in (source, *enclosed) if one is not None),
         # Nobody else knows about a letter that answers nothing. Its author may share it later.
         is_private=draft.kind == LETTER and owner_id is not None,
         **scope,
     )
-    if source is not None:
-        inherit_protection(record, [source])
+    inherit_protection(record, [one for one in (source, *enclosed) if one is not None])
+    if any((one.tenant_id, one.tribe_id) != (record.tenant_id, record.tribe_id) for one in enclosed):
+        # Its pages now stand in this letter. Whoever could not see them before must not see them here.
+        record.is_private = owner_id is not None
     db.add(record)
     db.flush()
     return record, working, text, metadata
@@ -552,14 +601,14 @@ def file_draft(db: Session, draft: LetterDraft, day: dt.date | None = None) -> F
 
     Raises:
         ReplyError: Something is missing, or it is filed already.
-        LetterError: The PDF cannot be made.
+        LetterError: The PDF cannot be made, or an enclosure is gone.
     """
     from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 
     content = content_of(draft)
     if draft.filed_at is not None:
         raise ReplyError("filed")
-    if missing(content):
+    if gaps_of(db, draft, content):
         raise ReplyError("gaps")
     day = day or dt.date.today()
     # Whoever sets the time first files it. A second click finds it taken.

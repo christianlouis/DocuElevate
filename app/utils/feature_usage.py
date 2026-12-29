@@ -258,6 +258,7 @@ FEATURES: tuple[Feature, ...] = (
     ),
     Feature("letter_look", _day(12, 29), (Trace(m.LetterLook.updated_at, m.LetterLook.owner_id),)),
     Feature("letter_font", _day(12, 29), (Trace(m.LetterFont.created_at, m.LetterFont.owner_id),)),
+    Feature("letter_sender", _day(12, 29), (Trace(m.LetterSender.updated_at, m.LetterSender.owner_id),)),
     Feature("letter_signature", _day(12, 29), (Trace(m.LetterSignature.updated_at, m.LetterSignature.owner_id),)),
     Feature("letters", _day(12, 24), (Trace(m.SentLetter.confirmed_at, m.SentLetter.owner_id),)),
     Feature(

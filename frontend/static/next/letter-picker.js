@@ -53,6 +53,8 @@
     clearTimeout(timer);
     timer = setTimeout(search, 300);
   });
+  // Somebody may have uploaded a document in another tab meanwhile.
+  window.addEventListener('focus', () => box.closest('dialog').open && search());
   document.addEventListener('click', (event) => {
     if (event.target.closest('[data-open="letters"]')) search();
   });

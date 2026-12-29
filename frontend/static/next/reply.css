@@ -75,3 +75,15 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
   .adjust { grid-template-columns: minmax(0, 1fr); }
   #look-preview { max-width: 260px; margin: 0 auto; }
 }
+#sender h3 { margin: 24px 0 4px; }
+
+/* Documents behind the letter (#2065) */
+.enclosures { margin: 22px 0; }
+.enclosures h2 { font-size: 20px; font-weight: 700; }
+.enclosures ol { margin: 0; padding: 0; list-style: none; }
+.enclosures li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.enclosures li label { margin: 0; }
+.enclosures li small { grid-row: 2; color: var(--muted); font-size: 15px; }
+.enclosures .moves { display: flex; gap: 4px; }
+.enclosures .outline { margin-top: 14px; }
+.total { font-weight: 620; }
