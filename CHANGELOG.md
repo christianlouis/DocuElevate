@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.28 (2026-12-29)
+
+### Features
+
+- Send documents by mail and share links at DocuElevate or the storage
+  ([#2091](https://github.com/christianlouis/DocuElevate/pull/2091),
+  [`ce0db84`](https://github.com/christianlouis/DocuElevate/commit/ce0db84320bc9264868278a027e927e075192d4c))
+
+
 ## v0.278.27 (2026-12-29)
 
 ### Bug Fixes
