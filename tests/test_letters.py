@@ -53,9 +53,14 @@ class Service:
         self.keep_lost = True
         self.refuse = False
         self.cancel_works = True
+        self.mails: dict[int, dict] = {}
+        self.mail_cancel_works = True
 
     def uploads(self) -> list[dict]:
         return [body["letter"] for method, path, body in self.calls if (method, path) == ("POST", "/printjobs")]
+
+    def mail_uploads(self) -> list[dict]:
+        return [body["letter"] for method, path, body in self.calls if (method, path) == ("POST", "/emailjobs")]
 
     def request(self, method: str, url: str, **options) -> requests.Response:
         assert url.startswith(letterxpress.BASE_URL) and options["timeout"] and options["allow_redirects"] is False
@@ -67,6 +72,8 @@ class Service:
             return _answer(200, {"status": 200, "data": {"balance": 12.5, "currency": "EUR"}})
         if path == "/price":
             return _answer(200, {"status": 200, "data": {"price": self.price}})
+        if path.startswith("/emailjobs"):
+            return self._mail(method, path, body)
         if method == "POST":
             return self._upload(body)
         if path.startswith("/printjobs?page="):
@@ -78,6 +85,38 @@ class Service:
                 return _answer(400, {"status": 400, "message": "too late"})
             self.jobs[number]["status"] = "canceled"
         return _answer(200, {"status": 200, "data": self.jobs[number]})
+
+    def _mail(self, method: str, path: str, body: dict) -> requests.Response:
+        if method == "POST":
+            if self.refuse:
+                return _answer(400, {"status": 400, "message": "SMART@MAIL is not active"})
+            wanted = body["letter"]["email_letter"]
+            job = {
+                "id": 500 + len(self.mails),
+                **wanted,
+                "status": "draft" if body["auth"]["mode"] == "test" else "queue",
+                "amount": 0.04,
+                "vat": 0.01,
+                "created_at": datetime.now(letterxpress._SERVICE_TIME).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            if wanted["email_option"] == "mailplus":
+                lose, self.lose_answer = self.lose_answer, False
+                job["printjob"] = self._upload(body).json()["data"]
+                self.lose_answer = lose
+            if not self.lose_answer or self.keep_lost:
+                self.mails[job["id"]] = job
+            if self.lose_answer:
+                raise requests.ReadTimeout("no answer")
+            return _answer(200, {"status": 200, "data": job})
+        if "?page=" in path:
+            entries = {"emailjobs": list(self.mails.values()), "pagination": {"last_page": 1}}
+            return _answer(200, {"status": 200, "data": entries})
+        number = int(path.rsplit("/", 1)[1])
+        if method == "DELETE":
+            if not self.mail_cancel_works:
+                return _answer(400, {"status": 400, "message": "already sent"})
+            self.mails[number]["status"] = "canceled"
+        return _answer(200, {"status": 200, "data": self.mails[number]})
 
     def _upload(self, body: dict) -> requests.Response:
         if self.refuse:
@@ -410,6 +449,146 @@ def test_upload_of_a_dead_worker_becomes_unclear(alice, db_session: Session, tmp
     assert row.status == "unclear" and service.uploads() == []
 
 
+# --- by e-mail ----------------------------------------------------------------------------------------------------
+
+
+MAIL = {"email": "kunde@example.org"}
+
+
+def test_only_by_mail_needs_no_address(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    record = _document(db_session, tmp_path)
+    letter = _prepare(alice, record, recipient=None, delivery="maildirect", registered="drop", color=True, **MAIL)
+    assert letter["pages"] == 1 and letter["recipient"] == MAIL["email"]  # no address sheet
+    assert service.calls[-1][2]["letter"]["specification"]["email_option"] == "maildirect"
+    assert service.mail_uploads() == []
+    sent = alice.post(f"/api/letters/{letter['id']}/send").json()
+    assert (sent["status"], sent["charged_cents"], sent["delivery"]) == ("accepted", 5, "maildirect")
+    assert alice.post(f"/api/letters/{letter['id']}/send").status_code == 409
+    (upload,) = service.mail_uploads()
+    assert upload["email_letter"] == {"email_option": "maildirect", "email_receiver": MAIL["email"]}
+    assert upload["filename_original"] == "Kündigung Stromvertrag.pdf"
+    assert "registered" not in upload and upload["specification"]["color"] == "1" and service.uploads() == []
+
+
+def test_mail_with_letter(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    record = _document(db_session, tmp_path)
+    letter = _prepare(alice, record, delivery="mailplus", attachment="../Mein Brief.PDF", **MAIL)
+    assert letter["sheets"] == 2 and "10115 Berlin" in letter["recipient"] and MAIL["email"] in letter["recipient"]
+    sent = alice.post(f"/api/letters/{letter['id']}/send").json()
+    assert sent["charged_cents"] == 95 and sent["attachment"] == "Mein Brief.pdf"
+    # The e-mail is out, the letter still waits to be printed.
+    service.mails[500]["status"] = "success"
+    letters.refresh_open(db_session)
+    row = db_session.query(SentLetter).one()
+    assert row.status == "accepted"
+    service.mails[500]["printjob"]["status"] = "done"
+    letters.refresh_open(db_session)
+    assert row.status == "sent"
+
+
+@pytest.mark.parametrize(
+    "delivery,expected",
+    [("maildirect", ("failed", "undeliverable")), ("mailsecure", ("accepted", "mail_to_letter"))],
+)
+def test_mail_that_comes_back(alice, db_session: Session, tmp_path: Path, service: Service, delivery, expected) -> None:
+    _connect(alice)
+    letter = _prepare(alice, _document(db_session, tmp_path), delivery=delivery, **MAIL)
+    alice.post(f"/api/letters/{letter['id']}/send")
+    row = db_session.query(SentLetter).one()
+    for word, state in (("success", ("sent", None)), ("bounced", expected)):
+        service.mails[500]["status"] = word
+        letters.refresh_open(db_session)
+        assert (row.status, row.error) == state
+
+
+@pytest.mark.parametrize(
+    "mail,paper,expected",
+    [
+        (True, True, ("cancelled", None)),
+        (False, True, ("sent", "mail_gone")),
+        (True, False, ("sent", "letter_not_stopped")),
+    ],
+)
+def test_taking_back_mail_and_letter(
+    alice, db_session: Session, tmp_path: Path, service: Service, mail, paper, expected
+) -> None:
+    _connect(alice)
+    letter = _prepare(alice, _document(db_session, tmp_path), delivery="mailplus", **MAIL)
+    alice.post(f"/api/letters/{letter['id']}/send")
+    service.mail_cancel_works, service.cancel_works = mail, paper
+    changed = alice.post(f"/api/letters/{letter['id']}/cancel").json()
+    assert (changed["status"], changed["error"]) == expected
+    letters.refresh_open(db_session)  # what is known now is not overwritten
+    row = db_session.query(SentLetter).one()
+    assert (row.status, row.error) == expected
+
+
+def test_nothing_could_be_taken_back(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    letter = _prepare(alice, _document(db_session, tmp_path), delivery="mailplus", **MAIL)
+    alice.post(f"/api/letters/{letter['id']}/send")
+    service.mail_cancel_works = service.cancel_works = False
+    assert alice.post(f"/api/letters/{letter['id']}/cancel").status_code == 409
+    assert db_session.query(SentLetter).one().status == "accepted"
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_lost_answer_of_a_mail(alice, db_session: Session, tmp_path: Path, service: Service, arrived: bool) -> None:
+    _connect(alice)
+    record = _document(db_session, tmp_path)
+    # The same person got the same kind of mail before. That one must not be taken for the lost one.
+    first, second = (_prepare(alice, record, delivery="maildirect", **MAIL) for _ in range(2))
+    alice.post(f"/api/letters/{first['id']}/send")
+    service.lose_answer, service.keep_lost = True, arrived
+    assert alice.post(f"/api/letters/{second['id']}/send").json()["status"] == "unclear"
+    row = db_session.get(SentLetter, second["id"])
+    row.confirmed_at = datetime.now(timezone.utc) - timedelta(hours=2)
+    if arrived:
+        service.mails[501]["created_at"] = "no date"
+        db_session.commit()
+        letters.refresh_open(db_session)
+        assert row.status == "unclear"  # not certain, so nobody is told to send again
+        service.mails[501]["created_at"] = datetime.now(letterxpress._SERVICE_TIME).isoformat()
+    db_session.commit()
+    letters.refresh_open(db_session)
+    assert (row.status, row.provider_id) == (("accepted", "501") if arrived else ("failed", None))
+
+
+def test_mail_to_another_receiver_is_stopped(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    letter = _prepare(alice, _document(db_session, tmp_path), delivery="maildirect", **MAIL)
+    mail = service._mail
+
+    def other(method, path, body):
+        if method == "POST":
+            body = {**body, "letter": {"email_letter": {"email_option": "maildirect", "email_receiver": "x@y.de"}}}
+        return mail(method, path, body)
+
+    service._mail = other
+    sent = alice.post(f"/api/letters/{letter['id']}/send").json()
+    assert (sent["status"], sent["error"]) == ("cancelled", "receiver")
+
+
+def test_mail_input_is_checked(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    address = f"/api/files/{_document(db_session, tmp_path).id}/letters"
+    for email in ("", "nobody", "a@b.de;mailplus", "a@b.de, c@d.de", "A <a@b.de>"):
+        assert alice.post(address, json={"delivery": "maildirect", "email": email}).status_code == 409
+    assert alice.post(address, json={"delivery": "mailplus", **MAIL}).status_code == 409  # no postal address
+    assert alice.post(address, json={"delivery": "print"}).status_code == 409
+    assert alice.post(address, json={"delivery": "fax", "recipient": RECIPIENT}).status_code == 422
+
+
+def test_refused_mail_points_to_the_setup(alice, db_session: Session, tmp_path: Path, service: Service) -> None:
+    _connect(alice)
+    letter = _prepare(alice, _document(db_session, tmp_path), delivery="maildirect", **MAIL)
+    service.refuse = True
+    answer = alice.post(f"/api/letters/{letter['id']}/send")
+    assert answer.status_code == 409 and "SMART@MAIL" in answer.json()["detail"]
+
+
 # --- what may leave, and who may send -----------------------------------------------------------------------------
 
 
@@ -501,6 +680,7 @@ def test_every_error_has_a_text() -> None:
         )
     )
     keys = set(re.findall(r'LetterError\("(\w+)"', source)) | {"refused", "sign_in"}
+    keys |= {"undeliverable", "mail_to_letter", "mail_gone", "letter_not_stopped", "receiver", "receiver_not_stopped"}
     assert len(keys) > 15 and [key for key in keys if f"letters.error_{key}" not in texts] == []
 
 
@@ -541,13 +721,13 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
         shot("account")
 
         page.goto(f"/files/{record.id}")
-        page.get_by_role("link", name="Als Brief verschicken").click()
+        page.get_by_role("link", name="Als Brief oder E-Mail verschicken").click()
         page.get_by_label("Name oder Firma").fill(RECIPIENT["name"])
         page.get_by_label("Straße und Hausnummer oder Postfach").fill(RECIPIENT["street"])
         page.get_by_label("Postleitzahl").fill(RECIPIENT["zip"])
         page.get_by_label("Ort", exact=True).fill(RECIPIENT["city"])
         shot("form")
-        page.get_by_role("button", name="Brief und Preis anzeigen").click()
+        page.get_by_role("button", name="Vorschau und Preis anzeigen").click()
         button = page.get_by_role("button", name="Für 0,90")
         button.wait_for()
         shot("check")
@@ -568,25 +748,49 @@ def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Serv
         shot("list_phone")
         page.get_by_role("button", name="Zurückholen").click()
         page.get_by_text("Gestoppt, nicht gedruckt").wait_for()
+
+        page.goto(f"/files/{record.id}/letter")
+        page.get_by_label("Nur per E-Mail").check()
+        page.get_by_label("Postleitzahl").wait_for(state="hidden")
+        page.get_by_label("E-Mail-Adresse des Empfängers").fill(MAIL["email"])
+        shot("mail_form")
+        page.get_by_role("button", name="Vorschau und Preis anzeigen").click()
+        page.get_by_text("Anhang: Kündigung Stromvertrag.pdf").wait_for()
+        shot("mail_check")
+        page.get_by_role("button", name="Für 0,90").click()
+        page.get_by_text("Die E-Mail geht von dort raus").wait_for()
+        assert len(service.mail_uploads()) == 1
+        page.get_by_role("link", name="Zu deinen Briefen").click()
+        page.get_by_text("Übergeben, geht gleich raus").wait_for()
+        shot("mail_list")
         context.close()
     assert problems == []
 
 
-def test_migration_up_and_down() -> None:
-    path = Path(__file__).parents[1] / "migrations" / "versions" / "170_letters.py"
-    spec = importlib.util.spec_from_file_location("letters_migration", path)
+def _migration(name: str):
+    path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec and spec.loader
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_migration_up_and_down() -> None:
+    migration, delivery = _migration("170_letters"), _migration("183_letter_delivery")
     engine = sa.create_engine("sqlite://")
     with engine.begin() as connection:
         connection.execute(sa.text("CREATE TABLE files (id INTEGER PRIMARY KEY)"))
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
             migration.upgrade()  # a second run changes nothing
+            delivery.upgrade()
+            delivery.upgrade()
             for model in (LetterAccount, SentLetter):
                 columns = {c["name"] for c in sa.inspect(connection).get_columns(model.__tablename__)}
                 assert columns == {c.name for c in model.__table__.columns}
+            delivery.downgrade()
+            assert "delivery" not in {c["name"] for c in sa.inspect(connection).get_columns("sent_letters")}
             migration.downgrade()
         assert sa.inspect(connection).get_table_names() == ["files"]
     engine.dispose()

@@ -17,6 +17,7 @@
   {% else %}
   <div x-data="letterForm({{ file.id }})" data-recipient="{{ (written_to or {}) | tojson | forceescape }}" x-cloak>
     <div x-ref="messages" data-error="{{ _('letters.failed') }}" data-lost="{{ _('letters.lost') }}" data-sheets="{{ _('letters.sheets') }}"
+         data-attachment="{{ _('letters.check_attachment') }}"
          data-send="{{ _('letters.send_for') if live else _('letters.send_test') }}">
       <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700" x-cloak></p>
     </div>
@@ -25,16 +26,34 @@
     <div x-show="step === 'address'">
       {% call ui.card(_("letters.recipient")) %}
         <form class="mt-4 grid gap-4 sm:grid-cols-2" @submit.prevent="prepare()">
+          <fieldset class="sm:col-span-2">
+            <legend class="{{ label }}">{{ _("letters.delivery") }}</legend>
+            {% for way in ("print", "maildirect", "mailsecure", "mailplus") %}
+            <label class="mt-2 flex items-center gap-2 text-sm text-gray-900">
+              <input type="radio" name="delivery" value="{{ way }}" class="border-gray-300 text-blue-600" x-model="form.delivery" :disabled="busy" />{{ _("letters.delivery_" ~ way) }}</label>
+            {% endfor %}
+          </fieldset>
+          <template x-if="byMail()">
+            <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+              <p class="text-sm text-gray-600 sm:col-span-2">{{ _("letters.mail_hint") }}
+                <a class="text-blue-700 underline" href="https://www.letterxpress.de/kundenbereich/funktionen/smart-mail" target="_blank" rel="noopener noreferrer">LXP SMART@MAIL</a></p>
+              <label class="{{ label }}">{{ _("letters.email") }}
+                <input type="email" required maxlength="254" autocomplete="off" class="{{ field }}" x-model="form.email" :disabled="busy" /></label>
+              <label class="{{ label }}">{{ _("letters.attachment") }}
+                <input type="text" maxlength="100" class="{{ field }}" x-model="form.attachment" :disabled="busy" /></label>
+            </div>
+          </template>
+          <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2" x-show="onPaper()">
           <label class="{{ label }}">{{ _("letters.name") }}
-            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.name" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.name" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.extra") }}
             <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.extra" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.street_or_box") }}
-            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.street" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.street" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.zip") }}
             <input type="text" maxlength="12" class="{{ field }}" x-model="form.recipient.zip" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.city") }}
-            <input type="text" required maxlength="80" class="{{ field }}" x-model="form.recipient.city" :disabled="busy" /></label>
+            <input type="text" :required="onPaper()" maxlength="80" class="{{ field }}" x-model="form.recipient.city" :disabled="busy" /></label>
           <label class="{{ label }}">{{ _("letters.country") }}
             <input type="text" maxlength="80" class="{{ field }}" x-model="form.recipient.country" :disabled="busy" /></label>
           <div class="sm:col-span-2">
@@ -53,6 +72,7 @@
               <option value="drop">{{ _("letters.registered_drop") }}</option>
               <option value="hand">{{ _("letters.registered_hand") }}</option>
             </select></label>
+          </div>
           <div class="sm:col-span-2">{{ ui.button(_("letters.show"), type="submit", attrs={":disabled": "busy"}) }}
             <span role="status" class="ml-3 text-sm text-gray-600" x-show="busy" x-cloak>{{ _("letters.preparing") }}</span></div>
         </form>
@@ -61,10 +81,14 @@
 
     <div x-show="step === 'check'" x-cloak>
       {% call ui.card(_("letters.check")) %}
-        <p class="mt-1 text-sm text-gray-600">{{ _("letters.check_text") }}</p>
+        <p class="mt-1 text-sm text-gray-600" x-show="onPaper()">{{ _("letters.check_text") }}</p>
+        <p class="mt-1 text-sm text-gray-600" x-show="!onPaper()">{{ _("letters.check_text_mail") }}</p>
+        <p class="mt-1 text-sm text-gray-600" x-show="byMail()">{{ _("letters.mail_hint") }}</p>
         <img class="mt-4 w-full max-w-md border border-gray-300" :src="letter ? letter.image : ''" alt="{{ _('letters.first_page') }}" />
         <p class="mt-4 break-words text-sm text-gray-900" x-text="letter ? letter.recipient : ''"></p>
-        <p class="mt-1 text-sm text-gray-700" x-text="letter ? sheets() : ''"></p>
+        <p class="mt-1 break-words text-sm text-gray-700" x-show="byMail()" x-text="letter ? attached() : ''"></p>
+        <p class="mt-1 text-sm text-gray-700" x-show="onPaper()" x-text="letter ? sheets() : ''"></p>
+        <p class="mt-1 text-sm text-gray-900" x-show="form.delivery === 'mailsecure'">{{ _("letters.secure_price") }}</p>
         <p class="mt-1 text-sm text-gray-600">{{ _("letters.price_note") }}</p>
         <div class="mt-5 flex flex-wrap gap-3">
           <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
@@ -77,7 +101,11 @@
     <div x-show="step === 'done'" x-cloak x-ref="done" tabindex="-1" role="status"
          data-states="{{ {
           'unclear': _('letters.state_unclear'), 'accepted': _('letters.done_accepted'), 'held': _('letters.state_held'),
-          'sent': _('letters.state_sent'), 'cancelled': _('letters.error_address'), 'checked': _('letters.state_checked')} | tojson | forceescape }}">
+          'sent': _('letters.state_sent'), 'cancelled': _('letters.error_address'), 'checked': _('letters.state_checked'),
+          'mail_unclear': _('letters.mail_state_unclear'), 'mail_accepted': _('letters.mail_done'), 'mail_sent': _('letters.mail_state_sent'),
+          'mail_checked': _('letters.mail_state_checked'), 'failed': _('letters.error_undeliverable'),
+          'receiver': _('letters.error_receiver'), 'receiver_not_stopped': _('letters.error_receiver_not_stopped'),
+          'address_not_stopped': _('letters.error_address_not_stopped')} | tojson | forceescape }}">
       {% call ui.card() %}
         <p class="text-sm text-gray-900" x-text="result"></p>
         <form class="mt-4 rounded-lg bg-blue-50 p-4" x-show="sent && !waiting" @submit.prevent="wait($refs.until.value)">

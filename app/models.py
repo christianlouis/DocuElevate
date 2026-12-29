@@ -3909,6 +3909,8 @@ class SentLetter(Base):
     provider = Column(String(20), nullable=False)
     provider_id = Column(String(40), nullable=True)
     reference = Column(String(40), nullable=False, unique=True)
+    #: print, or by e-mail: maildirect (only), mailsecure (printed if it cannot be delivered), mailplus (both)
+    delivery = Column(String(12), nullable=False, default="print", server_default="print")
     #: prepared, sending, unclear, accepted, held, sent, cancelled, failed or checked (a test, nothing was printed)
     status = Column(String(12), nullable=False, default="prepared", server_default="prepared", index=True)
     is_test = Column(Boolean, nullable=False)
