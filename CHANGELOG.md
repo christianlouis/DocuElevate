@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.52 (2026-12-30)
+
+### Features
+
+- Mirror, crop, move and leave out pages of a document
+  ([#2120](https://github.com/christianlouis/DocuElevate/pull/2120),
+  [`1321fd0`](https://github.com/christianlouis/DocuElevate/commit/1321fd051d91df19c230fbc39cc646ae7e035646))
+
+
 ## v0.278.51 (2026-12-30)
 
 ### Features
