@@ -12,8 +12,9 @@ from app.api import tax_items as tax_api
 from app.config import settings
 from app.models import DocumentFact, FileRecord, RecipientProfile, TaxItem, Tribe, UserProfile
 from app.tasks import extract_metadata_with_gpt as extract
-from app.utils.own_invoices import is_person, wrote_invoice
+from app.utils.own_invoices import correct_suggestions, is_person, wrote_invoice
 from app.utils.tax_items import replace_ai_items
+from app.utils.tax_learning import look_again
 from app.utils.tribe_scope import ensure_document_scope
 
 ME = "Tine Muster-Beispiel"
@@ -152,3 +153,20 @@ def test_correcting_old_suggestions(client: TestClient, tine: Session, monkeypat
     assert {item.category for item in kept} == {"business_expense"}
     assert tine.query(DocumentFact).one().status == "dismissed"
     assert client.post("/api/tax-items/own-invoices", json={"apply": True}).json()["documents"] == 0
+
+
+@pytest.mark.unit
+def test_older_answers_do_not_make_an_own_invoice_a_cost(tine) -> None:
+    """Own invoices were confirmed as costs before the app knew income; the learned rule must not bring that back."""
+    for number in (1, 2):
+        _item(tine, _doc(tine, OWN, number=number), status="confirmed", source="user")
+    record = _doc(tine, OWN, number=3)
+    assert replace_ai_items(tine, record, COST, OWN) == 1
+    assert tine.query(TaxItem).filter_by(file_id=record.id).one().category == "business_income"
+
+    learned = _doc(tine, OWN, number=4)
+    item = _item(tine, learned, category="work_expenses", first_category="business_expense", advice="answers")
+    assert correct_suggestions(tine, [(item, learned)], apply=True) == [learned.id]
+    look_again(tine, "tine", "tine")
+    tine.commit()
+    assert (item.category, item.first_category, item.advice) == ("business_income", None, None)

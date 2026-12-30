@@ -3115,6 +3115,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "tax_review_ai_enabled": {
+        "category": "Processing",
+        "description_key": "tax.setting_review_ai",
+        "description": "Let the AI look at the open tax suggestions again after every ten answers",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "reply_ai_enabled": {
         "category": "Processing",
         "description_key": "reply.setting_ai",

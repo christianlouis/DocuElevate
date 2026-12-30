@@ -112,6 +112,7 @@ class TestCeleryWorkerConfig:
             "app.tasks.agent_notes.write_notes",
             "app.tasks.projects.match_project_documents",
             "app.tasks.tax_export.build_tax_export",
+            "app.tasks.tax_review.review_tax_suggestions",
             "app.tasks.paperless_import.run_paperless_import",
             "app.tasks.knowledge_research.run_knowledge_research",
             "app.tasks.trash_purge.purge_trash",

@@ -31,6 +31,7 @@ from app.utils.paperless_fields import document_date
 from app.utils.protection import LEVEL_E
 from app.utils.start_page import own_files
 from app.utils.tax_categories import FOLDER_NAMES_DE, PURPOSE_NAMES_DE, categories, share_of
+from app.utils.tax_learning import similar_key
 from app.utils.upcoming import _correspondent
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,10 @@ def item_row(item: TaxItem, record: FileRecord) -> dict[str, Any]:
         "reason": item.reason,
         "travel_kind": item.travel_kind,
         "source": item.source,
+        "advice": item.advice,
+        "advice_out": bool(item.advice_out),
+        "advice_reason": item.advice_reason,
+        "similar": similar_key(_metadata(record)),
         "person": person_key(item.person_owner_id),
         "date": document_date(_metadata(record)),
         "correspondent": _correspondent(record),

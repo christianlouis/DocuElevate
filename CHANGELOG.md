@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.39 (2026-12-30)
+
+### Features
+
+- Let tax suggestions learn from the answers
+  ([#2100](https://github.com/christianlouis/DocuElevate/pull/2100),
+  [`c29479b`](https://github.com/christianlouis/DocuElevate/commit/c29479bb34a6b396868f916d9145f2cc5c7e1c3b))
+
+
+## v0.278.38 (2026-12-30)
+
+### Bug Fixes
+
+- Keep the letter search working when a document's metadata holds a NUL character
+  ([#2105](https://github.com/christianlouis/DocuElevate/pull/2105),
+  [`13a195a`](https://github.com/christianlouis/DocuElevate/commit/13a195a9d9ed39bcb84aeedd1f614729c3d07fee))
+
+
+## v0.278.37 (2026-12-30)
+
+### Features
+
+- Show the versions of a document, compare them and go back
+  ([#2101](https://github.com/christianlouis/DocuElevate/pull/2101),
+  [`c4e3af7`](https://github.com/christianlouis/DocuElevate/commit/c4e3af7d56d5e57efdbecdef5beeda4a5560e629))
+
+
 ## v0.278.36 (2026-12-30)
 
 ### Features
