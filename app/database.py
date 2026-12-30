@@ -20,19 +20,22 @@ Base = declarative_base()
 
 # libpq settings that notice a database server that vanished without closing its
 # connections, within about 30 seconds. The system defaults wait 15 minutes or longer (#902).
-_POSTGRESQL_FAILOVER_ARGS: dict[str, int] = {
+# ``jit=off``: PostgreSQL compiles a query whose estimated cost is high before it runs it. The access rules in
+# ``apply_owner_filter`` always look expensive, so that took 2 to 6 seconds for queries that run in milliseconds.
+_POSTGRESQL_CONNECT_ARGS: dict[str, int | str] = {
     "connect_timeout": 10,
     "keepalives": 1,
     "keepalives_idle": 15,
     "keepalives_interval": 5,
     "keepalives_count": 3,
     "tcp_user_timeout": 30_000,
+    "options": "-c jit=off",
 }
 
 
-def postgresql_failover_args(url: URL) -> dict[str, int]:
+def postgresql_connect_args(url: URL) -> dict[str, int | str]:
     """Return the connection settings above, without those the database URL sets itself."""
-    return {name: value for name, value in _POSTGRESQL_FAILOVER_ARGS.items() if name not in url.query}
+    return {name: value for name, value in _POSTGRESQL_CONNECT_ARGS.items() if name not in url.query}
 
 
 # ---------------------------------------------------------------------------
@@ -55,7 +58,7 @@ if _parsed_url.get_backend_name() == "sqlite":
     _engine_kwargs["poolclass"] = NullPool
 else:
     if _parsed_url.get_backend_name() == "postgresql":
-        _connect_args.update(postgresql_failover_args(_parsed_url))
+        _connect_args.update(postgresql_connect_args(_parsed_url))
     # PostgreSQL / MySQL — use a bounded QueuePool with configurable limits.
     _engine_kwargs["poolclass"] = QueuePool
     _engine_kwargs.update(

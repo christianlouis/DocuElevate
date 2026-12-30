@@ -16,6 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse
 
 from app.config import settings
@@ -575,30 +576,36 @@ def require_login(func):
     if not AUTH_ENABLED:
         return func  # no-op
 
+    async def call(request: Request, args: tuple, kwargs: dict):
+        """Run the route. A plain ``def`` goes to a worker thread, or its database queries would stop every request."""
+        if inspect.iscoroutinefunction(func):
+            return await func(*args, request=request, **kwargs)
+        return await run_in_threadpool(func, *args, request=request, **kwargs)
+
+    def bearer_user(request: Request) -> dict | None:
+        from app.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return _resolve_bearer_user(request, db)
+        finally:
+            db.close()
+
     @wraps(func)
     async def wrapper(request: Request, *args, **kwargs):
         url_path = urlparse(str(request.url)).path
         # Check session auth first
         # Session cookies are signed but intentionally not authoritative: the
         # server-side record is revocable and must be checked on every request.
-        if request.session.get("user") and get_current_user(request):
+        if request.session.get("user") and await run_in_threadpool(get_current_user, request):
             logger.debug("[AUTH] require_login: session auth OK for %s", url_path)
-            if inspect.iscoroutinefunction(func):
-                return await func(*args, request=request, **kwargs)
-            else:
-                return func(*args, request=request, **kwargs)
+            return await call(request, args, kwargs)
 
         # Fall back to Bearer token auth for API endpoints
         if url_path.startswith("/api/"):
             logger.debug("[AUTH] require_login: no session, trying Bearer token for %s", url_path)
             try:
-                from app.database import SessionLocal
-
-                db = SessionLocal()
-                try:
-                    api_user = _resolve_bearer_user(request, db)
-                finally:
-                    db.close()
+                api_user = await run_in_threadpool(bearer_user, request)
             except TokenScopeDenied as exc:
                 return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
             except Exception:
@@ -609,10 +616,7 @@ def require_login(func):
                 logger.debug(
                     "[AUTH] require_login: Bearer token auth OK for %s (user=%s)", url_path, api_user.get("id")
                 )
-                if inspect.iscoroutinefunction(func):
-                    return await func(*args, request=request, **kwargs)
-                else:
-                    return func(*args, request=request, **kwargs)
+                return await call(request, args, kwargs)
 
             logger.debug("[AUTH] require_login: no valid auth for API endpoint %s — returning 401", url_path)
             return JSONResponse(

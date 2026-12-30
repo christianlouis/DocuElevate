@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -132,6 +133,12 @@ class TestGetGravatarUrl:
 @pytest.mark.unit
 class TestRequireLogin:
     """Tests for require_login decorator."""
+
+    @pytest.fixture(autouse=True)
+    def _no_account_is_being_deleted(self):
+        # The check runs in a worker thread, and every thread has its own empty in-memory database in tests.
+        with patch("app.auth._deletion_fenced", return_value=False):
+            yield
 
     def test_noop_when_auth_disabled(self):
         """Test that require_login is a no-op when AUTH_ENABLED is False."""
@@ -445,6 +452,7 @@ class TestSessionValidation:
         assert result == user
 
     @pytest.mark.asyncio
+    @patch("app.auth._deletion_fenced", new=lambda *_: False)
     async def test_require_login_with_user_missing_required_fields(self):
         """Test require_login with user object missing typical fields."""
         with patch("app.auth.AUTH_ENABLED", True):
@@ -1204,3 +1212,54 @@ def test_login_audit_failure_rolls_back_session():
     with patch("app.utils.audit_service.record_event", side_effect=RuntimeError("write failed")):
         _record_login_event(db, request, "alice", success=True)
     db.rollback.assert_called_once()
+
+
+@pytest.mark.unit
+class TestRequireLoginKeepsTheServerFree:
+    """A slow query in one request must not stop all others (prod, 2026-12-30)."""
+
+    @pytest.mark.asyncio
+    async def test_plain_routes_and_the_session_check_run_in_a_worker_thread(self):
+        threads = {}
+
+        def user_of(_request):
+            threads["check"] = threading.get_ident()
+            return {"id": "anna"}
+
+        def route(request: Request, number: int):
+            threads["route"] = threading.get_ident()
+            return number
+
+        async def async_route(request: Request):
+            threads["async_route"] = threading.get_ident()
+            return "async"
+
+        request = MagicMock(spec=Request)
+        request.session = {"user": {"id": "anna"}}
+        request.url = "http://test.com/files"
+        with patch("app.auth.AUTH_ENABLED", True), patch("app.auth.get_current_user", user_of):
+            assert await require_login(route)(request, number=7) == 7
+            assert await require_login(async_route)(request) == "async"
+
+        here = threading.get_ident()
+        assert threads["check"] != here
+        assert threads["route"] != here
+        assert threads["async_route"] == here
+
+    @pytest.mark.asyncio
+    async def test_a_token_is_checked_in_a_worker_thread(self):
+        threads = {}
+
+        def token_user(_request, _db):
+            threads["token"] = threading.get_ident()
+            return {"id": "anna"}
+
+        request = MagicMock(spec=Request)
+        request.session = {}
+        request.state = MagicMock()
+        request.url = "http://test.com/api/files"
+        with patch("app.auth.AUTH_ENABLED", True), patch("app.auth._resolve_bearer_user", token_user):
+            assert await require_login(lambda request: "ok")(request) == "ok"
+
+        assert threads["token"] != threading.get_ident()
+        assert request.state.api_token_user == {"id": "anna"}
