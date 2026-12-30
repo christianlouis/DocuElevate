@@ -62,6 +62,7 @@ OWNER_COLUMNS = frozenset(
         "owner_id",
         "owner_key",
         "page_turns_by",
+        "text_corrections_by",
         "person_owner_id",
         "principal_id",
         "published_by",

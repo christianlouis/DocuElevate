@@ -514,6 +514,10 @@ class FileRecord(Base):
     # Who chose this; the version made from them names this person.
     page_turns_by = Column(String(255), nullable=True)
 
+    # Lines a person corrected in the recognized text: JSON (app.utils.text_corrections). NULL = none.
+    text_corrections = Column(Text, nullable=True)
+    text_corrections_by = Column(String(255), nullable=True)
+
     # Level of the weakest electronic signature and what is known about each (app.services.document_signatures).
     # NULL = not signed, or not looked at yet.
     signature_level = Column(String(20), nullable=True, index=True)

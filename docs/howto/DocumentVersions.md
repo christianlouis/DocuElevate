@@ -52,7 +52,8 @@ You need to be the owner of the document or have the right to edit it.
 - **Copies in your storage places** are replaced under the same name, but only where the place still holds a file from
   DocuElevate. A copy that you changed or moved there is left alone. Places that cannot replace a file, such as mail and
   Paperless, keep the old copy.
-- **Title, date, sender and the recognized text** stay as they are.
+- **Title, date and sender** stay as they are. The recognized text stays too, except for
+  [lines you corrected](CorrectText.md): they follow the version you chose.
 - **When the document is processed again**, DocuElevate starts from the original. It turns the pages as in the version you
   went back to.
 - **Electronically signed documents** stay as they are, see [Electronically signed PDFs](SignedPdfs.md).

@@ -36,6 +36,7 @@ from app.models import (
 from app.utils.file_operations import hash_file
 from app.utils.page_turns import PageEdits, stored_edits
 from app.utils.split_edit import load_data, written_letters
+from app.utils.text_corrections import Correction, stored_corrections
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -300,6 +301,27 @@ def chosen_edits(rows: list[DocumentVersion], number: int | None) -> PageEdits |
     return None
 
 
+def _counts(correction: Correction) -> bool:
+    return not correction.lost and correction.old != correction.new
+
+
+def text_step(corrections: list[Correction]) -> dict[str, Any]:
+    """The lines a person corrected in the recognized text, all of them up to this version."""
+    lines = [correction.plain.to_data() for correction in corrections if _counts(correction)]
+    return {"step": "text", "lines": lines, "by": PERSON}
+
+
+def chosen_corrections(rows: list[DocumentVersion], number: int | None) -> list[Correction]:
+    """The lines corrected in version *number*, also when that came with an earlier version."""
+    by_number = {int(row.number): row for row in rows}
+    while number is not None and (row := by_number.get(number)) is not None:
+        for step in json.loads(str(row.steps)):
+            if step.get("step") == "text" and step.get("by") == PERSON:
+                return [Correction.from_data(line) for line in step["lines"]]
+        number = int(row.made_from) if row.made_from is not None and row.made_from < number else None
+    return []
+
+
 def add_processed(db: Session, record: FileRecord, path: str | Path) -> DocumentVersion | None:
     """Add the file that a processing run has just published. The caller commits."""
     steps = _machine_steps(db, int(record.id))
@@ -310,7 +332,14 @@ def add_processed(db: Session, record: FileRecord, path: str | Path) -> Document
         known = versions_of(db, int(record.id))
         # Otherwise this is a later run, which only repeats what the person chose.
         edited = not known or chosen_edits(known, int(known[-1].number)) != edits
-    return add(db, record, path, steps, edited=edited, made_by=record.page_turns_by if edited else None)
+    made_by = record.page_turns_by if edited else None
+    corrections = [correction.plain for correction in stored_corrections(record) if _counts(correction)]
+    if corrections:
+        steps.append(text_step(corrections))
+        known = versions_of(db, int(record.id))
+        if not edited and (not known or chosen_corrections(known, int(known[-1].number)) != corrections):
+            edited, made_by = True, record.text_corrections_by
+    return add(db, record, path, steps, edited=edited, made_by=made_by)
 
 
 # --- where the pages came from ---------------------------------------------------------------------------------------
@@ -408,7 +437,11 @@ def forget_sources(db: Session, file_ids: Iterable[int]) -> None:
 
 def forget_person(db: Session, user_id: str) -> None:
     """Take the name of a deleted account out of the versions it made of other people's documents."""
-    for table, column in ((DocumentVersion, DocumentVersion.made_by), (FileRecord, FileRecord.page_turns_by)):
+    for table, column in (
+        (DocumentVersion, DocumentVersion.made_by),
+        (FileRecord, FileRecord.page_turns_by),
+        (FileRecord, FileRecord.text_corrections_by),
+    ):
         db.execute(
             update(table)
             .where(column == user_id)

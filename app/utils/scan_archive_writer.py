@@ -293,23 +293,76 @@ def _draw_line(pdf: FPDF, line: Line, box: _Box, before_word: bool) -> None:
         pdf._out("EMC")
 
 
-def write_candidate(pages: list[Page], output: Path) -> None:
-    """Write an independent image PDF with embedded Unicode text in invisible rendering mode."""
-    if not pages:
-        raise ValueError("No pages")
+def _document() -> FPDF:
     pdf = FPDF(unit="pt", enforce_compliance=DocumentCompliance.PDFA_2U)
     pdf.alias_nb_pages(None)
     pdf.set_auto_page_break(False)
     pdf.add_font("Archive", fname=FONT)
     pdf.text_mode = TextMode.INVISIBLE
+    return pdf
+
+
+def _draw_lines(pdf: FPDF, lines: tuple[Line, ...]) -> None:
+    for i, (line, box) in enumerate(zip(lines, _line_boxes(lines), strict=True)):
+        before_word = i + 1 < len(lines) and lines[i + 1][0].text[0].isalpha()
+        _draw_line(pdf, line, box, before_word)
+
+
+def supported_text(text: str) -> bool:
+    """Tell whether the font of the hidden text has every letter of *text*."""
+    pdf = _document()
+    pdf.set_font("Archive", size=12)
+    return pdf.current_font is not None and all(ord(char) in pdf.current_font.cmap for char in text)
+
+
+def direction(line: Line) -> int:
+    """Tell whether a line reads to the right (0), down the page (1) or up the page (-1), as a note in the margin."""
+    first, last = line[0], line[-1]
+    if len(line) > 1:
+        across = abs(first.left + first.right - last.left - last.right)
+        down = last.top + last.bottom - first.top - first.bottom
+        return 0 if abs(down) <= across else (1 if down > 0 else -1)
+    return -1 if len(first.text) > 3 and first.bottom - first.top > 2 * (first.right - first.left) else 0
+
+
+def turned_line(line: Line, way: int, width: int, height: int) -> Line:
+    """Return *line*, which reads down (1) or up (-1) a page of this size, as it stands when the page is turned."""
+    if way > 0:
+        return tuple(Word(w.text, w.top, width - w.right, w.bottom, width - w.left) for w in line)
+    return tuple(Word(w.text, height - w.bottom, w.left, height - w.top, w.right) for w in line)
+
+
+def write_layer(pages: list[tuple[int, int, tuple[Line, ...]]], output: Path) -> None:
+    """Write only the invisible text of pages, given as width, height and lines, to lay it over their pictures."""
+    pdf = _document()
+    for width, height, lines in pages:
+        across, up = width * 72 / DPI, height * 72 / DPI
+        pdf.add_page(format=(across, up))
+        ways = [direction(line) for line in lines]
+        _draw_lines(pdf, tuple(line for line, way in zip(lines, ways, strict=True) if not way))
+        for way, matrix in ((1, f"0 -1 1 0 {across - up:.4f} {up:.4f} cm"), (-1, f"0 1 -1 0 {up:.4f} 0 cm")):
+            turned = tuple(
+                turned_line(line, way, width, height) for line, here in zip(lines, ways, strict=True) if here == way
+            )
+            if turned:
+                with pdf.local_context():
+                    pdf._out(matrix)
+                    _draw_lines(pdf, turned)
+    with output.open("xb") as target:
+        pdf.output(target)
+
+
+def write_candidate(pages: list[Page], output: Path) -> None:
+    """Write an independent image PDF with embedded Unicode text in invisible rendering mode."""
+    if not pages:
+        raise ValueError("No pages")
+    pdf = _document()
     for page in pages:
         if not page.lines:
             raise ValueError("No OCR text")
         width, height = page.width * 72 / DPI, page.height * 72 / DPI
         pdf.add_page(format=(width, height))
         pdf.image(str(page.image), x=0, y=0, w=width, h=height)
-        for i, (line, box) in enumerate(zip(page.lines, _line_boxes(page.lines), strict=True)):
-            before_word = i + 1 < len(page.lines) and page.lines[i + 1][0].text[0].isalpha()
-            _draw_line(pdf, line, box, before_word)
+        _draw_lines(pdf, page.lines)
     with output.open("xb") as target:
         pdf.output(target)

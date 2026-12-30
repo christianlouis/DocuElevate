@@ -1,0 +1,40 @@
+{# Correct the recognized text of a scan line by line. The same dialog in both interfaces; it takes the look of the
+   dialog for pages (turn-pages.css) and adds correct-text.css and correct-text.js. A button with data-correct-text opens
+   it. Context: file. #}
+<dialog id="correct-text" class="turn-pages text-dialog" aria-labelledby="correct-text-title" data-file="{{ file.id }}"
+        data-failed="{{ _('turn_pages.failed') }}" data-page="{{ _('correct_text.page') }}"
+        data-line="{{ _('correct_text.line') }}" data-unsure="{{ _('correct_text.unsure') }}"
+        data-read="{{ _('correct_text.read_as') }}" data-suggested="{{ _('correct_text.suggested') }}"
+        data-accept="{{ _('correct_text.accept') }}" data-forget="{{ _('correct_text.forget') }}"
+        data-lost="{{ _('correct_text.lost_line') }}" data-no-suggestions="{{ _('correct_text.no_suggestions') }}"
+        data-own-text="{{ _('correct_text.error_own_text') }}" data-empty="{{ _('correct_text.no_lines') }}">
+  <div class="turn-head">
+    <h2 id="correct-text-title">{{ _("correct_text.title") }}</h2>
+    <button type="button" class="turn-icon" data-text-close aria-label="{{ _('common.close') }}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div data-text-edit>
+    <p>{{ _("correct_text.intro") }}</p>
+    <div class="text-lost" data-text-lost hidden><p>{{ _("correct_text.lost") }}</p><ul data-lost-lines></ul></div>
+    <div class="text-pages" data-text-pages hidden>
+      <button type="button" class="turn-text" data-step="-1">{{ _("correct_text.previous") }}</button>
+      <span aria-live="polite"></span>
+      <button type="button" class="turn-text" data-step="1">{{ _("correct_text.next") }}</button>
+    </div>
+    <div class="text-doubts" data-text-doubts hidden><span>{{ _("correct_text.doubts") }}</span></div>
+    <p class="turn-hint" data-text-reading hidden>{{ _("correct_text.reading") }}</p>
+    <div class="text-split">
+      <div class="text-sheet"><img alt=""><div data-text-marks></div></div>
+      <ol class="text-lines" data-text-lines></ol>
+    </div>
+    <p data-text-none hidden></p>
+    <button type="button" class="turn-text" data-text-suggest hidden>{{ _("correct_text.suggest") }}</button>
+  </div>
+  <div data-text-saved tabindex="-1" hidden>
+    <p>{{ _("correct_text.saved") }}</p>
+    <p class="turn-hint">{{ _("correct_text.saved_details") }}</p>
+    <button type="button" class="turn-text" data-text-details>{{ _("correct_text.details_again") }}</button>
+  </div>
+  <p class="turn-error" role="alert" data-text-error></p>
+  <p class="turn-said" role="status" data-text-said></p>
+  <button type="button" class="turn-save" data-text-save disabled>{{ _("correct_text.save") }}</button>
+</dialog>

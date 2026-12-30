@@ -15,6 +15,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import DocumentVersion, FileRecord
 from app.services import document_history as history
+from app.tasks.correct_text import refresh_search_of
 from app.tasks.signed_letters import replace_signed_copy
 from app.utils import text_layer_backfill as copies
 from app.utils.agent_access import require_content
@@ -158,15 +159,19 @@ def _use(request: Request, db: Session, file_id: int, number: int) -> dict[str, 
     require_content(request, record)
     if get_files_processing_status(db, [file_id])[file_id]["status"] == "processing":
         raise _refuse(request, 409, "busy")
+    corrected = record.text_corrections
     try:
         history.use_again(db, record, number, get_current_owner_id(request))
     except history.HistoryError as error:
         db.rollback()
         raise _refuse(request, 409, error.reason) from None
+    text_changed = record.text_corrections != corrected
     db.commit()
     logger.info("Earlier version used again: file_id=%s version=%s", file_id, number)
     message = None
     try:
+        if text_changed:
+            refresh_search_of.delay(file_id)
         for integration_id in copies.open_destinations(file_id):
             replace_signed_copy.delay(file_id, integration_id)
     except Exception as exc:

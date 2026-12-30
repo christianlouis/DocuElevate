@@ -18,6 +18,8 @@
   {% if can_edit %}
   <link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">
   <script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
+  <link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">
+  <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
@@ -197,6 +199,10 @@
         {% if processed_file_exists or (original_file_exists and file.mime_type == "application/pdf") %}
           {{ ui.button(_("turn_pages.button"), variant="secondary", icon="fas fa-rotate-right",
                        attrs={"data-turn-pages": "", ":disabled": "busy"}) }}
+          {% if processed_file_exists %}
+          {{ ui.button(_("correct_text.button"), variant="secondary", icon="fas fa-spell-check",
+                       attrs={"data-correct-text": "", ":disabled": "busy"}) }}
+          {% endif %}
           {{ ui.button(_("split_document.button"), variant="secondary", icon="fas fa-scissors",
                        attrs={"data-split-document": file.id, "data-failed": _("turn_pages.failed")}) }}
           <p class="w-full text-sm text-red-700 dark:text-red-300" role="alert" data-split-error hidden></p>
@@ -436,7 +442,7 @@
       </dl>
     {% endcall %}
   </div>
-  {% if can_edit %}{% include "components/turn_pages.html" %}{% endif %}
+  {% if can_edit %}{% include "components/turn_pages.html" %}{% include "components/correct_text.html" %}{% endif %}
   {% if history %}{% include "components/document_history_dialogs.html" %}{% endif %}
   {% endif %}
 </div>
