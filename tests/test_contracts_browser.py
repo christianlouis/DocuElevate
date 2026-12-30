@@ -33,6 +33,7 @@ def _add(db_session, name: str, status: str) -> None:
 def test_unclear_contracts_have_their_own_list(client, db_session, anna, browser) -> None:
     _add(db_session, "Seestrom", "active")
     _add(db_session, "Wanderheft", "suggested")
+    _add(db_session, "Altes Abo", "suggested")
     with signed_in(client, "anna"), live_app(client) as address:
         page = browser.new_context(viewport={"width": 360, "height": 800}).new_page()
         page.goto(address + "/contracts")
@@ -42,9 +43,13 @@ def test_unclear_contracts_have_their_own_list(client, db_session, anna, browser
         page.get_by_role("button", name="Unclear").click()
         page.get_by_text("Wanderheft", exact=True).first.wait_for()
         assert page.get_by_text("Seestrom", exact=True).count() == 0
-        assert page.get_by_text("1 without a clear answer").is_visible()
+        assert page.get_by_text("2 without a clear answer").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth") <= 360
 
+        old = page.get_by_role("listitem").filter(has_text="Altes Abo")
+        old.get_by_role("button", name="Ended").click()
+        page.get_by_text("1 without a clear answer").wait_for()
+        assert old.count() == 0
         page.get_by_role("button", name="Confirm").click()
         page.get_by_text("Nothing here.").wait_for()
         page.get_by_role("button", name="Current").click()

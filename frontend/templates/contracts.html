@@ -39,10 +39,10 @@
     {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "grouping = 'category'", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
-    {{ ui.button(_("contracts.filter_open"), size="sm", attrs={"@click": "show('open', 'active')", ":aria-pressed": "status === 'open' && view === 'active'", ":class": "status === 'open' && view === 'active' ? '' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.filter_unclear"), variant="secondary", size="sm", attrs={"@click": "show('open', 'suggested')", ":aria-pressed": "status === 'open' && view === 'suggested'", ":class": "status === 'open' && view === 'suggested' ? '' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? '' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":aria-pressed": "status === 'dismissed'", ":class": "status === 'dismissed' ? '' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_open"), variant="secondary", size="sm", attrs={"@click": "show('open', 'active')", ":aria-pressed": "status === 'open' && view === 'active'", ":class": "status === 'open' && view === 'active' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_unclear"), variant="secondary", size="sm", attrs={"@click": "show('open', 'suggested')", ":aria-pressed": "status === 'open' && view === 'suggested'", ":class": "status === 'open' && view === 'suggested' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":aria-pressed": "status === 'dismissed'", ":class": "status === 'dismissed' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
        x-show="view === 'suggested' && oneOffs().length > 1" x-cloak>
@@ -130,7 +130,7 @@
             <template x-if="contract.status === 'ended'">
               {{ ui.button(_("contracts.runs_again"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'active', ended_on: null, cancelled_on: null})", ":disabled": "busy"}) }}
             </template>
-            <template x-if="(contract.status === 'suggested' || contract.status === 'active') && editing === contract.id">
+            <template x-if="contract.status === 'suggested' || (contract.status === 'active' && editing === contract.id)">
               {{ ui.button(_("contracts.end"), variant="secondary", size="sm", icon="fas fa-flag-checkered", attrs={"@click": "save(contract, {status: 'ended'})", ":disabled": "busy"}) }}
             </template>
           </div>
