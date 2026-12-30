@@ -41,6 +41,29 @@
       {% with signature_icon = ui.icon("sign", 24), warning_icon = ui.icon("warning", 24) %}{% include "components/signatures.html" %}{% endwith %}
       {% include "next/_sent_letters.html" %}
       {% if question %}<a class="warning" href="{{ ask_path }}?kind={{ question }}">{{ ui.icon("question") }}{{ _("next.start.ask.assign_person") if question == "who" else _("next.letter.page_missing") }}{{ ui.icon("next") }}</a>{% endif %}
+      {% if tasks %}
+      <section class="tasks" aria-labelledby="letter-tasks">
+        <h2 id="letter-tasks">{{ _("next.upcoming.title") }}</h2>
+        <ul>
+          {% for one in tasks %}
+          <li data-task="{{ one.id }}" data-label="{{ one.label }}">
+            <div class="info"><strong>{{ one.label }}</strong>
+              <span{% if one.late %} class="late"{% endif %}>{{ [one.amount, format_date_l10n(one.due) if one.due else "", _("upcoming.group_overdue") if one.late else ""] | select | join(" · ") }}</span></div>
+            {% if one.can_pay or can_edit %}
+            <span class="acts">
+              {% if one.can_pay %}<a class="textbtn" href="/upcoming?pay={{ one.id }}" aria-label="{{ _('next.upcoming.pay') }}: {{ one.label }}">{{ _("next.upcoming.pay") }}</a>{% endif %}
+              {% if can_edit %}
+              {% set word = _("next.upcoming.paid") if one.is_payment else _("next.upcoming.done") %}
+              <button type="button" class="outline" data-status="done" aria-label="{{ word }}: {{ one.label }}">{{ ui.icon("check", 18) }}{{ word }}</button>
+              <button type="button" class="round" data-status="dismissed" title="{{ _('next.upcoming.drop') }}" aria-label="{{ _('next.upcoming.drop_label', label=one.label) }}">{{ ui.icon("close", 19) }}</button>
+              {% endif %}
+            </span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
       <div class="fields">
         {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
         {% if multi %}
@@ -109,6 +132,7 @@
     "bringing": _("next.letter.bringing"), "given": _("next.letter.given"), "takenBack": _("next.letter.taken_back"),
     "filing": _("next.letter.filing_other"), "noStorage": _("next.letter.no_storage_other"),
     "deleting": _("next.letter.deleting"), "deletingAll": _("next.letter.deleting_everywhere"),
+    "taskDone": _("next.upcoming.said_done"), "taskDismissed": _("next.upcoming.said_dismissed"),
   },
 } | tojson }}</script>
 {% endblock %}
