@@ -11,10 +11,12 @@
 </div>
 {% else %}
 <div class="stack" id="stack">
+  {{ ui.progress("stack-progress") }}
   <div class="stackhead">
     <div>
       <h1 id="stack-title" tabindex="-1"></h1>
       <p id="stack-text"></p>
+      <p id="stack-finished" hidden>{{ _("next.block.finished") }}</p>
       <p class="legend" id="stack-legend" hidden>{{ _("next.stack.wrong") }}
         <span>{{ ui.icon("cut", 18) }}{{ _("next.stack.cuts") }}</span>
         <span>{{ ui.icon("join", 18) }}{{ _("next.stack.joins") }}</span>
@@ -30,6 +32,7 @@
       <button type="button" class="textbtn" id="stack-single" hidden>{{ _("next.stack.one_letter") }}</button>
       {% if stack.has_next %}<a class="textbtn" id="stack-skip" href="{{ stack.next }}" hidden>{{ _("next.stack.skip") }}{{ ui.icon("right", 18) }}</a>{% endif %}
       <button type="button" class="primary" id="stack-done" hidden>{{ _("next.stack.done") }}</button>
+      <a class="textbtn" id="stack-enough" href="/" hidden>{{ _("decision_cards.enough") }}</a>
       <a class="primary" id="stack-next" href="{{ stack.next }}" hidden>{{ _("next.stack.next") if stack.has_next else _("next.stack.home") }}</a>
     </div>
   </div>
@@ -45,7 +48,7 @@
   "text": {
     "pagesOne": _("next.stack.pages_one"), "pagesMany": _("next.stack.pages_many"),
     "lettersOne": _("next.stack.letters_one"), "lettersMany": _("next.stack.letters_many"),
-    "heading": _("next.stack.heading"),
+    "heading": _("next.stack.heading"), "nextBlock": _("next.block.next"), "nextBlockOne": _("next.block.next_one"),
     "letter": _("next.stack.letter"), "page": _("splits.page_title_n"), "range": _("next.stack.page_range"),
     "view": _("next.stack.view"), "cut": _("splits.cut_before"), "join": _("next.stack.join"),
     "dropped": _("next.stack.dropped"), "keep": _("next.stack.keep"), "keepPage": _("next.stack.keep_page"),

@@ -6,6 +6,7 @@ where the next letter begins, and leads back to that document instead of on to t
 """
 
 from collections.abc import Iterator
+from itertools import islice
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -22,6 +23,7 @@ from app.api.document_splits import (
     _reviewable,
 )
 from app.models import DocumentSplitProposal, FileRecord
+from app.utils.question_levels import ROUND_SIZE
 from app.utils.stack_letters import stack_letters
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
@@ -86,6 +88,8 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
             "letters": stack_letters(db, request, row, people) if row.status in SPLIT_STATUSES else [],
             "next": f"/files/splits?scan={following}" if following else "/",
             "has_next": following is not None,
+            # Stacks come in blocks (ui.block() in app.js), so nobody has to know how many there are beyond the next.
+            "open": 0 if cutting else sum(1 for _ in islice(_open_stacks(db, request, user_id), ROUND_SIZE + 1)),
             "cutting": cutting and item["can_apply"],
             # It was filed as a whole before, so that copy still lies in the storage next to the new letters.
             "filed_whole": bool(record.processed_file_path) and item["can_apply"],

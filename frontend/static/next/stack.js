@@ -20,6 +20,10 @@
   // the person chose here, by the first page of a letter.
   let whom = { people: [], pages: [] };
   let asking = false;
+  // Stacks come in blocks of ten. `open` counts those that wait, this one included, up to the end of the next block.
+  const block = window.ui.block('stacks');
+  let open = stack.open;
+  let decidedHere = false;
   const chosen = new Map();
 
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
@@ -297,6 +301,28 @@
     drawViewer();
   }
 
+  /** Count a decision about this stack, or with `back` that it was taken back. */
+  function counts(back = false) {
+    if (stack.cutting || decidedHere !== back) return;
+    decidedHere = !back;
+    open += back ? 1 : -1;
+    block.add(back ? -1 : 1);
+  }
+
+  function drawBlock() {
+    const bar = document.getElementById('stack-progress');
+    const now = block.show(bar, open);
+    bar.hidden = stack.cutting || now.size < 2;
+    const finished = decidedHere && !now.left && now.size > 1;
+    show('stack-finished', finished);
+    show('stack-enough', finished && stack.has_next);
+    if (!stack.has_next) return;
+    const link = document.getElementById('stack-next');
+    link.dataset.word ??= link.textContent;
+    link.textContent = !finished ? link.dataset.word
+      : now.following === 1 ? text.nextBlockOne : fill(text.nextBlock, { count: now.following });
+  }
+
   function drawHead() {
     const parts = stack.parts.length;
     const heading = fill(text.heading, {
@@ -332,6 +358,7 @@
     show('stack-next', !editable && !stack.recalculating);
     document.getElementById('stack-done').textContent = cutting ? fill(text.cutInto, { count: parts })
       : parts > 1 ? text.done : text.oneLetter;
+    drawBlock();
     drawViewer();
   }
 
@@ -460,8 +487,10 @@
 
   async function undo() {
     if (isJudged()) {
-      if (await send('POST', '/review', { review: null })) draw();
-      else return;
+      if (!await send('POST', '/review', { review: null })) return;
+      if (decidedHere) counts(true);
+      else open += 1; // decided on an earlier visit, and open again
+      draw();
     } else {
       const last = history[history.length - 1];
       if (!last || !await saveParts(last.parts, last.dropped, false)) return;
@@ -498,7 +527,7 @@
   }
 
   /** Store a decision, confirm it where the button was, and go on to the next stack.
-   *  Resolves to true when the page stays, because no other stack waits. */
+   *  Resolves to true when the page stays, because no other stack waits or a block is finished. */
   async function decide(path, body, words, canUndo) {
     if (busy) return false;
     tell(text.saving);
@@ -507,9 +536,11 @@
       return false;
     }
     tell(words, true);
+    counts();
+    drawBlock();
     busy = true; // nothing else changes this stack while the confirmation is read
     await new Promise((resolve) => { setTimeout(resolve, 900); });
-    if (stack.has_next) {
+    if (stack.has_next && (stack.cutting || block.state(open).left)) {
       try {
         sessionStorage.setItem(DECIDED, JSON.stringify({ scan: stack.file_id, words, canUndo }));
       } catch { /* the next stack opens without the note */ }
@@ -531,6 +562,7 @@
     if (!last || last.scan === stack.file_id) return;
     const undoLast = async () => {
       await window.ui.api(`/api/document-splits/${encodeURIComponent(last.scan)}/review`, { method: 'POST', body: { review: null } });
+      block.add(-1);
       location.assign(`/files/splits?scan=${encodeURIComponent(last.scan)}`);
     };
     window.ui.notice(fill(text.before, { what: last.words }), last.canUndo ? { undo: undoLast } : {});
