@@ -2236,12 +2236,13 @@ from "Coming up". Writing or sending a cancellation is not part of it.
 
 ## Tax relevance
 
-A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`, `business_expense`, `travel`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.
+A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`, `business_expense`, `travel`, `business_income`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.
 
 - `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
 - `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
 - `DELETE /api/tax-items/{id}` removes an item.
+- `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
 - `GET /api/tax-items?year=&status=` lists the items on your own documents.
 
 When a document has recorded recipients (QR separator sheets), every recipient gets an item for their own return; otherwise the owner does.

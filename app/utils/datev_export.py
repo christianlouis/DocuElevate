@@ -21,6 +21,7 @@ from xml.etree import ElementTree as ET
 
 from app.models import FileRecord, TaxItem
 from app.utils.filename_utils import sanitize_filename
+from app.utils.own_invoices import INCOME
 from app.utils.paperless_fields import document_date
 from app.utils.upcoming import _correspondent
 
@@ -126,6 +127,8 @@ def receipts_for(
             tax_rate=tax_rate(metadata),
             source=source_of(record),
         )
+        if item.category == INCOME:  # the layout below says "incoming invoice", so an own one must not go in
+            receipt.problems.append("own_invoice")
         if not date:
             receipt.problems.append("no_date")
         if not receipt.amount_cents:

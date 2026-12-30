@@ -104,7 +104,8 @@ def build_metadata_prompt(
         '15. **tax**: Whether the document belongs in an income tax return: an object with "relevant" '
         '(true or false), "year" (the year the cost or income belongs to), "category" (one of wage_statement, '
         "work_expenses, donations, health, insurance_pension, household_services, childcare, capital_income, "
-        "rental, tax_office, business_expense (a cost of the person's own business), travel (hotel, tickets or "
+        "rental, tax_office, business_expense (a cost of the person's own business), "
+        "business_income (an invoice the person wrote to a customer), travel (hotel, tickets or "
         'other costs of a business or work trip), other), "amount_cents" (integer, optional), "note" (one short '
         "line, optional) and "
         '"confidence" (0-100).\n'

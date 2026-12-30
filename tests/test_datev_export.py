@@ -92,6 +92,14 @@ def test_only_confirmed_business_receipts_of_the_person(year: Session) -> None:
     assert [r.supplier for r in _receipts(year, owner="bob")] == ["Lieferant FREMD"]
 
 
+def test_own_invoices_never_go_in_as_incoming_ones(year: Session, tmp_path: Path) -> None:
+    item = _item(year, _doc(year, tmp_path, "EIGENE"))
+    item.category = "business_income"
+    year.commit()
+    own = next(r for r in _receipts(year) if r.supplier == "Lieferant EIGENE")
+    assert own.problems == ["own_invoice"] and not own.exportable
+
+
 def test_values_from_the_receipt(year: Session) -> None:
     camera = next(r for r in _receipts(year) if r.supplier == "Lieferant KAMERA")
     assert (camera.date, camera.amount_cents, camera.invoice_id, camera.tax_rate, camera.currency) == (

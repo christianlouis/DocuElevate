@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, TaxItem
+from app.utils.own_invoices import INCOME, MISTAKEN, names_of, wrote_invoice
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, default_purpose, normalize_category
 
 logger = logging.getLogger(__name__)
@@ -53,7 +54,9 @@ def parse_tax(raw: Any, metadata: dict[str, Any] | None = None, today: dt.date |
     if year is None or not (MIN_YEAR <= year <= min(MAX_YEAR, today.year)):
         return None
     category = normalize_category(raw.get("category"))
-    if category is None or (kind == STATEMENT and category in ("business_expense", "travel", "other")):
+    if category is None or (
+        kind == STATEMENT and category in ("business_expense", "business_income", "travel", "other")
+    ):
         return None
     purpose = raw.get("purpose")
     cents = _int(raw.get("amount_cents"))
@@ -100,13 +103,17 @@ def replace_ai_items(
         db.commit()
         return 0
     certain = certain_category(metadata.get("document_type"), metadata.get("title"))
-    category = certain or suggestion["category"]
     status = "confirmed" if certain else "suggested"
     known: set[tuple[Any, ...]] = {
         (i.tax_year, i.category, i.person_owner_id) for i in db.query(TaxItem).filter_by(file_id=record.id)
     }
     added = 0
     for person in persons_for(db, record):
+        category = certain or suggestion["category"]
+        purpose = suggestion.get("purpose")
+        # An invoice the person wrote is money they get, whatever the model says.
+        if category in MISTAKEN and wrote_invoice(metadata, names_of(db, person)):
+            category, purpose = INCOME, None
         if (suggestion["tax_year"], category, person) in known:
             continue
         db.add(
@@ -117,7 +124,7 @@ def replace_ai_items(
                 tax_year=suggestion["tax_year"],
                 category=category,
                 # The category usually says what it is for. It stays a suggestion until the person confirms it.
-                purpose=suggestion.get("purpose") or default_purpose(category),
+                purpose=purpose or default_purpose(category),
                 amount_cents=suggestion["amount_cents"],
                 note=suggestion["note"],
                 confidence=suggestion["confidence"],
