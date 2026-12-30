@@ -254,7 +254,7 @@
       {% endif %}
 
       <!-- File info -->
-      {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe, can_edit = current_user_role in ["owner", "editor"] %}
+      {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe, warning_icon = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' | safe, can_edit = current_user_role in ["owner", "editor"] %}
       {% include "components/signatures.html" %}
       {% endwith %}
       <div class="doc-card">
