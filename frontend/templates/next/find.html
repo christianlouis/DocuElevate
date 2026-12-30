@@ -50,8 +50,9 @@
       {% for row in rows %}
       <a class="row entry" href="/files/{{ row.file_id }}">
         <span class="paper tiny" data-picture-of="{{ row.file_id }}"></span>
-        {{ ui.info(row.title, row.sender) }}
-        {% if row.signature %}<span class="signature-mark" data-level="{{ row.signature }}" title="{{ _('signatures.level_' ~ row.signature) }}">{{ ui.icon("sign", 20) }}<span class="sr-only">{{ _("signatures.level_" ~ row.signature) }}</span></span>{% endif %}
+        <span class="info"><strong>{{ row.title }}</strong>{% if row.sender %}<span>{{ row.sender }}</span>{% endif %}
+          {%- if row.signature == "changed" %}<span class="signature-broken">{{ ui.icon("warning", 16) }}{{ _("signatures.level_changed") }}</span>{% endif %}</span>
+        {% if row.signature and row.signature != "changed" %}<span class="signature-mark" data-level="{{ row.signature }}" title="{{ _('signatures.level_' ~ row.signature) }}">{{ ui.icon("sign", 20) }}<span class="sr-only">{{ _("signatures.level_" ~ row.signature) }}</span></span>{% endif %}
         <span class="trail">
           {% if row.waiting %}<span class="tag">{{ _("next.stack.nobody") }}</span>
           {% elif row.people | length > 1 %}<span class="holders" title="{{ row.people | map(attribute='name') | join(', ') }}">
