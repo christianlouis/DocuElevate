@@ -7,6 +7,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# Tests below patch sys.modules. Without this import the first of them would load the module only for its own duration,
+# and Celery would keep calling the tasks of that forgotten copy, past every later patch.
+import app.tasks.watch_folder_tasks  # noqa: F401
+
 # Made-up test hostnames must not hit the DNS-based SSRF check.
 pytestmark = pytest.mark.usefixtures("public_hosts")
 
