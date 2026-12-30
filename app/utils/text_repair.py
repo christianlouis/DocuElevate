@@ -388,7 +388,7 @@ def repair_text(
                 result = reason = "replaced"
                 if not replace_processed:
                     metadata["text_repair"]["working_copy"] = _source_version(repaired)
-                metadata["text_before_repair"] = text[:20000]
+                metadata["text_before_repair"] = text.replace("\x00", "")[:20000]
 
     except (TimeoutError, subprocess.TimeoutExpired):
         result, reason = "skipped", "budget_exhausted"
