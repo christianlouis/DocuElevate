@@ -55,7 +55,7 @@
       item.classList.toggle('out', one.out);
       for (const button of item.querySelectorAll('.turn-icon')) button.disabled = one.out;
       const leave = item.querySelector('[data-do="leave"]');
-      leave.textContent = one.out ? dialog.dataset.bringBack : dialog.dataset.leaveOut;
+      leave.textContent = one.out ? dialog.dataset.restore : dialog.dataset.leaveOut;
       leave.setAttribute('aria-label', `${one.label}: ${leave.textContent}`);
       leave.disabled = !one.out && kept.length === 1;
     }

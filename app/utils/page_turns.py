@@ -371,7 +371,7 @@ def source_is_pdf(path: str) -> bool:
         return b"%PDF-" in stream.read(1024)
 
 
-def pages_now(source: str, shown: str, stored: PageEdits | None) -> PagesNow:
+def pages_now(source: str, shown: str, stored: PageEdits | None, *, find_empty: bool = True) -> PagesNow:
     """Find out how the pages stand at present, relative to the original.
 
     A page may already stand differently than in the original, because the automatic orientation turned it. So both
@@ -381,6 +381,7 @@ def pages_now(source: str, shown: str, stored: PageEdits | None) -> PagesNow:
         source: The original that processing starts from: a PDF, a picture or another format.
         shown: The PDF that the person sees.
         stored: What a person chose earlier.
+        find_empty: Look for pages that seem empty as well.
     """
     pages = count_pages(shown)
     if pages > MAX_PAGES or (stored is not None and stored.total > MAX_PAGES):
@@ -401,10 +402,18 @@ def pages_now(source: str, shown: str, stored: PageEdits | None) -> PagesNow:
     # How a converter places a camera picture is not certain. Once its pages were turned by hand nothing else turns
     # them, so the stored angles are the better answer there. The same holds once pages were moved or mirrored.
     compare = source != shown and known.only_turned and (is_pdf or stored is None)
+    if is_pdf and not compare and not find_empty:
+        return PagesNow(known, full=True, can_crop=True)
     with _render_slot, ThreadPoolExecutor(max_workers=2) as pool:
         before = pool.submit(_pdf_pictures, source, total) if is_pdf else pool.submit(_image_pictures, source)
         after = pool.submit(_pdf_pictures, shown, pages) if compare else None
-        originals, pictures = before.result(), after.result() if after else None
+        try:
+            originals, pictures = before.result(), after.result() if after else None
+        except PageTurnError:
+            if compare or not is_pdf:
+                raise
+            # The angles are known; only the hint at empty pages is missing.
+            return PagesNow(known, full=True, can_crop=True)
     if len(originals) != total or (pictures is not None and len(pictures) != pages):
         raise PageTurnError("pages_changed")
     if pictures is not None:
@@ -435,7 +444,7 @@ def edits_after(source: str, shown: str, clicks: dict[int, int], stored: PageEdi
 
     *clicks* are clockwise angles by page number, starting at 1, relative to the pages of *shown*.
     """
-    now = pages_now(source, shown, stored).edits
+    now = pages_now(source, shown, stored, find_empty=False).edits
     if any(not 1 <= page <= len(now.pages) for page in clicks):
         raise PageTurnError("pages_changed")
     return now.clicked(clicks)
