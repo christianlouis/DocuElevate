@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.64 (2026-12-30)
+
+### Features
+
+- Offer to copy existing documents to a newly connected storage
+  ([#2134](https://github.com/christianlouis/DocuElevate/pull/2134),
+  [`342dd37`](https://github.com/christianlouis/DocuElevate/commit/342dd37f13ed124a33a1d12527f46bde2a869121))
+
+
 ## v0.278.63 (2026-12-30)
 
 ### Bug Fixes
