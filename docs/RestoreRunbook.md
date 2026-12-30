@@ -208,7 +208,9 @@ kopia ls -lr SNAPSHOT_ID > /data/all.txt      # complete file list, under a minu
 
 Compare `original_file_path` and `processed_file_path` of all records with that list. Then put the paths of
 500 random documents into `/data/sample.txt` and run `restore_files.sh` with `SNAPSHOT_ID` set. In a real
-disaster restore the folders `processed`, `original`, `imap-staging`, `bulk_uploads` and `tmp` as a whole.
+disaster restore the folders `processed`, `original`, `versions`, `imap-staging`, `bulk_uploads` and `tmp` as a whole.
+The newest file in `versions` shares its disk space with the one in `processed`. After a restore both are files of their
+own, so plan for about the size of `processed` once more.
 
 With `ORIGINAL_COPY_DESTINATION` on, originals that arrived after the file backup are in external storage. Fetch them
 last, in the restored application, and reprocess those documents. This reduces the loss from up to a day to the time

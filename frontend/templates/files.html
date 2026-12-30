@@ -2,6 +2,7 @@
 {% block title %}{{ _("files.page_title") }}{% endblock %}
 
 {% block head_extra %}
+  <link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">
   <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <!-- PDF.js library for in-browser PDF preview -->
@@ -376,8 +377,9 @@
 {% block content %}
 {% macro doc_labels(file) %}
   {% set lb = file.list_labels %}
-  {% if lb.type or lb.sender or lb.tags %}
+  {% if lb.type or lb.sender or lb.tags or lb.signature %}
   <div class="mt-1 flex flex-wrap items-center gap-1 text-xs text-gray-600">
+    {% if lb.signature %}<span class="signature-mark" data-level="{{ lb.signature }}" title="{{ _('signatures.level_' ~ lb.signature) }}"><i class="fas fa-signature" aria-hidden="true"></i><span class="sr-only">{{ _("signatures.level_" ~ lb.signature) }}</span></span>{% endif %}
     {% if lb.type %}<span class="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">{{ lb.type }}</span>{% endif %}
     {% if lb.sender %}<span>{{ lb.sender }}</span>{% endif %}
     {% for tag in lb.tags %}<span class="rounded-full bg-gray-100 px-2 py-0.5">{{ tag }}</span>{% endfor %}
