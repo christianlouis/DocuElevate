@@ -150,7 +150,7 @@
   }
 
   function showLost() {
-    const list = part('lost').querySelector('ul');
+    const list = part('lost').querySelector('[data-lost-lines]');
     list.replaceChildren();
     for (const one of overview.lost) {
       const item = make('li', fill(words.lost, { page: one.page ?? '–', old: one.old, new: one.new }));

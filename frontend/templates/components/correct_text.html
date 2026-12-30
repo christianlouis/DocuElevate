@@ -14,10 +14,10 @@
   </div>
   <div data-text-edit>
     <p>{{ _("correct_text.intro") }}</p>
-    <div class="text-lost" data-text-lost hidden><p>{{ _("correct_text.lost") }}</p><ul></ul></div>
+    <div class="text-lost" data-text-lost hidden><p>{{ _("correct_text.lost") }}</p><ul data-lost-lines></ul></div>
     <div class="text-pages" data-text-pages hidden>
       <button type="button" class="turn-text" data-step="-1">{{ _("correct_text.previous") }}</button>
-      <span></span>
+      <span aria-live="polite"></span>
       <button type="button" class="turn-text" data-step="1">{{ _("correct_text.next") }}</button>
     </div>
     <div class="text-doubts" data-text-doubts hidden><span>{{ _("correct_text.doubts") }}</span></div>
