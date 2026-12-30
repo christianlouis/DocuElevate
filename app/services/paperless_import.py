@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord, PaperlessImportJob, PaperlessImportObject, UserIntegration
-from app.utils import get_unique_filepath_with_counter, hash_file, log_task_progress
+from app.utils import document_versions, get_unique_filepath_with_counter, hash_file, log_task_progress
 from app.utils.encryption import decrypt_value
 from app.utils.filename_utils import sanitize_filename
 from app.utils.network import find_blocked_integration_host
@@ -262,6 +262,10 @@ def _store_keep(
         **document_scope(db, job.owner_id, None),
     )
     db.add(record)
+    db.flush()
+    document_versions.keep_received(db, record)
+    if processed_path != original_path:
+        document_versions.add(db, record, processed_path, [{"step": "import", "by": document_versions.MACHINE}])
     db.commit()
     db.refresh(record)
     task_id = f"paperless-import-{job.id}"

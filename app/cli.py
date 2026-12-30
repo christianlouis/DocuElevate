@@ -1399,6 +1399,21 @@ def text_layer_command(
     _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "queued": queued}, "json")
 
 
+@cli.command("versions")
+@click.option("--owner", required=True, help="Account whose own documents should be handled.")
+@click.option(
+    "--limit", type=click.IntRange(min=1), default=100, show_default=True, help="At most this many documents."
+)
+@click.option("--apply", "apply_", is_flag=True, help="Write the rows (default: only count the documents).")
+def versions_command(owner: str, limit: int, apply_: bool) -> None:
+    """Note the received and the present file of older documents as versions 0 and 1. Changes no file. No AI."""
+    from app.database import SessionLocal
+    from app.utils.document_versions import record_older
+
+    with SessionLocal() as db:
+        _output(record_older(db, owner, limit=limit, apply=apply_), "json")
+
+
 @cli.command("signed-pdfs")
 @click.option("--owner", required=True, help="Account whose own documents should be handled.")
 @click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")

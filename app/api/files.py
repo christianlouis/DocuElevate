@@ -2036,6 +2036,7 @@ def _unlock_once(
 ) -> str:
     record = _editable_file(request, file_id, db)
     locale = _metadata_locale(request)
+    person = get_current_owner_id(request)
     # Shared editors can still type a one-off password. Never use a saved
     # credential on a different account's document or disclose its label there.
     owner_only = batch or body.password is None or body.save_as is not None
@@ -2067,17 +2068,17 @@ def _unlock_once(
                 )
                 if not found:
                     raise HTTPException(422, translate("pdf_unlock.guess_no_match", locale))
-                return publish_staged_unlock(db, record, staged, target, batch=batch)
+                return publish_staged_unlock(db, record, staged, target, batch=batch, asked_by=person)
             if body.password is None:
                 _unlock_with_saved(request, db, record, body, source, staged, locale, deadline)
-                return publish_staged_unlock(db, record, staged, target, batch=batch)
+                return publish_staged_unlock(db, record, staged, target, batch=batch, asked_by=person)
             own = not settings.multi_user_enabled or record.owner_id == get_current_owner_id(request)
             owner = current_vault_account_id(request) if own else None
             auto_save = bool(owner and not body._remembered and auto_save_enabled(db, owner))
             if not owner or body._remembered or (not auto_save and body.save_as is None):
                 _count_unlock_attempt(record.owner_id, locale)
                 unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
-                return publish_staged_unlock(db, record, staged, target, batch=batch)
+                return publish_staged_unlock(db, record, staged, target, batch=batch, asked_by=person)
             with password_write_lock(db, owner):
                 # Respect opt-out even if another tab changed the preference while waiting for the lock.
                 auto_save = auto_save and auto_save_enabled(db, owner)
@@ -2093,7 +2094,7 @@ def _unlock_once(
                 elif pending is not None:
                     db.add(pending)
                 try:
-                    task_id = publish_staged_unlock(db, record, staged, target, batch=batch)
+                    task_id = publish_staged_unlock(db, record, staged, target, batch=batch, asked_by=person)
                 except UnlockQueueError:
                     # The record and password already committed before publication.
                     body._remembered = True

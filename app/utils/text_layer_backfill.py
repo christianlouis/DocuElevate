@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app import database
 from app.config import settings
 from app.models import FileDestinationLink, FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
+from app.utils import document_versions
 from app.utils.box_client import bound_credentials
 from app.utils.delivered_copies import REPLACED, replace_copy
 from app.utils.destination_rules import blocking_rule, tribe_blocked
@@ -169,14 +170,32 @@ def add_layer(file_id: int, owner_id: str) -> str:
             result.unlink()
         os.replace(partial, kept)
         shutil.copymode(path, name)
-        os.replace(name, path)
+        with database.SessionLocal() as db:
+            _swap_in(db, file_id, Path(name), path, {"step": "text", "by": document_versions.MACHINE})
+            db.commit()
     finally:
         Path(name).unlink(missing_ok=True)
     return "added"
 
 
-def put_processed(file_id: int, path: Path, data: bytes) -> None:
-    """Replace the processed PDF at *path*. The file before it is kept, because that one lies at the destinations."""
+def _swap_in(
+    db: Session, file_id: int, replacement: Path, path: Path, step: dict[str, str], made_by: str | None = None
+) -> None:
+    """Put *replacement* in the place of the processed PDF and give both their versions. The caller commits."""
+    record = db.query(FileRecord).filter_by(id=file_id).one()
+    document_versions.keep_present(db, record)
+    edited = step["by"] == document_versions.PERSON
+    document_versions.add(db, record, replacement, [step], edited=edited, made_by=made_by, from_latest=True)
+    os.replace(replacement, path)
+
+
+def put_processed(
+    db: Session, file_id: int, path: Path, data: bytes, step: dict[str, str], *, made_by: str | None = None
+) -> None:
+    """Replace the processed PDF at *path*. The file before it is kept, because that one lies at the destinations.
+
+    *step* says in the list of versions what this was. The caller commits.
+    """
     kept = kept_pdf(file_id)
     kept.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(suffix=".pdf", dir=path.parent)
@@ -189,7 +208,7 @@ def put_processed(file_id: int, path: Path, data: bytes) -> None:
             result.unlink()
         os.replace(partial, kept)
         shutil.copymode(path, name)
-        os.replace(name, path)
+        _swap_in(db, file_id, Path(name), path, step, made_by)
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -208,7 +227,9 @@ def take_back_layer(file_id: int, owner_id: str) -> str:
     descriptor, name = tempfile.mkstemp(suffix=".pdf", dir=path.parent)
     os.close(descriptor)
     shutil.copy2(kept, name)
-    os.replace(name, path)
+    with database.SessionLocal() as db:
+        _swap_in(db, file_id, Path(name), path, {"step": "take_back", "by": document_versions.MACHINE})
+        db.commit()
     os.replace(after, kept)
     for result in kept.parent.glob("*.json"):
         result.unlink()
