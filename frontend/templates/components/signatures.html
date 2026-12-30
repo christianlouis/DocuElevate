@@ -1,8 +1,8 @@
 {# Who signed a document electronically and of what level each signature is, in both interfaces. Needs `signatures`,
-   `signature_icon` and, for a new check, `can_edit`. #}
+   `signature_icon`, `warning_icon` for a broken one and, for a new check, `can_edit`. #}
 {% if signatures %}
-<details class="signatures" data-level="{{ signatures.level }}">
-  <summary><span class="signature-mark" data-level="{{ signatures.level }}">{{ signature_icon }}</span><span><strong>{{ _("signatures.level_" ~ signatures.level) }}</strong>
+<details class="signatures" data-level="{{ signatures.level }}"{% if signatures.level == "changed" %} open{% endif %}>
+  <summary><span class="signature-mark" data-level="{{ signatures.level }}">{{ warning_icon if signatures.level == "changed" else signature_icon }}</span><span><strong>{{ _("signatures.level_" ~ signatures.level) }}</strong>
     {%- if signatures.signers %}<span>{{ signatures.signers | map(attribute="name") | select | unique | join(", ") }}</span>{% endif %}</span></summary>
   {% for one in signatures.signers %}
   <div class="signer">

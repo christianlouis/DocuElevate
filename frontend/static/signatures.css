@@ -1,7 +1,10 @@
 /* The mark of an electronically signed document in lists, and who signed it on its page. In both interfaces. */
 .signature-mark { display: inline-flex; flex: none; align-items: center; color: var(--ink, #1f2937); }
-.signature-mark[data-level="changed"] { color: var(--danger, #b91c1c); }
+.signature-broken { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 2px 9px; border-radius: 999px; background: #b91c1c; font-weight: 650; }
+.signature-broken, .info .signature-broken { color: #fff; }
 .signatures { margin: 12px 0; padding: 4px 14px; border-radius: 12px; background: var(--pale, #f3f4f6); color: var(--ink, #1f2937); font-size: 16px; }
+.signatures[data-level="changed"] { border: 2px solid #b91c1c; }
+.signatures[data-level="changed"] summary > .signature-mark { padding: 6px; border-radius: 10px; background: #b91c1c; color: #fff; }
 .signatures summary { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
 .signatures summary strong, .signatures summary strong + span { display: block; overflow-wrap: anywhere; }
 .signatures summary strong + span { font-size: 14px; }

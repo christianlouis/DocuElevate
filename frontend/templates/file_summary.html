@@ -64,7 +64,7 @@
     <p class="mb-4 rounded-lg bg-indigo-50 p-4 text-sm text-gray-800" id="document-summary">{{ metadata.summary }}</p>
     {% endif %}
 
-    {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe %}
+    {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe, warning_icon = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' | safe %}
     {% include "components/signatures.html" %}
     {% endwith %}
 
