@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.42 (2026-12-30)
+
+### Bug Fixes
+
+- Count a utility bill only for the person it is addressed to
+  ([#2104](https://github.com/christianlouis/DocuElevate/pull/2104),
+  [`9024efe`](https://github.com/christianlouis/DocuElevate/commit/9024efed6ed6273926480ef6dade5ec2d3ec5289))
+
+
+## v0.278.41 (2026-12-30)
+
+### Bug Fixes
+
+- Make a broken signature stand out and tell it from an addition
+  ([#2103](https://github.com/christianlouis/DocuElevate/pull/2103),
+  [`1058933`](https://github.com/christianlouis/DocuElevate/commit/10589331a26f8db1c4c41282632a7ce4f9af24e1))
+
+
 ## v0.278.40 (2026-12-30)
 
 ### Features
