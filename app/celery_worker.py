@@ -21,6 +21,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
 from app.tasks.app_welcome import send_due_app_codes  # noqa: F401
 from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.arrival_stamp import stamp_new_originals  # noqa: F401
+from app.tasks.assignment_rules import apply_rules  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.attention_digest import send_attention_digests  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401

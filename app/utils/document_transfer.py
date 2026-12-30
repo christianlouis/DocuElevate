@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
+    AssignmentHit,
     DocumentFact,
     DocumentRecipient,
     EmergencyDocument,
@@ -161,6 +162,8 @@ def transfer(
                 | TaxItem.person_owner_id.startswith(PERSON_PREFIX)
                 | TaxItem.person_owner_id.startswith(PROPERTY_PREFIX),
             ).update({TaxItem.person_owner_id: target_id}, synchronize_session=False)
+            # Rules and answers of the old owner say nothing about the new owner's letters.
+            db.query(AssignmentHit).filter(AssignmentHit.file_id == record.id).delete(synchronize_session=False)
         follow_owner(db, record)  # out of the old owner's matter, into one of the new owner
         result.moved_ids.append(int(record.id))
 

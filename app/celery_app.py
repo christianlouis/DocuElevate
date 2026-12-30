@@ -97,6 +97,7 @@ celery.conf.task_routes = {
     "app.tasks.archive_sort.run_archive_sort": {"queue": LONG_JOB_QUEUE},
     "app.tasks.attention_backfill.backfill_attention_items": {"queue": LONG_JOB_QUEUE},
     "app.tasks.attention_digest.send_attention_digests": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.assignment_rules.apply_rules": {"queue": LONG_JOB_QUEUE},
     "app.tasks.binder_export.build_binder": {"queue": LONG_JOB_QUEUE},
     "app.tasks.box_sign_in.renew_box_sign_ins": {"queue": LONG_JOB_QUEUE},
     "app.tasks.demo_cleanup.wipe_demo": {"queue": LONG_JOB_QUEUE},

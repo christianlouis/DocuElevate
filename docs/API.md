@@ -4745,6 +4745,24 @@ tokens are refused, and the calls answer `404` without user accounts.
 - **GET** `/api/reading-grants`: the members of your Tribes, whether they may read all your letters and whether you may read theirs
 - **PUT**, **DELETE** `/api/reading-grants/{user_id}`: let a member of your Tribe read all your letters, take it back
 
+## Assignment rules
+
+Rules for whom letters are about, and why a letter was assigned. See the [guide](howto/AssignmentRules.md). All calls
+work on the caller's own rules and letters. Restricted API tokens are refused.
+
+A rule has `conditions` (`{"any": [[{"kind", "value"}]], "except": [...]}`: one group has to match as a whole, no
+exception may), a `target` (`me`, `taxperson:<id>`, `property:<id>`, `member:<user id>`) and an `action`: `about` only
+notes it, `address` gives new letters to a member of the Tribe. Kinds are `recipient`, `sender`, `address`, `number`, `text`.
+
+- **GET**, **POST** `/api/assignment-rules`: list the rules with the possible targets, store a rule
+- **PUT**, **DELETE** `/api/assignment-rules/{rule_id}`: change or delete a rule
+- **GET** `/api/assignment-rules/{rule_id}/letters`: the newest letters of a rule
+- **POST** `/api/assignment-rules/preview`: count the letters that conditions match; nothing is stored
+- **POST** `/api/assignment-rules/understand`: turn a sentence into rules with AI; nothing is stored
+- **GET** `/api/files/{file_id}/assignment`: which rule was applied and why, and what else decided
+- **PUT** `/api/files/{file_id}/assignment`: say whom the letter is about
+- **POST** `/api/files/{file_id}/assignment/wrong`: say that a rule was wrong; the answer proposes changes to it
+
 ## Emergency folder
 
 Documents that trusted people may open after a waiting period (#1543). See the [guide](howto/EmergencyFolder.md). All

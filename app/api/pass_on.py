@@ -14,6 +14,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FileRecord
 from app.utils import pass_on
+from app.utils.assignment_rules import brought_back
 from app.utils.audit_service import record_event_from_request
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.user_scope import get_current_owner_id, get_file_role
@@ -113,8 +114,9 @@ def bring_back(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
     It is not addressed to somebody on its own again. Files already in their storage stay there. Repeating it changes
     nothing.
     """
-    record, _owner_id = _own_letter(request, db, file_id)
+    record, owner_id = _own_letter(request, db, file_id)
     people = pass_on.bring_back(db, record)
+    brought_back(db, owner_id, file_id, people)
     db.commit()
     for user_id in people:
         _audit(db, request, "letter_taken_back", file_id, user_id)
