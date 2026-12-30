@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.tribes import list_invitations, pending_invitations
 from app.models import IntegrationDirection, Tribe, TribeMembership, UserIntegration
 from app.utils.project_delivery import everyday_destinations
+from app.utils.reading_grants import readers_of
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.tribe_scope import personal_tribe_id
@@ -113,6 +114,7 @@ def tribe_context(db: Session, request: Request) -> dict[str, Any]:
         "invitations": invitations,
         "invitation": invitation,
         "chosen": None if invitation else chosen,
+        "readers": readers_of(db, owner_id),
         "colors": _colors(cells, chosen) if chosen and (is_admin or chosen["person"].is_self) else [],
         "invited": invited,
     }

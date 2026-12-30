@@ -40,6 +40,11 @@
     {% if person.is_self %}<a class="textbtn" href="{{ "/account/post-out" if chosen.storages else "/integrations#destinations" }}">{{ _("next.tribe.change_storage") if chosen.storages else _("next.letter.connect") }}</a>
     {% else %}<p class="hint">{{ _("next.tribe.storage_theirs") }}</p>{% endif %}
     {% endif %}
+    {% if not person.is_self %}
+    <h2>{{ _("next.tribe.my_letters") }}</h2>
+    <p>{{ _("readers.can") if person.user_id in readers else _("readers.cannot") }}</p>
+    <a class="textbtn" href="/account/readers">{{ _("next.tribe.change_reading") }}</a>
+    {% endif %}
     {% if colors %}
     <fieldset id="colors" data-member="{{ chosen.id }}" data-stored="{{ chosen.color }}">
       <legend>{{ _("next.tribe.color") }}</legend>
