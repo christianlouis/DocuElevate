@@ -224,6 +224,8 @@ def find(places: Places, doc: DocumentText, category: str) -> Found:
         return Found(named[0].person, named[0]) if len(named) == 1 else Found(person)
     # Flat and association share the address; a letter to a person is about the flat.
     about = [p for p in about if p.kind != "association"] or about
+    # The home is often only where the invoice for a rented flat was sent to.
+    about = [p for p in about if p.kind != "own_use"] or about
     if category in _BY_PROPERTY and about:
         returns = {p.person for p in about}
         if len(returns) == 1:

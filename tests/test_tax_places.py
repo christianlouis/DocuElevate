@@ -94,6 +94,7 @@ def _where(item: TaxItem) -> tuple[str | None, str | None, str]:
         (MUM, "Work in the kitchen", "", "mum", None, "household_services"),
         (ME, "Work in the kitchen", "", "jan", None, "household_services"),
         (ME, "Objekt: Birkenweg 7", "Alter Weg 3", "mum", "Mum's flat", "rental"),
+        (ME, "Objekt: Dünenstraße 32\nObjekt: Alter Weg 3", "", "jan", "My flat", "rental"),
         ("WEG Tannenweg 1", "Work in the staircase", "", "jan", None, "household_services"),
     ],
 )
