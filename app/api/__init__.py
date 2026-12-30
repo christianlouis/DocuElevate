@@ -16,6 +16,8 @@ from app.api.admin_users import router as admin_users_router
 from app.api.agent_questions import router as agent_questions_router
 from app.api.api_tokens import router as api_tokens_router
 from app.api.archive_sort import router as archive_sort_router  # Sort an archive as copies (#1610)
+from app.api.assignment_rules import letter_router as letter_assignment_router
+from app.api.assignment_rules import router as assignment_rules_router
 from app.api.attention import router as attention_router
 from app.api.audit_logs import router as audit_logs_router
 from app.api.automation import router as automation_router
@@ -263,4 +265,6 @@ router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)
+router.include_router(assignment_rules_router)
+router.include_router(letter_assignment_router)
 router.include_router(pass_on_router, dependencies=[Depends(require_feature("sharing"))])

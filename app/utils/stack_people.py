@@ -73,12 +73,38 @@ def _switched_on(db: Session, record: FileRecord) -> bool:
     return isinstance(config, dict) and config.get(SOURCE_SWITCH) is True
 
 
-def _is_new(record: FileRecord) -> bool:
+def is_new(record: FileRecord) -> bool:
+    """Return whether a letter came in lately, so that it may go to somebody on its own."""
     created = record.created_at
     if not isinstance(created, datetime):
         return False
     created = created if created.tzinfo else created.replace(tzinfo=timezone.utc)
     return datetime.now(timezone.utc) - created <= NEW_FOR
+
+
+def may_hold_several(db: Session, file_id: int) -> bool:
+    """Return whether a scan may hold several letters."""
+    stack = db.query(DocumentSplitProposal.status).filter_by(file_id=file_id).scalar()
+    return stack not in (None, "single", "skipped", "error")
+
+
+def address_evidence(db: Session, record: FileRecord) -> dict[str, list[str]]:
+    """Return what in the letter names each member of the owner's Tribe for certain, by the person's id."""
+    if not record.owner_id:
+        return {}
+    profiles = _profiles(db, record, tribe_people(db, str(record.owner_id)))
+    if not profiles:
+        return {}
+    result = classify(str(record.ocr_text or ""), profiles)
+    if result.decision not in ("auto", "shared") and not result.several_certain:
+        return {}
+    found: dict[str, list[str]] = {}
+    for profile in profiles:
+        values = [one["value"] for one in result.evidence if one["profile"] == profile.label]
+        for person in profile.people:
+            if values and person in result.recipients:
+                found[person] = list(dict.fromkeys([*found.get(person, []), *values]))
+    return found
 
 
 def address_by_source(db: Session, file_id: int) -> str | None:
@@ -96,14 +122,13 @@ def address_by_source(db: Session, file_id: int) -> str | None:
             or record.is_duplicate
             or record.tribe_intake
             or record.superseded_by_id is not None
-            or not _is_new(record)
+            or not is_new(record)
             or not _switched_on(db, record)
         ):
             return None
         if db.query(DocumentRecipient.id).filter_by(file_id=file_id).first():
             return None
-        stack = db.query(DocumentSplitProposal.status).filter_by(file_id=file_id).scalar()
-        if stack not in (None, "single", "skipped", "error"):
+        if may_hold_several(db, file_id):
             return None  # the split page asks for every letter of the scan
         everyone = tribe_people(db, str(record.owner_id))
         owner = [person for person in everyone if person.user_id == record.owner_id]

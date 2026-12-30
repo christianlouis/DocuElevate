@@ -98,6 +98,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("accuracy", "/account/accuracy", "fas fa-bullseye"),
             AccountNavItem("topic_folders", "/account/topic-folders", "fas fa-folder-tree"),
             AccountNavItem("context", "/account/context", "fas fa-address-card"),
+            AccountNavItem("rules", "/account/rules", "fas fa-signs-post", enabled=lambda: bool(settings.auth_enabled)),
             AccountNavItem("financial_accounts", "/account/financial-accounts", "fas fa-building-columns"),
             AccountNavItem("tribes", "/account/tribes", "fas fa-people-roof"),
             AccountNavItem(

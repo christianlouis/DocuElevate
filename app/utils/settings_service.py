@@ -3124,6 +3124,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "assignment_rules_ai_enabled": {
+        "category": "Processing",
+        "description_key": "rules.setting_ai",
+        "description": "Let the AI turn a sentence about whom letters concern into a rule, after a click",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "reply_ai_enabled": {
         "category": "Processing",
         "description_key": "reply.setting_ai",

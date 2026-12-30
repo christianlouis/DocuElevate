@@ -24,6 +24,7 @@ from app.utils.ai_quality import (
     resolve_level,
     superseded_level,
 )
+from app.utils.assignment_rules import note_letter
 from app.utils.contracts import attach_document
 from app.utils.default_tree import config_for_file_id as filing_config_for_file_id
 from app.utils.default_tree import normalize as normalize_filing
@@ -242,6 +243,19 @@ def _store_protection_level(file_id: int | None, metadata: dict, raw_level: obje
                 db.commit()
     except Exception as exc:  # noqa: BLE001 - the document itself must go on
         logger.warning("Could not store the protection level of file %s (%s)", file_id, type(exc).__name__)
+
+
+def _note_rules(file_id: int | None, metadata: dict, text: str) -> None:
+    """Say whom the letter is about by its owner's own rules. A failure here never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None and note_letter(db, record, metadata, text):
+                db.commit()
+    except Exception as exc:  # noqa: BLE001 - rules are optional
+        logger.warning("Could not apply the owner's rules to file %s (%s)", file_id, type(exc).__name__)
 
 
 def _assign_projects(file_id: int | None, metadata: dict, text: str) -> None:
@@ -604,6 +618,7 @@ def extract_metadata_with_gpt(
             )
             return {"skipped": True}
         _store_facts(file_id, metadata, raw_facts)
+        _note_rules(file_id, metadata, cleaned_text)  # before the tax entries, which follow the rules
         _store_tax(file_id, metadata, raw_tax, cleaned_text)
         _store_protection_level(file_id, metadata, raw_level)
         _assign_projects(file_id, metadata, cleaned_text)

@@ -3562,6 +3562,47 @@ class ProjectDocument(Base):
     decided_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class AssignmentRule(Base):
+    """What a person said in their own words about whom letters concern, and how DocuElevate understood it.
+
+    ``conditions`` is JSON, see :mod:`app.utils.assignment_rules`. ``action`` is ``about`` (the letter concerns
+    the target; nobody gets access) or ``address`` (the letter lies with a member of the Tribe). ``target`` is
+    ``me``, ``taxperson:<id>``, ``property:<project id>`` or ``member:<user id>``.
+    """
+
+    __tablename__ = "assignment_rules"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    sentence = Column(Text, nullable=False)
+    conditions = Column(Text, nullable=False)
+    action = Column(String(8), nullable=False)
+    target = Column(String(300), nullable=False)
+    enabled = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class AssignmentHit(Base):
+    """A letter a rule caught (``applied``), one it caught wrongly (``wrong``), or a person's own answer (``manual``).
+
+    A manual row has no rule; its target may be empty, which means that the letter is about nobody in particular.
+    Neither kind of answer is ever replaced by a rule.
+    """
+
+    __tablename__ = "assignment_hits"
+    __table_args__ = (UniqueConstraint("rule_id", "file_id", name="uq_assignment_hits_rule_file"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    rule_id = Column(Integer, ForeignKey("assignment_rules.id", ondelete="CASCADE"), nullable=True, index=True)
+    action = Column(String(8), nullable=False)
+    target = Column(String(300), nullable=False)
+    status = Column(String(8), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class AgentNote(Base):
     """A Markdown note DocuElevate keeps up to date in one destination (#1775).
 
