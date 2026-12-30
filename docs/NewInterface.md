@@ -140,7 +140,7 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
 
 ## Decision cards
 
-`/attention/cards` shows the open questions as cards, 20 in a round, in both interfaces (`app/views/decisions.py`,
+`/attention/cards` shows the open questions as cards, ten in a block, in both interfaces (`app/views/decisions.py`,
 `components/decision_cards.html`, `decision-cards.css` and `decision-cards.js`). `?kind=review` shows one kind only,
 `?first=<id>` puts one question first. The questions, their answers and the permission check are those of
 `app/utils/attention_items.py`; the iPhone app shows the same words.
@@ -194,17 +194,25 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
     an assistant asked it; it is about a matter; or it was put off and is back.
   - **Can wait:** everything else, such as the documents of an old archive. Checking the details of a letter that is
     older than a year, or of a photo without sender and date, always can wait.
-- Only the first two levels are counted, mailed and pushed, and never more than 20 at once. A question
+- Only the first two levels are counted, mailed and pushed, and never more than ten at once. A question
   that nobody answers can wait once its document is no longer new, and then stops coming back.
-- The page always shows a round of 20: when fewer questions of the first two levels are open, those that can wait fill
-  it up, marked **Can wait**. **Load the next 20** puts the next round below the cards that are still open (`?shown=<ids>`)
-  and clears the answered ones away. The page names the questions it already shows, so what arrives in the meantime
-  comes first in the next round and nothing is left out. The page never says how many questions are open altogether.
+- The page shows a block of ten. When fewer questions of the first two levels are open, those that can wait fill it up,
+  marked **Can wait**. The block stays the same until all of it is settled, also after a pause
+  (`app/utils/question_block.py` keeps its numbers in the session until the end of the day, UTC). What arrives in the
+  meantime comes first in the next block; only a tapped notification takes a place in the running one. The page never says
+  how many questions are open altogether.
+- A bar that stays in sight says "7 of 10 done". **Next 10** appears once the block is finished; every card can also be
+  put off. While a block is unfinished, the heading of the start page says how much of it is missing and leads back to it.
+- The questions of the tax year and the question page come in blocks of ten too (`ui.block()` in `static/next/app.js`,
+  macro `progress` in `next/_ui.html`). There only the number done is kept, in the browser and for the day. **All 7 are
+  right** on the tax page accepts the rest of the block and never more. When a block of the tax page is done and its
+  answers have arrived, the page fires the event `round:end` on `document`. The iPhone app counts the same way
+  (`mobile/src/utils/block.ts`).
 - Order of what can wait: failed filings, stacks, letters with a known
   sender, and last what has no sender, such as photos.
 - Order within the other levels: what is due, by its date; then questions about matters, because only five are open at once and
   others wait for them; then the letter that arrived last.
-- A bar that stays in sight says how many questions are left in this round. The links above it show one kind only.
+- The links above the bar show one kind only; each kind has a block of its own.
 - **Split is right** splits the scan (`app/utils/split_start.py`). Parts that were filed or delivered cannot be fetched
   back, so the worker waits a minute, and **Undo** calls the split off until shortly before. When the split fails, the
   question comes back.

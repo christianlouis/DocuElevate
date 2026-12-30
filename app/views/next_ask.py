@@ -13,12 +13,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FileRecord
 from app.utils.letter_questions import gap, incomplete_letters, letters_without_person, likely_people
+from app.utils.question_levels import ROUND_SIZE
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
 
 ASK_PATH = "/attention/ask"
-QUESTIONS_PER_PAGE = 20
+QUESTIONS_PER_PAGE = ROUND_SIZE
 
 
 def _shown(person: Person) -> dict[str, Any]:

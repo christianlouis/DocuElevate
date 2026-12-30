@@ -20,6 +20,7 @@ import { useAuth } from "../context/AuthContext";
 import { interfaceGuard, useInterface } from "../context/InterfaceContext";
 import { t } from "../i18n";
 import api from "../services/api";
+import type { BlockState } from "../utils/block";
 import { ApiError } from "../services/apiError";
 import { userMessage } from "../utils/errors";
 
@@ -169,6 +170,27 @@ export function Button({ title, onPress, quiet }: { title: string; onPress: () =
   );
 }
 
+/** How much of a block of ten is done. */
+export function Progress({ block }: { block: BlockState }) {
+  const styles = useStyles();
+  if (!block.size) return null;
+  const said = t("next.block_done", { done: String(block.done), count: String(block.size) });
+  return (
+    <View
+      style={styles.progress}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={said}
+      accessibilityValue={{ min: 0, max: block.size, now: block.done }}
+    >
+      <Text style={styles.progressText}>{said}</Text>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${(100 * block.done) / block.size}%` }]} />
+      </View>
+    </View>
+  );
+}
+
 export function Avatar({ name, color, size = 34 }: { name: string; color: string; size?: number }) {
   const styles = useStyles();
   const { paper, ink } = personColor(color);
@@ -261,6 +283,10 @@ export function BackButton({ onPress, color }: { onPress?: () => void; color?: s
 }
 
 const useStyles = themed(({ next: palette }) => ({
+  progress: { gap: 6, marginBottom: 16 },
+  progressText: { color: palette.ink, fontSize: 16, fontWeight: "700" },
+  progressTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: palette.line },
+  progressFill: { height: 10, borderRadius: 5, backgroundColor: palette.blue },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 32, backgroundColor: "#fff" },
   errorText: { color: palette.ink, fontSize: 17, lineHeight: 24, textAlign: "center" },
   button: {

@@ -100,6 +100,15 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .page-zoom > span { display: none; }
 }
 
+/* How much of a block of ten is done. */
+.progress[hidden] { display: none; }
+.progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0 0 8px; color: var(--muted); font-size: 16px; font-variant-numeric: tabular-nums; }
+.progress strong { color: var(--ink); }
+.progress progress { display: block; width: 100%; height: 10px; overflow: hidden; border: 0; border-radius: 5px; background: var(--line); accent-color: var(--blue); appearance: none; }
+.progress progress::-webkit-progress-bar { background: var(--line); }
+.progress progress::-webkit-progress-value { border-radius: 5px; background: var(--blue); transition: inline-size .3s; }
+.progress progress::-moz-progress-bar { border-radius: 5px; background: var(--blue); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

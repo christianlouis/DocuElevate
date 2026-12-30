@@ -855,7 +855,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "failed_new": 1, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, taken from the current round of at most 20 questions, without those that can wait (`failed` counts all documents, `failed_new` those that arrived in the last 14 days). `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
+**GET** `/api/attention/summary` returns `{"failed": 3, "failed_new": 1, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, taken from the current round of at most 10 questions, without those that can wait (`failed` counts all documents, `failed_new` those that arrived in the last 14 days). `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
@@ -898,7 +898,7 @@ to check, each with `question_id`, `file_id`, `filename`, `created_at` and `why`
 others can wait. `/api/attention/delivery?asked=true` limits that list to the current round in the same way.
 
 **GET** `/api/attention/items` returns `{"total": n, "can_wait": n, "items": [...]}` with the open questions of the
-signed-in person and of the Tribes they administer. By default (`level=round`) these are the at most 20 most urgent
+signed-in person and of the Tribes they administer. By default (`level=round`) these are the at most 10 most urgent
 ones; `level=wait` returns those that can wait and `level=all` both. `can_wait` counts the questions that can wait.
 Each item has `level` (`now`, `important` or `wait`, see [Decision cards](NewInterface.md#decision-cards)), `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and

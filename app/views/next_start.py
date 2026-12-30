@@ -27,6 +27,7 @@ from app.utils.attention_items import (
 from app.utils.features import feature_enabled, home_mode
 from app.utils.i18n import detect_language, format_number, translate
 from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
+from app.utils.question_block import unfinished_block
 from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
 from app.utils.shelf import build_shelf
 from app.utils.start_page import attention_counts, setup_checklist
@@ -216,6 +217,15 @@ def _open_work(
     for card in cards:
         card["action"] = translate(f"next.start.act.{card['key']}", language)
     lead = _lead(language, name, questions, cards, mobile_app)
+    # A block of cards that was begun comes before everything else: only the rest of it is missing.
+    if not mobile_app and (begun := unfinished_block(request, [int(one.item.id) for one in ranked])):
+        done, left = begun
+        lead = {
+            "key": "questions",
+            "heading": translate("next.start.lead.block", language, done=done, count=done + left, left=left),
+            "action": translate("next.start.act.block", language),
+            "path": CARDS_PATH,
+        }
     for card in cards:
         card.pop("group", None)
         card.pop("number", None)
