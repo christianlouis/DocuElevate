@@ -191,7 +191,7 @@ def test_upload_and_choose_in_the_browser(client, db_session, browser) -> None:
     with signed_in(client, "anna"), live_app(client) as address:
 
         def quiet(page) -> None:
-            """Leave the page once it asks for nothing more: it shares its database connection with the test."""
+            """Leave the page once it asks for nothing more."""
             page.wait_for_timeout(300)
             page.goto("about:blank")
 
@@ -210,19 +210,22 @@ def test_upload_and_choose_in_the_browser(client, db_session, browser) -> None:
         box.locator("img").wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         quiet(page)
-        draft = client.post("/api/reply-drafts", json={"kind": "letter"}).json()["id"]
+        # Through the same server as the page: it takes one request at a time. A direct call to the client can meet a
+        # request of the page on the one database connection of the test, whose rollback then takes the draft away.
+        api = f"{address}/api/reply-drafts"
+        draft = page.request.post(api, data={"kind": "letter"}).json()["id"]
         page.goto(f"{address}/reply-drafts/{draft}")
         with page.expect_response(lambda one: one.request.method == "PATCH"):
             page.get_by_label("Signature").select_option("picture")
         quiet(page)
-        reply = client.post("/api/reply-drafts", json={"kind": "reply", "file_id": letter}).json()["id"]
+        reply = page.request.post(api, data={"kind": "reply", "file_id": letter}).json()["id"]
         page.goto(f"{address}/reply-drafts/{reply}")
         page.locator('[data-open="signature"]').click()
         page.get_by_role("button", name="Leave room to sign by hand").click()
         page.locator('[data-open="signature"]').get_by_text("Leave room").wait_for()
         quiet(page)
-        assert client.get(f"/api/reply-drafts/{draft}").json()["signature"] == "picture"
-        assert client.get(f"/api/reply-drafts/{reply}").json()["signature"] == "space" and problems == []
+        assert page.request.get(f"{api}/{draft}").json()["signature"] == "picture"
+        assert page.request.get(f"{api}/{reply}").json()["signature"] == "space" and problems == []
 
 
 def test_migration_up_and_down() -> None:
