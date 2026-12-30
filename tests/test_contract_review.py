@@ -279,6 +279,32 @@ def test_the_address_in_a_letter_gives_the_property_and_the_home_only_a_hint(db_
 
 
 @pytest.mark.integration
+def test_the_name_of_the_holder_gives_the_property_when_the_ai_names_none(db_session: Session, monkeypatch) -> None:
+    ids = []
+    for name, spellings in (("Hausgemeinschaft", ("Gartenweg 5", "Gartenwech 5")), ("Mietshaus", ("Seeweg 14",))):
+        project = Project(owner_id="alice", name=name, kind="association", status="active")
+        db_session.add(project)
+        db_session.flush()
+        for value in spellings:
+            mark = ProjectIdentifier(project_id=project.id, kind="address", value=value)
+            mark.value_key = mark_key("address", value)
+            db_session.add(mark)
+        ids.append(int(project.id))
+    first, second = _file(db_session, "Haftpflicht"), _file(db_session, "Privathaftpflicht")
+    common = {"category": "insurance", "state": "running", "property": None}
+    _ai(
+        monkeypatch,
+        _answer(
+            {**common, "name": "Haftpflicht", "holder": "WEG Gartenwech 5", "letters": [first.id]},
+            {**common, "name": "Privathaftpflicht", "holder": "Alice Beispiel", "letters": [second.id]},
+        ),
+    )
+    _run(db_session)
+    places = {one.name: one.project_id for one in db_session.query(Contract)}
+    assert places == {"Haftpflicht": ids[0], "Privathaftpflicht": None}
+
+
+@pytest.mark.integration
 def test_a_run_gives_up_when_the_ai_cannot_be_reached(db_session: Session, monkeypatch) -> None:
     for number in range(5):
         for one in range(40):

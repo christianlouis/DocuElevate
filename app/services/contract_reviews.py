@@ -53,7 +53,7 @@ from app.utils.contract_review import (
 )
 from app.utils.contracts import known_numbers, provider_key, reference_key
 from app.utils.paperless_fields import document_date
-from app.utils.projects import document_text, mark_matches, marks_of, projects_of
+from app.utils.projects import document_text, mark_matches, marks_of, names_address, projects_of
 from app.utils.protection import LEVEL_E
 from app.utils.summary_ai import LANGUAGE_NAMES, ask_model, document_language
 
@@ -188,6 +188,19 @@ def _with_places(db: Session, letters: list[Letter], properties: Properties) -> 
         # The home is often only where the invoice for a rented flat was sent to.
         places = tuple(key for key in named if key not in properties.homes)
         result.append(replace(letter, places=places, homes=() if places else tuple(named)))
+    return result
+
+
+def _with_holders(found: list[Found], properties: Properties) -> list[Found]:
+    """Put a contract without a property where its holder's name says, as with "WEG Gartenweg 5"."""
+    result = []
+    for one in found:
+        if one.property_id is None and one.holder:
+            named = [key for key, marks in properties.marks.items() if any(names_address(m, one.holder) for m in marks)]
+            if len(named) == 1:
+                result.append(replace(one, property_id=named[0]))
+                continue
+        result.append(one)
     return result
 
 
@@ -526,6 +539,7 @@ def run(db: Session, review_id: int, *, seconds: float = 420, today: dt.date | N
         try:
             found = _ask(db, owner_id, groups, properties, language, day)
             if found is not None:
+                found = _with_holders(found, properties)
                 review.found += store(db, owner_id, found, [one for group in groups for one in group], day)
         except Exception as exc:  # noqa: BLE001 - the contracts stay as they were, the next call may work
             db.rollback()
