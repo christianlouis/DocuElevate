@@ -323,7 +323,9 @@ def test_unusable_requests(client, people, body):  # noqa: F811
 @needs_poppler
 def test_a_division_into_letters_counts_the_old_pages(client, db_session, people):  # noqa: F811
     file_id, _ = people
-    row = DocumentSplitProposal(file_id=file_id, status="applied", page_count=2, part_count=2, detector_version=2, parts="{}")
+    row = DocumentSplitProposal(
+        file_id=file_id, status="applied", page_count=2, part_count=2, detector_version=2, parts="{}"
+    )
     db_session.add(row)
     db_session.commit()
     with signed_in(client, "anna"):
