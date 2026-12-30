@@ -4,6 +4,9 @@ A sweep looks for documents whose original has no stamp yet, like the external c
 document can arrive is covered and an outage is caught up. Only the SHA-256 checksum leaves the server. The file itself
 is never touched, so a PDF that is already signed keeps its signature.
 
+Everything that is new comes first: new and replaced originals, and the filed copies of documents that are being
+processed (``app.utils.archive_pdf``). The archive from before the switch only gets the turns that nobody else needs.
+
 The answer of the service (RFC 3161) is checked before it is stored. Whether the service is qualified is read from the
 trusted lists of the European Union, not from what the service says about itself.
 """
@@ -23,7 +26,7 @@ from urllib.parse import urlparse
 
 import redis
 import requests
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -44,6 +47,9 @@ BATCH = 200
 OVERDUE = timedelta(hours=6)
 #: Seconds between two requests that the free default service asks for.
 DISTANCE = 15
+#: Who asks for a turn at the service. Originals and filed copies alternate, the archive stands back for both.
+ORIGINAL, COPY, ARCHIVE = "original", "copy", "archive"
+_KEY = "arrival-stamp:"
 PENDING, QUALIFIED, OTHER = "pending", "qualified", "other"
 #: A list that cannot be loaded is tried again after this many seconds.
 _RETRY_LISTS = 900
@@ -86,7 +92,43 @@ class NotYet(StampError):
     """Another request was sent a moment ago."""
 
 
-def _take_turn(wait: float) -> None:
+def _connect() -> Any:
+    return redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
+
+
+def _try_turn(client: Any, lane: str) -> bool:
+    """Take the turn, unless it is taken or somebody goes first."""
+    if lane != ARCHIVE:
+        client.set(f"{_KEY}waits:{lane}", "1", px=8000)  # longer than the pause between two sweeps
+    last = client.get(f"{_KEY}last")
+    for other in (ORIGINAL, COPY):
+        goes_first = lane == ARCHIVE or last == lane.encode()
+        if other != lane and goes_first and client.exists(f"{_KEY}waits:{other}"):
+            return False
+    if not client.set(f"{_KEY}turn", "1", nx=True, px=DISTANCE * 1000):
+        return False
+    if lane != ARCHIVE:
+        client.set(f"{_KEY}last", lane)
+        client.delete(f"{_KEY}waits:{lane}")
+    return True
+
+
+def _busy(lane: str) -> bool:
+    """Whether the service was asked a moment ago, so that reading a file now would be for nothing."""
+    if settings.arrival_stamp_per_run > 1:
+        return False
+    try:
+        client = _connect()
+        if not client.exists(f"{_KEY}turn"):
+            return False
+        if lane != ARCHIVE:
+            client.set(f"{_KEY}waits:{lane}", "1", px=8000)
+        return True
+    except redis.RedisError:
+        return False
+
+
+def _take_turn(wait: float, lane: str) -> None:
     """Keep the distance between two requests that a free service asks for, across all workers.
 
     Without Redis the request is sent: a service that is asked too often refuses, and that is noticed.
@@ -95,8 +137,8 @@ def _take_turn(wait: float) -> None:
         return  # the operator uses a service without this limit
     until = time.monotonic() + wait
     try:
-        client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
-        while not client.set("arrival-stamp:turn", "1", nx=True, px=DISTANCE * 1000):
+        client = _connect()
+        while not _try_turn(client, lane):
             if time.monotonic() >= until:
                 raise NotYet("the service was asked a moment ago")
             time.sleep(1)
@@ -109,7 +151,7 @@ def token_time(token: Any) -> datetime:
     return cast(datetime, token["content"]["encap_content_info"]["content"].parsed["gen_time"].native)
 
 
-def request_token(digest: bytes, *, wait: float = 0) -> Any:
+def request_token(digest: bytes, *, wait: float = 0, lane: str = COPY) -> Any:
     """Ask the service for a stamp on a SHA-256 checksum and check the answer.
 
     Raises:
@@ -120,7 +162,7 @@ def request_token(digest: bytes, *, wait: float = 0) -> Any:
     from pyhanko.sign.timestamps import TimeStamper
     from pyhanko.sign.timestamps.common_utils import handle_tsp_response
 
-    _take_turn(wait)
+    _take_turn(wait, lane)
     nonce, query = TimeStamper().request_cms(digest, "sha256")
     try:
         answer = requests.post(
@@ -149,16 +191,23 @@ def _authority(certificate: Any) -> str:
     return str(value[0] if isinstance(value, list) else value)[:255]
 
 
-def _waiting(since: datetime) -> Any:
+def _unstamped() -> Any:
     return (
         func.coalesce(_files.c.original_file_path, "") != "",
-        _files.c.created_at >= since,
         # The path, not only the document: an original that was replaced later gets a stamp of its own.
         ~exists().where(_stamps.c.file_id == _files.c.id, _stamps.c.source_path == _files.c.original_file_path),
     )
 
 
-def stamp_file(path: Path) -> dict[str, Any]:
+def _waiting(since: datetime) -> Any:
+    return (
+        *_unstamped(),
+        # An original that was replaced later is new again, however old the document is.
+        or_(_files.c.created_at >= since, exists().where(_stamps.c.file_id == _files.c.id)),
+    )
+
+
+def stamp_file(path: Path, lane: str = ORIGINAL) -> dict[str, Any]:
     """Get a checked stamp for any file, as the values of the columns of ``ArrivalStamp``.
 
     Raises:
@@ -166,7 +215,7 @@ def stamp_file(path: Path) -> dict[str, Any]:
         OSError: The file cannot be read.
     """
     digest = original_copy.sha256_of(path)
-    token = request_token(bytes.fromhex(digest))
+    token = request_token(bytes.fromhex(digest), lane=lane)
     status = _check(token, bytes.fromhex(digest))
     return {
         "sha256": digest,
@@ -177,8 +226,8 @@ def stamp_file(path: Path) -> dict[str, Any]:
     }
 
 
-def _stamp_one(file_id: int, source: str, relative: Path) -> None:
-    values = stamp_file(Path(settings.workdir).resolve() / relative)
+def _stamp_one(file_id: int, source: str, relative: Path, lane: str) -> None:
+    values = stamp_file(Path(settings.workdir).resolve() / relative, lane)
     with database.SessionLocal() as db:
         db.add(ArrivalStamp(file_id=file_id, source_path=source, **values))
         try:
@@ -187,28 +236,22 @@ def _stamp_one(file_id: int, source: str, relative: Path) -> None:
             db.rollback()  # a second run was faster, or the document was deleted meanwhile
 
 
-def stamp_new_originals() -> dict[str, int]:
-    """Stamp originals without a stamp, newest first, at most ``arrival_stamp_per_run``."""
-    result = {"stamped": 0, "failed": 0, "missing": 0}
-    if not settings.arrival_stamp_enabled:
-        return result
-    with database.SessionLocal() as db:
-        rows = db.execute(
-            select(_files.c.id, _files.c.original_file_path)
-            .where(*_waiting(datetime.now(UTC) - LOOKBACK))
-            .order_by(_files.c.id.desc())
-            .limit(BATCH)
-        ).all()
+def _stamp_rows(rows: Any, lane: str, result: dict[str, int]) -> int | None:
+    """Stamp *rows* until the run has used its requests. Return the last document that is settled, if any."""
+    settled = None
     for file_id, source in rows:
-        if result["stamped"] >= settings.arrival_stamp_per_run:
+        if result["stamped"] + result["archive"] >= settings.arrival_stamp_per_run:
             break
         relative = original_copy.inside_workdir(source)
         if relative is None or not (Path(settings.workdir) / relative).is_file():
             result["missing"] += 1
+            settled = int(file_id)
             continue
+        if _busy(lane):
+            break
         try:
-            _stamp_one(int(file_id), source, relative)
-            result["stamped"] += 1
+            _stamp_one(int(file_id), source, relative, lane)
+            result["archive" if lane == ARCHIVE else "stamped"] += 1
         except OSError as exc:  # this file only, the others go on
             result["failed"] += 1
             logger.warning("Original of document %s cannot be read: %s", file_id, type(exc).__name__)
@@ -219,6 +262,52 @@ def stamp_new_originals() -> dict[str, int]:
             result["failed"] += 1
             logger.warning("Original of document %s got no time stamp: %s", file_id, exc)
             break
+        settled = int(file_id)
+    return settled
+
+
+def _stamp_archive(client: Any, result: dict[str, int]) -> None:
+    """Go through the documents from before the switch, newest first, and once a day again for what was left out."""
+    if client.exists(f"{_KEY}archive-done"):
+        return
+    below = int(client.get(f"{_KEY}archive-below") or 0)
+    with database.SessionLocal() as db:
+        rows = db.execute(
+            select(_files.c.id, _files.c.original_file_path)
+            .where(*_unstamped(), _files.c.created_at < datetime.now(UTC) - LOOKBACK)
+            .where(or_(_files.c.deleted_at.is_(None), _files.c.kept_as_proof_at.isnot(None)))
+            .where(*([_files.c.id < below] if below else []))
+            .order_by(_files.c.id.desc())
+            .limit(BATCH)
+        ).all()
+    if not rows:
+        client.delete(f"{_KEY}archive-below")
+        client.set(f"{_KEY}archive-done", "1", ex=86400)
+        return
+    settled = _stamp_rows(rows, ARCHIVE, result)
+    if settled is not None:
+        client.set(f"{_KEY}archive-below", settled)
+
+
+def stamp_new_originals() -> dict[str, int]:
+    """Stamp originals without a stamp, newest first, at most ``arrival_stamp_per_run``. The archive comes last."""
+    result = {"stamped": 0, "archive": 0, "failed": 0, "missing": 0}
+    if not settings.arrival_stamp_enabled:
+        return result
+    with database.SessionLocal() as db:
+        rows = db.execute(
+            select(_files.c.id, _files.c.original_file_path)
+            .where(*_waiting(datetime.now(UTC) - LOOKBACK))
+            .order_by(_files.c.id.desc())
+            .limit(BATCH)
+        ).all()
+    _stamp_rows(rows, ORIGINAL, result)
+    left = settings.arrival_stamp_per_run - result["stamped"]
+    if settings.arrival_stamp_archive_enabled and left > 0 and not result["failed"]:
+        try:
+            _stamp_archive(_connect(), result)
+        except redis.RedisError as exc:
+            logger.warning("The archive waits for its time stamps (%s)", type(exc).__name__)
     return result
 
 

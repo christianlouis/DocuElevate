@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.34 (2026-12-30)
+
+### Features
+
+- Stamp the archive when nothing new waits, and file more documents as PDF/A
+  ([#2097](https://github.com/christianlouis/DocuElevate/pull/2097),
+  [`cc9f3d9`](https://github.com/christianlouis/DocuElevate/commit/cc9f3d9414cd7476b003c0259207f59a6781ac52))
+
+
 ## v0.278.33 (2026-12-30)
 
 ### Features
