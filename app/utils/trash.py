@@ -32,6 +32,7 @@ from app.models import (
     MatterDocument,
     MetadataCorrection,
     TrashedCopy,
+    VersionStamp,
 )
 from app.utils import document_versions
 
@@ -260,7 +261,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                 # and a new document must never take the place of a deleted one in the emergency folder.
                 for table in (
                     # The stamp and the checksums are what makes a kept original a proof.
-                    *(() if proof else (ArrivalStamp, DocumentVersion, DocumentSource)),
+                    *(() if proof else (ArrivalStamp, VersionStamp, DocumentVersion, DocumentSource)),
                     EmergencyDocument,
                     MatterDocument,
                     DocumentReference,

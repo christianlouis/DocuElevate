@@ -67,6 +67,29 @@ openssl ts -verify -data letter.pdf -in META-INF/timestamp.tst -token_in -CAfile
 
 `authority.pem` is the certificate of the issuing authority from the trusted list of its country.
 
+## Check a changed version
+
+A document that was changed in DocuElevate has several [versions](DocumentVersions.md), and every change gets a stamp of
+its own. **Download proof** next to a version gives you a ZIP file with:
+
+- the file of that version,
+- `record.json`, which says how it came about: the checksum of this file, of the version it was made from and of the
+  received file, the steps, and the time stamp of the original. A letter cut from a stack also names the pages, the
+  checksum and the time stamp of the scan. The record contains no names,
+- `record.json.tst`, the time stamp on that record.
+
+DocuElevate compares all of it before the download. If the file or its history was changed, there is no download.
+
+To check it on your own computer, unpack the ZIP file and use OpenSSL:
+
+```bash
+openssl ts -verify -data record.json -in record.json.tst -token_in -CAfile authority.pem -partial_chain
+openssl dgst -sha256 "letter (Version 2).pdf"                      # must be "sha256" in record.json
+```
+
+The stamp proves that this version and this record existed at that time and are unchanged since. It does not prove who
+made the change.
+
 ## How long it holds
 
 The certificate of a time stamping service runs out after some years; for the default service that is in 2034. Before

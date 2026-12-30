@@ -8,6 +8,17 @@ version. On the page of a document, open **Original and changes** to see them al
 - A letter from a stack names its pages in the scan. The link to the scan shows only for people who may open it.
 - **Open** and **Download** give you exactly the file of that version.
 
+## Time stamps of versions
+
+When your operator has switched on [time stamps](ArrivalTimeStamps.md), every version that you change gets one of its
+own, usually within a minute. The original keeps the stamp of its arrival. Together they tell the whole story: received
+on this day, changed on that day, and what was changed. The date is never set back.
+
+- **Not stamped yet** means that the service has not answered. The version is saved, and DocuElevate keeps asking.
+- **Download proof** gives you a ZIP file for somebody else. [How to check it](ArrivalTimeStamps.md#check-a-changed-version).
+- When DocuElevate processes a document again on its own, the new version gets a stamp only if the file changed.
+- A letter from a stack names the time stamp of the scan it was cut from.
+
 ## Compare two versions
 
 Choose **Compare two versions** and pick two. You see the same page of both next to each other, on a phone one below the
