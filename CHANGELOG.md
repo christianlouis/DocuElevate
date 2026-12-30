@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.51 (2026-12-30)
+
+### Features
+
+- Service logos and readable storage names in the iPhone app
+  ([#2119](https://github.com/christianlouis/DocuElevate/pull/2119),
+  [`7522afd`](https://github.com/christianlouis/DocuElevate/commit/7522afda59b4ee9979738b0285a9880f11d8571b))
+
+
 ## v0.278.50 (2026-12-30)
 
 ### Features
