@@ -2899,6 +2899,31 @@ class UserIntegration(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class StorageCopy(Base):
+    """The question whether existing documents also go to a storage destination, and the run that copies them.
+
+    Which documents still have to go is never stored: that follows from ``FileProcessingStep``. ``max_file_id`` is the
+    newest document of the run. Later ones arrive through the normal filing.
+    """
+
+    __tablename__ = "storage_copies"
+    __table_args__ = (UniqueConstraint("integration_id", name="uq_storage_copies_integration"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="CASCADE"), nullable=False)
+    #: offered, running, paused (by the person), stopped (too many failures), done, closed (said no, or read the result)
+    state = Column(String(8), nullable=False)
+    max_file_id = Column(Integer, nullable=False, default=0, server_default="0")
+    total = Column(Integer, nullable=False, default=0, server_default="0")
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    #: Failures are counted from here, so that a person can go on after a stop.
+    resumed_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class ApiToken(Base):
     """Personal API token for programmatic access.
 

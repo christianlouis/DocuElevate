@@ -115,6 +115,7 @@ from app.api.sharing import router as sharing_router
 from app.api.signatures import router as signatures_router  # Picture of the own signature (#2061)
 from app.api.signed_letters import router as signed_letters_router  # Letters signed elsewhere (#2068)
 from app.api.similarity import router as similarity_router
+from app.api.storage_copies import router as storage_copies_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.summary_backfill import router as summary_backfill_router
 from app.api.system_reset import router as system_reset_router
@@ -203,6 +204,7 @@ router.include_router(imap_profiles_router)
 router.include_router(outgoing_webhooks_router)
 router.include_router(integrations_router)
 router.include_router(integration_folders_router)
+router.include_router(storage_copies_router)
 router.include_router(intake_router)
 router.include_router(bulk_upload_router)
 router.include_router(notifications_router)

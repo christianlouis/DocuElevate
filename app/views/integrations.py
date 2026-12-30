@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.cloud_folders import SIGN_IN_PAGES, folder_provider
+from app.services.storage_copies import STORAGE_TYPES
 from app.services.trial_journey import way_back
 from app.utils.box_client import box_configured
 from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
@@ -118,6 +119,7 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
                 "can_add_source": can_add_source,
                 "tier_id": tier_id,
                 "tier_name": tier_name,
+                "storage_copy_types": sorted(STORAGE_TYPES),
                 "default_storage_path": settings.default_storage_path,
                 "box_available": box_configured(),
                 "document_rule_groups": DOCUMENT_RULE_GROUPS,

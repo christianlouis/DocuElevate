@@ -6,6 +6,7 @@
 {% from "components/document_places.html" import place_list with context %}
 <div class="max-w-3xl">
   {{ ui.page_header(_("account.nav.places"), subtitle=_("places.intro"), icon="fas fa-location-dot") }}
+  {% include "components/storage_copies.html" %}
   {% if fixed_years %}
   <section id="fixed-years" class="mb-6 space-y-4" aria-labelledby="fixed-years-title" data-error="{{ _('places.year_error') }}">
     <h2 id="fixed-years-title" class="text-lg font-semibold text-gray-900">{{ _("places.year_title") }}</h2>

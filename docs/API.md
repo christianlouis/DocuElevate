@@ -2550,6 +2550,18 @@ destination received in the last `days` days. With `"apply": true` it queues com
 them, newest first. Returns `documents`, `queued`, `slice`, `days` and `dry_run`. 409 when the switch is off,
 404 for another user's destination.
 
+### Copy existing documents to a storage
+
+`GET /api/storage-copies` returns one card per destination of the caller that has a question or a run: `integration_id`,
+`state` (`offered`, `running`, `paused`, `stopped`, `done`), `title` and `lines` in the caller's language, `tribe`
+(`label`, `checked`) with an offer, `progress` (`done`, `total`) with a run, and `buttons`.
+
+`POST /api/storage-copies/{integration_id}` with `{"action": "start", "tribe": true}` answers it. `action` is `offer`
+(ask again), `start`, `pause`, `resume` or `close`. `tribe` only counts with `start`: it sets
+`config.tribe_deliveries`; without it the stored answer stays. Returns `cards` and `message`. 409 when the action does
+not fit the state, 404 for another user's destination. See
+[Bring your existing documents to a new storage](howto/CopyExistingDocuments.md).
+
 ### Destinations for certain projects
 
 `config.project_ids` (list of the caller's own project ids) turns a destination into an extra copy for these projects.

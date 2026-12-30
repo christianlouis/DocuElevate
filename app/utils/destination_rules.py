@@ -54,6 +54,8 @@ MAX_TYPE_LENGTH = 60
 INVALID = "invalid"
 NOT_LISTED = "not_listed"
 NO_TRIBE_CONSENT = "no_tribe_consent"
+#: The stored file is gone, so an existing document could not be copied to a new destination.
+FILE_MISSING = "file_missing"
 _SKIP_PREFIX = "Skipped by rule: "
 _TYPE_PREFIX = "type "
 _LEVEL_PREFIX = "level "
@@ -232,7 +234,7 @@ def describe_skip(message: str | None, locale: str | None) -> str | None:
     if not message or not message.startswith(_SKIP_PREFIX):
         return None
     reason = message.removeprefix(_SKIP_PREFIX)
-    if reason in (INVALID, NOT_LISTED, "not_in_project", NO_TRIBE_CONSENT):
+    if reason in (INVALID, NOT_LISTED, "not_in_project", NO_TRIBE_CONSENT, FILE_MISSING):
         return translate(f"integrations.rule_skipped_{reason}", locale)
     if reason in GROUPS:
         return translate(
