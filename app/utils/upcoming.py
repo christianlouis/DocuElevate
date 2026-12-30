@@ -116,6 +116,43 @@ def _correspondent(record: FileRecord) -> str | None:
     return correspondent_of(record.ai_metadata)
 
 
+def _items(db: Session, tasks: list[tuple[str, list[Task]]]) -> list[dict[str, Any]]:
+    """Return *tasks* the way the API and the pages show them, in the same order."""
+    facts = {
+        fact.id: (fact, record)
+        for fact, record in db.query(DocumentFact, FileRecord)
+        .join(FileRecord, DocumentFact.file_id == FileRecord.id)
+        .options(defer(FileRecord.ocr_text))
+        .filter(DocumentFact.id.in_([some[0].id for _, some in tasks]))
+    }
+    others = {one.file_id for _, some in tasks for one in some[1:]}
+    letters = db.query(FileRecord.id, FileRecord.document_title, FileRecord.original_filename)
+    titles = {row.id: _title(row) for row in letters.filter(FileRecord.id.in_(others))} if others else {}
+    return [
+        _item(*facts[some[0].id], name, [{"id": one.file_id, "title": titles[one.file_id]} for one in some[1:]])
+        for name, some in tasks
+    ]
+
+
+def upcoming_between(
+    db: Session, request: Request, owner_id: str | None, first: dt.date, last: dt.date, today: dt.date | None = None
+) -> dict[str, Any]:
+    """Return the open tasks from *first* to *last* by day, and what a calendar of these days does not show.
+
+    ``overdue`` counts the overdue tasks before *first*, ``undated`` those without a date, and ``next`` is the first
+    day after *last* that has a task.
+    """
+    tasks = tasks_of(db, request, owner_id, today=today)
+    dated = [(name, some, some[0].due) for name, some in tasks if some[0].due is not None]
+    shown = sorted((one for one in dated if first <= one[2] <= last), key=lambda one: one[2])
+    return {
+        "items": _items(db, [(name, some) for name, some, _ in shown]),
+        "overdue": sum(name == "overdue" and due < first for name, _, due in dated),
+        "undated": sum(some[0].due is None for _, some in tasks),
+        "next": min((due for _, _, due in dated if due > last), default=None),
+    }
+
+
 def upcoming_list(
     db: Session,
     request: Request,
@@ -139,21 +176,7 @@ def upcoming_list(
     tasks = tasks_of(db, request, owner_id, status, until, today)
     counts = Counter(name for name, _ in tasks)
     offset = max(0, offset)
-    page = tasks[offset : offset + max(1, min(limit, MAX_PAGE_SIZE))]
-    facts = {
-        fact.id: (fact, record)
-        for fact, record in db.query(DocumentFact, FileRecord)
-        .join(FileRecord, DocumentFact.file_id == FileRecord.id)
-        .options(defer(FileRecord.ocr_text))
-        .filter(DocumentFact.id.in_([some[0].id for _, some in page]))
-    }
-    others = {one.file_id for _, some in page for one in some[1:]}
-    letters = db.query(FileRecord.id, FileRecord.document_title, FileRecord.original_filename)
-    titles = {row.id: _title(row) for row in letters.filter(FileRecord.id.in_(others))} if others else {}
-    items = [
-        _item(*facts[some[0].id], name, [{"id": one.file_id, "title": titles[one.file_id]} for one in some[1:]])
-        for name, some in page
-    ]
+    items = _items(db, tasks[offset : offset + max(1, min(limit, MAX_PAGE_SIZE))])
     groups = [
         {"key": name, "count": counts[name], "items": [item for item in items if item["group"] == name]}
         for name in GROUP_ORDER

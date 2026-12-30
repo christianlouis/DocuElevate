@@ -1,0 +1,36 @@
+/* The calendar of "What is coming up"; on top of settings.css and tax.css. */
+.monthhead { display: flex; align-items: center; gap: 8px; margin: 26px 0 10px; }
+.monthhead h2 { margin: 0 auto 0 0; color: var(--ink); font-size: 23px; font-weight: 700; }
+.monthhead .textbtn { margin-right: 6px; }
+.monthhead .round { color: var(--link); }
+.month { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.month th { padding: 6px 8px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: left; }
+.month td { height: 112px; padding: 0; border: 1px solid var(--line); vertical-align: top; }
+.day { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; min-height: 111px; padding: 6px; }
+.day .number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; font-variant-numeric: tabular-nums; }
+.today .number { background: var(--blue); color: var(--on-blue); font-weight: 700; }
+.other .number { color: var(--muted); }
+button.day[aria-pressed="true"] { background: var(--sky); box-shadow: inset 0 0 0 2px var(--link); }
+.day:focus-visible { position: relative; outline-offset: -3px; }
+.entry { overflow: hidden; padding: 1px 7px; border-radius: calc(6px * var(--round, 1)); background: var(--pale); color: var(--link); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.entry.late { background: none; box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
+.entry.info-only { background: none; color: var(--muted); font-weight: 450; }
+.day .more { padding-left: 7px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.howmany { display: none; }
+[data-tasks] h2 { font-size: 20px; }
+#nothing .textbtn { justify-content: flex-start; }
+
+@media (hover: hover) {
+  button.day:not([aria-pressed="true"]):hover { background: var(--pale); }
+}
+
+/* On phones a day has no room for words: it shows how many tasks there are. */
+@media (max-width: 760px) {
+  .month th { padding: 6px 0; text-align: center; }
+  .month td { height: 60px; border-width: 1px 0; }
+  .day { align-items: center; min-height: 59px; padding: 4px 0; }
+  .day .entry, .day .more { display: none; }
+  .howmany { display: grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--pale); color: var(--link); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  [aria-pressed="true"] .howmany { background: var(--surface); }
+  .howmany.late { background: var(--danger); color: var(--bg); }
+}

@@ -355,6 +355,11 @@ other two open `/integrations`.
 `/upcoming` shows what is overdue or due within seven days in blocks of ten. Later dates stay folded and are no part of a
 block, because nothing has to be done about them yet.
 
+`/upcoming?view=calendar` shows the same open tasks as a month, in whole weeks from Monday. `month=2027-01` and
+`day=2027-01-15` choose what is shown. A click on a day lists its tasks below the month with the same buttons as in the
+list (`next/_due.html`). On phones a day shows only how many tasks it has. Overdue tasks from before these weeks and tasks
+without a date have no place there, so the page counts them and links to the list. The classic interface has only the list.
+
 `/tax/<year>` and `/upcoming` show the numbers of the classic pages, because `app/views/next_tax.py` calls the same
 functions. Both belong to the feature `tax_and_deadlines` and are in the account dialog.
 

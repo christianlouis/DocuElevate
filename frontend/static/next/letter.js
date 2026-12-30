@@ -82,6 +82,27 @@
     });
   }
 
+  /** Close an entry of "what is coming up" here at the letter. It leaves both lists at once and can be undone. */
+  async function settle(button) {
+    const { status } = button.dataset;
+    const { task, label } = button.closest('[data-task]').dataset;
+    const set = async (value) => {
+      await window.ui.api(`/api/facts/${encodeURIComponent(task)}`, { method: 'PATCH', body: { status: value } });
+      await refresh();
+    };
+    button.disabled = true;
+    try {
+      await set(status);
+      (document.querySelector('.tasks button') || document.querySelector('.facts button'))?.focus();
+      window.ui.notice(fill(status === 'done' ? text.taskDone : text.taskDismissed, { label }), {
+        undo: () => set('open'),
+      });
+    } catch {
+      button.disabled = false;
+      window.ui.notice(document.body.dataset.error);
+    }
+  }
+
   // ── Steps that wait until nobody takes them back ───────────────────────
   let waiting = null;
   const sending = new Set();
@@ -275,9 +296,10 @@
   });
 
   document.addEventListener('click', (event) => {
-    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-bring-back], [data-refile], [data-copy], [data-file-copy], [data-remove]');
+    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-bring-back], [data-refile], [data-copy], [data-file-copy], [data-remove], [data-status]');
     if (!control) return;
     if ('remove' in control.dataset) remove();
+    else if ('status' in control.dataset) settle(control);
     else if ('leaf' in control.dataset) leaf(Number(control.dataset.leaf));
     else if ('receiver' in control.dataset) give(receivers[Number(control.dataset.receiver)]);
     else if ('bringBack' in control.dataset) change(control.dataset, text.bringing, { path: `/api/files/${file}/bring-back` });

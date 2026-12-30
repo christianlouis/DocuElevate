@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.56 (2026-12-30)
+
+### Features
+
+- Calendar view on "Coming up" ([#2124](https://github.com/christianlouis/DocuElevate/pull/2124),
+  [`5dc833c`](https://github.com/christianlouis/DocuElevate/commit/5dc833ca2adc085cc8f11ea939d00056a8aa3f1b))
+
+
 ## v0.278.55 (2026-12-30)
 
 ### Features

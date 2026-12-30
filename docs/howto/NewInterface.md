@@ -79,6 +79,9 @@ In the classic interface the cards are under **Decide one by one** on the card *
 Under **Find**, type a title, a sender or an amount, or tap a person. In the letter, every line with a pencil can be
 corrected. **Pass on** puts the letter into somebody else's compartment as well; you keep it, and you can take it back.
 
+If a letter names something to do, such as a payment or a deadline, it stands above these lines under **What is coming
+up**. **Paid**, **Done** and the cross count for the list of the same name too, and **Undo** takes them back.
+
 ![One letter with sender, person, amount and date](../images/new-interface-letter.webp)
 
 ## Change a setting
