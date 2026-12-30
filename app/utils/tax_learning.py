@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FileRecord, TaxItem
 from app.utils.contracts import provider_key
+from app.utils.own_invoices import INCOME
 from app.utils.tax_categories import default_purpose
 
 #: So many equal answers in a row make a rule; so many of the last ones are looked at and must agree.
@@ -147,6 +148,8 @@ def advise(item: TaxItem, details: dict[str, Any], rules: dict[str, Rule]) -> No
     """Let the rules speak about one open suggestion; without a rule an earlier one no longer counts."""
     rule = rules.get(similar_key(details))
     first = str(item.first_category or item.category)
+    if rule is not None and not rule.out and first == INCOME:
+        rule = None  # an invoice the person wrote is recognised by its sender; older answers do not make it a cost
     if rule is not None and (not rule.out or first in rule.asked):
         if rule.out:
             forget_advice(item)
