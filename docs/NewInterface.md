@@ -367,6 +367,10 @@ functions. Both belong to the feature `tax_and_deadlines` and are in the account
   kind, day and amount, a common sender or payee, and no different payment reference or contract. Nothing is stored, so
   a corrected date or amount separates them again.
 - **Tax:** letters you may only read are listed, but not asked about. *All are right* asks before it changes anything.
+- **Learning:** `app/utils/tax_learning.py` changes open suggestions when the last answers (at least two, at most five) for
+  one sender and kind of letter agree; `first_category` keeps what the model said first. A "no" only counts for letters
+  suggested for the same group. `app/utils/tax_review.py` starts the AI look after every ten answers. The page takes over
+  new suggestions after every answer, but never changes the question on the screen.
 - **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
   step, and DocuElevate does not send it.
 - **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by

@@ -2257,6 +2257,7 @@ A document can be marked as relevant for the income tax return of a year, in a c
 - `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
 - `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
+- `POST /api/tax-items/answers` answers several suggestions at once: `{"answers": [{"id": 1, "category": "travel"}, {"id": 2, "category": null}]}`, where `null` rejects (max. 500, browser only, 403 with an API token). Items that are no longer `suggested` are left alone; `answered` lists the ids that were stored.
 - `DELETE /api/tax-items/{id}` removes an item.
 - `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
 - `GET /api/tax-items?year=&status=` lists the items on your own documents.
@@ -2270,6 +2271,8 @@ Each item can also say what it is for and how much of it counts (#1581):
 - `travel_kind` for the category `travel`: `lodging`, `transport` or `meals_allowance`.
 - `reason` (max. 300 characters): why the item belongs there.
 
+Suggestions follow the user's answers. When the last answers (two to five) for one sender and kind of letter agree, open and new suggestions of that kind change: `advice` is `answers`, or `ai` when the AI looked again (`TAX_REVIEW_AI_ENABLED`, after every ten answers). `advice_out: true` means that the letter probably does not belong in the return, `advice_reason` is the AI's reason. Nothing is confirmed by it, and `bulk-confirm` skips items with `advice_out`.
+
 An item created or changed with an API token (an assistant) gets `source: agent` and stays `suggested`: a token cannot set `status: confirmed` (403), and it cannot change an item the user has confirmed or rejected (409). Only the user confirms, in the browser.
 
 ## Tax folder
@@ -2278,6 +2281,7 @@ The tax folder (`/tax/{year}`) shows tax items per year and person: persons as t
 
 - `GET /api/tax-folder?year=&person=&purpose=` returns years, persons, the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
 - `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
+- `GET /api/tax-folder/review?year=&person=` returns `running`: whether the AI is looking at your open suggestions again right now.
 - `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
 - DATEV export (#1622, see [Receipts for DATEV](howto/DatevExport.md)): `GET /api/tax-folder/datev-preview?year=&person=&month=` is the dry run (`count`, `total_cents`, `receipts`, `left_out` with `problems`: `no_date`, `no_amount`, `no_file`). `POST /api/tax-folder/exports` with `{"format": "datev", "month": 1-12 (optional)}` builds the ZIP from confirmed entries with purpose `business` only (409 when there is none).
 - `POST /api/tax-folder/exports/{id}/share` creates a download link for the tax adviser (`{"hours": 1-24}`), shown once. `GET /tax-export/<secret>` needs no login and returns an empty 404 for anything wrong.

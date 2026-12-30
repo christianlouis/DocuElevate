@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
-from app.models import FILE_SHARE_ROLE_EDITOR, TaxExport
+from app.models import FILE_SHARE_ROLE_EDITOR, TaxExport, TaxItem
 from app.tasks.tax_export import build_tax_export
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.tax_folder import (
     EXPORT_LIFETIME,
+    HOUSEHOLD,
     create_export,
     datev_receipts,
     download_name,
@@ -27,6 +28,8 @@ from app.utils.tax_folder import (
     visible_rows,
     years_of,
 )
+from app.utils.tax_learning import settle
+from app.utils.tax_review import after_answers, is_running
 from app.utils.user_scope import get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/tax-folder", tags=["tax"])
@@ -112,23 +115,40 @@ def get_folder(
 def bulk_confirm(request: Request, body: BulkBody, db: DbSession) -> dict[str, int]:
     """Confirm the suggested items of a year and person in one click.  Only documents you may edit change."""
     me = _me(request)
-    changed = 0
+    answers: list[TaxItem] = []
     confirmed_files: set[int] = set()
     for item, record in visible_rows(db, me, request, years=(body.year,)):
         if item.status != "suggested" or person_key(item.person_owner_id) != body.person:
             continue
         if body.category and item.category != body.category:
             continue
+        if item.advice_out:  # suggested to stay out of the tax return: this needs an answer of its own
+            continue
         if not has_file_role(record, me, db, minimum_role=FILE_SHARE_ROLE_EDITOR):
             continue
         item.status = "confirmed"
         item.source = "user"
-        changed += 1
+        settle(item)
+        answers.append(item)
         confirmed_files.add(int(record.id))
     db.commit()
+    changed = len(answers)
+    after_answers(db, answers)
     for file_id in sorted(confirmed_files):
         queue_after_confirm(db, file_id)  # receipt inbox by mail (#1649)
     return {"confirmed": changed}
+
+
+@router.get("/review")
+@require_login
+def review_state(
+    request: Request,
+    db: DbSession,
+    year: Annotated[int, Query(ge=1990, le=2100)],
+    person: Annotated[str, Query(max_length=255)],
+) -> dict[str, bool]:
+    """Tell whether the AI is looking at the caller's open suggestions of this year and person right now."""
+    return {"running": is_running(db, get_current_owner_id(request), None if person == HOUSEHOLD else person, year)}
 
 
 @router.post("/exports", status_code=202)
