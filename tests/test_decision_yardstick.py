@@ -17,6 +17,7 @@ from app.models import (
     InboundMail,
     UserIntegration,
 )
+from app.services import reply_drafts
 from app.utils import attention_items as ai
 from app.utils.answer_links import issue_answer_link
 from app.utils.attention_digest import _question_block
@@ -100,6 +101,17 @@ def _mail(db, tmp_path, monkeypatch, *names, reason="unknown_sender") -> Attenti
     return item
 
 
+def _assistant_letter(db) -> AttentionItem:
+    draft = reply_drafts.create_letter(db, "anna", assistant="Claude")
+    address = {"name": "City", "street": "Main St 1", "zip": "10115", "city": "Berlin"}
+    reply_drafts.change(db, draft, {"recipient": address, "subject": "Meter", "body": "Hello"}, remember=False)
+    wish = {"state": "open", "registered": "drop", "color": False, "duplex": True, "pages": 1, "price_cents": 415}
+    draft.content = json.dumps({**reply_drafts.content_of(draft), "request": wish})
+    item = ai.produce_letter(db, draft, "Claude")
+    db.commit()
+    return item
+
+
 SITUATIONS = {
     "review": lambda db, tmp, patch: _review(db),
     "review, nothing doubtful": lambda db, tmp, patch: _review(db, ocr_text="Stadtwerke, 03.11.2026. " * 20),
@@ -116,6 +128,7 @@ SITUATIONS = {
     "deadline": lambda db, tmp, patch: _due(db, kind="deadline", evidence="Reply by Friday"),
     "mail": lambda db, tmp, patch: _mail(db, tmp, patch, "order.pdf"),
     "mail, empty": _mail,
+    "letter of an assistant": lambda db, tmp, patch: _assistant_letter(db),
 }
 
 

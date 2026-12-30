@@ -133,6 +133,10 @@ function letterForm(fileId) {
       Object.assign(this.form.recipient, written);
       this.printed = JSON.stringify(this.form.recipient);
       this.form.cover = false; // the address is on the letter itself
+      const wish = JSON.parse(this.$root.dataset.wish || '{}');
+      if (!('registered' in wish)) return;
+      Object.assign(this.form, wish); // an assistant chose this; the person still sees it with its price and sends it
+      this.$nextTick(() => this.prepare());
     },
 
     byMail() {

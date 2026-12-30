@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FileRecord, SentLetter
-from app.services import address_book, letters
+from app.services import address_book, letter_requests, letters
 from app.services.letter_pdf import Address, LetterError
 from app.services.letterxpress import MAIL_ONLY, PRINT
 from app.utils.audit_service import record_event_from_request
@@ -131,6 +131,15 @@ def _audit(db: Session, request: Request, action: str, letter: SentLetter) -> No
     )
 
 
+def after_sending(db: Session, request: Request, owner: str, letter: SentLetter) -> None:
+    """Remember the address a letter went to, and record that it was sent. Commits."""
+    recipient = json.loads(str(letter.options)).get("recipient") or {}
+    if recipient.get("name") and letter.status != "failed":
+        address_book.keep(db, owner, recipient)
+    db.commit()
+    _audit(db, request, "letter_sent", letter)
+
+
 @router.get("/letters/account", summary="Access to the letter service")
 @require_login
 def get_account(request: Request, db: DbSession) -> dict[str, Any]:
@@ -229,11 +238,9 @@ def send_letter(request: Request, letter_id: int, db: DbSession) -> dict[str, An
     except LetterError as exc:
         by_mail = exc.key == "refused" and letter.delivery != PRINT
         raise _refused(request, LetterError("mail_refused") if by_mail else exc) from exc
-    recipient = json.loads(str(letter.options)).get("recipient") or {}
-    if recipient.get("name") and letter.status != "failed":
-        address_book.keep(db, owner, recipient)
-        db.commit()
-    _audit(db, request, "letter_sent", letter)
+    if letter.status not in ("failed", "cancelled"):
+        letter_requests.settle_sent(db, owner, int(letter.file_id) if letter.file_id else None)
+    after_sending(db, request, owner, letter)
     return letters.letter_view(letter)
 
 

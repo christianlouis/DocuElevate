@@ -3,7 +3,8 @@
 DocuElevate can hand a document to a letter service that prints it, puts it in an envelope, adds the stamp and posts it.
 The service is [LetterXpress](https://www.letterxpress.de/). Every person uses their own account there. Letters cost
 money and cannot be taken back once they are printed, so each letter goes out only after you have seen it with its price
-and confirmed it. LetterXpress can also send the document by e-mail, alone or together with the letter.
+and confirmed it. The only exception is an [assistant you allowed to send letters without asking](../MCP.md#letters-by-post).
+LetterXpress can also send the document by e-mail, alone or together with the letter.
 
 ## Set it up
 
@@ -70,7 +71,8 @@ then, you get [one reminder](Matters.md#when-a-reply-does-not-arrive).
 ## What is protected
 
 - Only the owner of a document can send it, and only with a full sign-in or an API token without limits. Assistants
-  connected through MCP cannot send letters.
+  connected through MCP only send letters they wrote themselves, and only after you ticked a box for it, see
+  [Letters by post](../MCP.md#letters-by-post).
 - Documents of [protection level E](ProtectionLevels.md) are never sent.
 - A confirmed letter is handed over once. When the document, the sender, the mode or the price has changed since the
   preview, nothing is sent and you see the letter again.

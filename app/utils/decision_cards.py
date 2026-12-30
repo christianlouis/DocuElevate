@@ -28,6 +28,7 @@ from app.models import (
     FileProcessingStep,
     FileRecord,
     InboundMail,
+    LetterDraft,
     Matter,
     UserIntegration,
     UserProfile,
@@ -40,6 +41,7 @@ from app.utils.attention_items import (
     KIND_DELIVERY,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
+    KIND_LETTER,
     KIND_MAIL,
     KIND_MATTER,
     KIND_REVIEW,
@@ -635,6 +637,31 @@ def _emergency(db: Session, item: AttentionItem, record: FileRecord | None, loca
     return card
 
 
+def _letter(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
+    """A letter of an assistant that should go out by post. No recommendation: that is the person's own business."""
+    from app.services.letter_pdf import Address
+    from app.services.reply_drafts import content_of
+
+    card = CardDetails(consequences={key: _say(f"letter.{key}", locale) for key in (OPEN_WEB, "letter_refuse")})
+    draft = db.get(LetterDraft, context_of(item).get("draft_id") or 0)
+    wish = content_of(draft).get("request") if draft is not None else None
+    if draft is None or not wish:
+        return card
+    content = content_of(draft)
+    way = (
+        translate(f"letters.kind_{wish['registered']}", locale) if wish["registered"] else _say("letter.plain", locale)
+    )
+    card.background = _line(way, _amount(wish["price_cents"], "EUR", locale))
+    card.lines = [
+        _say("letter.by", locale, name=content.get("assistant", "")),
+        _say("letter.subject", locale, subject=content["subject"]),
+        _say("letter.to", locale, address=", ".join(Address(**content["recipient"]).lines())),
+    ]
+    if enclosed := content.get("enclosures"):
+        card.lines.append(_say("letter.enclosures", locale, names=", ".join(one["title"] for one in enclosed)))
+    return card
+
+
 def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     """A letter that may belong to an earlier one (#1936). The rules were not certain; the AI may have an opinion."""
     card = CardDetails(consequences={key: _say(f"matter.{key}", locale) for key in ("matter_yes", "matter_no")})
@@ -714,6 +741,7 @@ _BUILDERS = {
     KIND_MAIL: _mail,
     KIND_EMERGENCY: _emergency,
     KIND_MATTER: _matter,
+    KIND_LETTER: _letter,
 }
 
 

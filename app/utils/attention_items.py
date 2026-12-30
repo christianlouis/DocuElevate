@@ -29,6 +29,7 @@ from app.models import (
     FileRecord,
     InboundAddress,
     InboundMail,
+    LetterDraft,
     Matter,
     MatterDocument,
     TribeMembership,
@@ -49,6 +50,7 @@ KIND_AGENT_QUESTION = "agent_question"
 KIND_MAIL = "mail"
 KIND_EMERGENCY = "emergency"
 KIND_MATTER = "matter"
+KIND_LETTER = "letter"
 KINDS = (
     KIND_REVIEW,
     KIND_SPLIT,
@@ -59,6 +61,7 @@ KINDS = (
     KIND_MAIL,
     KIND_EMERGENCY,
     KIND_MATTER,
+    KIND_LETTER,
 )
 
 #: How many open questions a page loads at most.
@@ -215,10 +218,16 @@ def describe(
     if item.kind == KIND_MATTER:
         options = _name_matters(db, item, options, locale, hide_title=hide_title)
     if hide_title:
-        hidden = {KIND_MAIL: "question.mail_hidden", KIND_EMERGENCY: "question.emergency_hidden"}
+        hidden = {
+            KIND_MAIL: "question.mail_hidden",
+            KIND_EMERGENCY: "question.emergency_hidden",
+            KIND_LETTER: "question.letter",
+        }
         return _t(hidden.get(str(item.kind), "question.hidden"), locale), options
     if item.kind == KIND_EMERGENCY:
         return _t("question.emergency", locale, name=context_of(item).get("name", "")), options
+    if item.kind == KIND_LETTER:
+        return _t("question.letter_named", locale, name=context_of(item).get("recipient", "")), options
     if item.kind == KIND_MAIL:
         mail = db.get(InboundMail, context_of(item).get("mail_id") or 0)
         return _mail_question(mail, locale) if mail and mail.hold_reason else str(item.question), options
@@ -305,6 +314,8 @@ def web_url(item: AttentionItem) -> str:
         return "/account/mail-address"
     if item.kind == KIND_EMERGENCY:
         return "/account/emergency-folder"
+    if item.kind == KIND_LETTER:
+        return f"/reply-drafts/{context_of(item).get('draft_id')}"
     if item.kind == KIND_SPLIT:
         return f"/files/splits?scan={item.file_id}"
     if item.file_id:
@@ -625,6 +636,30 @@ def produce_emergency(db: Session, contact: EmergencyContact) -> AttentionItem:
         agent_may_answer=False,
         context=json.dumps({"contact_id": contact.id, "name": contact.name}),
         due_at=contact.opens_at,
+        state=STATE_OPEN,
+    )
+    db.add(item)
+    db.flush()
+    attention_events.announce_created(db, item)
+    return item
+
+
+def produce_letter(db: Session, draft: LetterDraft, assistant: str) -> AttentionItem:
+    """An assistant wrote a letter and wants it sent. One item per letter; the caller commits.
+
+    Sending happens on the page of the letter, which shows it with its price. Assistants may not answer. The stored
+    question names nobody, because it also goes to webhooks.
+    """
+    recipient = json.loads(str(draft.content))["recipient"]["name"]
+    item = AttentionItem(
+        kind=KIND_LETTER,
+        owner_id=draft.owner_id,
+        question=_t("question.letter"),
+        options=json.dumps([_option(OPEN_WEB), _option("letter_refuse")]),
+        answerable_by=json.dumps(BY_OWNER),
+        agent_may_answer=False,
+        agent_name=assistant[:100],
+        context=json.dumps({"draft_id": draft.id, "recipient": recipient}),
         state=STATE_OPEN,
     )
     db.add(item)
@@ -1181,6 +1216,16 @@ def _act_matter(db: Session, item: AttentionItem, key: str, actor: str | None, c
     return {}
 
 
+def _act_letter(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """The person does not want the letter of an assistant sent. The draft stays."""
+    from app.services.letter_requests import refuse
+
+    draft = db.get(LetterDraft, context_of(item).get("draft_id") or 0)
+    if draft is not None and draft.owner_id == item.owner_id:
+        refuse(db, draft)
+    return {}
+
+
 _ACTIONS = {
     KIND_REVIEW: _act_review,
     KIND_SPLIT: _act_split,
@@ -1191,6 +1236,7 @@ _ACTIONS = {
     KIND_MAIL: _act_mail,
     KIND_EMERGENCY: _act_emergency,
     KIND_MATTER: _act_matter,
+    KIND_LETTER: _act_letter,
 }
 
 

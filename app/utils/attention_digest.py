@@ -21,6 +21,7 @@ from app.utils.answer_links import answers_by_link, base_url, issue_answer_link
 from app.utils.attention_feed import push_category, push_data
 from app.utils.attention_items import (
     KIND_FACT_DUE,
+    KIND_LETTER,
     OPEN_WEB,
     STATE_OPEN,
     card_url,
@@ -164,7 +165,8 @@ class _Block:
 
 
 def _question_block(db: Session, item: AttentionItem, owner_id: str, locale: str) -> _Block:
-    question, options = describe(db, item, locale)
+    unnamed = item.kind == KIND_LETTER  # whom somebody writes to and about what stays out of mails
+    question, options = describe(db, item, locale, hide_title=unnamed)
     labels = {option["key"]: option["label"] for option in options}
     links: list[tuple[str, str]] = []
     more: list[tuple[str, str]] = []
@@ -176,7 +178,7 @@ def _question_block(db: Session, item: AttentionItem, owner_id: str, locale: str
         more.append((translate("digest.later", locale), url))
     if not answers or any(option["key"] == OPEN_WEB for option in options_of(item)):
         more.append((translate("digest.open", locale), f"{base_url()}{card_url(item)}"))
-    notes = [card.background, *([] if card.parts else card.lines), card.reason]
+    notes = [] if unnamed else [card.background, *([] if card.parts else card.lines), card.reason]
     if item.resurface_count and item.created_at:
         since = format_date(instance_now(_aware(item.created_at)), locale)
         notes.append(translate("digest.still_open", locale, date=since))

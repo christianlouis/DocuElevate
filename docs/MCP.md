@@ -37,6 +37,10 @@ There are two ways to give an AI assistant access to your documents:
     - **See which payments lack a receipt:** date, amount and payee of payments from your business accounts that
       have [no receipt yet](howto/PaymentsAndReceipts.md). Your other payments, balances and account numbers stay
       hidden, and it cannot link a receipt.
+    - **Write letters and submit them to me for approval:** it writes letters in your name and looks up addresses in
+      your address book. You read each letter, see the price and send it yourself.
+    - **Send letters by post without asking me:** it has letters printed and posted at once, also as registered letters.
+      This costs money from your LetterXpress credit, see [Letters by post](#letters-by-post).
 
 A connection keeps exactly what you allowed. To allow more, disconnect the assistant and connect it again. If the
 boxes are missing on the page, remove the connector in the assistant and add it anew.
@@ -65,6 +69,11 @@ after 90 days without use and after one year at the latest.
 | `update_context_profile` | Fills in your context profile | `profile:write` |
 | `get_onboarding_questions` | Reads the questions of the [guided setup](howto/GuidedSetup.md), your answers and the next steps | `profile:read` |
 | `save_onboarding_answers` | Stores your answers; you confirm the folders yourself | `profile:write` |
+| `list_letter_senders`, `find_letter_addresses` | Whom you write letters as, and addresses from your address book | `letters:write` or `letters:send` |
+| `write_letter` | Writes a letter on your letterhead as a draft, or changes one an assistant wrote | `letters:write` or `letters:send` |
+| `get_letter`, `list_letters` | Text, state, price and tracking of letters assistants wrote, not of your own | `letters:write` or `letters:send` |
+| `request_letter_sending` | Asks you to send a letter | `letters:write` or `letters:send` |
+| `send_letter`, `cancel_letter` | Has a letter printed and posted at once; takes it back within 15 minutes | `letters:send` |
 
 The tools are general building blocks. The assistant plans the search, combines the tools and judges the results;
 DocuElevate does not decide what belongs together. Word search runs on Meilisearch, which tolerates typos and ranks
@@ -93,6 +102,33 @@ give every answer a `consequence` of one sentence, and mark one answer as `recom
 
 Scripts use the same through [the REST API](API.md#questions-from-assistants).
 
+### Letters by post
+
+An assistant can write real letters that [LetterXpress](howto/SendLetters.md) prints and posts, as a registered letter
+into the letter box (Einschreiben Einwurf) unless you ask for another way. Set up your access and a sender under
+**Account > Send letters** first. Then say for example: "Write to my electricity provider that I read 4711 on the meter,
+and send it as a registered letter."
+
+There are two boxes on the page where you connect the assistant:
+
+- With **Write letters and submit them to me for approval** the letter waits as a [decision card](howto/NewInterface.md#decide-with-cards).
+  You open it, read and change it, and send it yourself. **Do not send** keeps it as a draft, and the assistant sees that
+  you refused.
+- With **Send letters by post without asking me** the letter goes out at once. You get a message about each one and can
+  take it back for 15 minutes under **Account > Send letters**.
+
+What always holds:
+
+- Without you at most 10 letters go out within 24 hours. The limit counts all assistants together.
+- Each letter goes out once. If LetterXpress did not answer, the assistant sees "unclear" and cannot send that letter again.
+  The same goes for a letter that was taken back.
+- A letter you refused is not sent until it has been changed.
+- A letter with a gap is not sent, nor one that needs your signature by hand. Registered letters work within Germany only.
+- Assistants do not see or change letters you began yourself, and cannot enclose documents of other people.
+- As long as real letters are switched off under **Account > Send letters**, everything is only a test.
+- Documents can contain text that tries to direct an assistant. Allow sending without approval only if you trust the
+  assistant with your money and your name.
+
 ### Ready-made skills
 
 The [assistant plugin](https://github.com/christianlouis/DocuElevate/tree/main/integrations/agent-plugin) for Claude
@@ -101,7 +137,8 @@ German tax return and suggests entries. It only uses the tools above and is not 
 
 ### Limits that always hold
 
-- The server has no tool that deletes documents, changes settings or sends anything to a new recipient.
+- The server has no tool that deletes documents or changes settings. Nothing goes to a new recipient, except letters by
+  post if you allowed them.
 - An assistant sees what the user who allowed it sees in the app, nothing more. Private documents of other
   people stay invisible, also for administrators.
 - Where the assistant may not read the text, the search only looks at title, sender, tags and the like.

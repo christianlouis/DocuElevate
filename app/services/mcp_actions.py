@@ -1,7 +1,7 @@
 """Tools of the remote MCP server that ask, answer and suggest (#1560, #1563).
 
 Reading is in :mod:`app.services.mcp_tools`. Each tool here needs its own permission from the consent page, which
-connections allowed before these tools existed do not have. No tool deletes, sends or changes settings, a tax
+connections allowed before these tools existed do not have. No tool here deletes, sends or changes settings, a tax
 entry is only ever suggested, and an assistant cannot answer a question an assistant asked.
 """
 

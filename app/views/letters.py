@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.letters import own_document
 from app.database import get_db
-from app.services import address_check
+from app.services import address_check, letter_requests
 from app.services.letter_layout import LOOKS, look_of
 from app.services.letter_looks import own_looks
 from app.services.letters import account_of
@@ -62,6 +62,8 @@ def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_d
         "live": bool(account and account.live),
         # A letter written here has the address in the right place already.
         "written_to": recipient_for_letter(db, owner, file_id),
+        # How an assistant wants its letter to go out; the person sees preview and price right away.
+        "wish": letter_requests.wish_for_file(db, owner, file_id),
         "address_check": address_check.enabled(db, owner),
         # On paper an electronic signature is gone.
         "signed": is_signed(record.processed_file_path) or is_signed(record.original_file_path),
