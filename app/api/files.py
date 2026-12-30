@@ -667,7 +667,13 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
     }
 
     # User-facing view of the document: what it is and where it was delivered.
-    destinations = label_destinations(db, file_record, list(processing_status.get("destinations") or []))
+    destinations = label_destinations(
+        db,
+        file_record,
+        list(processing_status.get("destinations") or []),
+        viewer_id=get_current_owner_id(request),
+        locale=_metadata_locale(request),
+    )
     quality = quality_info(db, [file_record])[file_id]
 
     return {

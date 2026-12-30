@@ -462,7 +462,13 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 else None,
                 "pdf_protection": pdf_protection,
                 "status": status,
-                "failed_destinations": label_destinations(db, file_record, failed_destinations)
+                "failed_destinations": label_destinations(
+                    db,
+                    file_record,
+                    failed_destinations,
+                    viewer_id=get_current_owner_id(request),
+                    locale=detect_language(request),
+                )
                 if failed_destinations
                 else [],
                 "can_edit": can_edit,

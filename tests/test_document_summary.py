@@ -1,10 +1,12 @@
 """Tests for app/utils/document_summary.py."""
 
 import json
+from pathlib import Path
 
 import pytest
+from jinja2 import Environment, FileSystemLoader
 
-from app.models import FileRecord, IntegrationDirection, UserIntegration
+from app.models import DocumentRecipient, FileRecord, IntegrationDirection, UserIntegration, UserProfile
 from app.utils.document_summary import (
     TEXT_EXCERPT_LENGTH,
     build_document_summary,
@@ -144,5 +146,35 @@ class TestLabelDestinations:
         other = self._integration(db_session, "mallory", "Secret name")
         record = _record(owner_id="alice")
         result = label_destinations(db_session, record, [{"destination": f"user_integration_{other.id}"}])
-        assert result[0]["label"] == "Personal destination"
+        assert result[0]["label"] == "Another storage place"
         assert result[0]["kind"] is None
+
+    def test_a_copy_for_a_recipient_is_named_after_the_person_but_only_for_the_owner(self, db_session):
+        place = self._integration(db_session, "julia", "Secret name")
+        record = _record(owner_id="alice")
+        db_session.add_all([record, UserProfile(user_id="julia", display_name="Julia")])
+        db_session.flush()
+        wanted = [{"destination": f"user_integration_{place.id}"}]
+
+        def seen_by(viewer: str | None) -> dict:
+            return label_destinations(db_session, record, wanted, viewer_id=viewer, locale="de")[0]
+
+        assert seen_by("alice")["label"] == "Anderer Speicherort"  # Julia is no recipient yet
+        db_session.add(DocumentRecipient(file_id=record.id, user_id="julia", tribe_id="t", reason="manual"))
+        db_session.commit()
+        named = seen_by("alice")
+        assert (named["label"], named["kind"], named["brand"]) == ("Google Drive von Julia",) + ("google_drive",) * 2
+        for viewer in ("mallory", None):
+            hidden = seen_by(viewer)
+            assert (hidden["label"], hidden["kind"], hidden["brand"]) == ("Anderer Speicherort", None, None)
+
+
+@pytest.mark.unit
+def test_the_app_has_every_logo_of_the_web():
+    root = Path(__file__).parent.parent
+    templates = Environment(loader=FileSystemLoader(root / "frontend" / "templates"), autoescape=True)
+    listed = (root / "mobile" / "src" / "components" / "ServiceLogo.tsx").read_text(encoding="utf-8")
+    for key in templates.get_template("next/_brands.html").module.BRANDS:
+        for size in ("", "@2x", "@3x"):
+            assert (root / "mobile" / "assets" / "services" / f"{key}{size}.png").is_file(), "run service_logos.py"
+        assert f"services/{key}.png" in listed

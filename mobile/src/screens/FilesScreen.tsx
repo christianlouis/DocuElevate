@@ -58,6 +58,12 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
   pending: { icon: "time-outline", color: "#4b5563", background: "#f3f4f6", labelKey: "files.status_pending" },
   failed: { icon: "close-circle", color: "#b91c1c", background: "#fee2e2", labelKey: "files.status_failed" },
   duplicate: { icon: "copy-outline", color: "#4b5563", background: "#f3f4f6", labelKey: "files.status_duplicate" },
+  delivery_incomplete: {
+    icon: "alert-circle",
+    color: "#b45309",
+    background: "#fef3c7",
+    labelKey: "attention.delivery",
+  },
 };
 
 /** Visual style and translated label for a server-side processing status. */
