@@ -238,14 +238,34 @@ def test_turned_version_takes_the_place_of_the_old_one(db_session, tmp_path, tur
         assert _own_processed_path(str(tmp_path), name, None) is None
 
 
-def test_split_by_hand_uses_the_turned_pages(tmp_path):
+def test_split_by_hand_turns_the_pages_of_the_received_file(tmp_path):
     from app.tasks.split_on_ingest import _manual_source
 
     original, shown = scan(tmp_path / "a.pdf", sheet(90)), scan(tmp_path / "b.pdf", sheet())
     record = FileRecord(original_file_path=original, processed_file_path=shown)
-    assert _manual_source(record, 1) == original
+    assert _manual_source(record, 1) == (original, None)
     record.page_turns = "[270]"
-    assert _manual_source(record, 1) == shown
+    assert _manual_source(record, 1) == (original, [270])
+    # Without a received file that has these pages, the shown copy is used. It is turned already.
+    record.page_turns = "[270, 0]"
+    assert _manual_source(record, 1) == (shown, None)
+    record.original_file_path = str(tmp_path / "photo.jpg")
+    assert _manual_source(record, 1) == (shown, None)
+    assert _manual_source(record, 2) is None and _manual_source(record, None) is None
+
+
+def test_a_letter_loses_its_hidden_text_on_every_page_or_on_none(tmp_path):
+    """Text on some pages only would keep the other pages from being read again."""
+    path = tmp_path / "scanned.pdf"
+    with pikepdf.new() as pdf:
+        font = pikepdf.Dictionary(Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica)
+        for _ in range(4):
+            page = pdf.add_blank_page(page_size=(400, 600))
+            page.obj.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+            page.obj.Contents = pdf.make_stream(b"BT /F1 12 Tf 3 Tr 50 50 Td (hidden) Tj ET")
+        pdf.save(path)
+    assert apply_turns(str(path), [90, 0, 0, 0], [{0, 1}, {2, 3}])
+    assert ["hidden" in page.extract_text() for page in PdfReader(path).pages] == [False, False, True, True]
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ import os
 import subprocess
 import tempfile
 import threading
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -101,28 +102,41 @@ def _drop_hidden_text(pdf: pikepdf.Pdf, content: Any, mode: int, *, depth: int =
     return dropped
 
 
-def apply_turns(path: str, turns: list[int]) -> bool:
+def _drop_text(pdf: pikepdf.Pdf, page: pikepdf.Page) -> bool:
+    try:
+        return _drop_hidden_text(pdf, page, 0)
+    except (pikepdf.PdfError, AttributeError, IndexError, TypeError, ValueError):
+        logger.info("Kept the text layer of a turned page: its content cannot be read")
+        return False
+
+
+def apply_turns(path: str, turns: list[int], groups: Iterable[Iterable[int]] = ()) -> bool:
     """Turn the pages of the working copy *path*. The file is replaced only once it is complete.
 
     Text that a scanner read from a page lying on its side is of no use, so a turned page loses its invisible text
     layer. Returns ``True`` when that happened and the text must be recognized again.
+
+    *groups* are pages (0-based) that become a document of their own. When one of them loses its text, the others do as
+    well: a document with text on some of its pages would not be read again.
     """
-    dropped = False
+    dropped: set[int] = set()
     with tempfile.TemporaryDirectory(dir=os.path.dirname(path)) as directory:
         turned = os.path.join(directory, "turned.pdf")
         with pikepdf.open(path) as pdf:
             if len(pdf.pages) != len(turns):
                 raise PageTurnError("pages_changed")
-            for page, angle in zip(pdf.pages, turns, strict=True):
+            for index, angle in enumerate(turns):
                 if angle:
-                    page.rotate(angle, relative=True)
-                    try:
-                        dropped |= _drop_hidden_text(pdf, page, 0)
-                    except (pikepdf.PdfError, AttributeError, IndexError, TypeError, ValueError):
-                        logger.info("Kept the text layer of a turned page: its content cannot be read")
+                    pdf.pages[index].rotate(angle, relative=True)
+                    if _drop_text(pdf, pdf.pages[index]):
+                        dropped.add(index)
+            for group in ({*pages} for pages in groups):
+                if group & dropped:
+                    for index in sorted(group - dropped):
+                        _drop_text(pdf, pdf.pages[index])
             pdf.save(turned)
         os.replace(turned, path)
-    return dropped
+    return bool(dropped)
 
 
 def _pdf_pictures(path: str, pages: int) -> list[Image.Image]:

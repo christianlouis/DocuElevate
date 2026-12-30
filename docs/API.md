@@ -1104,7 +1104,7 @@ Turns pages by hand and runs the whole processing again. Owner and editors only.
 
 **GET** `/api/files/{file_id}/versions`
 
-Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made. Documents from before versions were kept have `number: null`.
+Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made, and which of them were `turned` for it. For a scan that was split, `made` lists its `letters` (`pages`, and `title` and `url` for those the caller may open) and the `unused` pages. Documents from before versions were kept have `number: null`.
 
 **GET** `/api/files/{file_id}/versions/{number}/file` returns the file of one version, with `?download=true` as an attachment. `.../{number}/pages` returns its number of pages and `.../{number}/pages/{page}` one page as a PNG.
 

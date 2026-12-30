@@ -3984,6 +3984,8 @@ class DocumentSource(Base):
     sha256 = Column(String(64), nullable=False)
     #: JSON list of page numbers in the source, starting at 1.
     pages = Column(Text, nullable=False)
+    #: JSON list with the clockwise angle each of these pages was turned by first; NULL when none was (#2086).
+    turns = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False)
 
 

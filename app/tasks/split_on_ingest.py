@@ -47,8 +47,8 @@ from app.utils.document_recipients import add_sheet_recipient
 from app.utils.document_versions import source_facts
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
-from app.utils.page_turns import stored_turns
 from app.utils.pdf_security import classify_pdf_input
+from app.utils.received_pages import file_to_cut, turned_copy, with_turns
 from app.utils.separator_codes import sheet_before
 from app.utils.signed_pdf import add_page
 from app.utils.split_edit import dropped_pages, ranges_of
@@ -192,27 +192,9 @@ def _child_exists(db, file_id: int, name: str) -> bool:
     )
 
 
-def _manual_source(record: FileRecord, page_count: int | None) -> str | None:
-    """Return the PDF to cut for a split a person asked for.
-
-    The immutable original is best, but only when it has the pages the person saw; otherwise the PDF the
-    page images came from is used. That one also comes first when a person turned pages of the scan.
-    """
-    from app.utils.pdf_security import open_pdf_reader
-
-    paths = [record.original_file_path, source_pdf_path(record)]
-    if stored_turns(record) is not None:
-        paths.reverse()
-    for path in paths:
-        if not path or not os.path.exists(path):
-            continue
-        try:
-            with open(path, "rb") as fh:
-                if len(open_pdf_reader(fh).pages) == page_count:
-                    return path
-        except Exception as exc:  # noqa: BLE001 - not a readable PDF, try the next copy
-            logger.info("Split by hand: a copy of file_id=%s is unreadable: %s", record.id, type(exc).__name__)
-    return None
+def _manual_source(record: FileRecord, page_count: int | None) -> tuple[str, list[int] | None] | None:
+    """Return the PDF to cut for a split a person asked for, and the angles its pages have to be turned by first."""
+    return file_to_cut(record, source_pdf_path(record), page_count)
 
 
 def _write_manual_parts(file_id: int) -> bool:
@@ -226,14 +208,22 @@ def _write_manual_parts(file_id: int) -> bool:
         if row is None or record is None:
             return False
         ranges = ranges_of(data)
-        path = _manual_source(record, row.page_count)
+        found = _manual_source(record, row.page_count)
         stem = os.path.splitext(record.original_filename or "scan")[0]
         out_dir = _split_dir(file_id)
         shutil.rmtree(out_dir, ignore_errors=True)  # leftovers of an attempt that was never recorded
         try:
-            if path is None:
+            if found is None:
                 raise FileNotFoundError("no PDF with the reviewed pages")
-            written = write_parts(path, ranges, out_dir, stem, dropped_pages(data))
+            path, turns = found
+            dropped = dropped_pages(data)
+            if turns:
+                groups = [{*range(first, last + 1)} - dropped for first, last in ranges]
+                upright = turned_copy(path, turns, os.path.join(out_dir, "upright.pdf"), groups)
+                written = write_parts(upright, ranges, out_dir, stem, dropped)
+                os.unlink(upright)
+            else:
+                written = write_parts(path, ranges, out_dir, stem, dropped)
             source = source_facts(db, record, path, [])
         except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
             logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
@@ -256,7 +246,7 @@ def _write_manual_parts(file_id: int) -> bool:
                 "queued": False,
                 "sheet_id": None,
                 "people": who,
-                "source": source | {"pages": _page_numbers(*pages, dropped_pages(data))},
+                "source": with_turns(source | {"pages": _page_numbers(*pages, dropped)}, turns),
             }
             for (p, n), who, pages in zip(written, people, ranges, strict=True)
         ]

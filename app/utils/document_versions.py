@@ -354,6 +354,7 @@ def add_sources(db: Session, record: FileRecord) -> None:
                 source_version=one["version"],
                 sha256=one["sha256"],
                 pages=json.dumps(one["pages"]),
+                turns=json.dumps(one["turns"]) if one.get("turns") else None,
                 created_at=datetime.now(timezone.utc),
             )
         )

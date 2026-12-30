@@ -6,6 +6,8 @@
 .versions p { margin: 4px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .versions ol { margin: 8px 0; padding: 0; list-style: none; }
 .versions li { padding: 10px 0; border-top: 1px solid var(--line, #d1d5db); }
+.versions .versions-letters { margin: 4px 0; padding: 0 0 0 18px; list-style: disc; font-size: 15px; overflow-wrap: anywhere; }
+.versions .versions-letters li { padding: 4px 0; border: 0; }
 .versions a, .versions button { color: var(--link, var(--color-blue-700, #1d4ed8)); text-decoration: underline; }
 .versions button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .versions .versions-automatic { color: var(--muted, var(--color-gray-600, #4b5563)); font-size: 14px; }
@@ -13,7 +15,7 @@
 .versions .versions-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .versions .versions-actions a { display: inline-flex; align-items: center; min-height: 44px; }
 html.dark .versions { border-color: var(--line, var(--dk-surface-3, #4b5563)); color: var(--ink, var(--dk-text-strong, #f9fafb)); }
-html.dark .versions li { border-color: var(--line, var(--dk-surface-3, #4b5563)); }
+html.dark .versions ol li { border-color: var(--line, var(--dk-surface-3, #4b5563)); }
 html.dark .versions :is(a, button) { color: var(--link, var(--dk-primary-text, #93c5fd)); }
 html.dark .versions .versions-automatic { color: var(--muted, var(--dk-text-soft, #d1d5db)); }
 html.dark .versions .versions-now { background: var(--pale, var(--dk-primary-tint, #1e3a5f)); }

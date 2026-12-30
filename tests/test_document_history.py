@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
-from app.models import DocumentSource, FileProcessingStep, FileRecord, FileShare, UserIntegration
+from app.models import DocumentSource, DocumentSplitProposal, FileProcessingStep, FileRecord, FileShare, UserIntegration
 from app.services import document_history as history
 from app.utils import delivered_copies, text_layer_backfill
 from app.utils import document_versions as versions
@@ -283,15 +283,51 @@ def test_where_the_pages_came_from(client, db_session, letter):
             source_file_id=stack,
             sha256="0" * 64,
             pages="[3, 4]",
+            turns="[0, 90]",
             created_at=versions.datetime.now(versions.timezone.utc),
         )
     )
     db_session.commit()
     for person, url in (("anna", f"/files/splits?scan={stack}"), ("ben", None)):
         with signed_in(client, person):
-            (source,) = client.get(f"/api/files/{letter}/versions").json()["sources"]
+            found = client.get(f"/api/files/{letter}/versions").json()
+            (source,) = found["sources"]
+        assert found["versions"][0]["title"] == "Cut from the scan"
+        assert source["turned"] == "Page 4"
         assert source["text"] == "From a scan with several letters. Pages 3 to 4"
         assert source["url"] == url and source["at"]
+
+
+def test_a_split_scan_shows_what_became_of_every_page(client, db_session, letter):
+    """Ben may read the scan and one letter. Of the other letter he learns the pages and nothing else."""
+    parts = [{"start_page": 0, "end_page": 2}, {"start_page": 3, "end_page": 3}, {"start_page": 4, "end_page": 5}]
+    stored = {"parts": parts, "dropped": [1], "ingest": {"parts": [{"name": f"{n}.pdf"} for n in (1, 2, 3)]}}
+    row = DocumentSplitProposal(file_id=letter, status="applied", detector_version=1, page_count=7)
+    row.parts = json.dumps(stored)
+    db_session.add(row)
+    ids = []
+    for number, (title, private) in enumerate((("Shared", False), ("Secret", True)), start=1):
+        ids.append(make_letter(db_session, "anna", title, "sonntag", is_private=private))
+        part = db_session.get(FileRecord, ids[-1])
+        part.split_parent_id, part.original_filename = letter, f"{number}.pdf"
+    db_session.commit()
+    for person, second in (("anna", ("Secret", f"/files/{ids[1]}")), ("ben", (None, None))):
+        with signed_in(client, person):
+            answer = client.get(f"/api/files/{letter}/versions")
+            page = client.get(f"/files/{letter}").text
+        made = answer.json()["made"]
+        assert [one["pages"] for one in made["letters"]] == ["Pages 1, 3", "Page 4", "Pages 5 to 6"]
+        assert [(one["title"], one["url"]) for one in made["letters"]] == [
+            ("Shared", f"/files/{ids[0]}"),
+            second,
+            (None, None),  # deleted for good
+        ]
+        assert made["unused"] == "Pages 2, 7"
+        assert "Pages 2, 7: not used in any letter" in page
+        if person == "ben":
+            assert "Secret" not in answer.text and f"/files/{ids[1]}" not in page
+    with signed_in(client, "zoe"):
+        assert client.get(f"/api/files/{letter}/versions").status_code == 404
 
 
 def test_documents_from_before_show_their_two_files(client, db_session, letter):
