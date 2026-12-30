@@ -40,7 +40,15 @@ def browser():
         yield instance
 
 
-def _receipt(db, title: str, category: str = "donations", owner: str = "anna", private: bool = True, **fields) -> int:
+def _receipt(
+    db,
+    title: str,
+    category: str = "donations",
+    owner: str = "anna",
+    private: bool = True,
+    sender: str = "Animal Shelter",
+    **fields,
+) -> int:
     """Create a letter with an entry for the tax return and return the id of the entry."""
     letter = make_letter(
         db,
@@ -48,7 +56,7 @@ def _receipt(db, title: str, category: str = "donations", owner: str = "anna", p
         title,
         "sonntag" if owner in ("anna", "ben") else "other",
         is_private=private,
-        ai_metadata=json.dumps({"title": title, "absender": "Animal Shelter", "date": f"{YEAR}-05-12"}),
+        ai_metadata=json.dumps({"title": title, "absender": sender, "correspondent": sender, "date": f"{YEAR}-05-12"}),
     )
     item = TaxItem(
         **{
@@ -185,9 +193,9 @@ def test_menu_follows_the_feature(client, tribe, monkeypatch):
 
 
 def test_questions_in_the_browser(client, db_session, tribe, browser):
-    first = _receipt(db_session, "Alpha", amount_cents=1000)
-    second = _receipt(db_session, "Beta", amount_cents=2000)
-    third = _receipt(db_session, "Gamma", amount_cents=3000)
+    first = _receipt(db_session, "Alpha", amount_cents=1000, sender="Alpha e.V.")
+    second = _receipt(db_session, "Beta", amount_cents=2000, sender="Beta e.V.")
+    third = _receipt(db_session, "Gamma", amount_cents=3000, sender="Gamma e.V.")
     with signed_in(client, "anna"), live_app(client) as address:
         page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
         page.goto(address + TAX)
@@ -229,6 +237,89 @@ def test_questions_in_the_browser(client, db_session, tribe, browser):
         assert _row(db_session, TaxItem, by_title[other]).status == "rejected"
 
 
+def test_one_answer_for_several_letters_of_one_sender(client, db_session, tribe, browser):
+    ids = {
+        title: _receipt(db_session, title, "business_expense", sender="Office Shop GmbH")
+        for title in ("Paper", "Pens", "Desk", "Lamp")
+    }
+    other = _receipt(db_session, "Something else", "health", sender="Pharmacy")
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.goto(address + TAX)
+        title = page.locator("#check-letter strong").inner_text()
+        assert title in ids  # the sender with the most open letters comes first
+        page.locator('[data-answer="other"]').click()
+        page.locator('#where-list [data-category="work_expenses"]').click()
+        page.get_by_text("3 more like this from Office Shop GmbH").wait_for()
+        rest = [one for one in ids if one != title]
+        page.get_by_role("checkbox", name=rest[0]).uncheck()
+        page.get_by_role("button", name="Yes, these 2 too").click()
+
+        # Undo brings them back; the first answer has been sent.
+        page.get_by_role("button", name="Undo").click()
+        assert page.locator("#check-letter strong").inner_text() in rest
+        page.get_by_text("1 receipt is ready").wait_for()
+        assert _row(db_session, TaxItem, ids[rest[1]]).status == "suggested"
+
+        page.goto(address + TAX)
+        page.locator('[data-answer="other"]').click()
+        page.locator('#where-list [data-category="work_expenses"]').click()
+        page.get_by_role("button", name="Yes, these 2 too").click()
+        page.locator('a[href="/receipts"]').first.click()
+        page.wait_for_url("**/receipts/**")
+    db_session.expire_all()
+    assert {(i.status, i.category) for i in db_session.query(TaxItem).filter(TaxItem.id.in_(ids.values()))} == {
+        ("confirmed", "work_expenses")
+    }
+    assert _row(db_session, TaxItem, other).status == "suggested"
+
+
+def test_a_letter_that_hardly_belongs_there_says_why(client, db_session, tribe, browser):
+    item = _receipt(
+        db_session,
+        "Phone bill",
+        "business_expense",
+        advice="ai",
+        advice_out=True,
+        advice_reason="<b>You left it out</b>",
+    )
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context().new_page()
+        page.goto(address + TAX)
+        page.get_by_text("Leave it out?").wait_for()
+        assert page.locator("#check-why").inner_text() == "<b>You left it out</b>"
+        page.locator('[data-answer="no"]').click()  # it belongs somewhere, so the page asks where
+        assert page.locator("#where").is_visible()
+        page.keyboard.press("Escape")
+        page.locator('[data-answer="yes"]').click()
+        page.locator('a[href="/receipts"]').first.click()
+        page.wait_for_url("**/receipts/**")
+    assert _row(db_session, TaxItem, item).status == "rejected"
+
+
+def test_new_suggestions_arrive_while_the_page_is_open(client, db_session, tribe, browser):
+    from app.models import TaxReview
+
+    _receipt(db_session, "Alpha", "health", sender="One")
+    second = _receipt(db_session, "Beta", "health", sender="Two")
+    review = TaxReview(owner_id="anna", person_owner_id="anna", tax_year=YEAR, answers=10, state="pending")
+    db_session.add(review)
+    db_session.commit()
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context().new_page()
+        page.goto(address + TAX)
+        page.get_by_text("looked at again with your answers").wait_for()
+        item = db_session.get(TaxItem, second)
+        item.category, item.advice, item.advice_reason = "travel", "ai", "Like the train tickets"
+        review.state = "done"
+        db_session.commit()
+        page.wait_for_function("document.getElementById('reviewing').textContent === ''")
+        page.locator('[data-group="travel"]').wait_for()  # the fresh page has been taken over
+        page.locator('[data-answer="yes"]').click()
+        page.get_by_text("Like the train tickets").wait_for()
+        assert "Travel expenses" in page.locator("#check-question").inner_text()
+
+
 def test_accepting_all_asks_first(client, db_session, tribe, browser):
     ids = [_receipt(db_session, title) for title in ("Alpha", "Beta")]
     with signed_in(client, "anna"), live_app(client) as address:
@@ -243,7 +334,7 @@ def test_accepting_all_asks_first(client, db_session, tribe, browser):
 
 
 def test_receipts_come_in_blocks_of_ten(client, db_session, tribe, browser):
-    ids = [_receipt(db_session, f"Receipt {number}") for number in range(23)]
+    ids = [_receipt(db_session, f"Receipt {number}", sender=f"Sender {number}") for number in range(23)]
 
     def confirmed() -> int:
         db_session.expire_all()
@@ -282,6 +373,32 @@ def test_receipts_come_in_blocks_of_ten(client, db_session, tribe, browser):
         assert page.get_by_role("button", name="Next 3").is_visible()
         page.get_by_role("button", name="Undo").click()
         assert said.inner_text() == "9 of 10 done"
+
+
+def test_letters_answered_together_count_in_the_block(client, db_session, tribe, browser):
+    for number in range(8):
+        _receipt(db_session, f"Same {number}", sender="Office Shop GmbH")
+    for number in range(6):
+        _receipt(db_session, f"Other {number}", sender=f"Sender {number}")
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.add_init_script("window.ends = 0; document.addEventListener('round:end', () => { window.ends += 1; });")
+        page.goto(address + TAX)
+        said = page.locator("#check-progress strong")
+        page.locator('[data-answer="yes"]').click()
+        assert said.inner_text() == "1 of 10 done"
+        page.locator("#alike-yes").click()
+        assert said.inner_text() == "8 of 10 done"
+        page.get_by_role("button", name="Undo").click()
+        assert said.inner_text() == "1 of 10 done"
+        page.locator('[data-answer="yes"]').click()
+        page.locator("#alike-yes").click()
+        page.get_by_role("button", name="All 2 are right").click()
+        page.locator("#all-yes").click()
+        page.locator("#check-done").wait_for()
+        page.wait_for_function("window.ends === 1")
+        page.get_by_role("button", name="Next 4").click()
+        assert said.inner_text() == "0 of 4 done"
 
 
 def test_handover_makes_no_link_unasked(client, db_session, tribe, browser, monkeypatch, tmp_path):

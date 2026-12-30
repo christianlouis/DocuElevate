@@ -84,6 +84,15 @@ def test_replace_once(document, db_session: Session) -> None:
     assert retain_repair_history(record, {})["text_repair"] == stored["text_repair"]
 
 
+def test_kept_text_has_no_nul_character(document, db_session: Session) -> None:
+    """PostgreSQL cannot read metadata with a NUL character, and the search then failed for every letter."""
+    path, record = document
+    with patch(RUN, side_effect=recognize):
+        repair_text(path.name, "\x00" + BAD, 1, "job")
+    db_session.refresh(record)
+    assert json.loads(record.ai_metadata)["text_before_repair"] == BAD
+
+
 def test_provider_retry_reuses_repaired_pdf_and_text(document, db_session: Session) -> None:
     """Celery can retry with the old arguments after a transient provider failure."""
     path, record = document

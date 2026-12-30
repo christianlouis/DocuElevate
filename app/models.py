@@ -1756,8 +1756,34 @@ class TaxItem(Base):
     share_percent = Column(Integer, nullable=False, default=100, server_default="100")
     reason = Column(String(300), nullable=True)
     travel_kind = Column(String(20), nullable=True)  # lodging, transport, meals_allowance (category travel)
+    # What the person's other answers say about it: the model's first category once another one took its place, who
+    # changed the suggestion (``answers`` = a rule, ``ai`` = a later look), whether it hardly belongs in the return.
+    first_category = Column(String(32), nullable=True)
+    advice = Column(String(8), nullable=True)
+    advice_out = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    advice_reason = Column(String(300), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TaxReview(Base):
+    """One look of the AI at the open tax suggestions of a person and year, after every ten answers.
+
+    ``answers`` is how many answers there were at that time; the next look starts ten answers later.
+    """
+
+    __tablename__ = "tax_reviews"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    person_owner_id = Column(String(255), nullable=True)
+    tax_year = Column(Integer, nullable=False)
+    answers = Column(Integer, nullable=False)
+    state = Column(String(8), nullable=False)  # pending, done, failed
+    looked_at = Column(Integer, nullable=False, default=0, server_default="0")
+    changed = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class TaxExport(Base):

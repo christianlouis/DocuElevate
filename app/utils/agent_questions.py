@@ -262,6 +262,8 @@ def store_tax_decision(
     """
     from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
     from app.utils.receipt_inbox import queue_after_confirm
+    from app.utils.tax_learning import settle
+    from app.utils.tax_review import after_answers
 
     context = context_of(item)
     decision = (context.get("tax") or {}).get(answer_key)
@@ -284,6 +286,7 @@ def store_tax_decision(
         confirmed = bool(decision.get("counts")) and entry.status != "confirmed"
         entry.status = "confirmed" if decision.get("counts") else "rejected"
         entry.source = "user"
+        settle(entry)
 
     def after_commit() -> None:
         queue_sidecar_refresh(file_id, db)
@@ -292,6 +295,8 @@ def store_tax_decision(
             queue_property_index(record.owner_id, before ^ property_memberships(db, file_id))
         if confirmed:
             queue_after_confirm(db, file_id)
+        if decision is not None:
+            after_answers(db, [entry])
 
     return after_commit
 

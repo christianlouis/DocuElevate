@@ -37,6 +37,7 @@
     <div class="check">
       <a class="info" id="check-letter"><strong id="check-title"></strong><span id="check-about"></span></a>
       <p id="check-question"></p>
+      <p id="check-why" hidden></p>
       <div class="acts">
         <button type="button" class="primary" data-answer="yes">{{ _("next.tax.yes") }}</button>
         <button type="button" class="outline" data-answer="no">{{ _("next.tax.no") }}</button>
@@ -44,12 +45,22 @@
       </div>
       <button type="button" class="textbtn" id="check-all"></button>
     </div>
+    <form class="check" id="alike" hidden>
+      <strong id="alike-title" tabindex="-1"></strong>
+      <p id="alike-question"></p>
+      <ul id="alike-list"></ul>
+      <div class="acts">
+        <button type="submit" class="primary" id="alike-yes"></button>
+        <button type="button" class="outline" id="alike-no">{{ _("next.tax.alike_no") }}</button>
+      </div>
+    </form>
   </section>
   <section id="check-done" class="sumup blockdone" hidden>
     <strong tabindex="-1">{{ _("next.block.finished") }}</strong>
     <button type="button" class="primary" id="check-next"></button>
     <a class="textbtn" href="/">{{ _("decision_cards.enough") }}</a>
   </section>
+  <p id="reviewing" role="status"></p>
 
   <div data-fresh="groups">
     {% if groups %}
@@ -82,11 +93,19 @@
 {% for one in questions %}{% set _one = asked.append({
   "id": one.id, "file": one.file_id, "title": one.title, "category": one.category,
   "about": [one.correspondent, format_date_l10n(one.day) if one.day else "", one.amount] | select | join(" · "),
+  "sender": one.correspondent, "similar": one.similar, "out": one.advice_out,
+  "why": one.advice_reason if one.advice == "ai" else _("next.tax.why_answers", sender=one.correspondent or "") if one.advice == "answers" else "",
 }) %}{% endfor %}
 <script type="application/json" id="tax-data">{{ {
-  "year": year, "person": person, "questions": asked, "categories": names,
+  "year": year, "person": person, "questions": asked, "categories": names, "reviewing": reviewing,
   "text": {
-    "question": _("next.tax.question"), "next": _("next.block.next"), "nextOne": _("next.block.next_one"),
+    "question": _("next.tax.question"), "questionOut": _("next.tax.question_out"), "reviewing": _("next.tax.reviewing"),
+    "look": _("next.tax.look"), "lookLabel": _("next.tax.look_label"),
+    "alikeOne": _("next.tax.alike_one"), "alikeMany": _("next.tax.alike_many"),
+    "alikeIn": _("next.tax.alike_in"), "alikeOut": _("next.tax.alike_out"),
+    "alikeYesOne": _("next.tax.alike_yes_one"), "alikeYesMany": _("next.tax.alike_yes_many"),
+    "saidAlikeOne": _("next.tax.said_alike_one"), "saidAlikeMany": _("next.tax.said_alike_many"),
+    "next": _("next.block.next"), "nextOne": _("next.block.next_one"),
     "all": _("next.tax.all"), "allTitle": _("next.tax.all_title"),
     "saidIn": _("next.tax.said_in"), "saidOut": _("next.tax.said_out"),
     "making": _("next.tax.making"), "failed": _("next.tax.failed"), "made": _("next.tax.made"), "copied": _("next.tax.copied"),

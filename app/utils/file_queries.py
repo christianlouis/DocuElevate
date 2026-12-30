@@ -127,6 +127,10 @@ def metadata_text(db: Session, key: str) -> Any | None:
     """Return the value of *key* in the stored metadata as a text column, or ``None`` before PostgreSQL 16.
 
     Older PostgreSQL cannot safely cast malformed legacy text to JSON.
+
+    PostgreSQL accepts an escaped NUL character as ``json`` but fails as soon as a value is read, and one such
+    document would break the query for all of them. The stricter ``jsonb`` check finds it; it is then read without
+    that character.
     """
     raw = FileRecord.ai_metadata
     dialect = db.get_bind().dialect
@@ -134,7 +138,11 @@ def metadata_text(db: Session, key: str) -> Any | None:
         return func.json_extract(case((func.json_valid(raw), raw), else_="{}"), f"$.{key}")
     if (dialect.server_version_info or ()) < (16,):
         return None
-    return cast(case((func.pg_input_is_valid(raw, "json"), raw), else_="{}"), JSON)[key].as_string()
+    clean = func.replace(raw, "\\u0000", "")
+    readable = case(
+        (func.pg_input_is_valid(raw, "jsonb"), raw), (func.pg_input_is_valid(clean, "jsonb"), clean), else_="{}"
+    )
+    return cast(readable, JSON)[key].as_string()
 
 
 def apply_tag_filter(query: Query, db: Session, tags: str | None) -> Query:
