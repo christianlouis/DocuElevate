@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.49 (2026-12-30)
+
+### Features
+
+- Let a Tribe decide whether letters for others are also filed with their owner
+  ([#2117](https://github.com/christianlouis/DocuElevate/pull/2117),
+  [`cd1b234`](https://github.com/christianlouis/DocuElevate/commit/cd1b23415de0d29effd043312d59a81a22da413f))
+
+
 ## v0.278.48 (2026-12-30)
 
 ### Features
