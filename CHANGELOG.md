@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.58 (2026-12-30)
+
+### Features
+
+- Rules in your own words for whom letters are about
+  ([#2126](https://github.com/christianlouis/DocuElevate/pull/2126),
+  [`1b71061`](https://github.com/christianlouis/DocuElevate/commit/1b7106131910132fda155658003a9f63a07151fe))
+
+
 ## v0.278.57 (2026-12-30)
 
 ### Bug Fixes
