@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.40 (2026-12-30)
+
+### Features
+
+- Give every changed version a time stamp of its own
+  ([#2102](https://github.com/christianlouis/DocuElevate/pull/2102),
+  [`efdb205`](https://github.com/christianlouis/DocuElevate/commit/efdb205374e2b9e2704657854652be9c6ee71cf2))
+
+
 ## v0.278.39 (2026-12-30)
 
 ### Features
