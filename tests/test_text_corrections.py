@@ -27,6 +27,7 @@ from app.utils.text_corrections import (
     add_corrections,
     apply_corrections,
     check_text,
+    correct_page,
     correct_text,
     line_text,
     read_page,
@@ -139,6 +140,39 @@ def test_a_line_that_is_not_found_is_lost_and_never_guessed(tmp_path):
     correction = Correction(1, correction_of(path).box, "Betrag 9.99 EUR", RIGHT)
     assert apply_corrections(path, "x", [correction], None) == ("x", [correction])
     assert "8.40" in text_of(path)
+
+
+def test_words_are_found_when_the_line_is_broken_elsewhere():
+    """Readers may split a line once its page was written again; the next run brings the whole line back."""
+
+    def line(text: str, left: int, top: int = 1000):
+        words = []
+        for word in text.split():
+            words.append(Word(word, left, top, left + 20 * len(word), top + 40))
+            left = words[-1].right + 15
+        return tuple(words)
+
+    whole = line("Miete Mai 8.40 EUR netto", 300)
+    other = line("Miete Juni 8.40 EUR netto", 300, 2500)
+    joined = TextPage(2480, 3508, (whole, other), True)
+    pieces = TextPage(2480, 3508, (whole[:2], other, whole[2:]), True)
+    # A correction made on a piece, put into the whole line of the next run.
+    piece = Correction(1, pieces.box(whole[2:]), "8.40 EUR netto", "3.40 EUR netto")
+    page, made, lost = correct_page(joined, [piece])
+    assert ([line_text(row) for row in page.lines], made, lost) == (
+        ["Miete Mai 3.40 EUR netto", "Miete Juni 8.40 EUR netto"],
+        [piece],
+        [],
+    )
+    # A correction made on the whole line, put into its pieces.
+    both = Correction(1, joined.box(whole), "Miete Mai 8.40 EUR netto", "Miete Mai 3.40 EUR brutto")
+    page, made, lost = correct_page(pieces, [both])
+    assert [line_text(row) for row in page.lines] == ["Miete Mai 3.40 EUR brutto", "Miete Juni 8.40 EUR netto"]
+    assert (made, lost) == ([both], [])
+    # Done already: nothing to do and nothing lost. Elsewhere on the page: lost, never guessed.
+    assert correct_page(page, [both])[1:] == ([], [])
+    away = Correction(1, (0.6, 0.05, 0.8, 0.06), "8.40 EUR", "3.40 EUR")
+    assert correct_page(joined, [away])[1:] == ([], [away])
 
 
 def test_a_correction_waits_while_its_page_is_left_out(tmp_path):
