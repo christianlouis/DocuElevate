@@ -4206,7 +4206,7 @@
   "separator_sheets.count": "Anzahl Blätter",
   "separator_sheets.count_hint": "Zwischen {min} und {max} Blättern. Jedes Blatt hat einen eigenen Code und wird einmal benutzt.",
   "separator_sheets.recipient": "Für",
-  "separator_sheets.recipient_hint_colors": "Wähle niemanden, um nur zu trennen. Oder wähle eine oder mehrere Personen oder alle im Tribe. Jedes Blatt zeigt die Farben der ausgewählten Personen. So siehst du sofort, wessen Post als Nächstes kommt. Dokumente hinter dem Blatt gehen auch an die Ziele dieser Personen. Bei einer gemeinsamen Quelle des Tribes gehören sie der ersten Person. Im QR-Code steht weiterhin kein Name.",
+  "separator_sheets.recipient_hint_colors": "Wähle niemanden, um nur zu trennen. Oder wähle eine oder mehrere Personen oder alle im Tribe. Jedes Blatt zeigt die Farben der ausgewählten Personen. So siehst du sofort, wessen Post als Nächstes kommt. Dokumente hinter dem Blatt liegen bei diesen Personen und gehen an ihre Ziele. Stehst du nicht auf dem Blatt, liegen sie nicht mehr bei dir. Du kannst sie aber weiter öffnen und zurückholen. Bei einer gemeinsamen Quelle des Tribes gehören sie der ersten Person. Im QR-Code steht weiterhin kein Name.",
   "separator_sheets.recipient_hint": "Wähle niemanden, wenn nur getrennt werden soll. Wähle eine oder mehrere Personen (Strg oder Cmd gedrückt halten) oder alle im Tribe. Dokumente hinter dem Blatt gehen dann auch in deren eigene Ablagen. Bei einer gemeinsamen Tribe-Quelle wird die erste Person Besitzerin. Der QR-Code enthält weiterhin keinen Namen.",
   "separator_sheets.recipient_forbidden": "Für diese Person kannst du keine Trennblätter drucken.",
   "separator_sheets.sheet_for": "Für: {name}",
