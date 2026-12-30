@@ -182,6 +182,8 @@ class TribeSettings(Base):
     topic_folders = Column(Text, nullable=True)
     # Default filing structure for members without their own choice (#1617): simple / recommended, NULL = simple.
     filing_structure = Column(String(20), nullable=True)
+    # On: a letter addressed only to other members is also filed in its owner's own storage.
+    file_owner_copies = Column(Boolean, nullable=False, default=True, server_default=sa_true())
     ai_key_set_by = Column(String, nullable=True)
     updated_by = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -48,7 +48,7 @@
   } : {});
 
   async function finish(form, fields, target) {
-    const next = ['upload', 'start'].includes(fields.next_step) ? fields.next_step : null;
+    const next = ['upload', 'start', 'guided'].includes(fields.next_step) ? fields.next_step : null;
     const answer = await post('/api/onboarding/complete', { ...consent(form, fields), next_step: next });
     location.assign(target || answer.redirect_url || '/');
   }
@@ -113,8 +113,9 @@
     },
   };
 
-  async function submit(form) {
+  async function submit(form, submitter) {
     const fields = Object.fromEntries(new FormData(form));
+    if (submitter?.name) fields[submitter.name] = submitter.value; // which of two buttons
     const next = steps[steps.indexOf(form) + 1];
     if (!next && fields.destination === 'now') return location.assign('/integrations?onboarding=destination');
     if (!next && fields.next_step === 'mail') {
@@ -145,7 +146,7 @@
     const form = event.target;
     if (!form.matches('[data-step], [data-finish]')) return;
     event.preventDefault();
-    run(form, () => submit(form));
+    run(form, () => submit(form, event.submitter));
   });
 
   document.addEventListener('click', (event) => {

@@ -24,7 +24,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
-from app.services import mcp_actions, mcp_oauth, mcp_tools
+from app.services import mcp_actions, mcp_letters, mcp_oauth, mcp_tools
 from app.utils import meilisearch_client
 from app.utils.session_manager import create_session
 
@@ -481,11 +481,13 @@ def test_client_revokes(client, db_session, documents):
 def test_tools_say_whether_they_only_read(client, db_session, documents):
     _, tokens, _ = connect(client, db_session)
     tools = rpc(client, tokens["access_token"], "tools/list").json()["result"]["tools"]
-    reading = {tool.__name__ for tool in (*mcp_tools.TOOLS, *mcp_actions.READ_TOOLS)}
-    acting = {tool.__name__ for tool in mcp_actions.WRITE_TOOLS}
+    reading = {tool.__name__ for tool in (*mcp_tools.TOOLS, *mcp_actions.READ_TOOLS, *mcp_letters.READ_TOOLS)}
+    sending = {tool.__name__ for tool in mcp_letters.SENDING_TOOLS}
+    acting = {tool.__name__ for tool in (*mcp_actions.WRITE_TOOLS, *mcp_letters.WRITE_TOOLS)} | sending
     assert {tool["name"] for tool in tools if tool["annotations"]["readOnlyHint"]} == reading
     assert {tool["name"] for tool in tools if not tool["annotations"]["readOnlyHint"]} == acting
-    assert all(tool["description"] and not tool["annotations"]["destructiveHint"] for tool in tools)
+    assert {tool["name"] for tool in tools if tool["annotations"]["destructiveHint"]} == sending
+    assert all(tool["description"] for tool in tools)
 
 
 @pytest.mark.security

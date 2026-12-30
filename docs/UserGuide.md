@@ -724,7 +724,7 @@ If you answer the question about a scan with **Split is right** (on a card, in t
 
 **Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.
 
-**First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up. The button leads to their documents. People who create their own account still get the full wizard.
+**First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up for the post that is scanned in the Tribe. The first button leads to their documents. **Add my own post** is for members who also get post somewhere else, for example at an address of their own: it leads to the [guided setup](howto/GuidedSetup.md), and its steps then wait on their start page. People who create their own account still get the full wizard.
 
 ![Welcome page for an invited member, in German](images/welcome-member.png)
 
@@ -757,6 +757,8 @@ Whoever does not use the code gets one new code after three days, then no more m
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 
 **Whose letter is it?** A letter behind a sheet "For: Julia" lies with Julia and goes to her destinations. The person who scanned it can still open it and bring it back. With "For: Julia, Chris" it lies with both.
+
+**Copy for the person who scanned it.** A letter that is only for others is also filed in the storage of the person who scanned it. A Tribe admin can switch that off for the whole Tribe under **Manage Tribe → Letters for others**. New letters of this kind are then filed only with the people they are for. If none of them has connected a storage, the letter is still filed with the person who scanned it. Files that are already in a storage stay there, and a destination of a project still gets the letters of that project.
 
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.
 

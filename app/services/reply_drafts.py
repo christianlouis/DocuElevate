@@ -270,10 +270,10 @@ def _last_look(db: Session, owner_id: str) -> Look:
     return look_in(json.loads(row[0])) if row else look_of({})
 
 
-def create_letter(db: Session, owner_id: str) -> LetterDraft:
+def create_letter(db: Session, owner_id: str, assistant: str = "") -> LetterDraft:
     """Return a new letter about anything, with the own address and nothing else filled in. The caller commits.
 
-    Several of them may be open side by side. One that was never touched is taken again instead of a second empty one.
+    *assistant* names who writes it when that is not the person. Several of them may be open side by side. One that was never touched is taken again instead of a second empty one.
     """
     sender, source = _starting_sender(db, owner_id)
     subject, body = compose(LETTER, {})
@@ -292,6 +292,7 @@ def create_letter(db: Session, owner_id: str) -> LetterDraft:
         "edited": False,
         "sources": {"sender": source, "recipient": "none", "recipient_file": None, "number": "none"},
         **sender,
+        **({"assistant": assistant} if assistant else {}),
     }
     text = json.dumps(content, ensure_ascii=False)
     known = db.query(LetterDraft).filter_by(owner_id=owner_id, kind=LETTER, filed_at=None, content=text).first()
@@ -411,10 +412,10 @@ def gaps_of(db: Session, draft: LetterDraft, content: dict[str, Any] | None = No
     return missing(content) + ["enclosure"] * bool(gone) + ["proof"] * over
 
 
-def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
+def change(db: Session, draft: LetterDraft, values: dict[str, Any], *, remember: bool = True) -> None:
     """Take over what the person changed. The caller commits.
 
-    Addresses are kept for the next letter. ``subject`` and ``body`` make the text the person's own; ``reset`` goes
+    Addresses are kept for the next letter, unless *remember* is off because an assistant wrote them. ``subject`` and ``body`` make the text the person's own; ``reset`` goes
     back to the template, ``undo`` to the text before the last one of the AI.
     """
     if draft.filed_at is not None:
@@ -438,7 +439,7 @@ def change(db: Session, draft: LetterDraft, values: dict[str, Any]) -> None:
         after["recipient"] = {**_EMPTY, **values["recipient"]}
         after["sources"].update(recipient="person", recipient_file=None)
         key = provider_key(before.get("party") or after["recipient"]["name"])
-        if key and draft.kind != LETTER:  # that one is saved while the person still types, see file_draft
+        if remember and key and draft.kind != LETTER:  # that one is saved while the person still types, see file_draft
             address_book.keep(db, owner_id, after["recipient"], key)
     details = [name for name in ("number", "end", "notice_day", "word") if name in values and name in before]
     for name in details:

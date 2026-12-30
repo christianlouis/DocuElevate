@@ -44,6 +44,7 @@
     <a href="#members" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.members") }}</a>
     <a href="#invite" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.invite") }}</a>
     <a href="#ai" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.ai") }}</a>
+    <a href="#delivery" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.delivery") }}</a>
     <a href="#ai-key" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.ai_key") }}</a>
     <a href="{{ base_path }}/{{ tribe.id }}/inbox" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_inbox.title") }}</a>
     <a href="{{ base_path }}/{{ tribe.id }}/carveout" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("carveout.title") }}</a>
@@ -202,6 +203,25 @@
     </form>
   </section>
 
+  {# ── Letters for other members ─────────────────────────────────────── #}
+  <section id="delivery" aria-labelledby="delivery-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="delivery-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.delivery") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.delivery_intro") }}</p>
+    <form class="mt-4 space-y-4" @submit.prevent="saveDelivery()">
+      <div>
+        <label class="flex items-start gap-2 text-sm">
+          <input type="checkbox" id="file-owner-copies" x-model="fileOwnerCopies" aria-describedby="file-owner-copies-help" class="mt-1">
+          <span>{{ _("tribe_manage.owner_copies") }}</span>
+        </label>
+        <p id="file-owner-copies-help" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("tribe_manage.owner_copies_help") }}</p>
+      </div>
+      <button type="submit" :disabled="busy"
+              class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        {{ _("tribe_manage.save") }}
+      </button>
+    </form>
+  </section>
+
   {# ── Topic folders (#1609) ─────────────────────────────────────────── #}
   <section id="topic-folders" aria-labelledby="topic-folders-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
     <h2 id="topic-folders-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("topic_folders.tribe_title") }}</h2>
@@ -313,7 +333,7 @@ function tribeManage() {
     members: [], invitations: [], key: null, busy: false, notice: '', noticeError: false,
     draft: { invitee_id: '', role: 'member' }, inviteLink: '', i18n,
     app: { member: null, devices: [], state: '', svg: '', seconds: 0, challenge: null, timer: null },
-    aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '', filingStructure: 'simple',
+    aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '', filingStructure: 'simple', fileOwnerCopies: true,
     keyForm: { provider: '', model: '', api_key: '' },
 
     say(text, isError) { this.notice = text; this.noticeError = !!isError; },
@@ -335,13 +355,15 @@ function tribeManage() {
 
     async load() {
       try {
-        const [members, invitations, settings, key, topics] = await Promise.all([
+        const [members, invitations, settings, key, topics, delivery] = await Promise.all([
           this.request(api + '/members'),
           this.request(api + '/invitations'),
           this.request(api + '/ai-settings'),
           this.request(api + '/ai-key'),
           this.request(api + '/topic-folders'),
+          this.request(api + '/delivery-settings'),
         ]);
+        this.fileOwnerCopies = delivery.file_owner_copies;
         this.topicsText = (topics.topics || []).join('\n');
         this.filingStructure = topics.filing_structure || 'simple';
         this.members = members;
@@ -493,6 +515,11 @@ function tribeManage() {
         tribe_source_ai_policy: this.aiPolicy,
       };
       return this.run(() => this.request(api + '/ai-settings', { method: 'PUT', body }));
+    },
+
+    saveDelivery() {
+      const body = { file_owner_copies: this.fileOwnerCopies };
+      return this.run(() => this.request(api + '/delivery-settings', { method: 'PUT', body }));
     },
 
     saveTopics() {

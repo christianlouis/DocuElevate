@@ -243,12 +243,20 @@ def ordinary_price(db: Session, owner_id: str, pages: int, *, abroad: bool) -> d
     Raises:
         LetterError: The person has no access to the service, or it does not answer.
     """
+    return quote(db, owner_id, pages, Options(abroad=abroad))
+
+
+def quote(db: Session, owner_id: str, pages: int, options: Options) -> dict[str, int]:
+    """Return the price in cents of a letter with so many pages. Only their number goes to the service.
+
+    Raises:
+        LetterError: The person has no access to the service, or it does not answer.
+    """
     account = account_of(db, owner_id)
     if account is None:
         raise LetterError("not_connected")
-    if pages > MAX_SHEETS:
+    if sheets(pages, options.duplex) > MAX_SHEETS:
         raise LetterError("too_long", sheets=MAX_SHEETS)
-    options = Options(abroad=abroad)
     return {"pages": pages, "price_cents": _client(account, live=bool(account.live)).price_cents(pages, options)}
 
 

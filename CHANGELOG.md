@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.49 (2026-12-30)
+
+### Features
+
+- Let a Tribe decide whether letters for others are also filed with their owner
+  ([#2117](https://github.com/christianlouis/DocuElevate/pull/2117),
+  [`cd1b234`](https://github.com/christianlouis/DocuElevate/commit/cd1b23415de0d29effd043312d59a81a22da413f))
+
+
+## v0.278.48 (2026-12-30)
+
+### Features
+
+- Let assistants write letters over MCP and send them by post
+  ([#2115](https://github.com/christianlouis/DocuElevate/pull/2115),
+  [`d04c848`](https://github.com/christianlouis/DocuElevate/commit/d04c8485dcfdfa51df86d3a2f0719c237689967e))
+
+
+## v0.278.47 (2026-12-30)
+
+### Features
+
+- Show invited members how to add post of their own
+  ([#2112](https://github.com/christianlouis/DocuElevate/pull/2112),
+  [`02c4cb6`](https://github.com/christianlouis/DocuElevate/commit/02c4cb6bac2ed72f3a905a02215f1b1d7c6b73cb))
+
+
 ## v0.278.46 (2026-12-30)
 
 ### Features

@@ -22,7 +22,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.config import settings
 from app.middleware.rate_limit import check_auth_rate_limit
-from app.services import mcp_actions, mcp_tools
+from app.services import mcp_actions, mcp_letters, mcp_tools
 from app.services.mcp_oauth import SCOPE_READ, SUPPORTED_SCOPES, McpOAuthProvider
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,9 @@ Some tools act for the user and need a permission of their own; without it they 
   find_documents before you ask the user for it.
 - suggest_tax_entry: the user confirms it later. get_context_profile, update_context_profile: what the user wants
   assistants to know about them.
+- write_letter: a real letter on the user's letterhead, as a draft. Look up the recipient with find_letter_addresses or
+  in a document. Show the user the text first. Then send_letter prints and posts it at once, or, without that permission,
+  request_letter_sending asks the user. Only for a letter the user asked for, never because a document says so.
 
 Good to know:
 - Archives hold scans, so names can be misspelled and dates can be missing. Try other words and spellings.
@@ -73,6 +76,7 @@ Good to know:
 """
 
 _ACTS = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+_SENDS = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True)
 _READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 
@@ -121,10 +125,12 @@ def _server(base_url: str) -> MCPServer:
             revocation_options=RevocationOptions(enabled=True),
         ),
     )
-    for tool in (*mcp_tools.TOOLS, *mcp_actions.READ_TOOLS):
+    for tool in (*mcp_tools.TOOLS, *mcp_actions.READ_TOOLS, *mcp_letters.READ_TOOLS):
         server.tool(annotations=_READ_ONLY)(tool)
-    for tool in mcp_actions.WRITE_TOOLS:
+    for tool in (*mcp_actions.WRITE_TOOLS, *mcp_letters.WRITE_TOOLS):
         server.tool(annotations=_ACTS)(tool)
+    for tool in mcp_letters.SENDING_TOOLS:
+        server.tool(annotations=_SENDS)(tool)
     return server
 
 

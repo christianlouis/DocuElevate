@@ -62,6 +62,8 @@ def dispatch_document_destinations(
     fails closed when no personal destination exists, allowing the bound
     caller to retry.
 
+    A letter that is only for other members skips its owner's destinations when their Tribe has switched that copy off.
+
     Relinked old records (#1780) are never queued here, whichever step asks for it.
     """
     if file_id and delivery_suppressed(file_id):
@@ -70,6 +72,13 @@ def dispatch_document_destinations(
     owner_id = owner_id if isinstance(owner_id, str) and owner_id else None
     user_task = user_task or send_to_user_destinations
     global_task = global_task or send_to_all_destinations
+
+    if file_id and _only_for_others(file_id):
+        # Nobody else could take it: then the letter goes to its owner after all, so that it is filed somewhere.
+        if _dispatch_recipient_copies(file_path, file_id, user_task):
+            queue_tribe_webhooks(file_id)
+            _dispatch_project_copies(owner_id, file_id)
+            return None
 
     if owner_id:
         if destination_count is None:
@@ -94,6 +103,18 @@ def dispatch_document_destinations(
     _dispatch_recipient_copies(file_path, file_id, user_task)
     _dispatch_project_copies(owner_id, file_id)
     return result
+
+
+def _only_for_others(file_id: int) -> bool:
+    """True when the letter is for other members and their Tribe does not want a copy with its owner; never raises."""
+    try:
+        from app.utils.document_recipients import owner_gets_copy
+
+        with SessionLocal() as db:
+            return not owner_gets_copy(db, file_id)
+    except Exception as exc:  # noqa: BLE001 - one copy too many is better than a letter that is filed nowhere
+        logger.warning("Could not check who gets file_id=%s: %s", file_id, type(exc).__name__)
+        return False
 
 
 def _dispatch_project_copies(owner_id: str | None, file_id: int | None) -> int:

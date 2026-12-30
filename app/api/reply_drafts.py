@@ -17,6 +17,7 @@ from app.api.letters import own_document
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, FileRecord, LetterDraft
+from app.services import letter_requests
 from app.services import letters as post
 from app.services import reply_drafts as service
 from app.services.letter_enclosures import MAX_TITLE, MOST
@@ -414,6 +415,7 @@ def delete_draft(request: Request, draft_id: int, db: DbSession) -> None:
     draft = own_draft(request, db, draft_id)
     if draft.filed_at is not None:
         raise refused(request, service.ReplyError("filed"))
+    letter_requests.settle(db, draft)
     db.delete(draft)
     db.commit()
 

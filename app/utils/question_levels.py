@@ -25,6 +25,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_EMERGENCY,
+    KIND_LETTER,
     KIND_MAIL,
     KIND_MATTER,
     KIND_REVIEW,
@@ -48,7 +49,7 @@ RECENT_LETTER_DAYS = 90
 #: The details of an older letter are not worth a question, even if it was scanned today.
 OLD_LETTER_DAYS = 365
 
-_NOW_KINDS = frozenset({KIND_ASSIGN, KIND_MAIL, KIND_EMERGENCY})
+_NOW_KINDS = frozenset({KIND_ASSIGN, KIND_MAIL, KIND_EMERGENCY, KIND_LETTER})
 _ON_PURPOSE = frozenset({KIND_AGENT_QUESTION, KIND_MATTER})
 
 

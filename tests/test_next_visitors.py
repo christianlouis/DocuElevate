@@ -341,7 +341,8 @@ def test_steps_of_the_classic_wizard_go_on_in_the_new_one(app, db_session, saved
     assert "onboardingWizard" in classic
 
 
-def test_welcome_of_an_invited_member(app, db_session, browser):
+@pytest.mark.parametrize(("button", "sent"), [("next.first.to_post", None), ("welcome.own_action", "guided")])
+def test_welcome_of_an_invited_member(app, db_session, browser, button, sent):
     make_tribe(db_session, "sonntag", {"anna": "Anna", "ben": "Ben"}, admin="anna")
     with (
         signed_in(app, "ben"),
@@ -354,8 +355,9 @@ def test_welcome_of_an_invited_member(app, db_session, browser):
         if page.locator("[name=accepted]").count():
             page.locator("[name=accepted]").check()
         with page.expect_response(lambda answer: answer.url.endswith("/complete")) as done:
-            page.get_by_role("button", name=ENGLISH["next.first.to_post"]).click()
+            page.get_by_role("button", name=ENGLISH[button]).click()
         assert done.value.status == 200
+        assert done.value.request.post_data_json["next_step"] == sent
 
 
 def test_setup_at_home(app, db_session, browser, monkeypatch):

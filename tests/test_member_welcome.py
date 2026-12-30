@@ -190,6 +190,17 @@ class TestWelcome:
         assert profile.terms_accepted_version == CURRENT_TERMS_VERSION
         assert load_checklist_state(profile)["dismissed"] is True
 
+    def test_own_post_leads_to_the_guided_setup_and_keeps_its_steps(self, client, session, db_session, tribe):
+        """Somebody who lives at another address gets their own letters too."""
+        _join(db_session, tribe)
+        assert "Add my own post" in client.get("/onboarding").text
+        done = client.post("/api/onboarding/complete", json={**CONSENT, "next_step": "guided"})
+        assert done.json() == {"success": True, "redirect_url": "/setup/guided"}
+        profile = db_session.query(UserProfile).filter(UserProfile.user_id == JULIA).one()
+        db_session.refresh(profile)
+        assert profile.onboarding_completed is True
+        assert load_checklist_state(profile)["dismissed"] is False
+
     def test_finishing_the_full_wizard_leads_to_the_guided_setup(self, client, session, db_session, tribe):
         done = client.post("/api/onboarding/complete", json=CONSENT)
         assert done.json()["redirect_url"] == "/setup/guided"
