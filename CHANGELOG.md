@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.50 (2026-12-30)
+
+### Features
+
+- Show where split, merged and mailed documents come from and split a scan again
+  ([#2116](https://github.com/christianlouis/DocuElevate/pull/2116),
+  [`c37c241`](https://github.com/christianlouis/DocuElevate/commit/c37c241d49b3e54913d31fb31671ff913ca91ba5))
+
+
 ## v0.278.49 (2026-12-30)
 
 ### Features
