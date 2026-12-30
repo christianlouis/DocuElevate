@@ -478,6 +478,8 @@ def test_a_block_goes_on_after_a_pause(visit, db_session):
     _answer(page, ids[:7])
     page.locator('.decisions-kinds a, a[href="/"]').first.click()
     page.wait_for_url(lambda url: not url.endswith(CARDS))
+    # The pictures of the start page are read through the same database session as the next line writes to.
+    page.wait_for_load_state("networkidle")
     urgent = int(_review(db_session, "Urgent", details={**DETAILS, "absender": "Somebody new"}).id)
     page = visit("/")
     assert page.locator("main h1").inner_text() == "7 of 10 done, 3 to go."
