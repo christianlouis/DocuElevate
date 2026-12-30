@@ -1,7 +1,7 @@
 {# Open questions as cards: one question, what is known, two to four answers with what each does, one of them maybe
    recommended with a reason. Used by both interfaces, so it brings its own styles (decision-cards.css) and script
    (decision-cards.js). Context: app/views/decisions.py. #}
-<div class="decisions" id="decisions" data-more="{{ 'true' if following else 'false' }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.round') }}" data-left-one="{{ _('decision_cards.round_one') }}"
+<div class="decisions" id="decisions" data-more="{{ 'true' if following else 'false' }}" data-done="{{ done }}" data-locale="{{ locale }}" data-answered="{{ _('decision_cards.answered') }}" data-left="{{ _('decision_cards.round') }}" data-left-one="{{ _('decision_cards.round_one') }}"
      data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
      data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}"
      data-changed="{{ _('decision_cards.review.changed') }}" data-sent="{{ _('decision_cards.delivery.sent') }}" data-saved="{{ _('decision_cards.review.saved') }}" data-emptied="{{ _('decision_cards.review.emptied') }}">
@@ -20,9 +20,10 @@
   {% endif %}
   {# Stays in sight while the cards scroll, so that nobody loses track of how much is left. #}
   <div class="decisions-progress"{% if not cards %} hidden{% endif %}>
+    {% set size = done + cards|length %}
     <p id="decisions-left" role="status">{% if cards|length == 1 %}{{ _("decision_cards.round_one") }}{% elif cards %}{{ _("decision_cards.round", count=cards|length) }}{% endif %}</p>
-    <p id="decisions-answered">{{ _("decision_cards.answered", done=0, count=cards|length) }}</p>
-    <progress id="decisions-bar" max="{{ cards|length or 1 }}" value="0" aria-labelledby="decisions-answered"></progress>
+    <p id="decisions-answered">{{ _("decision_cards.answered", done=done, count=size) }}</p>
+    <progress id="decisions-bar" max="{{ size or 1 }}" value="{{ done }}" aria-labelledby="decisions-answered"></progress>
   </div>
 
   {% for card in cards %}
@@ -158,9 +159,10 @@
   </article>
   {% endfor %}
 
-  <div class="decisions-end" id="decisions-more"{% if not following %} hidden{% endif %}>
-    <h2 tabindex="-1"{% if cards %} hidden{% endif %}>{{ _("decision_cards.round_done") }}</h2>
+  <div class="decisions-end" id="decisions-more"{% if cards or not following %} hidden{% endif %}>
+    <h2 tabindex="-1">{{ _("decision_cards.round_done") }}</h2>
     <a class="decision-send" href="{{ next_path }}">{{ _("decision_cards.load_more", count=following) if following > 1 else _("decision_cards.go_on") }}</a>
+    <a class="decision-link" href="/">{{ _("decision_cards.enough") }}</a>
     <p class="decision-error" role="alert" hidden>{{ _("decision_cards.load_failed") }}</p>
   </div>
   <div class="decisions-end" id="decisions-none"{% if cards or following %} hidden{% endif %}>

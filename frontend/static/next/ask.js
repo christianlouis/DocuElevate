@@ -6,6 +6,7 @@
   const { questions, total, text } = JSON.parse(document.getElementById('ask-data').textContent);
   const body = document.getElementById('ask-body');
   const desk = document.getElementById('ask-desk');
+  const block = window.ui.block('ask');
   let answered = 0;
 
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
@@ -23,6 +24,7 @@
   function settle(question, message, path, data) {
     questions.splice(questions.indexOf(question), 1);
     answered += 1;
+    block.add(1);
     window.ui.later(message, {
       path,
       body: data,
@@ -32,6 +34,7 @@
           return true;
         }
         answered -= 1;
+        block.add(-1);
         questions.unshift(question);
         draw();
         if (error) window.ui.notice(document.body.dataset.error);
@@ -134,20 +137,20 @@
   }
 
   function draw(focus = true) {
-    const [question] = questions;
+    const now = block.show(document.getElementById('ask-progress'), total - answered);
+    const question = now.left ? questions[0] : null;
     body.replaceChildren();
     desk.replaceChildren();
     document.getElementById('ask').hidden = !question;
     document.getElementById('ask-done').hidden = Boolean(question);
     if (!question) {
-      const more = total > answered; // the page brings a limited number of questions
+      const more = now.following > 0;
+      document.getElementById('ask-next').textContent = now.following === 1 ? text.nextOne : fill(text.next, { count: now.following });
       document.getElementById('ask-end').hidden = more;
       document.getElementById('ask-more').hidden = !more;
       if (focus) document.querySelector(`#${more ? 'ask-more' : 'ask-end'} [tabindex]`).focus();
       return;
     }
-    const left = total - answered;
-    document.getElementById('ask-left').textContent = left === 1 ? text.last : fill(text.left, { count: left });
     const heading = make('h1', '', question.kind === 'who' ? text.who : pageHeading(question));
     heading.tabIndex = -1;
     body.append(heading);

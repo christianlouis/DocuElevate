@@ -76,6 +76,13 @@
 <a class="row" href="{{ href }}"><span class="symbol">{{ icon(symbol, 24) }}</span>{{ info(title, sub) }}{{ icon("right") }}</a>
 {%- endmacro %}
 
+{# How much of a block of ten is done; ui.block() in app.js fills it in. #}
+{% macro progress(id) -%}
+<div class="progress" id="{{ id }}" data-say="{{ _('next.block.done') }}" data-last="{{ _('next.block.left') }}" hidden>
+  <p role="status"><strong>&nbsp;</strong><span>&nbsp;</span></p><progress aria-labelledby="{{ id }}"></progress>
+</div>
+{%- endmacro %}
+
 {# A dialog. A button with data-open="<id>" opens it. #}
 {% macro dialog(id, title, class="") -%}
 <dialog id="{{ id }}" class="popup{% if class %} {{ class }}{% endif %}" aria-labelledby="{{ id }}-title">

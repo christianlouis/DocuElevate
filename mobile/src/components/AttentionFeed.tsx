@@ -25,7 +25,8 @@ import {
 } from "react-native";
 import { themed, useColors } from "../context/BrandContext";
 import { getLanguage, t, useLocale } from "../i18n";
-import { Button, counted, Seal } from "../next/ui";
+import { useBlock } from "../hooks/useBlock";
+import { Button, counted, Progress, Seal } from "../next/ui";
 import api from "../services/api";
 import { captureDocument, ensureLocalUri, pickFiles, pickPhotos, type PickedDocument } from "../services/documentInput";
 import { onNotificationAnswer } from "../services/notificationAnswers";
@@ -38,6 +39,7 @@ import {
   type Question,
   type QuestionList,
 } from "../utils/conversation";
+import { blockState } from "../utils/block";
 import { ApiError, userMessage } from "../utils/errors";
 import { webUrl } from "../utils/webLinks";
 
@@ -75,6 +77,9 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
   const [busy, setBusy] = useState<string | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const { done, add, restart } = useBlock("questions");
+  /** The question that was opened to be settled on another screen or on the web page. */
+  const elsewhere = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
@@ -85,12 +90,16 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
       onSupported(data !== null);
       setList(data);
       setLoadError(null);
+      if (data && elsewhere.current !== null && !data.questions.some((one) => one.id === elsewhere.current)) {
+        elsewhere.current = null;
+        add(1);
+      }
     } catch (err: unknown) {
       if (id === requestId.current) setLoadError(userMessage(err, "attention.load_failed"));
     }
     // `tapped` is a dependency so that a second tap on the same push loads anew.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first, tapped, lang, onSupported]);
+  }, [first, tapped, lang, onSupported, add]);
 
   // Also after coming back from a document or the web page, where the matter may have been settled.
   useFocusEffect(
@@ -123,15 +132,18 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
       // An answer to a list that is still loading would be overwritten by it.
       requestId.current += 1;
       setList({ total, questions: rest });
+      elsewhere.current = null;
+      add(1);
       if (rest.length === 0 && total > 0) void load();
       onChange();
     },
-    [list, load, onChange, say]
+    [add, list, load, onChange, say]
   );
 
   const open = useCallback(
     (question: Question) => {
       const target = openTarget(question);
+      elsewhere.current = question.id;
       if ("url" in target) {
         const url = webUrl(api.getBaseUrl(), target.url);
         if (url) void Linking.openURL(url);
@@ -228,15 +240,24 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
   }, [sendDocuments]);
 
   if (!supported) return null;
-  const question = list?.questions[0];
+  const block = blockState(done, list?.total ?? 0);
+  const next = list?.questions[0];
+  // A tapped push shows its question, also when the block is done.
+  const question = block.left > 0 || (first !== undefined && next?.id === first) ? next : undefined;
+  const finished = list !== null && !question && block.size > 0;
 
   return (
     <View style={styles.feed}>
       {list ? (
         <Text style={styles.heading} accessibilityRole="header">
-          {list.total > 0 ? counted("next.question", list.total) : t("attention.feed_empty")}
+          {finished
+            ? t("next.block_finished")
+            : question
+              ? counted("next.question", Math.max(block.left, 1))
+              : t("attention.feed_empty")}
         </Text>
       ) : null}
+      {list ? <Progress block={block} /> : null}
       {turns.map((turn) => (
         <View key={turn.key}>
           {turn.question ? (
@@ -276,6 +297,12 @@ export default function AttentionFeed({ first, tapped, onChange, onSupported }: 
           <QuestionBubble question={question} busy={busy} onAnswer={answer} onOpen={open} onLook={look} />
           {answerError ? <Text style={styles.error}>{answerError}</Text> : null}
         </Appear>
+      ) : null}
+      {finished && block.following > 0 ? (
+        <Button
+          title={block.following === 1 ? t("next.block_next_one") : t("next.block_next", { count: String(block.following) })}
+          onPress={restart}
+        />
       ) : null}
 
       <Pressable

@@ -242,6 +242,48 @@ def test_accepting_all_asks_first(client, db_session, tribe, browser):
         assert {_row(db_session, TaxItem, one).status for one in ids} == {"confirmed"}
 
 
+def test_receipts_come_in_blocks_of_ten(client, db_session, tribe, browser):
+    ids = [_receipt(db_session, f"Receipt {number}") for number in range(23)]
+
+    def confirmed() -> int:
+        db_session.expire_all()
+        return sum(db_session.get(TaxItem, one).status == "confirmed" for one in ids)
+
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.add_init_script(
+            "window.ends = []; document.addEventListener('round:end', (event) => window.ends.push(event.detail));"
+        )
+        page.goto(address + TAX)
+        said = page.locator("#check-progress strong")
+        assert said.inner_text() == "0 of 10 done" and "23" not in page.locator("#check").inner_text()
+        for _ in range(7):
+            page.locator('[data-answer="yes"]').click()
+        assert said.inner_text() == "7 of 10 done"
+        assert page.locator("#check-progress span").inner_text() == "3 to go"
+
+        # The block goes on after a pause, and only the rest of it is accepted together.
+        page.locator('a[href="/receipts"]').first.click()
+        page.wait_for_url("**/receipts/**")
+        page.goto(address + TAX)
+        assert said.inner_text() == "7 of 10 done"
+        page.get_by_role("button", name="All 3 are right").click()
+        page.locator("#all-yes").click()
+        page.locator("#check-done").wait_for()
+        assert confirmed() == 10
+        page.wait_for_function("window.ends.length === 1")
+        assert page.evaluate("window.ends[0].year") == YEAR
+
+        # The last answer of a block can still be taken back.
+        page.get_by_role("button", name="Next 10").click()
+        assert said.inner_text() == "0 of 10 done"
+        for _ in range(10):
+            page.locator('[data-answer="yes"]').click()
+        assert page.get_by_role("button", name="Next 3").is_visible()
+        page.get_by_role("button", name="Undo").click()
+        assert said.inner_text() == "9 of 10 done"
+
+
 def test_handover_makes_no_link_unasked(client, db_session, tribe, browser, monkeypatch, tmp_path):
     _receipt(db_session, "Alpha", status="confirmed")
 

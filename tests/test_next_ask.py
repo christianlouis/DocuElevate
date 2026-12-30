@@ -4,7 +4,6 @@ import json
 import re
 import shutil
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
 
 import pytest
 
@@ -219,11 +218,11 @@ class TestAnswering:
             page = show(client, browser, calls)
             assert page.locator("h1:visible").inner_text() == "Who is this letter for?"
             assert "“Ben Sonntag”" in page.locator("#ask-body p").first.inner_text()
-            assert page.locator("#ask-left").inner_text() == "2 questions left"
+            assert page.locator("#ask-progress strong").inner_text() == "0 of 2 done"
 
             page.locator(".word", has_text="Ben Sonntag").click()
             assert page.locator("h1:visible").inner_text() == "Page 2 is missing."
-            assert page.locator("#ask-left").inner_text() == "The last question"
+            assert page.locator("#ask-progress strong").inner_text() == "1 of 2 done"
             assert calls == []  # nothing has left yet, so nothing has to be fetched back
             page.locator("#notice button").click()
             assert page.locator("h1:visible").inner_text() == "Who is this letter for?"
@@ -274,7 +273,7 @@ class TestAnswering:
             page.locator(".word").first.click()
             page.locator(".inline").click()
             page.evaluate("window.ui.notice('')")
-            page.wait_for_function("document.getElementById('ask-left').textContent.startsWith('2')")
+            page.wait_for_function("document.querySelector('#ask-progress strong').textContent.startsWith('0')")
             page.locator("#others input[value=carol]").check()
             page.locator("#others .primary").click()
             page.evaluate("window.ui.notice('')")
@@ -307,14 +306,18 @@ class TestAnswering:
             page.wait_for_timeout(200)
         assert len(calls) == 1
 
-    def test_more_questions_than_one_page_holds(self, client, db_session, tribe, browser):
-        for title in ("one", "two"):
-            ask_who(db_session, title)
-        with signed_in(client, "anna"), patch("app.views.next_ask.QUESTIONS_PER_PAGE", 1):
+    def test_ten_questions_make_a_block(self, client, db_session, tribe, browser):
+        for number in range(12):
+            ask_who(db_session, f"letter {number}")
+        with signed_in(client, "anna"):
             page = show(client, browser)
-            page.locator(".word").first.click()
-            assert page.locator("#ask-more").is_visible()
+            for _ in range(10):
+                assert not page.locator("#ask-more").is_visible()
+                page.locator(".word").first.click()
+            assert page.locator("#ask-next").inner_text() == "Next 2"
             assert page.locator("#notice button").is_visible()
+            page.locator("#notice button").click()
+            assert page.locator("#ask-progress strong").inner_text() == "9 of 10 done"
 
 
 @pytest.mark.integration
