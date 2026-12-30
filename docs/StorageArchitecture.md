@@ -187,7 +187,7 @@ The table `document_versions` has one row per version, and `processed_file_path`
 that was cut, its checksum, and the page numbers starting at 1. When the source is deleted for good, only the link to it is
 cleared; the checksum and the pages stay. Splits and merges from before the table have no such row.
 
-`version_stamps` holds the [time stamp of a version](howto/ArrivalTimeStamps.md#check-a-changed-version): `record` is the
+`version_stamps` holds the [time stamp of a version](howto/ArrivalTimeStamps.md#check-it): `record` is the
 exact text that was stamped, `token` the answer of the service. The stamp of the received file stays in `arrival_stamps`.
 
 A rotated page therefore keeps three files: the received one, the first processed one and the turned one. Plan about

@@ -1,9 +1,9 @@
-{# The time stamp of the original: since when this exact file is proven, by whom, and the package to check it elsewhere. #}
+{# The time stamp of the original: since when this exact file is proven, by whom, and the way to the package to check it elsewhere. #}
 {% if arrival_stamp %}
 <div data-arrival-stamp="{{ arrival_stamp.issuer_state }}"{% if stamp_class %} class="{{ stamp_class }}"{% endif %}>
   <strong>{{ _("arrival_stamp.title") }}:</strong> {{ local_time(arrival_stamp.stamped_at, seconds=true) }}.
   {{ _("arrival_stamp.proves") }}
   {{ _("arrival_stamp.issuer_" ~ arrival_stamp.issuer_state, name=arrival_stamp.authority) }}
-  <a href="/api/files/{{ file.id }}/download?version=stamped"{% if stamp_link %} class="{{ stamp_link }}"{% endif %}>{{ _("arrival_stamp.download") }}</a>
+  <a href="#versions-proof"{% if stamp_link %} class="{{ stamp_link }}"{% endif %}>{{ _("versions.proof") }}</a>
 </div>
 {% endif %}

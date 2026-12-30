@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.54 (2026-12-30)
+
+### Features
+
+- One package that proves a document without DocuElevate
+  ([#2122](https://github.com/christianlouis/DocuElevate/pull/2122),
+  [`083c4d2`](https://github.com/christianlouis/DocuElevate/commit/083c4d21d3892279365c7b14f95437a8813cc29a))
+
+
 ## v0.278.53 (2026-12-30)
 
 ### Features

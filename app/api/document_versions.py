@@ -15,6 +15,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import DocumentVersion, FileRecord
 from app.services import document_history as history
+from app.services import proof_package
 from app.tasks.correct_text import refresh_search_of
 from app.tasks.signed_letters import replace_signed_copy
 from app.utils import text_layer_backfill as copies
@@ -75,6 +76,47 @@ def list_versions(request: Request, file_id: int, db: DbSession) -> dict[str, An
         "sources": history.sources(db, record, user_id, locale),
         "made": history.letters_of(db, record, user_id, locale),
     }
+
+
+@router.get("/proof", summary="Download the proof of a document")
+@require_login
+def get_proof(
+    request: Request,
+    file_id: int,
+    db: DbSession,
+    every: Annotated[bool, Query(description="Put in all versions, not only the received and the present one")] = False,
+    sources: Annotated[
+        bool, Query(description="Put in the scan or the documents the pages came from, as far as you may see them")
+    ] = False,
+) -> FileResponse:
+    """Return a ZIP file that shows somebody without DocuElevate what was received, when, and what was changed.
+
+    It holds the files, their time stamps with the certificates, a readable PDF and the commands to check it all. Every
+    file is checked while it is packed; when one is not what was noted, the answer is 409 and names it.
+    """
+    record = _readable(request, db, file_id)
+    user_id = get_current_owner_id(request)
+    if sources:
+        for source in history.sources_of(db, file_id):
+            if (origin := history.visible_source(db, source, user_id)) is not None:
+                require_content(request, origin)
+    locale = _metadata_locale(request)
+    try:
+        package = proof_package.build(db, record, user_id, locale, every=every, sources=sources)
+    except proof_package.NothingToProve:
+        raise _refuse(request, 404, "no_proof") from None
+    except proof_package.Damaged as problem:
+        logger.error("No proof for document %s, damaged: %s", file_id, problem)
+        detail = translate("proof.damaged", locale, names=", ".join(problem.names))
+        raise HTTPException(409, detail) from None
+    name = sanitize_filename(str(record.original_filename or "document")).rsplit(".", 1)[0]
+    return FileResponse(
+        path=package,
+        media_type="application/zip",
+        filename=f"{name} ({translate('proof.title', locale)}).zip",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+        background=BackgroundTask(package.unlink, missing_ok=True),
+    )
 
 
 @router.get("/{number}/file", summary="Open or download one version")
