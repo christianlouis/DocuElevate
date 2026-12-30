@@ -27,9 +27,9 @@ logger = logging.getLogger(__name__)
 
 QUALIFIED, SEAL, LIKELY, ADVANCED = "qualified", "seal", "likely", "advanced"
 SERVICE, SIMPLE = "service", "simple"
-UNCLEAR, CHANGED = "unclear", "changed"
+UNCLEAR, EXTENDED, CHANGED = "unclear", "extended", "changed"
 #: From the weakest to the strongest. The weakest signature decides what a document is called.
-LEVELS = (CHANGED, UNCLEAR, SIMPLE, SERVICE, ADVANCED, LIKELY, SEAL, QUALIFIED)
+LEVELS = (CHANGED, EXTENDED, UNCLEAR, SIMPLE, SERVICE, ADVANCED, LIKELY, SEAL, QUALIFIED)
 #: Entries of a certificate that only a person has.
 _PERSON = {"given_name", "surname", "pseudonym"}
 
@@ -64,10 +64,13 @@ def _signer(signature: Any, registry: Any, last: bool) -> dict[str, Any]:
         "stamped": stamped,
     }
     untouched = letters._untouched(status)
-    if not status.intact or (last and not untouched):
+    if not status.intact:
         return entry | {"level": CHANGED, "note": None}
     if not status.valid:
         return entry | {"level": UNCLEAR, "note": INVALID}
+    if last and not untouched:
+        # What was signed is all still there. Many providers append check data at the end, but it can be more than that.
+        return entry | {"level": EXTENDED, "note": None}
     if letters.country_of(certificate) not in letters.COUNTRIES:
         state = letters.OTHER  # only the European Union has qualified signatures
     elif registry is None:
@@ -87,7 +90,7 @@ def _signer(signature: Any, registry: Any, last: bool) -> dict[str, Any]:
 
 
 def _weakest(signers: list[dict[str, Any]]) -> str:
-    levels = [UNCLEAR if one["note"] == ADDED and one["level"] != CHANGED else one["level"] for one in signers]
+    levels = [UNCLEAR if one["note"] == ADDED else one["level"] for one in signers]
     return min(levels, key=LEVELS.index, default=UNCLEAR)
 
 

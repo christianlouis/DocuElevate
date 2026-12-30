@@ -156,7 +156,7 @@ def _add_page(data: bytes) -> bytes:
 def test_something_added_between_or_after_signatures(authority, qualified) -> None:
     lists = {"lists": lambda countries: _registry(authority)}
     added = _add_page(qualified)
-    assert [one["level"] for one in service.read(added, **lists)] == ["changed"]
+    assert [one["level"] for one in service.read(added, **lists)] == ["extended"]
     signers = service.read(_sign(added, _certificate("Dienst", authority[:2]), authority, field="Signature2"), **lists)
     assert [(one["level"], one["note"]) for one in signers] == [("qualified", "added"), ("service", None)]
     assert service._weakest(signers) == "unclear"
@@ -192,6 +192,25 @@ def test_both_interfaces_show_it_and_the_search_filters(client, db_session, peop
     with signed_in(client, "anna", language="de", interface="classic"):
         assert "Karla Beispiel" in client.get(f"/files/{file_id}").text
         assert 'class="signature-mark"' in client.get("/files").text
+
+
+def test_a_broken_signature_stands_out(client, db_session, people, tmp_path, authority, qualified) -> None:
+    """Colour alone is not enough: a broken signature says so in words. An intact one with an addition does not."""
+    registry = _registry(authority)
+    broken = _document(db_session, tmp_path, qualified.replace(b"/MediaBox", b"/mediaBox", 1), "Kaputt")
+    extended = _document(db_session, tmp_path, _add_page(qualified), "Ergänzt")
+    assert service.note(db_session, broken, lambda countries: registry) == "changed"
+    assert service.note(db_session, extended, lambda countries: registry) == "extended"
+    for interface in ("next", "classic"):
+        with signed_in(client, "anna", language="de", interface=interface):
+            listed = client.get("/files").text
+            # The classic list holds each document twice, as a row and as a card.
+            times = 1 if interface == "next" else 2
+            assert listed.count('class="signature-broken"') == times and "Signatur ungültig" in listed
+            assert listed.count('class="signature-mark"') == times and "Nach dem Signieren ergänzt" in listed
+            assert 'data-level="changed" open>' in client.get(f"/files/{broken}").text
+            page = client.get(f"/files/{extended}").text
+            assert 'data-level="extended">' in page and "Signatur ungültig" not in page
 
 
 def test_who_may_read_and_check(client, db_session, people, tmp_path, qualified) -> None:
@@ -245,11 +264,19 @@ def test_how_it_looks(client, db_session, people, tmp_path, authority, qualified
     from tests.live_app import live_app
 
     both = _sign(qualified, _certificate("Signierdienst", authority[:2]), authority, field="Signature2")
-    for title, data in (("Mietvertrag", qualified), ("Fragebogen", both), ("Rechnung", _pdf())):
+    broken = qualified.replace(b"/MediaBox", b"/mediaBox", 1)
+    for title, data in (
+        ("Mietvertrag", qualified),
+        ("Fragebogen", both),
+        ("Rechnung", _pdf()),
+        ("Sicherungsschein", broken),
+    ):
         file_id = _document(db_session, tmp_path, data, title)
         service.note(db_session, file_id, lambda countries: _registry(authority))
         if title == "Fragebogen":
             shown = file_id
+        if title == "Sicherungsschein":
+            bad = file_id
     with signed_in(client, "anna", language="de"), live_app(client) as address, launch_browser() as browser:
         for width in (390, 1280):
             page = browser.new_page(viewport={"width": width, "height": 900}, device_scale_factor=2)
@@ -257,9 +284,10 @@ def test_how_it_looks(client, db_session, people, tmp_path, authority, qualified
                 ("list", "/files"),
                 ("page", f"/files/{shown}"),
                 ("classic", f"/files/{shown}?ui=classic"),
+                ("broken", f"/files/{bad}?ui=new"),
             ):
                 page.goto(f"{address}{path}")
-                if name != "list":
+                if name in ("page", "classic"):
                     page.click(".signatures summary")
                     page.locator(".signer").first.wait_for()
                 if name != "detail":
