@@ -43,13 +43,12 @@ def test_unclear_contracts_have_their_own_list(client, db_session, anna, browser
         page.get_by_role("button", name="Unclear").click()
         page.get_by_text("Wanderheft", exact=True).first.wait_for()
         assert page.get_by_text("Seestrom", exact=True).count() == 0
-        assert page.get_by_text("2 without a clear answer").is_visible()
+        assert page.get_by_text("You do not have to do anything here").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth") <= 360
 
         old = page.get_by_role("listitem").filter(has_text="Altes Abo")
         old.get_by_role("button", name="Ended").click()
-        page.get_by_text("1 without a clear answer").wait_for()
-        assert old.count() == 0
+        old.wait_for(state="detached")
         page.get_by_role("button", name="Confirm").click()
         page.get_by_text("Nothing here.").wait_for()
         page.get_by_role("button", name="Current").click()

@@ -4765,7 +4765,7 @@
   "contracts.filter": "Show contracts",
   "contracts.filter_open": "Current",
   "contracts.filter_unclear": "Unclear",
-  "contracts.unclear_hint": "{count} without a clear answer: the letters do not say whether these contracts are still running. Confirm the ones that are, and end the others.",
+  "contracts.unclear_hint": "The letters do not say whether these contracts are still running. You do not have to do anything here: a new letter can settle it, and so can you.",
   "contracts.none_here": "Nothing here.",
   "contracts.filter_ended": "Ended",
   "contracts.empty_title": "No contracts yet",
