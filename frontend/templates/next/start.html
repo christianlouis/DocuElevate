@@ -59,7 +59,7 @@
   {% for card in cards %}
   <a class="askcard" href="{{ card.path }}">
     {% if card.file_id %}<span class="ask-paper">{{ ui.paper(card.file_id, width=120) }}<span class="seal">{{ ui.icon("bell" if card.key == "fact_due" else "question", 18) }}</span></span>
-    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "mail": "mail", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
+    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "storage_copy": "folder", "mail": "mail", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
     {% set more = "" if not card.more else (_("next.start.more_one") if card.more == 1 else _("next.start.more", count=format_number_l10n(card.more))) %}
     {% if card.key == "failed" %}{{ ui.info(_("next.start.lead.failed_one") if card.count == 1 else _("next.start.lead.failed", count=format_number_l10n(card.count)), _("next.start.failed_help")) }}
     {% elif card.count %}{{ ui.info(_("next.start.ask." ~ card.key), _("next.start.ask." ~ card.key ~ "_text", count=format_number_l10n(card.count), year=card.title)) }}

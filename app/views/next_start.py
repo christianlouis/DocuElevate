@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import AttentionItem, FileRecord, InboundAddress, IntegrationDirection, UserIntegration
 from app.services.mail_copies import paused_query
 from app.services.payment_matching import open_suggestions
+from app.services.storage_copies import open_questions
 from app.services.trial_journey import trial_of
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -38,7 +39,7 @@ from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
 from app.views.decisions import CARDS_PATH
 from app.views.next_ask import ASK_PATH
-from app.views.start_tasks import PAYMENTS_PATH
+from app.views.start_tasks import PAYMENTS_PATH, PLACES_PATH
 
 QUESTION_ORDER = (
     KIND_EMERGENCY,
@@ -213,6 +214,7 @@ def _open_work(
         add("paused", paused_count, "/integrations")
         if not mobile_app:  # apps in use have no text for this card
             add("mail_copies", copies_count, "/account/mail-address")
+            add("storage_copy", open_questions(db, owner_id), PLACES_PATH)
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
     language = detect_language(request)

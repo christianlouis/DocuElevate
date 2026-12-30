@@ -125,7 +125,8 @@ def test_start_page_sql_budget(client: TestClient, db_session: Session, redis_ca
     # recent list, review preview and number tiles save three (measured: 11 cold, 9 warm).
     # The card about fixed years (#1601) adds one small query on the own destinations.
     # Open suggestions of payments and receipts (#1806) are one more, grouped by year.
-    assert len(cold) <= 14  # one of them is the own look of the instance and the Tribe (#1442)
+    # New storages that wait for an answer about existing documents are one small query on the own rows.
+    assert len(cold) <= 15  # one of them is the own look of the instance and the Tribe (#1442)
     assert len(warm) < len(cold)
     assert sorted(call.args[1] for call in redis_cache.setex.call_args_list) == [30, 30, 30, 30, 60]
     providers.assert_called_once()
