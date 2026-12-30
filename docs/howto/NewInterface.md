@@ -107,6 +107,19 @@ invoice you wrote yourself counts as **Business income**, not as a cost; for thi
 **Sorted** you can change every letter later. **Prepare the handover** makes one folder for your tax adviser. Nothing is
 sent.
 
+**Several people and properties.** Under **Context for agents** (`/account/context`) you can enter whose tax return you
+also do, for example a parent's, and the properties: rented out, own use, or the building of an owners' association.
+From then on:
+
+- A letter addressed to that person goes into their tax return, with its own tab and its own handover folder.
+- Work on a rented flat counts as a cost of that flat. Work at home counts as a household service. Each property has its
+  own section and its own sum.
+- An invoice to the owners' association gets its own tab. It belongs in nobody's tax return, because each owner's share
+  is in the yearly statement.
+- Open suggestions are sorted again at once. What you already answered stays as it is.
+
+If something is in the wrong place, choose **As something else** or **Change** and pick the person or property.
+
 **It learns from your answers.** After an answer the page offers the other open letters of the same kind from the same
 sender: untick what does not fit and answer them together, or go on one by one. When you gave the same answer twice for a
 sender, later letters like that are suggested the same way, and the page says why. You still confirm each suggestion.

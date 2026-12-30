@@ -2179,8 +2179,8 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 ## Projects
 
 A project collects the documents about a house, a renovation or another long-running topic of one person. See
-[Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use` (both are the
-properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
+[Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use`, `association` (a
+building of an owners' association; these three are the properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
 
 | Method and path | Purpose |
 |---|---|
@@ -2258,7 +2258,7 @@ A document can be marked as relevant for the income tax return of a year, in a c
 
 - `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
-- `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
+- `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone. `place` moves it to another tax return or property: `me`, `taxperson:<id>` or `property:<id>` (`422` for one that is not yours).
 - `POST /api/tax-items/answers` answers several suggestions at once: `{"answers": [{"id": 1, "category": "travel"}, {"id": 2, "category": null}]}`, where `null` rejects (max. 500, browser only, 403 with an API token). Items that are no longer `suggested` are left alone; `answered` lists the ids that were stored.
 - `DELETE /api/tax-items/{id}` removes an item.
 - `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. It also rejects suggestions on utility bills (Nebenkostenabrechnungen) that are addressed to somebody else. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
@@ -2281,7 +2281,7 @@ An item created or changed with an API token (an assistant) gets `source: agent`
 
 The tax folder (`/tax/{year}`) shows tax items per year and person: persons as tabs, a "to check" list, categories with sums, and modest hints (a wage statement or donation receipts existed last year but not this year). You see the items on your own documents and on documents shared with you; a Tribe admin gets no extra view.
 
-- `GET /api/tax-folder?year=&person=&purpose=` returns years, persons, the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
+- `GET /api/tax-folder?year=&person=&purpose=` returns years, persons (with `name` for somebody without an account and for an association, and `association`), the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
 - `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
 - `GET /api/tax-folder/review?year=&person=` returns `running`: whether the AI is looking at your open suggestions again right now.
 - `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
@@ -4744,8 +4744,11 @@ See [howto/ReceiptInbox.md](howto/ReceiptInbox.md).
 
 `GET /api/account/context` returns the caller's own profile: `calendar_configured`, `employer`,
 `employer_reimburses` (`travel`, `overnight`, `meals`), `has_business`, `business_profit_method` (`euer`, `balance`,
-`none`), `objects` (`name`, `address`, `kind` = `rental` | `own_use`, max. 20) and `notes_for_agents` (max. 2,000
-characters). `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
+`none`), `objects` (`id`, `name`, `address`, `kind` = `rental` | `own_use` | `association`, `tax_person_id`, max. 20),
+`tax_people` (`id`, `name`, `names` = spellings on letters; people without an account whose tax return you do, max. 10)
+and `notes_for_agents` (max. 2,000 characters). `objects` and `tax_people` replace the whole list: send the `id` of the
+ones you keep. An unknown `tax_person_id`, or removing a person with answered receipts, answers `422`. Open tax
+suggestions are sorted again after a change. `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
 when it is not http(s)/webcal or points at a private host; an empty string removes it. Saving refreshes `Kontext.md`
 in the `_index` folder of destinations with companion files. See [howto/AgentCompanionFiles.md](howto/AgentCompanionFiles.md).
 

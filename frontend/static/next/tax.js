@@ -29,7 +29,7 @@
       part.replaceWith(document.adoptNode(next));
       if (!focused) return;
       const group = focused.closest('[data-group]')?.dataset.group;
-      (next.querySelector(`[data-group="${group}"] summary`) || next.querySelector('summary') || by('tax').querySelector('h1')).focus();
+      (next.querySelector(`[data-group="${CSS.escape(group || '')}"] summary`) || next.querySelector('summary') || by('tax').querySelector('h1')).focus();
     });
   }
 
@@ -66,13 +66,16 @@
 
   document.addEventListener('round:end', () => { resting = true; });
 
-  /** Put an entry into a group, or out of the tax return when `category` is empty. */
-  function settle(item, category, before, redo, after) {
+  /**
+   * Put an entry into a group, or out of the tax return when `category` is empty. `place` is another tax return or
+   * property the person chose for it.
+   */
+  function settle(item, category, before, redo, after, place) {
     const values = { title: item.title, category: categories[category] };
     ui.later(fill(category ? text.saidIn : text.saidOut, values), {
       path: `/api/tax-items/${encodeURIComponent(item.id)}`,
       method: 'PATCH',
-      body: category ? { status: 'confirmed', category } : { status: 'rejected' },
+      body: { ...(category ? { status: 'confirmed', category } : { status: 'rejected' }), ...(place ? { place } : {}) },
       done: () => { refresh(); after?.(); },
       back: (error) => {
         if (error?.status === 404) return true; // the letter is gone
@@ -92,6 +95,8 @@
     if (!block.state(questions.length).left) document.dispatchEvent(new CustomEvent('round:end', { detail: { year, person } }));
   }
 
+  const named = (category, label) => [categories[category], label].filter(Boolean).join(' · ');
+
   function draw(focus) {
     const now = block.show(by('check-progress'), questions.length);
     const question = now.left ? questions[0] : null;
@@ -110,7 +115,7 @@
     by('check').querySelector('.check').hidden = false;
     by('alike').hidden = true;
     by('check-question').textContent = question.out ? text.questionOut
-      : fill(text.question, { category: categories[question.category] });
+      : fill(text.question, { category: named(question.category, question.label) });
     by('check-why').textContent = question.why;
     by('check-why').hidden = !question.why;
     by('check-all').hidden = now.left < 2;
@@ -118,16 +123,16 @@
     if (focus) by('check').querySelector('h2').focus();
   }
 
-  function answer(question, category) {
+  function answer(question, category, place) {
     settle(question, category, () => {
       questions.splice(questions.indexOf(question), 1);
       block.add(1);
-      if (!offer(question, category)) draw(true);
+      if (place || !offer(question, category)) draw(true);
     }, () => {
       questions.unshift(question);
       block.add(-1);
       draw(true);
-    }, ended);
+    }, ended, place);
   }
 
   /** Accept what is left of the block as it is shown, all together: when it does not arrive, all of it stays open. */
@@ -226,19 +231,33 @@
     by('where-list').querySelectorAll('button').forEach((one) => {
       one.setAttribute('aria-pressed', String(one.dataset.category === item.category));
     });
+    if (by('where-place')) {
+      const known = Boolean(item.place); // somebody else's letter stays where its owner put it
+      by('where-place').hidden = !known;
+      document.querySelector('[for="where-place"]').hidden = !known;
+      by('where-hint').hidden = !known;
+      by('where-place').value = item.place;
+      by('where-place').dataset.was = item.place;
+    }
     ui.open('where');
   }
 
+  /** The place chosen in the dialog, or nothing when it stayed the same. */
+  function chosenPlace() {
+    const field = by('where-place');
+    return field && !field.hidden && field.value !== field.dataset.was ? field.value : undefined;
+  }
+
   function change(button) {
-    const item = { id: button.dataset.change, title: button.dataset.title, category: button.dataset.category };
+    const item = { id: button.dataset.change, title: button.dataset.title, category: button.dataset.category, place: button.dataset.place };
     const line = button.closest('li');
-    choose(item, (category) => {
+    choose(item, (category, place) => {
       const open = questions.find((one) => String(one.id) === item.id);
       if (open) {
-        answer(open, category);
+        answer(open, category, place);
         return;
       }
-      settle(item, category, () => { line.hidden = true; by('tax').querySelector('summary')?.focus(); }, () => { line.hidden = false; });
+      settle(item, category, () => { line.hidden = true; by('tax').querySelector('summary')?.focus(); }, () => { line.hidden = false; }, undefined, place);
     });
   }
 
@@ -312,13 +331,14 @@
       const [question] = questions;
       const { answer: said } = button.dataset;
       // "No" to "leave it out?" means that it belongs somewhere, so the person says where.
-      if (said === 'other' || (question.out && said === 'no')) choose(question, (category) => answer(question, category));
+      if (said === 'other' || (question.out && said === 'no')) choose(question, (category, place) => answer(question, category, place));
       else answer(question, said === 'yes' && !question.out ? question.category : '');
     } else if ('change' in button.dataset) {
       change(button);
     } else if (button.closest('#where-list')) {
+      const place = chosenPlace();
       by('where').close();
-      choosing(button.dataset.category);
+      choosing(button.dataset.category, place);
     } else if (button.id === 'check-all') {
       by('all-title').textContent = fill(text.allTitle, { count: block.state(questions.length).left });
       ui.open('all');

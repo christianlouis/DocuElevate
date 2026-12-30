@@ -371,6 +371,10 @@ functions. Both belong to the feature `tax_and_deadlines` and are in the account
   one sender and kind of letter agree; `first_category` keeps what the model said first. A "no" only counts for letters
   suggested for the same group. `app/utils/tax_review.py` starts the AI look after every ten answers. The page takes over
   new suggestions after every answer, but never changes the question on the screen.
+- **People and properties:** `app/utils/tax_places.py` compares the recipient and the addresses a letter is about with the
+  user's own entries, without AI. Somebody without an account is `taxperson:<id>` in `tax_items.person_owner_id`, an
+  association `property:<id>`. Only open suggestions are sorted again; a confirmed wage statement or tax assessment only
+  moves to another person. The learning rules count each property on its own.
 - **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
   step, and DocuElevate does not send it.
 - **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by

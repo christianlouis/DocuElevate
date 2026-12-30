@@ -32,6 +32,7 @@ from app.utils.protection import LEVEL_E
 from app.utils.start_page import own_files
 from app.utils.tax_categories import FOLDER_NAMES_DE, PURPOSE_NAMES_DE, categories, share_of
 from app.utils.tax_learning import similar_key
+from app.utils.tax_places import names_by_key, section_of
 from app.utils.upcoming import _correspondent
 
 logger = logging.getLogger(__name__)
@@ -101,7 +102,7 @@ def item_row(item: TaxItem, record: FileRecord) -> dict[str, Any]:
         "advice": item.advice,
         "advice_out": bool(item.advice_out),
         "advice_reason": item.advice_reason,
-        "similar": similar_key(_metadata(record)),
+        "similar": similar_key(_metadata(record), item.project_label),
         "person": person_key(item.person_owner_id),
         "date": document_date(_metadata(record)),
         "correspondent": _correspondent(record),
@@ -269,17 +270,21 @@ def build_zip(db: Session, export: TaxExport) -> int:
     target = target_dir / f"export-{export.id}-{secrets.token_hex(8)}.zip"
     used: set[str] = set()
     table: list[list[str]] = []
-    totals: dict[str, int] = {}
+    totals: dict[tuple[str, str], int] = {}
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for item, record in rows:
             folder = sanitize_filename(FOLDER_NAMES_DE.get(item.category, item.category))
+            section = section_of(str(item.category), item.project_label)
+            if section:  # one folder per property, as the tax return asks for each one
+                folder = f"{folder}/{sanitize_filename(section)}"
             source = _inside_workdir(record.processed_file_path) or _inside_workdir(record.original_file_path)
             arcname = ""
             if source is not None:
                 arcname = unique_name(used, folder, sanitize_filename(source.name))
                 archive.write(source, arcname)
             data = item_row(item, record)
-            totals[item.category] = totals.get(item.category, 0) + (data["counted_cents"] or 0)
+            group = (str(item.category), section)
+            totals[group] = totals.get(group, 0) + (data["counted_cents"] or 0)
             table.append(
                 [str(item.category), data["date"] or "", data["correspondent"] or "", data["title"],
                  money_text(item.amount_cents), arcname, PURPOSE_NAMES_DE.get(item.purpose or "", ""),
@@ -295,14 +300,14 @@ def build_zip(db: Session, export: TaxExport) -> int:
         for row in table:
             writer.writerow([csv_cell(FOLDER_NAMES_DE.get(row[0], row[0]))] + [csv_cell(c) for c in row[1:]])
         archive.writestr(OVERVIEW_CSV, "\ufeff" + out.getvalue())
-        lines = [f"Steuermappe {export.tax_year}", f"Erstellt am {dt.date.today():%d.%m.%Y}", ""]
-        for category in categories():
-            part = [r for r in table if r[0] == category]
-            if not part:
-                continue
-            lines.append(
-                f"{FOLDER_NAMES_DE.get(category, category)}: {len(part)} Belege, Summe {money_text(totals[category])} EUR"
-            )
+        whose = names_by_key(db, [str(export.person_owner_id)]).get(str(export.person_owner_id), {}).get("name")
+        lines = [f"Steuermappe {export.tax_year}{f' {whose}' if whose else ''}"]
+        lines += [f"Erstellt am {dt.date.today():%d.%m.%Y}", ""]
+        order = {category: index for index, category in enumerate(categories())}
+        for group in sorted(totals, key=lambda g: (order.get(g[0], len(order)), g[1])):
+            part = [r for r in table if (r[0], section_of(r[0], r[7])) == group]
+            title = " - ".join(filter(None, (FOLDER_NAMES_DE.get(group[0], group[0]), group[1])))
+            lines.append(f"{title}: {len(part)} Belege, Summe {money_text(totals[group])} EUR")
             lines += [
                 f"   {r[1]}  {r[2]}  {r[3]}  {r[4]}{f' ({r[8]} % = {r[9]})' if r[8] != '100' else ''}".rstrip()
                 for r in part
