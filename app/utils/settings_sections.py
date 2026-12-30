@@ -97,6 +97,7 @@ SECTIONS: tuple[SettingsSection, ...] = (
             "text_repair_enabled",
             "pdf_repair_enabled",
             "arrival_stamp_enabled",
+            "arrival_stamp_archive_enabled",
             "archive_pdf_enabled",
             "scan_archive_enabled",
             "enable_pdfa_conversion",

@@ -1440,6 +1440,13 @@ class Settings(BaseSettings):
             "Only a checksum is sent to the service, never the document. Default: False."
         ),
     )
+    arrival_stamp_archive_enabled: bool = Field(
+        default=False,
+        description=(
+            "Also stamp the originals from before the switch, newest first, whenever no new, processed or changed "
+            "file waits for its stamp. Needs arrival_stamp_enabled. Default: False."
+        ),
+    )
     arrival_stamp_url: str = Field(
         default="http://timestamp.sectigo.com/qualified",
         description=(
@@ -1452,7 +1459,7 @@ class Settings(BaseSettings):
         ge=1,
         le=50,
         description=(
-            "Time stamps per run; a run starts every 20 seconds. The default service asks for 15 seconds between "
+            "Time stamps per run; a run starts every 5 seconds. The default service asks for 15 seconds between "
             "two requests, so raise this only for a service that allows it."
         ),
     )

@@ -48,6 +48,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.own_invoices import names_of, wrote_invoice
 from app.utils.postage import apply_postage
 from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
@@ -197,6 +198,8 @@ def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
             if record is not None and not is_split(db, file_id):  # the letters of a split scan bring their own
+                if wrote_invoice(metadata, names_of(db, record.owner_id)):  # nobody pays their own invoice
+                    facts = [fact for fact in facts if fact["kind"] != "payment_due"]
                 replace_ai_facts(db, record, facts)
                 _attach_contract(db, record, metadata)
     except Exception as exc:  # noqa: BLE001 - facts are optional

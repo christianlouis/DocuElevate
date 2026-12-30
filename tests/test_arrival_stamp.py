@@ -101,6 +101,41 @@ class Authority:
         return SimpleNamespace(content=content, raise_for_status=lambda: None)
 
 
+class Turns:
+    """The few commands of Redis that share out the turns. Time only passes when a test says so."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.values: dict[str, bytes] = {}
+        self.short: set[str] = set()
+        monkeypatch.setattr(arrival_stamp.redis.Redis, "from_url", lambda *_args, **_options: self)
+        monkeypatch.setattr(settings, "arrival_stamp_per_run", 1)
+
+    def set(self, key: str, value: object, nx: bool = False, px: int | None = None, ex: int | None = None) -> bool:
+        if nx and key in self.values:
+            return False
+        self.values[key] = str(value).encode()
+        if px:
+            self.short.add(key)
+        return True
+
+    def get(self, key: str) -> bytes | None:
+        return self.values.get(key)
+
+    def exists(self, key: str) -> bool:
+        return key in self.values
+
+    def delete(self, key: str) -> None:
+        self.values.pop(key, None)
+
+    def pass_time(self) -> None:
+        """The next turn is free, and who no longer asks is forgotten."""
+        for key in self.short:
+            self.values.pop(key, None)
+
+    def next_turn(self) -> None:
+        self.values.pop("arrival-stamp:turn", None)
+
+
 @pytest.fixture(scope="module")
 def authority() -> Authority:
     return Authority()
@@ -184,7 +219,7 @@ def test_a_bad_answer_is_never_stored_and_asked_for_again(env: SimpleNamespace, 
     _document(env, 1)
     _document(env, 2)
     env.authority.mode = mode
-    assert stamp_new_originals() == {"stamped": 0, "failed": 1, "missing": 0}
+    assert stamp_new_originals() == {"stamped": 0, "archive": 0, "failed": 1, "missing": 0}
     assert len(env.authority.requests) == 1  # one try per run while the service has a problem
     assert not _stamps(env)
     env.authority.mode = "good"
@@ -207,7 +242,7 @@ def test_a_missing_file_or_a_path_outside_does_not_stop_the_others(env: SimpleNa
     _document(env, 1)
     _document(env, 2).unlink()
     _document(env, 3, original_file_path="/etc/hostname")
-    assert stamp_new_originals() == {"stamped": 1, "failed": 0, "missing": 2}
+    assert stamp_new_originals() == {"stamped": 1, "archive": 0, "failed": 0, "missing": 2}
 
 
 @pytest.mark.unit
@@ -222,7 +257,7 @@ def test_an_unreadable_file_does_not_stop_the_others(env: SimpleNamespace, monke
         return read(path)
 
     monkeypatch.setattr(arrival_stamp.original_copy, "sha256_of", sha256_of)
-    assert stamp_new_originals() == {"stamped": 1, "failed": 1, "missing": 0}
+    assert stamp_new_originals() == {"stamped": 1, "archive": 0, "failed": 1, "missing": 0}
 
 
 @pytest.mark.unit
@@ -240,6 +275,62 @@ def test_an_original_that_was_replaced_gets_its_own_stamp(env: SimpleNamespace) 
     env.db.expire_all()
     stamp = arrival_stamp.stamp_of(env.db, record)
     assert stamp and stamp.sha256 == hashlib.sha256(b"letter 1 without password").hexdigest()
+
+
+@pytest.mark.unit
+def test_the_archive_only_gets_the_turns_that_nothing_new_needs(
+    env: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = timedelta(days=30)
+    for number in (1, 2, 3):
+        _document(env, number, age=old)
+    _document(env, 4, age=old).unlink()  # the archive goes on after a file that is gone
+    _document(env, 5, age=old, deleted_at=datetime.now(UTC))
+    turns = Turns(monkeypatch)
+    assert stamp_new_originals()["archive"] == 0  # off by default
+    monkeypatch.setattr(settings, "arrival_stamp_archive_enabled", True)
+
+    def sweep() -> list[int]:
+        before = set(_stamps(env))
+        stamp_new_originals()
+        return sorted(set(_stamps(env)) - before)
+
+    assert sweep() == [3]
+    assert sweep() == []  # the service was asked a moment ago
+    _document(env, 6)
+    record = env.db.get(FileRecord, 3)
+    replaced = env.folder / "original" / "3.unlocked.pdf"
+    replaced.write_bytes(b"readable")
+    record.original_file_path = str(replaced)
+    env.db.commit()
+    turns.next_turn()
+    assert sweep() == [6]  # new, so before document 2, which waited longer
+    turns.next_turn()
+    assert sweep() == []
+    assert arrival_stamp.stamp_of(env.db, record) is not None  # changed, so new again
+    turns.set("arrival-stamp:waits:copy", "1", px=1)
+    turns.next_turn()
+    assert sweep() == []  # a document that is being processed goes first
+    turns.pass_time()
+    assert sweep() == [2]
+    turns.pass_time()
+    assert sweep() == [1]
+    turns.pass_time()
+    assert sweep() == []
+    assert turns.exists("arrival-stamp:archive-done")
+
+
+@pytest.mark.unit
+def test_originals_and_filed_copies_take_turns(monkeypatch: pytest.MonkeyPatch) -> None:
+    turns = Turns(monkeypatch)
+    order = []
+    for _ in range(6):
+        for lane in (arrival_stamp.ARCHIVE, arrival_stamp.COPY, arrival_stamp.ORIGINAL, arrival_stamp.COPY):
+            if arrival_stamp._try_turn(turns, lane):
+                order.append(lane)
+        turns.next_turn()
+    assert order.count("archive") == 1  # only the very first, before anybody else asked
+    assert abs(order.count("copy") - order.count("original")) <= 1
 
 
 @pytest.mark.unit

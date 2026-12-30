@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, TaxItem
 from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.utils.agent_access import tax_item_for_token
+from app.utils.own_invoices import correct_suggestions
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
@@ -269,6 +270,35 @@ def delete_item(request: Request, item_id: int, db: DbSession) -> None:
     db.commit()
     queue_sidecar_refresh(file_id, db)
     _refresh_property_years(db, file_id, before)
+
+
+class OwnInvoicesBody(BaseModel):
+    """``apply`` false (the default) only reports."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    apply: bool = False
+
+
+@router.post("/tax-items/own-invoices")
+@require_login
+def correct_own_invoices(request: Request, body: OwnInvoicesBody, db: DbSession) -> dict[str, Any]:
+    """Count (dry run) or correct open AI suggestions that call an invoice the user wrote a cost.
+
+    Only the caller's own documents; confirmed, rejected and hand-made entries stay as they are. No AI is used.
+    """
+    if _by_token(request) and body.apply:
+        raise HTTPException(status_code=403, detail="Only the user can change these entries together")
+    query = own_files(
+        db.query(TaxItem, FileRecord).join(FileRecord, TaxItem.file_id == FileRecord.id),
+        request,
+        get_current_owner_id(request),
+    ).filter(TaxItem.source == "ai", TaxItem.status == "suggested")
+    ids = correct_suggestions(db, [(item, record) for item, record in query.all()], body.apply)
+    if body.apply:
+        for file_id in ids:
+            queue_sidecar_refresh(file_id, db)
+    return {"dry_run": not body.apply, "documents": len(ids), "file_ids": ids}
 
 
 @router.get("/tax-items")

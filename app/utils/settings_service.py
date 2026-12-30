@@ -4034,6 +4034,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "arrival_stamp_archive_enabled": {
+        "category": "PDF/A Archival",
+        "description": (
+            "Also stamp the originals from before the switch, whenever no new, processed or changed file waits for its "
+            "stamp. With the default service about 4,000 documents a day."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "arrival_stamp_url": {
         "category": "PDF/A Archival",
         "description": "Address of the time stamping service (RFC 3161). The default service is on the EU trusted lists.",
@@ -4045,7 +4056,7 @@ SETTING_METADATA = {
     "arrival_stamp_per_run": {
         "category": "PDF/A Archival",
         "description": (
-            "Time stamps per run, every 20 seconds. Raise it only for a service that allows more; the default service "
+            "Time stamps per run, every 5 seconds. Raise it only for a service that allows more; the default service "
             "asks for 15 seconds between two requests."
         ),
         "type": "integer",

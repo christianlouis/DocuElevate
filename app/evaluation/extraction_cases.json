@@ -673,6 +673,18 @@
       }
     },
     {
+      "id": "tax-business-income",
+      "note": "An invoice the reader wrote. Synthetic, invented people and numbers.",
+      "text": "Tine Muster, Quizabende\nBeispielweg 3, 12345 Musterstadt\n\nGasthaus Beispiel GmbH\nMarktplatz 1, 12345 Musterstadt\n\nRechnung 2026-07 vom 09.07.2026\nFür die Durchführung eines Quizabends am 02.07.2026 stelle ich Ihnen in Rechnung:\nHonorar: 90,00 EUR\nBitte überweisen Sie den Betrag bis zum 23.07.2026 auf mein Konto.\nMit freundlichen Grüßen\nTine Muster",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "business_income"
+        }
+      }
+    },
+    {
       "id": "tax-travel-lodging",
       "note": "Tax relevance (#1581). Synthetic, invented people and numbers.",
       "text": "Hotel Am Beispielplatz\nRechnung Nr. 55120 vom 22.09.2026\nGast: Tine Muster\nAnreise 20.09.2026, Abreise 22.09.2026\n2 Übernachtungen im Einzelzimmer à 96,00 EUR: 192,00 EUR\nAnlass laut Gast: Fotomesse Musterstadt\nGesamt: 192,00 EUR",
