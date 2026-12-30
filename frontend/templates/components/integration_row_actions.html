@@ -53,6 +53,11 @@
           <i class="fas fa-folder-tree w-4" aria-hidden="true"></i>{{ _("folder_check.button") }}
         </button>
       </template>
+      <template x-if="canCopyExisting(intg)">
+        <button type="button" @click="window.dispatchEvent(new CustomEvent('storage-copies', { detail: { offer: intg.id } }))" class="{{ item }}" :aria-label="`${integrationI18n.copyExisting} ${intg.name}`">
+          <i class="fas fa-copy w-4" aria-hidden="true"></i>{{ _("storage_copy.menu") }}
+        </button>
+      </template>
       <template x-if="isOAuthType(intg) && !intg.credentials_borrowed && intg.has_credentials">
         <a :href="oauthLink(intg) + '?integration_id=' + intg.id" class="{{ item }}" :aria-label="`${integrationI18n.reauthorize} ${intg.name}`">
           <i class="fas fa-key w-4" aria-hidden="true"></i>{{ _("integrations.authorize_reauth") }}

@@ -64,6 +64,7 @@ nav:
       - Electronically Signed PDFs: howto/SignedPdfs.md
       - Carve-out (copies per person): howto/CarveOut.md
       - Choose What Goes to a Destination: howto/DestinationRules.md
+      - Bring Existing Documents to a New Storage: howto/CopyExistingDocuments.md
       - Send Documents to Any Service (Webhook): howto/OutgoingWebhook.md
       - Send a Document by E-Mail or as a Link: howto/SendDocuments.md
       - Send a Document as a Printed Letter or by E-Mail: howto/SendLetters.md

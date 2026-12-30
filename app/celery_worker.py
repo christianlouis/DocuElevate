@@ -107,6 +107,7 @@ from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.signed_letters import check_signed_letter, read_signatures, replace_signed_copy  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
+from app.tasks.storage_copies import queue_storage_copies  # noqa: F401
 from app.tasks.storage_links import end_storage_links  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
@@ -424,6 +425,12 @@ celery.conf.beat_schedule = {
     # are deleted later still have to go; without any copies that is one small query.
     "copy-new-originals": {
         "task": "app.tasks.original_copy.copy_new_originals",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
+    # Existing documents for a newly connected storage. Without a started run that is one small query.
+    "queue-storage-copies": {
+        "task": "app.tasks.storage_copies.queue_storage_copies",
         "schedule": 60.0,
         "options": {"expires": 55},
     },

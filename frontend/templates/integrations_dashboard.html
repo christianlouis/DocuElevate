@@ -44,6 +44,8 @@
     <a href="/account/plan" class="text-indigo-600 underline dark:text-indigo-300">{{ _("integration_catalog.plan") }}</a>
   </p>
 
+  {% include "components/storage_copies.html" %}
+
   <!-- ── Alert banner ─────────────────────────────────────────────────────── -->
   <div aria-live="polite" aria-atomic="true">
     <div x-show="folderCheck" x-cloak id="folder-check" tabindex="-1" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900" role="status">
@@ -1374,6 +1376,7 @@ const integrationI18n = {
   quotaDestinations: {{ _("integration_catalog.quota_destinations", used="__used__", max="__max__") | tojson }},
   quotaMailboxes: {{ _("integration_catalog.quota_mailboxes", used="__used__", max="__max__") | tojson }},
   folderCheck: {{ _("folder_check.button") | tojson }},
+  copyExisting: {{ _("storage_copy.menu") | tojson }},
   folderYes: {{ _("folder_check.yes", template="__template__") | tojson }},
   folderDone: {{ _("folder_check.done", template="__template__") | tojson }},
   ruleBlock: {{ _("integrations.rule_badge_block") | tojson }},
@@ -1423,6 +1426,7 @@ function integrationsDashboard() {
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
   const CATALOG = {{ catalog | tojson }};
   const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX', 'AZURE_STORAGE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS', 'OUTGOING_WEBHOOK']);
+  const COPY_TYPES = {{ storage_copy_types | tojson }};
   const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX']);
 
   const TYPE_LABELS = {
@@ -1596,6 +1600,11 @@ function integrationsDashboard() {
     },
 
     isOAuthDestination() { return OAUTH_TYPES.has(this.form.integration_type); },
+
+    canCopyExisting(intg) {
+      return intg.direction === 'DESTINATION' && COPY_TYPES.includes(intg.integration_type) && intg.is_active
+        && !(intg.config && intg.config.project_ids) && (!this.isOAuthType(intg) || intg.has_credentials);
+    },
 
     // The folder is chosen in the connected account itself (#1040).
     canChooseFolder(intg) {
@@ -2150,6 +2159,7 @@ function integrationsDashboard() {
         if (!wasEditing && data.direction === 'DESTINATION' && FOLDER_CHECK_TYPES.includes(data.integration_type)) {
           this.checkFolders(data, true);
         }
+        window.dispatchEvent(new CustomEvent('storage-copies'));
       } catch (err) {
         this.formError = `Network error: ${err.message || 'Unknown error'}. Please try again.`;
       } finally {
@@ -2304,6 +2314,7 @@ function integrationsDashboard() {
           this.integrations = this.integrations.filter(i => i.id !== this.integrationToDelete.id);
           this._recalcQuota();
           this.showAlert('success', 'Deleted', `"${this.integrationToDelete.name}" has been removed.`);
+          window.dispatchEvent(new CustomEvent('storage-copies'));
           this.deleteModalOpen = false;
           this.integrationToDelete = null;
         } else {

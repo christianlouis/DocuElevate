@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_admin_user
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
-from app.services import storage_links
+from app.services import storage_copies, storage_links
 from app.services.cloud_folders import CloudFolderError, open_account
 from app.services.file_server_connection import FILE_SERVER_TYPES, TARGET_KEYS, check_file_server
 from app.services.watch_folder_connection import check_watch_folder
@@ -836,6 +836,8 @@ def create_integration(
 
     try:
         db.add(integration)
+        db.flush()
+        storage_copies.offer_for_new(db, integration)
         db.commit()
         db.refresh(integration)
     except Exception:
@@ -1033,6 +1035,7 @@ def delete_integration(
         lock_files_of_source(integration.id, db)
         # Nothing can be sent there any more, so its failed deliveries need no answer.
         settle_deliveries_to(db, integration.id, owner_id)
+        storage_copies.forget(db, integration.id)
         db.delete(integration)
         db.commit()
     except Exception:
