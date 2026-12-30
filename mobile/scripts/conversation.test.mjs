@@ -250,3 +250,21 @@ test("answering needs an unlocked phone but not the open app", async () => {
     }
   }
 });
+
+const block = await loadTs("../src/utils/block.ts");
+
+test("a block of ten counts what is done and what is missing", () => {
+  assert.deepEqual(block.blockState(7, 40), { done: 7, size: 10, left: 3, following: 10 });
+  assert.deepEqual(block.blockState(10, 4), { done: 10, size: 10, left: 0, following: 4 });
+  // Fewer questions than ten make a smaller block, and nothing at all makes none.
+  assert.deepEqual(block.blockState(1, 2), { done: 1, size: 3, left: 2, following: 2 });
+  assert.equal(block.blockState(0, 0).size, 0);
+});
+
+test("a block goes on after a pause, but not on another day and not once it is done", () => {
+  const today = new Date(2026, 11, 30, 9);
+  assert.equal(block.restoreBlock(block.storeBlock(7, today), new Date(2026, 11, 30, 22)), 7);
+  assert.equal(block.restoreBlock(block.storeBlock(7, today), new Date(2026, 11, 31, 1)), 0);
+  assert.equal(block.restoreBlock(block.storeBlock(10, today), today), 0);
+  for (const broken of [null, "", "x", "null", '{"done":3}']) assert.equal(block.restoreBlock(broken, today), 0);
+});

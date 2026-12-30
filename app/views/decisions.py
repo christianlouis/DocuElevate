@@ -6,7 +6,6 @@ is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
-from collections.abc import Collection
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -44,6 +43,7 @@ from app.utils.decision_cards import sender_of
 from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, format_date, translate
 from app.utils.matter_rules import passage
+from app.utils.question_block import current_block
 from app.utils.question_groups import senders
 from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, rank_questions
 from app.utils.trash import retention_days
@@ -248,42 +248,36 @@ def _worth(item: AttentionItem, known: dict[int, str]) -> int:
     return 2 if int(item.file_id or 0) in known else 3  # last what has no sender, mostly photos
 
 
-def decisions_context(
-    db: Session, request: Request, kind: str | None, first: int | None, shown: Collection[int] = ()
-) -> dict[str, Any]:
-    """Return one round of cards, optionally of one *kind* only or with the question *first* before all others.
+def decisions_context(db: Session, request: Request, kind: str | None, first: int | None) -> dict[str, Any]:
+    """Return one block of cards, optionally of one *kind* only or with the question *first* before all others.
 
-    Questions that can wait fill the round up after those that cannot. *shown* are the questions that are already on the
-    page, for the next round below them. They are named and not counted, because the list changes in the meantime: what
-    has just arrived comes first in the next round. How many are left altogether is never said.
+    Questions that can wait fill the block up after those that cannot. The block stays the same until all of it is
+    settled (:mod:`app.utils.question_block`). How many questions are left altogether is never said.
     """
     locale = detect_language(request)
     ranked = rank_questions(db, visible_items(db, get_current_owner_id(request), limit=None))
     levels = {int(one.item.id): one.level for one in ranked}
     kind = kind if kind in KINDS else None
     chosen = [one.item for one in ranked if kind is None or one.item.kind == kind]
-    fresh = [item for item in chosen if item.id not in shown]
     counts = Counter(str(one.item.kind) for one in ranked)
-    known = senders(db, fresh)
-    # Stable, so within one place the order of the levels stays. A tapped notification comes before all others.
-    fresh.sort(key=lambda item: _worth(item, known) if levels[int(item.id)] == LEVEL_WAIT else -1)
-    fresh.sort(key=lambda item: item.id != first)
+    known = senders(db, chosen)
+    # Stable, so within one place the order of the levels stays.
+    chosen.sort(key=lambda item: _worth(item, known) if levels[int(item.id)] == LEVEL_WAIT else -1)
+    items = {int(item.id): item for item in chosen}
+    block, done = current_block(request, list(items), kind, first)
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
-    page = fresh[:ROUND_SIZE]
-    cards = [{**_single_card(db, request, item, locale), "level": levels[int(item.id)]} for item in page]
-    on_page = sorted({*shown, *(int(item.id) for item in page)})
-    again = {"kind": kind, "first": first, "shown": ",".join(map(str, on_page))}
     return {
         "request": request,
-        "cards": cards,
-        "following": min(len(fresh) - len(cards), ROUND_SIZE),
+        "cards": [{**_single_card(db, request, items[number], locale), "level": levels[number]} for number in block],
+        "done": done,
+        "following": min(len(chosen) - len(block), ROUND_SIZE),
         "kinds": [(one, translate(f"decision_cards.kind.{one}", locale)) for one, _ in counts.most_common()],
         "locale": locale,
         "others": kind is not None and len(ranked) > len(chosen),
         "kind": kind,
         "list_path": list_path,
         "cards_path": CARDS_PATH,
-        "next_path": f"{CARDS_PATH}?{urlencode({key: value for key, value in again.items() if value}, safe=',')}",
+        "next_path": f"{CARDS_PATH}?{urlencode({'kind': kind})}" if kind else CARDS_PATH,
     }

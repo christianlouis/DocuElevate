@@ -6,21 +6,53 @@
   const page = document.getElementById('due');
   const { ui } = window;
 
+  // ── What is due now comes in blocks of ten; later dates stay folded and are no part of them ──
+  const bar = document.getElementById('due-progress');
+  const block = ui.block('due');
+  const due = bar ? [...page.querySelectorAll('[data-group="overdue"] li, [data-group="this_week"] li')] : [];
+  const gone = new Set(); // lines answered on this page
+
+  /** Show the rest of the block; what comes after it waits. Return how the block stands. */
+  function drawBlock() {
+    if (!bar) return null;
+    const open = due.filter((line) => !gone.has(line));
+    const now = block.show(bar, open.length);
+    bar.hidden = now.size < 2;
+    open.forEach((line, place) => { line.hidden = place >= now.left; });
+    due.forEach((line) => {
+      const group = line.closest('section');
+      const shown = group.querySelectorAll('li:not([hidden])').length;
+      group.hidden = !shown;
+      group.querySelector('[data-count]').textContent = shown; // what is in this block, not what comes after it
+    });
+    document.getElementById('due-done').hidden = now.left > 0 || !now.following; // the last block ends the list itself
+    const more = document.getElementById('due-next');
+    more.textContent = now.following === 1 ? more.dataset.one : more.dataset.many.replace('{count}', now.following);
+    return now;
+  }
+
   function settle(line, status) {
     const group = line.closest('section');
-    const place = line.nextElementSibling;
-    const next = place || line.previousElementSibling
-      || [...document.querySelectorAll('#due section:not([hidden]) li')].find((one) => one !== line && one.checkVisibility());
+    const shown = [...page.querySelectorAll('li[data-fact]')].filter((one) => one.checkVisibility());
+    const next = shown[shown.indexOf(line) + 1] || shown[shown.indexOf(line) - 1];
+    const counted = due.includes(line);
     const count = group.querySelector('[data-count]');
     const list = line.parentElement;
     const show = (visible) => {
       if (line.hidden === visible) count.textContent = Number(count.textContent) + (visible ? 1 : -1);
       line.hidden = !visible;
       group.hidden = !list.querySelector('li:not([hidden])');
+      if (counted) {
+        gone[visible ? 'delete' : 'add'](line);
+        block.add(visible ? -1 : 1);
+        drawBlock();
+      }
       document.getElementById('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
     };
     show(false);
-    (next && !next.hidden ? next.querySelector('a') : page.querySelector('h1')).focus();
+    const finished = counted && !document.getElementById('due-done').hidden;
+    (finished ? document.querySelector('#due-done strong')
+      : next && !next.hidden ? next.querySelector('a') : page.querySelector('h1')).focus();
     const said = page.dataset[{ done: 'saidDone', dismissed: 'saidDismissed', open: 'saidOpen' }[status]];
     ui.later(said.replace('{label}', () => line.dataset.label), {
       path: `/api/facts/${encodeURIComponent(line.dataset.fact)}`,
@@ -93,12 +125,22 @@
   const wanted = new URLSearchParams(window.location.search).get('pay');
   if (wanted) {
     const line = [...document.querySelectorAll('#due [data-fact]')].find((one) => one.dataset.fact === wanted);
+    if (due.includes(line)) due.unshift(...due.splice(due.indexOf(line), 1)); // part of this block, however far down
     if (line?.querySelector('[data-pay]')) {
       const fold = line.closest('details.fold');
       if (fold) fold.open = true;
       pay(line);
     }
   }
+
+  drawBlock();
+  document.getElementById('due-next')?.addEventListener('click', async () => {
+    await ui.settled();
+    if (block.state(due.length - gone.size).left) return; // the last answer did not arrive and is open again
+    block.restart();
+    drawBlock();
+    due.find((line) => !line.hidden && !gone.has(line))?.querySelector('a').focus();
+  });
 
   document.addEventListener('click', async (event) => {
     const copy = event.target.closest('[data-copy]');
@@ -116,7 +158,7 @@
       settle(paying, 'done');
       return;
     }
-    const button = event.target.closest('#due button');
+    const button = event.target.closest('#due li button');
     if (!button) return;
     if (button.dataset.answer) {
       reply(button.closest('[data-hint]'), button);

@@ -1,4 +1,4 @@
-"""How urgent an open question is, and the round of at most 20 that a person is asked at once.
+"""How urgent an open question is, and the round of at most 10 that a person is asked at once.
 
 Every open question has one of three levels:
 
@@ -37,8 +37,8 @@ LEVEL_IMPORTANT = "important"
 LEVEL_WAIT = "wait"
 LEVELS = (LEVEL_NOW, LEVEL_IMPORTANT, LEVEL_WAIT)
 
-#: How many questions a person gets at once: on the cards, on the start page, in the app and in the daily mail.
-ROUND_SIZE = 20
+#: How many questions a person gets at once (Christian wants blocks of ten he can finish): on the cards, on the start page, in the app and in the daily mail.
+ROUND_SIZE = 10
 
 #: A document counts as new post for this long after it arrived.
 FRESH_DAYS = 14

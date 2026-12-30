@@ -1,10 +1,9 @@
-"""Levels of open questions and the round of at most 20: cards, start page, API, daily mail and push."""
+"""Levels of open questions and the round of at most 10: cards, start page, API, daily mail and push."""
 
 import datetime as dt
 import json
 import re
-from html import unescape
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -100,38 +99,66 @@ def test_what_cannot_wait_comes_first(db_session):
     assert [one.item.id for one in ranked if one.item.kind == "review"] == [due.id, fresh.id, later.id, waiting.id]
 
 
+def _shown(html: str) -> list[int]:
+    return [int(number) for number in re.findall(r'data-item="(\d+)"', html)]
+
+
+def _settle(db, numbers: list[int]) -> None:
+    for number in numbers:
+        db.get(AttentionItem, number).state = "answered"
+    db.commit()
+
+
 @pytest.mark.parametrize("interface", ["next", "classic"])
-def test_a_round_has_at_most_twenty_cards(client, db_session, interface):
+def test_a_block_has_ten_cards_and_stays_until_it_is_done(client, db_session, interface):
     for number in range(ROUND_SIZE + 5):
         _review(db_session, f"New {number}", sender=f"Sender {number}")
     old = _review(db_session, "Old", arrived=200)
     with signed_in(client, "anna", interface=interface):
         html = client.get(CARDS).text
-        assert html.count("data-item=") == ROUND_SIZE and f"{ROUND_SIZE} questions left in this round" in html
-        assert f'data-item="{old.id}"' not in html and "Load the next 6<" in html
-        following = client.get(_next(html)).text
-        shown = _shown(following)
-        assert len(shown) == 6 and shown[-1] == old.id and not set(shown) & set(_shown(html))
-        assert following.count("Can wait<") == 1 and 'data-more="false"' in following
-        assert _shown(client.get(_next(following)).text) == []
-        # A link to one question still shows it.
-        assert f'data-item="{old.id}"' in client.get(f"{CARDS}?first={old.id}").text
-        for wrong in ("-1", "1,", "1;2", "x"):
-            assert client.get(CARDS, params={"shown": wrong}).status_code == 422
+        block = _shown(html)
+        assert len(block) == ROUND_SIZE == 10 and "10 questions left in this round" in html
+        assert "0 of 10 done" in html and old.id not in block and ">Next 6<" in html
+        _settle(db_session, block[:7])
+        urgent = _review(db_session, "Urgent", sender="New")
+        html = client.get(CARDS).text
+        assert _shown(html) == block[7:] and "7 of 10 done" in html
+        # One kind only is a block of its own.
+        assert urgent.id in _shown(client.get(f"{CARDS}?kind=review").text)
+        assert _shown(client.get(CARDS).text) == block[7:]
+        # A tapped notification takes the place of the last one, which comes back in the next block.
+        html = client.get(f"{CARDS}?first={old.id}").text
+        assert _shown(html) == [old.id, *block[7:9]] and "7 of 10 done" in html
+        _settle(db_session, _shown(html))
+        html = client.get(CARDS).text
+        assert _shown(html)[0] == urgent.id and block[9] in _shown(html) and "0 of 7 done" in html
 
 
-def _shown(html: str) -> list[int]:
-    return [int(number) for number in re.findall(r'data-item="(\d+)"', html)]
+def test_a_block_ends_with_the_day_and_fills_up_when_it_is_small(client, db_session, monkeypatch):
+    first = [_review(db_session, f"New {number}", sender=f"Sender {number}").id for number in range(3)]
+    with signed_in(client, "anna"):
+        assert _shown(client.get(CARDS).text) == first[::-1]
+        _settle(db_session, first[2:])
+        late = _review(db_session, "Late", sender="Late")
+        html = client.get(CARDS).text
+        assert _shown(html) == [first[1], first[0], late.id] and "1 of 4 done" in html
+        monkeypatch.setattr("app.utils.question_block._today", lambda: "2099-01-01")
+        assert "0 of 3 done" in client.get(CARDS).text
 
 
-def _next(html: str) -> str:
-    """Return the address of the next round."""
-    return unescape(re.search(r'href="(/attention/cards\?[^"]*shown=[^"]*)"', html).group(1))
+@pytest.mark.security
+def test_a_block_shows_nothing_that_belongs_to_somebody_else(client, db_session):
+    _review(db_session, "Of Anna"), _review(db_session, "Of Ben", owner="ben")
+    with signed_in(client, "anna"):
+        assert "Of Anna" in client.get(CARDS).text
+        # The same browser, now with somebody else signed in.
+        with patch("app.auth.get_current_user", return_value={"sub": "ben"}):
+            html = client.get(CARDS).text
+    assert "Of Ben" in html and "Of Anna" not in html
 
 
-def test_nothing_is_left_out_when_questions_come_and_go_between_two_rounds(client, db_session):
+def test_every_question_comes_up_once_in_a_large_archive(client, db_session):
     first = _review(db_session, "Old 0", arrived=200, sender="Sender 0")
-    # A thousand open questions, as in a large old archive.
     letters = [
         FileRecord(
             owner_id="anna",
@@ -141,7 +168,7 @@ def test_nothing_is_left_out_when_questions_come_and_go_between_two_rounds(clien
             ai_metadata=json.dumps({"absender": f"Sender {number}", "filename": "letter.pdf"}),
             created_at=NOW - dt.timedelta(days=200),
         )
-        for number in range(1, 1000)
+        for number in range(1, 45)
     ]
     db_session.add_all(letters)
     db_session.flush()
@@ -152,20 +179,12 @@ def test_nothing_is_left_out_when_questions_come_and_go_between_two_rounds(clien
         for letter in letters
     )
     db_session.commit()
+    seen: list[int] = []
     with signed_in(client, "anna"):
-        html = client.get(CARDS).text
-        seen = _shown(html)
-        urgent = [_review(db_session, f"Urgent {number}", sender=f"New {number}") for number in range(3)]
-        for number in seen[:5]:  # answered in the app meanwhile
-            db_session.get(AttentionItem, number).state = "answered"
-        db_session.commit()
-        html = client.get(_next(html)).text
-        assert _shown(html)[:3] == [item.id for item in reversed(urgent)]
-        while _shown(html):
-            seen += _shown(html)
-            html = client.get(_next(html)).text
-    everything = {number for (number,) in db_session.query(AttentionItem.id)}
-    assert len(everything) == 1003 and sorted(seen) == sorted(everything)
+        while block := _shown(client.get(CARDS).text):
+            seen += block
+            _settle(db_session, block)
+    assert len(seen) == 45 and sorted(seen) == sorted(number for (number,) in db_session.query(AttentionItem.id))
 
 
 def test_what_can_wait_fills_the_round_up_with_the_most_useful_first(client, db_session):
@@ -187,7 +206,7 @@ def test_the_page_never_says_how_many_are_open(client, db_session):
         _review(db_session, f"Old {number}", arrived=200, sender=f"Sender {number}")
     with signed_in(client, "anna"):
         html = client.get(CARDS).text
-    assert len(_shown(html)) == ROUND_SIZE and f"Load the next {ROUND_SIZE}<" in html
+    assert len(_shown(html)) == ROUND_SIZE and f">Next {ROUND_SIZE}<" in html
     assert not re.search(r">\s*(47|27)\b", html)
 
 

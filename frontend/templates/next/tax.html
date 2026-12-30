@@ -33,6 +33,7 @@
 
   <section id="check" hidden>
     <h2 tabindex="-1">{{ _("next.tax.check") }}</h2>
+    {{ ui.progress("check-progress") }}
     <div class="check">
       <a class="info" id="check-letter"><strong id="check-title"></strong><span id="check-about"></span></a>
       <p id="check-question"></p>
@@ -41,8 +42,13 @@
         <button type="button" class="outline" data-answer="no">{{ _("next.tax.no") }}</button>
         <button type="button" class="textbtn" data-answer="other">{{ _("next.tax.other") }}</button>
       </div>
-      <div class="left"><span id="check-left"></span><button type="button" class="textbtn" id="check-all"></button></div>
+      <button type="button" class="textbtn" id="check-all"></button>
     </div>
+  </section>
+  <section id="check-done" class="sumup blockdone" hidden>
+    <strong tabindex="-1">{{ _("next.block.finished") }}</strong>
+    <button type="button" class="primary" id="check-next"></button>
+    <a class="textbtn" href="/">{{ _("decision_cards.enough") }}</a>
   </section>
 
   <div data-fresh="groups">
@@ -80,7 +86,7 @@
 <script type="application/json" id="tax-data">{{ {
   "year": year, "person": person, "questions": asked, "categories": names,
   "text": {
-    "question": _("next.tax.question"), "leftOne": _("next.tax.left_one"), "leftMany": _("next.tax.left_many"),
+    "question": _("next.tax.question"), "next": _("next.block.next"), "nextOne": _("next.block.next_one"),
     "all": _("next.tax.all"), "allTitle": _("next.tax.all_title"),
     "saidIn": _("next.tax.said_in"), "saidOut": _("next.tax.said_out"),
     "making": _("next.tax.making"), "failed": _("next.tax.failed"), "made": _("next.tax.made"), "copied": _("next.tax.copied"),

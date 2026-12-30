@@ -90,6 +90,56 @@
   });
   window.addEventListener('pagehide', () => { if (waiting) send(waiting, true); });
 
+  /** Send the answer that still waits, and resolve once everything has arrived. */
+  async function settled() {
+    if (waiting) send(waiting);
+    await Promise.all([...sending]);
+  }
+
+  // ── Blocks of ten ──
+  // Questions come in blocks that a person can finish, with a bar that says how much is done (macro `progress` in
+  // next/_ui.html). Only the number done is kept in the browser, for today, so that a block goes on after a pause.
+  const BLOCK = 10;
+
+  /** Return the block `key` of a page whose open questions are counted by the caller. */
+  function block(key) {
+    const name = `block:${key}`;
+    const today = new Date().toDateString();
+    let done = 0;
+    try {
+      const kept = JSON.parse(localStorage.getItem(name));
+      if (kept?.day === today && kept.done > 0 && kept.done < BLOCK) done = kept.done;
+    } catch { /* no storage: the block starts anew with every visit */ }
+
+    function change(number) {
+      done = Math.max(0, number);
+      try { localStorage.setItem(name, JSON.stringify({ day: today, done })); } catch { /* see above */ }
+    }
+
+    /** How the block stands while `open` questions are left altogether. */
+    function state(open) {
+      const size = Math.min(BLOCK, done + open);
+      const settledNow = Math.min(done, size);
+      return { done: settledNow, size, left: size - settledNow, following: Math.min(open, BLOCK) };
+    }
+
+    return {
+      state,
+      add: (number) => change(done + number),
+      restart: () => change(0),
+      /** Bring the bar `element` up to date and return the state. */
+      show(element, open) {
+        const now = state(open);
+        const { say, last } = element.dataset;
+        element.hidden = !now.size;
+        element.querySelector('strong').textContent = say.replace('{done}', now.done).replace('{count}', now.size);
+        element.querySelector('span').textContent = now.left ? last.replace('{count}', now.left) : '';
+        Object.assign(element.querySelector('progress'), { max: now.size || 1, value: now.done });
+        return now;
+      },
+    };
+  }
+
   // A page without a picture keeps its drawn lines.
   function markMissing(image) {
     if (image.tagName === 'IMG') image.closest('.paper')?.classList.add('missing');
@@ -138,7 +188,7 @@
     nearby.observe(paper);
   }
 
-  Object.assign(ui, { later, picture, view });
+  Object.assign(ui, { block, later, picture, settled, view });
 
   // Ready means that this file and the page's own scripts ran without an error. Otherwise the watchdog in
   // next/_rescue.html keeps its panel. Deferred scripts have all run when DOMContentLoaded fires.

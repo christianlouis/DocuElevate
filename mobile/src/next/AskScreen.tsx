@@ -18,11 +18,13 @@ import { themed, useColors } from "../context/BrandContext";
 import { ChoiceRow } from "../components/FormControls";
 import { useInterface } from "../context/InterfaceContext";
 import { t, useLocale } from "../i18n";
+import { useBlock } from "../hooks/useBlock";
 import api from "../services/api";
+import { blockState } from "../utils/block";
 import { UNDO_MS } from "../utils/pendingAnswer";
 import { answers, listenForFailures, type Answer } from "./answers";
 import type { Mark, PageQuestion, Person, Question, QuestionsData, WhoQuestion } from "./types";
-import { Button, counted, guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
+import { Button, counted, guarded, LoadError, Loading, Paper, personColor, Progress, useScreenData } from "./ui";
 
 function headingOf(question: Question): string {
   if (question.kind === "who") return t("next.ask_assign_person");
@@ -49,6 +51,7 @@ function Questions({ data, reload }: { data: QuestionsData; reload: () => Promis
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(data.questions);
   const [answered, setAnswered] = useState(0);
+  const { done, add, restart } = useBlock("ask");
   const [notice, setNotice] = useState<{ text: string; answer?: Answer } | null>(null);
   const [others, setOthers] = useState<WhoQuestion | null>(null);
   const loaded = useRef(data);
@@ -72,7 +75,8 @@ function Questions({ data, reload }: { data: QuestionsData; reload: () => Promis
   const putBack = useCallback((answer: Answer) => {
     setOpen((current) => [answer.question, ...current]);
     setAnswered((count) => count - 1);
-  }, []);
+    add(-1);
+  }, [add]);
 
   // Leaving the screen or the app is an answer to "do you want to take it back?".
   useFocusEffect(
@@ -98,6 +102,7 @@ function Questions({ data, reload }: { data: QuestionsData; reload: () => Promis
   function settle(answer: Answer, text: string) {
     setOpen((current) => current.filter((one) => one !== answer.question));
     setAnswered((count) => count + 1);
+    add(1);
     answers.hold(answer);
     setNotice({ text, answer });
   }
@@ -121,15 +126,15 @@ function Questions({ data, reload }: { data: QuestionsData; reload: () => Promis
     ]);
   }
 
-  const question = open[0];
-  const left = data.total - answered;
+  const block = blockState(done, data.total - answered);
+  const question = block.left > 0 ? open[0] : undefined;
   return (
     <View style={styles.screen}>
       {question ? (
         <ScrollView key={`${question.kind}-${question.file_id}`} contentContainerStyle={styles.content}>
           {question.kind === "who" ? <WhoDesk question={question} /> : <PageDesk question={question} />}
           <View style={styles.body}>
-            <Text style={styles.left}>{left <= 1 ? t("next.last") : t("next.left", { count: String(left) })}</Text>
+            <Progress block={block} />
             <Text style={styles.heading} accessibilityRole="header">
               {headingOf(question)}
             </Text>
@@ -162,10 +167,18 @@ function Questions({ data, reload }: { data: QuestionsData; reload: () => Promis
         <View style={styles.end}>
           <Ionicons name="checkmark-circle" size={64} color={palette.blue} />
           <Text style={[styles.heading, styles.centered]} accessibilityRole="header">
-            {t(left > 0 ? "next.more_left" : "next.all_answered")}
+            {t(block.following > 0 ? "next.block_finished" : "next.all_answered")}
           </Text>
-          {left > 0 ? (
-            <Button title={t("next.go_on")} onPress={() => void reload()} />
+          {block.following > 0 ? (
+            <Button
+              title={
+                block.following === 1 ? t("next.block_next_one") : t("next.block_next", { count: String(block.following) })
+              }
+              onPress={() => {
+                restart();
+                void reload();
+              }}
+            />
           ) : (
             <Button title={t("next.home")} onPress={() => router.navigate(home)} />
           )}
@@ -391,7 +404,6 @@ const useStyles = themed(({ next: palette }) => ({
   absentPage: { color: palette.ink, fontSize: 18, fontWeight: "700" },
   absentText: { color: palette.ink, fontSize: 16 },
   body: { padding: 20, gap: 8 },
-  left: { color: palette.muted, fontSize: 15, fontWeight: "600" },
   heading: { color: palette.ink, fontSize: 30, lineHeight: 36, fontWeight: "700", letterSpacing: -0.9 },
   centered: { textAlign: "center" },
   why: { color: palette.muted, fontSize: 17, lineHeight: 24 },

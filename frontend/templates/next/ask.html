@@ -5,7 +5,8 @@
 {% block content %}
 <div class="ask" id="ask">
   <section class="say">
-    <div class="sayhead"><a class="back" href="/">{{ ui.icon("back", 18) }}{{ _("next.ask.back") }}</a><span id="ask-left"></span></div>
+    <div class="sayhead"><a class="back" href="/">{{ ui.icon("back", 18) }}{{ _("next.ask.back") }}</a></div>
+    {{ ui.progress("ask-progress") }}
     <div class="saybody" id="ask-body"></div>
   </section>
   <section class="desk" id="ask-desk"></section>
@@ -17,15 +18,16 @@
     <p><a class="primary" href="/">{{ _("next.ask.home") }}</a></p>
   </div>
   <div id="ask-more" hidden>
-    <h1 tabindex="-1">{{ _("next.ask.more") }}</h1>
-    <p><a class="primary" href="{{ request.url.path }}">{{ _("next.ask.go_on") }}</a></p>
+    <h1 tabindex="-1">{{ _("next.block.finished") }}</h1>
+    <p><a class="primary" id="ask-next" href="{{ request.url.path }}{% if request.query_params.get('kind') == 'page' %}?kind=page{% endif %}"></a></p>
+    <p><a class="textbtn" href="/">{{ _("decision_cards.enough") }}</a></p>
   </div>
 </div>
 <script type="application/json" id="ask-data">{{ {
   "questions": questions,
   "total": total,
   "text": {
-    "left": _("next.ask.left"), "last": _("next.ask.last"), "who": _("next.ask.who"),
+    "next": _("next.block.next"), "nextOne": _("next.block.next_one"), "who": _("next.ask.who"),
     "why": {
       "name_in_address": _("next.ask.why_name_in_address"), "name_in_text": _("next.ask.why_name_in_text"),
       "address": _("next.ask.why_address"), "email": _("next.ask.why_email"),

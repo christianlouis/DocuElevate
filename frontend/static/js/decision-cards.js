@@ -15,18 +15,18 @@
 
   const number = (value) => value.toLocaleString(texts.locale);
 
-  /** Say how many cards on the page are left, and what comes after them. */
+  /** Say how much of the block is done, and what comes after it. */
   function count() {
     const cards = page.querySelectorAll('.decision').length;
-    const done = page.querySelectorAll('.decision.is-settled').length;
-    const round = cards - done;
+    const settled = page.querySelectorAll('.decision.is-settled').length;
+    const before = Number(texts.done); // settled before the page was opened
+    const round = cards - settled;
     const more = texts.more === 'true';
     by('decisions-left').textContent = round > 1 ? texts.left.replace('{count}', number(round)) : round === 1 ? texts.leftOne : '';
-    by('decisions-bar').max = cards || 1;
-    by('decisions-bar').value = done;
-    by('decisions-answered').textContent = texts.answered.replace('{done}', done).replace('{count}', cards);
-    by('decisions-more').hidden = !more;
-    by('decisions-more').querySelector('h2').hidden = round > 0;
+    by('decisions-bar').max = before + cards || 1;
+    by('decisions-bar').value = before + settled;
+    by('decisions-answered').textContent = texts.answered.replace('{done}', before + settled).replace('{count}', before + cards);
+    by('decisions-more').hidden = round > 0 || !more;
     by('decisions-none').hidden = round > 0 || more;
   }
 
@@ -87,7 +87,7 @@
   }
 
   const focusNext = () => {
-    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) :is(a, h2:not([hidden]))');
+    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) h2');
     next?.focus({ preventScroll: true });
   };
 
@@ -229,7 +229,7 @@
 
   const sendAll = (keepalive) => [...waiting.keys()].forEach((card) => send(card, keepalive));
 
-  // -- the next round, below what is still open -----------------------------------
+  // -- the next block, once this one is done -------------------------------------
 
   async function loadMore(link) {
     const error = by('decisions-more').querySelector('[role="alert"]');
@@ -238,23 +238,19 @@
     try {
       sendAll(false);
       await Promise.all([...sending]);
-      // The server leaves out exactly the questions that are still open here, so what arrived meanwhile comes too.
-      const open = [...page.querySelectorAll('.decision:not(.is-settled)')];
-      const address = new URL(link.href);
-      const shown = open.map((card) => card.dataset.item);
-      address.searchParams.set('shown', shown.join(','));
-      const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (page.querySelector('.decision:not(.is-settled)')) return; // an answer did not arrive, its card is open again
+      const response = await fetch(link.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!response.ok || response.redirected) throw new Error(`Request failed with status ${response.status}`);
       const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('decisions');
-      const known = new Set(open.map((card) => card.getAttribute('aria-labelledby')));
-      const fresh = [...next.querySelectorAll('.decision')].filter((card) => !known.has(card.getAttribute('aria-labelledby')));
-      page.querySelectorAll('.decision.is-settled').forEach((card) => card.remove());
+      const fresh = [...next.querySelectorAll('.decision')];
+      page.querySelectorAll('.decision').forEach((card) => card.remove());
       by('decisions-more').before(...fresh);
       fresh.forEach(prepare);
       texts.more = next.dataset.more;
+      texts.done = next.dataset.done;
       link.textContent = next.querySelector('#decisions-more a').textContent;
       count();
-      (fresh[0]?.querySelector('h2') || page.querySelector('.decisions-end:not([hidden]) h2:not([hidden])'))?.focus();
+      (fresh[0]?.querySelector('h2') || page.querySelector('.decisions-end:not([hidden]) h2'))?.focus();
     } catch {
       error.hidden = false;
     } finally {

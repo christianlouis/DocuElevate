@@ -86,3 +86,5 @@
 @media (prefers-reduced-motion: reduce) {
   .mark { animation: none; }
 }
+#stack-progress { width: 100%; max-width: 1344px; margin: 0 auto; padding: 18px var(--side) 0; }
+#stack-finished { font-weight: 650; }

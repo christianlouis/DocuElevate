@@ -194,7 +194,7 @@ This part is for the people who use DocuElevate, not for the operator. Everyone 
 
 - **Daily mail:** once a day, at 07:00 unless chosen otherwise, DocuElevate mails the open questions. Every answer is a
   button that works without signing in. The mail is on by default and only goes out when a question is new, an
-  unanswered one comes back, or a date is due. It lists at most 20 questions, the most urgent first. The
+  unanswered one comes back, or a date is due. It lists at most 10 questions, the most urgent first. The
   next ones follow in a later mail.
 - **What can wait** is never mailed or pushed: mostly questions about documents that arrived more than two weeks ago and
   have no date. They stay open under **Can wait** on the page with the questions.

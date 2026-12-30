@@ -33,13 +33,13 @@
   }
 
   /** Put an entry into a group, or out of the tax return when `category` is empty. */
-  function settle(item, category, before, redo) {
+  function settle(item, category, before, redo, after) {
     const values = { title: item.title, category: categories[category] };
     ui.later(fill(category ? text.saidIn : text.saidOut, values), {
       path: `/api/tax-items/${encodeURIComponent(item.id)}`,
       method: 'PATCH',
       body: category ? { status: 'confirmed', category } : { status: 'rejected' },
-      done: refresh,
+      done: () => { refresh(); after?.(); },
       back: (error) => {
         if (error?.status === 404) return true; // the letter is gone
         redo();
@@ -50,30 +50,54 @@
     before();
   }
 
-  // ── One question at a time ──
+  // ── One question at a time, ten in a block ──
+  const block = ui.block(`tax:${year}:${person}`);
+
+  /** Tell others that a block is done and that its answers have arrived ("round:end"). */
+  function ended() {
+    if (!block.state(questions.length).left) document.dispatchEvent(new CustomEvent('round:end', { detail: { year, person } }));
+  }
+
   function draw(focus) {
-    const [question] = questions;
+    const now = block.show(by('check-progress'), questions.length);
+    const question = now.left ? questions[0] : null;
     by('check').hidden = !question;
-    if (!question) return;
+    by('check-done').hidden = Boolean(question) || !now.size;
+    if (!question) {
+      by('check-next').hidden = !now.following;
+      by('check-next').textContent = now.following === 1 ? text.nextOne : fill(text.next, { count: now.following });
+      if (focus) by('check-done').querySelector('strong').focus();
+      return;
+    }
     by('check-letter').href = `/files/${encodeURIComponent(question.file)}`;
     by('check-title').textContent = question.title;
     by('check-about').textContent = question.about;
     by('check-question').textContent = fill(text.question, { category: categories[question.category] });
-    const left = questions.length - 1;
-    by('check-left').textContent = left ? fill(left === 1 ? text.leftOne : text.leftMany, { count: left }) : '';
-    by('check-all').hidden = !left;
-    by('check-all').textContent = fill(text.all, { count: questions.length });
+    by('check-all').hidden = now.left < 2;
+    by('check-all').textContent = fill(text.all, { count: now.left });
     if (focus) by('check').querySelector('h2').focus();
   }
 
   function answer(question, category) {
     settle(question, category, () => {
       questions.splice(questions.indexOf(question), 1);
+      block.add(1);
       draw(true);
     }, () => {
       questions.unshift(question);
+      block.add(-1);
       draw(true);
-    });
+    }, ended);
+  }
+
+  /** Accept what is left of the block, one after the other, so that what did not arrive stays a question. */
+  async function acceptBlock() {
+    await ui.settled();
+    for (const question of questions.slice(0, block.state(questions.length).left)) {
+      await ui.api(`/api/tax-items/${encodeURIComponent(question.id)}`, { method: 'PATCH', body: { status: 'confirmed' } });
+      questions.splice(questions.indexOf(question), 1);
+      block.add(1);
+    }
   }
 
   // ── Another group ──
@@ -176,18 +200,27 @@
       by('where').close();
       choosing(button.dataset.category);
     } else if (button.id === 'check-all') {
-      by('all-title').textContent = fill(text.allTitle, { count: questions.length });
+      by('all-title').textContent = fill(text.allTitle, { count: block.state(questions.length).left });
       ui.open('all');
     } else if (button.id === 'all-yes') {
       button.disabled = true;
       try {
-        await ui.api('/api/tax-folder/bulk-confirm', { method: 'POST', body: { year, person } });
-        location.reload();
+        await acceptBlock();
       } catch {
-        by('all').close();
         ui.notice(document.body.dataset.error);
-        button.disabled = false;
       }
+      by('all').close();
+      button.disabled = false;
+      draw(true);
+      await refresh();
+      ended();
+    } else if (button.id === 'check-next') {
+      button.disabled = true;
+      await ui.settled();
+      button.disabled = false;
+      if (block.state(questions.length).left) return; // the last answer did not arrive and is a question again
+      block.restart();
+      draw(true);
     }
   });
 
