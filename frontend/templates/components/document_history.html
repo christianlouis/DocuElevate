@@ -1,0 +1,31 @@
+{# The original of a document and what was changed on it, in both interfaces. Needs `history` (services/document_history)
+   and `file`. The dialogs stand in document_history_dialogs.html. Brings versions.css and versions.js. #}
+{% if history %}
+<details class="versions" id="versions">
+  <summary><strong>{{ _("versions.title") }}</strong></summary>
+  <p>{{ _("versions.intro") }}</p>
+  {% for source in history.sources %}
+  <p class="versions-source">{% if source.url %}<a href="{{ source.url }}">{{ source.text }}</a>{% else %}{{ source.text }}{% endif %}{% if source.at %} <span>({{ _("versions.source_from") }} {{ local_time(source.at) }})</span>{% endif %}</p>
+  {% endfor %}
+  <ol>
+    {% for one in history.entries %}
+    <li{% if one.current %} data-current{% endif %}>
+      <p><strong>{{ one.name }}</strong>{% if one.current %} <span class="versions-now">{{ _("versions.current") }}</span>{% endif %}</p>
+      <p>{{ one.title }}{% if one.at %} · {{ local_time(one.at) }}{% endif %}</p>
+      {% if one.changes %}<p>{{ one.changes | join(". ") }}.</p>{% endif %}
+      {% if one.automatic %}<p class="versions-automatic">{{ _("versions.automatic", steps=one.automatic | join(", ")) }}</p>{% endif %}
+      {% if one.open_url %}
+      <p class="versions-actions">
+        <a href="{{ one.open_url }}" target="_blank" rel="noopener" aria-label="{{ _('versions.open') }}: {{ one.name }}">{{ _("versions.open") }}</a>
+        <a href="{{ one.download_url }}" aria-label="{{ _('versions.download') }}: {{ one.name }}">{{ _("versions.download") }}</a>
+        {% if one.can_use %}<button type="button" data-version-use="{{ one.number }}" data-name="{{ one.name }}" aria-label="{{ _('versions.use') }}: {{ one.name }}">{{ _("versions.use") }}</button>{% endif %}
+      </p>
+      {% else %}
+      <p>{{ _("versions.no_file") }}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if history.comparable | length > 1 %}<button type="button" class="versions-compare" data-versions-compare>{{ _("versions.compare") }}</button>{% endif %}
+</details>
+{% endif %}

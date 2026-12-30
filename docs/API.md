@@ -1102,6 +1102,22 @@ Turns pages by hand and runs the whole processing again. Owner and editors only.
 - `409`: The document is being processed, has no usable or a password-protected file, has more than 100 pages, or changed in the meantime
 - `503`: The processing could not be started; nothing was changed
 
+**GET** `/api/files/{file_id}/versions`
+
+Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made. Documents from before versions were kept have `number: null`.
+
+**GET** `/api/files/{file_id}/versions/{number}/file` returns the file of one version, with `?download=true` as an attachment. `.../{number}/pages` returns its number of pages and `.../{number}/pages/{page}` one page as a PNG.
+
+**POST** `/api/files/{file_id}/versions/{number}/use`
+
+Makes a new version with the content of an earlier one and replaces the copies at the destinations in place. Owner and editors only. No version is removed.
+
+**Response**: `{"status": "done", "file_id": 123, "message": null}`; `message` says when the copies could not be replaced.
+
+**Error Responses**:
+- `404`: File or version not found, or you may not edit it
+- `409`: The document is being processed or signed, the version is in use already, is not a PDF, or its stored file is gone or was changed
+
 **POST** `/api/files/{file_id}/reprocess-with-cloud-ocr`
 
 Reprocess a specific file with forced Cloud OCR, regardless of embedded text quality. This is useful for documents with low-quality embedded text or when higher quality OCR is needed.

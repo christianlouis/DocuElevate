@@ -30,7 +30,7 @@ from app.config import settings
 from app.models import FileDestinationLink, FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
 from app.utils import document_versions
 from app.utils.box_client import bound_credentials
-from app.utils.delivered_copies import REPLACED, replace_copy
+from app.utils.delivered_copies import CHANGED, REPLACED, replace_copy
 from app.utils.destination_rules import blocking_rule, tribe_blocked
 from app.utils.document_recipients import is_delivery_recipient
 from app.utils.encryption import decrypt_value
@@ -48,6 +48,8 @@ logger = logging.getLogger(__name__)
 #: Fewer characters than this in the whole PDF (or in the stored text) count as "no text".
 MIN_TEXT = 30
 _PAGE_SIZE = 500
+#: This many versions are compared with a copy at a destination that is not the one before the last change.
+_OLDER_VERSIONS = 5
 _STEP = "upload_to_user_integration_"
 #: Creating this file in the folder of the results ends a running backfill after the current documents.
 STOP_FILE = "stop"
@@ -179,18 +181,33 @@ def add_layer(file_id: int, owner_id: str) -> str:
 
 
 def _swap_in(
-    db: Session, file_id: int, replacement: Path, path: Path, step: dict[str, str], made_by: str | None = None
+    db: Session,
+    file_id: int,
+    replacement: Path,
+    path: Path,
+    step: dict[str, Any],
+    made_by: str | None = None,
+    made_from: int | None = None,
 ) -> None:
     """Put *replacement* in the place of the processed PDF and give both their versions. The caller commits."""
     record = db.query(FileRecord).filter_by(id=file_id).one()
     document_versions.keep_present(db, record)
     edited = step["by"] == document_versions.PERSON
-    document_versions.add(db, record, replacement, [step], edited=edited, made_by=made_by, from_latest=True)
+    document_versions.add(
+        db, record, replacement, [step], edited=edited, made_by=made_by, from_latest=True, made_from=made_from
+    )
     os.replace(replacement, path)
 
 
 def put_processed(
-    db: Session, file_id: int, path: Path, data: bytes, step: dict[str, str], *, made_by: str | None = None
+    db: Session,
+    file_id: int,
+    path: Path,
+    data: bytes,
+    step: dict[str, Any],
+    *,
+    made_by: str | None = None,
+    made_from: int | None = None,
 ) -> None:
     """Replace the processed PDF at *path*. The file before it is kept, because that one lies at the destinations.
 
@@ -208,7 +225,7 @@ def put_processed(
             result.unlink()
         os.replace(partial, kept)
         shutil.copymode(path, name)
-        _swap_in(db, file_id, Path(name), path, step, made_by)
+        _swap_in(db, file_id, Path(name), path, step, made_by, made_from)
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -315,9 +332,19 @@ def replace_at_destination(file_id: int, integration_id: int) -> str:
             .scalar()
         )
         title = record.ai_metadata
+        # After two quick changes the destination may still hold the file from before the first one.
+        older = [
+            earlier
+            for one in reversed(document_versions.versions_of(db, file_id))
+            if (earlier := document_versions.stored_file(one.path)) is not None
+        ][:_OLDER_VERSIONS]
     if find_blocked_integration_host(itype, config):
         return "blocked"
-    result = replace_copy(itype, config, credentials, old=kept, new=path, link=link, ai_metadata=title)
+    result = CHANGED
+    for old in (kept, *older):
+        result = replace_copy(itype, config, credentials, old=old, new=path, link=link, ai_metadata=title)
+        if result != CHANGED:
+            break
     _store(file_id, integration_id, result)
     return result
 

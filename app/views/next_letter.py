@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
+from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
 from app.services.matters import direction_of
@@ -225,6 +226,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         else [],
         "paid_on": paid.paid_on if paid else None,
         "arrival_stamp": stamp_of(db, record),
+        "history": history_of(db, record, owner_id, detect_language(request), can_edit=can_edit),
     }
 
 

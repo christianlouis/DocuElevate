@@ -1,0 +1,35 @@
+# See the original and go back to an earlier version
+
+DocuElevate never changes the file that came in. When it straightens a scan, or when you turn a page, it makes a new
+version. On the page of a document, open **Original and changes** to see them all.
+
+- The **original** is always the first entry, with the time it came in.
+- Below it stands every version: what was changed, when, and by whom. What DocuElevate did on its own is marked as such.
+- A letter from a stack names its pages in the scan. The link to the scan shows only for people who may open it.
+- **Open** and **Download** give you exactly the file of that version.
+
+## Compare two versions
+
+Choose **Compare two versions** and pick two. You see the same page of both next to each other, on a phone one below the
+other. Turn the pages with the arrows or with the arrow keys.
+
+## Go back
+
+1. Choose **Use this version again** next to the version you want.
+2. Confirm. DocuElevate makes a new version that looks like the one you chose. The others stay in the list, so you can
+   change your mind at any time.
+
+You need to be the owner of the document or have the right to edit it.
+
+- **Copies in your storage places** are replaced under the same name, but only where the place still holds a file from
+  DocuElevate. A copy that you changed or moved there is left alone. Places that cannot replace a file, such as mail and
+  Paperless, keep the old copy.
+- **Title, date, sender and the recognized text** stay as they are.
+- **When the document is processed again**, DocuElevate starts from the original. It turns the pages as in the version you
+  went back to.
+- **Electronically signed documents** stay as they are, see [Electronically signed PDFs](SignedPdfs.md).
+- An original that is not a PDF, such as a photo, can be opened and downloaded, but not used again.
+
+Documents from before this feature show their original and their present version. The operator can note them with
+[`docuelevate versions`](../CLIGuide.md#versions-note-the-versions-of-older-documents); otherwise this happens by itself
+with the next change. The page is available in the web app, not yet in the iPhone app.
