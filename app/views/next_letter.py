@@ -9,11 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.api.document_splits import _reviewable
 from app.config import settings
-from app.models import DocumentRecipient, FileRecord
+from app.models import DocumentFact, DocumentRecipient, FileRecord
 from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
 from app.services.matters import direction_of
+from app.services.payment_reminders import replaced_payments
 from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.arrival_stamp import stamp_of
@@ -32,6 +33,7 @@ from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
 from app.utils.trash import retention_days
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.ui_interface import NEXT, resolve_interface
+from app.utils.upcoming import group_for
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
 from app.views.base import render_next_page
 from app.views.next_ask import ASK_PATH
@@ -78,6 +80,40 @@ def _fields(db: Session, record: FileRecord, language: str) -> dict[str, dict[st
         iso = due.isoformat() if due else ""
         fields["due"] = {"shown": due, "edit": iso, "stored": iso, "fact": payment.id}
     return fields
+
+
+def _tasks(
+    db: Session, record: FileRecord, matter: dict[str, Any] | None, language: str, is_owner: bool
+) -> list[dict[str, Any]]:
+    """Return what is still to do because of this letter: the same entries as in "what is coming up", soonest first.
+
+    A payment that a later reminder asks for again is left out here as well. Only the owner gets to the payment code.
+    """
+    if not feature_enabled("tax_and_deadlines"):
+        return []
+    facts = (
+        db.query(DocumentFact)
+        .filter(DocumentFact.file_id == record.id, DocumentFact.status == "open")
+        .order_by(DocumentFact.due_date.is_(None), DocumentFact.due_date, DocumentFact.id)
+        .all()
+    )
+    replaced = replaced_payments(db, matter_ids=[int(matter["id"])]) if facts and matter else frozenset()
+    today = date.today()
+    return [
+        {
+            "id": fact.id,
+            "label": fact.label,
+            "amount": ""
+            if fact.amount_cents is None
+            else shown_money(int(fact.amount_cents), str(fact.currency or "EUR"), language),
+            "due": fact.due_date,
+            "late": group_for(fact.due_date, today, str(fact.kind)) == "overdue",
+            "is_payment": fact.kind == "payment_due",
+            "can_pay": is_owner and fact.kind == "payment_due" and bool(fact.iban),
+        }
+        for fact in facts
+        if fact.id not in replaced
+    ]
 
 
 def _receivers(record: FileRecord, people: list[Person]) -> list[dict[str, Any]]:
@@ -201,10 +237,13 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     elif status["status"] == "failed":
         state = "failed"
     scan = _scan(db, request, record)
+    matter = matter_of_letter(db, request, record)
+    language = detect_language(request)
     return {
         "me": people[0],
         "file": record,
-        "fields": _fields(db, record, detect_language(request)),
+        "fields": _fields(db, record, language),
+        "tasks": _tasks(db, record, matter["current"], language, role == "owner"),
         "can_edit": can_edit,
         "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
         "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,
@@ -220,7 +259,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "question": _question(db, request, record, owner_id),
         "scan": scan,
         "can_split": _can_split(record, can_edit, state, scan),
-        "matter": matter_of_letter(db, request, record),
+        "matter": matter,
         "ask_path": ASK_PATH,
         "state": state,
         "signatures": report_of(record),
@@ -229,7 +268,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         else [],
         "paid_on": paid.paid_on if paid else None,
         "arrival_stamp": stamp_of(db, record),
-        "history": history_of(db, record, owner_id, detect_language(request), can_edit=can_edit),
+        "history": history_of(db, record, owner_id, language, can_edit=can_edit),
     }
 
 

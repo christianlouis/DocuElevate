@@ -66,6 +66,14 @@ def payment(db, file_id: int, owner: str = "anna", cents: int | None = 8420) -> 
     return int(fact.id)
 
 
+def task(db, file_id: int, label: str = "Neue Risiken melden", owner: str = "anna", **values) -> int:
+    values = {"kind": "deadline", "due_date": date.today() + timedelta(days=20), **values}
+    fact = DocumentFact(file_id=file_id, owner_id=owner, label=label, **values)
+    db.add(fact)
+    db.commit()
+    return int(fact.id)
+
+
 def fields(html: str) -> dict[str, str]:
     """Return what the page shows, by the name next to it."""
     lines = re.findall(r'class="field".*?<span>(.*?)</span><b[^>]*>(.*?)</b>', html, re.S)
@@ -166,6 +174,57 @@ class TestWhoSeesWhat:
             html = client.get(f"/files/{file_id}").text
         assert "This letter is still being read." in html
         assert fields(html)["From"] == "Add"
+
+
+@pytest.mark.integration
+class TestWhatIsToDo:
+    """The open entries of "what is coming up" stand at the letter they come from."""
+
+    def test_deadline_and_payment_stand_at_the_letter(self, client, db_session, tribe):
+        file_id = letter(db_session)
+        paid = payment(db_session, file_id)
+        db_session.get(DocumentFact, paid).iban = "stored"
+        open_id = task(db_session, file_id)
+        task(db_session, file_id, "Schon erledigt", status="done")
+        with signed_in(client, "anna"):
+            html = client.get(f"/files/{file_id}").text
+        assert re.findall(r'data-task="(\d+)"', html) == [str(paid), str(open_id)]  # the soonest first
+        assert "Neue Risiken melden" in html and "Schon erledigt" not in html
+        assert html.count('class="late"') == 1  # the payment of January 2026
+        assert f'href="/upcoming?pay={paid}"' in html and f"pay={open_id}" not in html
+
+    def test_readers_see_it_but_cannot_answer(self, client, db_session, tribe):
+        file_id = letter(db_session)
+        db_session.get(DocumentFact, payment(db_session, file_id)).iban = "stored"
+        fact_id = task(db_session, file_id)
+        with signed_in(client, "ben"):
+            html = client.get(f"/files/{file_id}").text
+            assert f'data-task="{fact_id}"' in html
+            assert "data-status" not in html and "/upcoming?pay" not in html
+            assert client.patch(f"/api/facts/{fact_id}", json={"status": "done"}).status_code == 404
+        with signed_in(client, "zoe"):
+            assert "Neue Risiken melden" not in client.get(f"/files/{file_id}").text
+
+    def test_nothing_without_open_entries_or_with_the_feature_off(self, client, db_session, tribe, monkeypatch):
+        file_id = letter(db_session)
+        with signed_in(client, "anna"):
+            assert "letter-tasks" not in client.get(f"/files/{file_id}").text
+            task(db_session, file_id)
+            assert "letter-tasks" in client.get(f"/files/{file_id}").text
+            monkeypatch.setattr(settings, "feature_tax_and_deadlines", False)
+            assert "letter-tasks" not in client.get(f"/files/{file_id}").text
+
+    def test_a_payment_that_a_reminder_replaced_is_left_out(self, client, db_session, tribe):
+        file_id = letter(db_session)
+        fact_id = payment(db_session, file_id)
+        matter = {"current": {"id": 7, "title": "Strom"}, "hint": None, "can_place": False}
+        with (
+            signed_in(client, "anna"),
+            patch("app.views.next_letter.matter_of_letter", return_value=matter),
+            patch("app.views.next_letter.replaced_payments", return_value=frozenset({fact_id})) as replaced,
+        ):
+            assert "letter-tasks" not in client.get(f"/files/{file_id}").text
+        assert replaced.call_args.kwargs == {"matter_ids": [7]}
 
 
 @pytest.mark.integration
@@ -294,6 +353,23 @@ class TestInTheBrowser:
         fact = get(db_session, DocumentFact, fact_id)
         assert (fact.amount_cents, fact.due_date) == (8420, date(2026, 1, 15))
 
+    @pytest.mark.parametrize("status", ["done", "dismissed"])
+    def test_answer_what_is_to_do_and_take_it_back(self, client, db_session, tribe, browser, status):
+        file_id = letter(db_session)
+        fact_id = task(db_session, file_id)
+        with signed_in(client, "anna"):
+            page = show(client, browser, file_id)
+            line = page.locator(f'[data-task="{fact_id}"]')
+            line.locator(f'[data-status="{status}"]').click()
+            page.locator("#notice").get_by_text("Neue Risiken melden").wait_for()
+            assert line.count() == 0
+            assert get(db_session, DocumentFact, fact_id).status == status
+            page.get_by_role("button", name="Undo").click()
+            page.get_by_text("Taken back").wait_for()
+            assert line.count() == 1
+            assert not page.problems
+        assert get(db_session, DocumentFact, fact_id).status == "open"
+
     @pytest.mark.parametrize("size", [(1280, 800), (390, 800)])
     def test_the_large_view_can_zoom(self, client, db_session, tribe, browser, size):
         file_id = letter(db_session)
@@ -416,6 +492,7 @@ class TestInTheBrowser:
         db_session.get(FileRecord, file_id).document_title = name
         db_session.commit()
         payment(db_session, file_id)
+        task(db_session, file_id, name)
         with signed_in(client, "anna", "de"):
             page = show(client, browser, file_id, viewport={"width": width, "height": 800})
             for opened in ("", "place", "person", "sender"):

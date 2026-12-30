@@ -11,6 +11,16 @@
 .warning { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 14px; padding: 4px 14px; border-radius: calc(12px * var(--round, 1)); background: #fff1b1; color: #734404; font-weight: 650; text-decoration: none; }
 .state { margin: 12px 0; padding: 10px 14px; border-radius: calc(12px * var(--round, 1)); background: var(--pale); color: var(--ink); font-size: 16px; }
 .state a { display: inline-block; padding: 10px 0; color: var(--link); }
+.tasks { margin: 0 0 18px; padding: 14px 18px 6px; border: 1.5px solid var(--edge); border-radius: calc(18px * var(--round, 1)); }
+.tasks h2 { margin: 0 0 4px; font-size: 18px; }
+.tasks ul { margin: 0; padding: 0; list-style: none; }
+.tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; }
+.tasks li + li { border-top: 1px solid var(--line); }
+.tasks .info { flex: 1 1 180px; }
+.tasks .late { color: var(--danger); font-weight: 600; }
+.tasks .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tasks .outline { min-height: 44px; padding: 6px 16px; }
+.tasks .round { color: var(--muted); }
 .fields { display: grid; }
 .field { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 57px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
 .field > span:first-child { flex: none; width: 27%; color: var(--muted); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
