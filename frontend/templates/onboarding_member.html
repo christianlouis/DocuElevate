@@ -1,4 +1,4 @@
-{# First visit of someone who was invited into a Tribe (#1597): three cards, one button, nothing to set up. #}
+{# First visit of someone who was invited into a Tribe (#1597): what is ready, nothing to set up, and a way to add own post. #}
 {% extends "base.html" %}
 {% import "components/ui.html" as ui %}
 {% from "components/document_places.html" import place_list with context %}
@@ -27,9 +27,13 @@
     {% call ui.card(_("welcome.todo_title")) %}
     <p class="text-sm text-gray-800">{{ _("welcome.todo_text") }}</p>
     {% endcall %}
+
+    {% call ui.card(_("welcome.own_title")) %}
+    <p class="text-sm text-gray-800">{{ _("welcome.own_text") }}</p>
+    {% endcall %}
   </div>
 
-  <form class="mt-6" @submit.prevent="finish()">
+  <form class="mt-6" @submit.prevent="finish($event.submitter?.value || null)">
     {% if legal_pages_enabled() %}
     <label class="mb-4 flex items-start gap-3 text-sm text-gray-800">
       <input type="checkbox" x-model="accepted" required class="mt-1">
@@ -37,7 +41,10 @@
     </label>
     {% endif %}
     <p x-show="error" x-cloak x-text="error" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"></p>
-    {{ ui.button(_("welcome.open_documents"), type="submit", icon="fas fa-folder-open", attrs={":disabled": "busy || !accepted"}) }}
+    <div class="flex flex-wrap gap-3">
+      {{ ui.button(_("welcome.open_documents"), type="submit", icon="fas fa-folder-open", attrs={":disabled": "busy || !accepted"}) }}
+      {{ ui.button(_("welcome.own_action"), type="submit", variant="secondary", icon="fas fa-envelope-open-text", attrs={":disabled": "busy || !accepted", "value": "guided"}) }}
+    </div>
   </form>
 
   <p class="mt-6 text-sm text-gray-600">{{ _("welcome.later") }}
@@ -54,7 +61,7 @@ function memberWelcome() {
     accepted: {{ (not legal_pages_enabled()) | tojson }},
     busy: false,
     error: '',
-    async finish() {
+    async finish(nextStep) {
       this.busy = true;
       this.error = '';
       try {
@@ -65,7 +72,8 @@ function memberWelcome() {
             accept_terms: this.accepted,
             accept_privacy: this.accepted,
             terms_version: {{ terms_version | tojson }},
-            privacy_version: {{ privacy_version | tojson }}
+            privacy_version: {{ privacy_version | tojson }},
+            next_step: nextStep
           })
         });
         if (!response.ok) throw new Error('refused');

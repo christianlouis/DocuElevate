@@ -1,4 +1,4 @@
-{# First visit of somebody who was invited into a Tribe (#1863): what is ready, one button, nothing to set up. #}
+{# First visit of somebody who was invited into a Tribe (#1863): what is ready, nothing to set up, and a way to add own post. #}
 {% extends "next/_layout.html" %}
 {% import "next/_ui.html" as ui with context %}
 {% import "next/_form.html" as form with context %}
@@ -33,6 +33,9 @@
   <h2>{{ _("welcome.todo_title") }}</h2>
   <p>{{ _("welcome.todo_text") }}</p>
 
+  <h2>{{ _("welcome.own_title") }}</h2>
+  <p>{{ _("welcome.own_text") }}</p>
+
   <form method="post" data-finish data-failed="{{ _('welcome.failed') }}">
     {{ form.problem() }}
     {% if legal_pages_enabled() %}
@@ -41,6 +44,7 @@
     <input type="hidden" name="terms_version" value="{{ terms_version }}">
     <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
     <button type="submit" class="primary" data-waits disabled>{{ _("next.first.to_post") }}</button>
+    <button type="submit" class="outline" name="next_step" value="guided" data-waits disabled>{{ _("welcome.own_action") }}</button>
   </form>
   <p class="links">{{ _("welcome.later") }} <a href="/account/privacy">{{ _("welcome.later_ai") }}</a><a href="/account/devices">{{ _("welcome.later_app") }}</a></p>
 </div>
