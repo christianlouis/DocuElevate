@@ -413,3 +413,5 @@ consent page for assistants and the page after a payment use it as well.
 - **First setup:** `next/first_steps.html` asks one thing at a time and keeps the step numbers of the classic wizard, so
   changing the interface halfway loses nothing. Going on without connecting anything is recorded as left out. Members
   who were invited see `onboarding_member.html`, a server at home `onboarding_home.html`.
+- **Tour:** `next/_tour.html` and `tour.js` point at the parts of the header marked with `data-tour`. `app/utils/tour.py`
+  decides whether it opens by itself (invited people, until they close it once); `/?tour=1` always opens it.

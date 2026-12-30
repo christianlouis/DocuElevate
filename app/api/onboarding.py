@@ -24,6 +24,7 @@ from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.features import home_mode, legal_pages_enabled
 from app.utils.i18n import detect_language, translate
 from app.utils.subscription import TIERS
+from app.utils.tour import mark_seen
 from app.utils.tribe_inbox import admins as tribe_admins
 from app.utils.tribe_scope import (
     canonical_tribe_name,
@@ -356,6 +357,14 @@ def save_start_checklist(request: Request, body: StartChecklistBody, db: DbSessi
         db.rollback()
         raise
     return {"success": True, **state}
+
+
+@router.post("/tour", summary="Remember that the short tour was closed")
+def save_tour_seen(request: Request, db: DbSession) -> dict[str, bool]:
+    """Record in the user's own profile that the tour of the new interface need not open by itself any more."""
+    mark_seen(_get_or_create_profile(db, _get_current_user_id(request)))
+    db.commit()
+    return {"success": True}
 
 
 @router.post("/profile", summary="Save profile step during onboarding")

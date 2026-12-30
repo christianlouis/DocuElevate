@@ -748,6 +748,8 @@ If you answer the question about a scan with **Split is right** (on a card, in t
 
 ![Welcome page for an invited member, in German](images/welcome-member.png)
 
+**A short tour.** In the new interface, invited people then see a tour of five short steps: their post, finding a letter, adding one, the Tribe and their account. It opens by itself on the start page or the letter list until they finish or skip it, also for members who joined before the tour existed. Everybody can open it again with **Tour** in the account menu.
+
 **Choose the Tribe you work in.** If you belong to a Tribe, the menu has a selector with **All Tribes**, your personal space and each of your Tribes. The choice is remembered for your account and decides three things:
 
 - **Uploads.** What you upload on the website or with the iPhone app goes to the chosen Tribe. While a document is being processed, only you see it. Your privacy rules are applied first, then it moves to the Tribe and its members can see it, unless it is private. If processing fails, or you have left the Tribe in the meantime, it stays in your personal space. Splitting or merging documents of one Tribe keeps the new ones in that Tribe.

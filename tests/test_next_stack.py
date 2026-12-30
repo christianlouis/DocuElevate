@@ -129,7 +129,7 @@ class TestWhoSeesWhat:
         with signed_in(client, "anna"):
             page = client.get(PATH).text
         assert page.count('aria-current="page"') == 1
-        assert '<a href="/" aria-current="page">' in page
+        assert '<a href="/" aria-current="page"' in page
 
     def test_nothing_open(self, client, db_session, tribe):
         with signed_in(client, "anna"):

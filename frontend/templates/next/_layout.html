@@ -2,6 +2,7 @@
    The watchdog comes first, so that it works whatever happens to the rest of the page. #}
 {% import "next/_ui.html" as ui with context %}
 {% set current_path = request.url.path %}
+{% set has_tour = is_logged_in and current_path in ("/", "/files") %}
 <!DOCTYPE html>
 <html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}" {{ brand.attribute }}>
   <head>
@@ -43,10 +44,12 @@
     {% if not is_logged_in %}{% include "next/_public_foot.html" %}{% endif %}
     {% include "next/_account.html" %}
     {% block dialogs %}{% endblock %}
+    {% if has_tour %}{% include "next/_tour.html" %}{% endif %}
 
     <script src="/static/next/frame.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/page-zoom.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/app.js?v={{ version | urlencode }}" defer></script>
     {% block js %}{% endblock %}
+    {% if has_tour %}<script src="/static/next/tour.js?v={{ version | urlencode }}" defer></script>{% endif %}
   </body>
 </html>

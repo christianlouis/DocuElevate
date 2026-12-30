@@ -33,6 +33,7 @@ from app.utils.i18n import (
     translate,
     translation_group,
 )
+from app.utils.tour import waiting_for
 from app.utils.tribe_people import tribe_people
 from app.utils.ui_fallbacks import RENDER, count_fallback
 from app.utils.ui_interface import (
@@ -338,6 +339,7 @@ def _inject_global_context(ctx: dict) -> None:
             ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
         ctx["ui_interface"] = resolve_interface(req)
+        ctx.setdefault("tour_waiting", lambda: waiting_for(req))
         ctx["ui_to_new"] = way_to_new(req)
 
         # --- i18n: detect language and register template helpers ---

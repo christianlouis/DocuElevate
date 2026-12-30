@@ -8979,5 +8979,22 @@
   "rules.error_ai_failed": "Die KI hat nicht geantwortet. Versuch es noch einmal oder stell die Regel selbst zusammen.",
   "rules.error_not_understood": "Daraus konnte ich keine Regel machen. Sag, was im Brief steht und wen er betrifft.",
   "next.letter.about": "Betrifft",
-  "next.letter.about_none": "Wen betrifft er?"
+  "next.letter.about_none": "Wen betrifft er?",
+  "tour.menu": "Tour",
+  "tour.count": "{n} von {count}",
+  "tour.next": "Weiter",
+  "tour.back": "Zurück",
+  "tour.skip": "Überspringen",
+  "tour.done": "Fertig",
+  "tour.post_title": "Deine Post",
+  "tour.post_text": "Hier siehst du, was neu ist und was eine Antwort von dir braucht. Ist nichts offen, musst du nichts tun.",
+  "tour.find_title": "Einen Brief finden",
+  "tour.find_text": "Hier liegen alle deine Briefe. Such nach dem Absender, dem Thema oder einem Wort aus dem Brief.",
+  "tour.add_title": "Einen neuen Brief hinzufügen",
+  "tour.add_text": "Wähle ein PDF oder ein Foto aus. Am Handy kannst du den Brief gleich fotografieren. DocuElevate liest ihn und gibt ihm einen klaren Namen.",
+  "tour.tribe_title": "Dein Tribe",
+  "tour.tribe_text": "Hier siehst du, wer dazugehört. Geht ein Brief auch jemand anderen an, öffne ihn und gib ihn weiter.",
+  "tour.account_title": "Dein Konto",
+  "tour.account_text": "Hier findest du deine Einstellungen und diese Tour, falls du sie noch einmal sehen willst. Du kannst auch deinen eigenen Speicher verbinden, zum Beispiel Dropbox oder Google Drive.",
+  "tour.connect": "Speicher verbinden"
 }
