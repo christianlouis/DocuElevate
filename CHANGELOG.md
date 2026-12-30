@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.36 (2026-12-30)
+
+### Features
+
+- Serve questions in blocks of ten with visible progress
+  ([#2099](https://github.com/christianlouis/DocuElevate/pull/2099),
+  [`e6b8f1a`](https://github.com/christianlouis/DocuElevate/commit/e6b8f1a6d4d8b2e6b738802074c366b44a00b07c))
+
+
 ## v0.278.35 (2026-12-30)
 
 ### Features
