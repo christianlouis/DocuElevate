@@ -11,6 +11,9 @@ from unittest.mock import patch
 import pikepdf
 import pypdfium2
 import pytest
+from fontTools import agl
+from fontTools.misc import eexec
+from fontTools.misc.psCharStrings import T1CharString
 from fpdf import FPDF
 from fpdf.enums import TextMode
 from pikepdf import pdfa
@@ -115,6 +118,48 @@ def test_a_standard_font_is_embedded_without_ghostscript(tmp_path: Path) -> None
     source, target = _letter(tmp_path / "in.pdf", embedded=False), tmp_path / "out.pdf"
     assert archive_pdf._add_formal_parts(source, target)
     archive_pdf._compare(source, target, time.monotonic() + 60)
+
+
+def _tiny_type1(path: Path) -> None:
+    """Write a Type 1 font that knows the WinAnsi letters as plain boxes, for machines without the free fonts."""
+    outline = T1CharString(program=[0, 556, "hsbw", 100, "hmoveto", 300, "hlineto", 500, "vlineto", -300, "hlineto"])
+    outline.program += ["closepath", "endchar"]
+    outline.compile()
+    code = eexec.encrypt(b"\0\0\0\0" + outline.bytecode, 4330)[0]
+    names = [".notdef", *sorted({agl.UV2AGL[ord(c)] for c in bytes(range(32, 127)).decode()} | {"odieresis"})]
+    glyphs = b"".join(b"/%s %d RD %s ND\n" % (name.encode(), len(code), code) for name in names)
+    private = (
+        b"dup /Private 8 dict dup begin\n/RD {string currentfile exch readstring pop} executeonly def\n"
+        b"/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n/BlueValues [] def\n"
+        b"/password 5839 def\n/Subrs 1 array\ndup 0 %d RD %s NP\nND\n2 index /CharStrings %d dict dup begin\n%send\nend\n"
+        b"readonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n"
+    ) % (len(code), code, len(names), glyphs)
+    head = (
+        b"%!PS-AdobeFont-1.0: Tiny 1.0\n9 dict begin\n/FontInfo 1 dict dup begin\n/ItalicAngle 0 def\nend readonly def\n"
+        b"/FontName /Tiny def\n/PaintType 0 def\n/FontType 1 def\n/FontBBox {0 0 600 600} readonly def\n"
+        b"/FontMatrix [0.001 0 0 0.001 0 0] readonly def\n/Encoding StandardEncoding def\ncurrentdict end\n"
+        b"currentfile eexec\n"
+    )
+    tail = (b"0" * 64 + b"\n") * 8 + b"cleartomark\n"
+    path.write_bytes(head + eexec.encrypt(b"\0\0\0\0" + private, 55665)[0] + tail)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_only_a_standard_font_with_a_free_twin_is_embedded(
+    tmp_path: Path, known: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(archive_pdf, "_FONT_FOLDER", tmp_path)
+    if known:
+        _tiny_type1(tmp_path / "NimbusSans-Regular.t1")
+    target = tmp_path / "out.pdf"
+    assert archive_pdf._add_formal_parts(_letter(tmp_path / "in.pdf", embedded=False), target) is known
+    if known:
+        assert _is_pdfa(target)
+        with pikepdf.open(target) as pdf:
+            (font,) = pdf.pages[0].Resources.Font.values()
+            assert list(font.Widths)[:3] == [556, 556, 556]
+            file = font.FontDescriptor.FontFile
+            assert file.Length1 + file.Length2 + file.Length3 == len(file.read_bytes())
 
 
 def test_entries_without_meaning_do_not_stop_the_light_way(tmp_path: Path) -> None:
