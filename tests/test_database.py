@@ -1112,15 +1112,15 @@ class TestEnginePoolConfiguration:
 
 
 @pytest.mark.unit
-class TestPostgresqlFailoverArgs:
+class TestPostgresqlConnectArgs:
     """A database server that vanishes with its host must be noticed quickly (#902)."""
 
     def test_libpq_accepts_the_settings(self):
         from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-        from app.database import make_url, postgresql_failover_args
+        from app.database import make_url, postgresql_connect_args
 
-        args = postgresql_failover_args(make_url("postgresql+psycopg://u:p@db/app"))
+        args = postgresql_connect_args(make_url("postgresql+psycopg://u:p@db/app"))
 
         assert conninfo_to_dict(make_conninfo(**args)) == {name: str(value) for name, value in args.items()}
         detected_after = args["keepalives_idle"] + args["keepalives_interval"] * args["keepalives_count"]
@@ -1128,9 +1128,16 @@ class TestPostgresqlFailoverArgs:
         assert args["tcp_user_timeout"] <= 30_000
 
     def test_the_database_url_wins(self):
-        from app.database import make_url, postgresql_failover_args
+        from app.database import make_url, postgresql_connect_args
 
-        args = postgresql_failover_args(make_url("postgresql://db/app?connect_timeout=3"))
+        args = postgresql_connect_args(make_url("postgresql://db/app?connect_timeout=3"))
 
         assert "connect_timeout" not in args
         assert args["keepalives"] == 1
+
+    def test_queries_are_not_compiled_before_they_run(self):
+        """Compiling took 2 to 6 seconds per query on files and froze the web server."""
+        from app.database import make_url, postgresql_connect_args
+
+        assert "jit=off" in str(postgresql_connect_args(make_url("postgresql://db/app"))["options"])
+        assert "options" not in postgresql_connect_args(make_url("postgresql://db/app?options=-cjit%3Don"))
