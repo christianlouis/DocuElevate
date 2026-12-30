@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.38 (2026-12-30)
+
+### Bug Fixes
+
+- Keep the letter search working when a document's metadata holds a NUL character
+  ([#2105](https://github.com/christianlouis/DocuElevate/pull/2105),
+  [`13a195a`](https://github.com/christianlouis/DocuElevate/commit/13a195a9d9ed39bcb84aeedd1f614729c3d07fee))
+
+
 ## v0.278.37 (2026-12-30)
 
 ### Features
