@@ -90,6 +90,35 @@
     }
   });
 
+  // --- proof -------------------------------------------------------------------------------------------------------
+  // Fetched instead of opened, so that a refusal is a sentence here and not a page of its own.
+  document.querySelector('[data-versions-proof]')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    const button = form.querySelector('button');
+    const says = form.querySelector('[data-proof-says]');
+    button.disabled = true;
+    says.textContent = form.dataset.busy;
+    try {
+      const response = await fetch(`${form.action}?${new URLSearchParams(new FormData(form))}`, { credentials: 'same-origin' });
+      if (!response.ok) {
+        const { detail } = await response.json().catch(() => ({}));
+        throw new Error(typeof detail === 'string' ? detail : '');
+      }
+      const encoded = /filename\*=utf-8''([^;]+)/i.exec(response.headers.get('Content-Disposition') || '');
+      const plain = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = encoded ? decodeURIComponent(encoded[1]) : plain ? plain[1] : 'proof.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      says.textContent = '';
+    } catch (problem) {
+      says.textContent = (!(problem instanceof TypeError) && problem.message) || form.dataset.failed;
+    }
+    button.disabled = false;
+  });
+
   document.addEventListener('click', event => {
     const target = event.target.closest('button');
     if (!target) return;

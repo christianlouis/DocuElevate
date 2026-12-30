@@ -18,7 +18,8 @@ For a **qualified** time stamp, European law presumes that the date and time are
 
 - **Who wrote or signed the document, or that its content is true.** Only a signature says something about the person.
 - **That a scan matches the paper.** A court judges the scan of a private letter freely. Keep the paper of important
-  documents, such as contracts, deeds and certificates.
+  documents, such as contracts, deeds and certificates. DocuElevate does not tell you yet which paper that is
+  ([issue 1950](https://github.com/christianlouis/DocuElevate/issues/1950)).
 - **When the document arrived.** The time is that of the stamp. It lies shortly after the arrival, or later when the
   service could not be reached.
 - **What happened before DocuElevate stored it.** A photo, an office file or the text of a mail is turned into a PDF on
@@ -45,58 +46,61 @@ signatures. For the state on arrival, the original with its stamp counts.
 
 ## Give the proof to somebody else
 
-Choose **Download original with time stamp** on the document page. You get one file ending in `.asics`. This is a
-standard container (ASiC-S, ETSI EN 319 162-1), a ZIP file with:
+Open **Original and changes** on the document page and choose **Download proof**. You get one ZIP file that somebody
+without DocuElevate can check:
 
-- the original, unchanged,
-- `META-INF/timestamp.tst`, the time stamp.
+| In the package | What it is |
+|---|---|
+| `proof.pdf` | A page to read: what was changed and when, what the time stamps prove and what they do not |
+| `files/` | The file as received (`received.pdf`) and the present version (`version-2.pdf`) |
+| `stamps/` | The answers of the time stamping service. A changed version has a record (`version-2.json`) with a stamp on it |
+| `certificates.pem` | The certificates that came with the stamps |
+| `check.txt` | The commands to check every stamp, ready to copy |
+| `versions.json` | The same history for programs, without names |
+| `SHA256SUMS` | The checksums of all files in the package |
 
-DocuElevate compares the original with the stamp while it packs the file. If the original was changed, there is no
-download.
+Before you download you can choose more:
 
-To check the container without DocuElevate, upload it to a validation service such as the
-[demonstration service of the European Commission](https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/validation).
-Do that only with documents that you may show to that service. To keep the document on your own computer, unpack the
-container and use OpenSSL:
+- **Add all versions**, when there are others than the received and the present one.
+- **Add the whole scan**, for a letter that was cut from a stack. The scan also shows the other letters in it, so it only
+  goes along when you ask for it and may see it yourself. Without it, the package names the checksum of the scan, the
+  pages, and its time stamp. For a document that was put together from others, you can add those in the same way.
 
-```bash
-unzip letter.asics -d letter && cd letter
-openssl ts -reply -in META-INF/timestamp.tst -token_in -text       # time and checksum in the stamp
-openssl dgst -sha256 letter.pdf                                    # must be the same checksum
-openssl ts -verify -data letter.pdf -in META-INF/timestamp.tst -token_in -CAfile authority.pem -partial_chain
-```
+DocuElevate checks every file, its history and its stamps while it packs them. If something is not what was noted, there
+is no package, and the message names what has changed. The names of people who changed something stand in `proof.pdf`
+only. They come from DocuElevate and are not covered by a stamp.
 
-`authority.pem` is the certificate of the issuing authority from the trusted list of its country.
+## Check it
 
-## Check a changed version
-
-A document that was changed in DocuElevate has several [versions](DocumentVersions.md), and every change gets a stamp of
-its own. **Download proof** next to a version gives you a ZIP file with:
-
-- the file of that version,
-- `record.json`, which says how it came about: the checksum of this file, of the version it was made from and of the
-  received file, the steps, and the time stamp of the original. A letter cut from a stack also names the pages, the
-  checksum and the time stamp of the scan. The record contains no names,
-- `record.json.tst`, the time stamp on that record.
-
-DocuElevate compares all of it before the download. If the file or its history was changed, there is no download.
-
-To check it on your own computer, unpack the ZIP file and use OpenSSL:
+Unpack the ZIP file and copy the commands from `check.txt`. They need OpenSSL 1.1.1 or newer:
 
 ```bash
-openssl ts -verify -data record.json -in record.json.tst -token_in -CAfile authority.pem -partial_chain
-openssl dgst -sha256 "letter (Version 2).pdf"                      # must be "sha256" in record.json
+sha256sum -c SHA256SUMS
+openssl ts -verify -data files/received.pdf -in stamps/received.tst -token_in -CAfile certificates.pem -partial_chain
+openssl ts -reply -in stamps/received.tst -token_in -text          # shows the time
+openssl ts -verify -data stamps/version-2.json -in stamps/version-2.json.tst -token_in -CAfile certificates.pem -partial_chain
+openssl dgst -sha256 files/version-2.pdf                           # must be "sha256" in stamps/version-2.json
 ```
 
-The stamp proves that this version and this record existed at that time and are unchanged since. It does not prove who
-made the change.
+`Verification: OK` means that the file and the stamp belong together. Whether the issuer is a recognised service shows
+the comparison of the certificates with the
+[trusted lists of the European Union](https://eidas.ec.europa.eu/efda/trust-services/browse/eidas/tls). `check.txt` lists
+their fingerprints.
+
+Without a command line, the
+[demonstration service of the European Commission](https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/validation)
+checks a stamp: the `.tst` file is the signed file, the file it belongs to is the original file. Do that only with
+documents that you may show to that service.
+
+The original of a deleted stack that stays as proof has no page any more. In the trash you get it as one `.asics` file, a
+standard container (ASiC-S, ETSI EN 319 162-1) with the file and `META-INF/timestamp.tst`.
 
 ## Mails
 
 A mail that reached DocuElevate at [its own address](InboundMail.md) and brought documents gets a time stamp as well. On
 the page of each document, open **Original and changes**. If you may read the mail, you see its subject and sender there,
-the time of the stamp, and **Download mail with time stamp**. The package works like the one for an original and can be
-checked in the same way. The stamp is deleted together with the mail.
+the time of the stamp, and **Download mail with time stamp**. You get an `.asics` file, a ZIP file with the mail and
+`META-INF/timestamp.tst`, which can be checked with the same commands. The stamp is deleted together with the mail.
 
 Attachments that DocuElevate collects from your mailbox have a stamp of their own, but the mail itself is not kept.
 

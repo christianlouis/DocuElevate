@@ -394,7 +394,7 @@ def test_download_holds_the_untouched_original_and_a_stamp_that_openssl_accepts(
     assert "version=stamped" not in client.get("/files/1").text
     stamp_new_originals()
     page = client.get("/files/1").text
-    assert "/api/files/1/download?version=stamped" in page and "Test Authority" in page
+    assert "/api/files/1/versions/proof" in page and "Test Authority" in page
     answer = client.get("/api/files/1/download?version=stamped")
     assert answer.status_code == 200
     assert answer.headers["content-type"] == "application/vnd.etsi.asic-s+zip"

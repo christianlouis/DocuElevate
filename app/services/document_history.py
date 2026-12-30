@@ -200,9 +200,12 @@ def _without_rows(record: FileRecord, locale: str) -> list[dict[str, Any]]:
 
 
 def entries(
-    db: Session, record: FileRecord, user_id: str | None, locale: str, *, can_edit: bool
+    db: Session, record: FileRecord, user_id: str | None, locale: str, *, can_edit: bool, for_others: bool = False
 ) -> list[dict[str, Any]]:
-    """Every version of *record*, the original first. The caller has checked that *user_id* may read the document."""
+    """Every version of *record*, the original first. The caller has checked that *user_id* may read the document.
+
+    With *for_others* somebody else will read it, so *user_id* is called by name and not "you".
+    """
     rows = versions.versions_of(db, int(record.id))
     if not rows:
         return _without_rows(record, locale)
@@ -224,7 +227,7 @@ def entries(
             {
                 "number": number,
                 "name": version_name(number, locale),
-                "title": _title(row, user_id, names, locale, received),
+                "title": _title(row, None if for_others else user_id, names, locale, received),
                 "at": _when(row, record),
                 "changes": _steps(row, versions.PERSON, locale),
                 "automatic": _steps(row, versions.MACHINE, locale),
@@ -277,7 +280,7 @@ def _source_changes(numbers: list[int], changes: list[Any], locale: str) -> dict
 def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
     """Where the pages came from. Only who may open the source gets its title and a link."""
     found = _mail(db, record, user_id, locale)
-    rows = db.query(DocumentSource).filter_by(file_id=record.id).order_by(DocumentSource.position).all()
+    rows = sources_of(db, int(record.id))
     kind = "scan" if record.split_parent_id is not None else "document"
     for row in rows:
         numbers = json.loads(str(row.pages))
@@ -344,6 +347,38 @@ def letters_of(db: Session, record: FileRecord, user_id: str | None, locale: str
     return {"letters": letters, "unused": page_words(unused, locale) if unused else None, "earlier": earlier}
 
 
+def visible_source(db: Session, source: DocumentSource, user_id: str | None) -> FileRecord | None:
+    """The document that pages were taken from, if *user_id* may have its file.
+
+    An original that was deleted and stays only as proof is for its owner, as in the trash.
+    """
+    record = with_trashed(db.query(FileRecord)).filter(FileRecord.id == source.source_file_id).first()
+    if record is None or (record.deleted_at is not None and record.kept_as_proof_at is None):
+        return None
+    if record.deleted_at is None:
+        return record if has_file_role(record, user_id, db) else None
+    return record if has_file_role(record, user_id, db, minimum_role="owner") else None
+
+
+def sources_of(db: Session, file_id: int) -> list[DocumentSource]:
+    """Where the pages of a document came from, in order."""
+    return db.query(DocumentSource).filter_by(file_id=file_id).order_by(DocumentSource.position).all()
+
+
+def proof_of(db: Session, record: FileRecord, user_id: str | None) -> dict[str, Any] | None:
+    """What can be put into the package of *record*, or None when nothing of it has a time stamp."""
+    file_id = int(record.id)
+    if stamp_of(db, record) is None and not stamps_of(db, file_id):
+        return None
+    visible = any(visible_source(db, one, user_id) for one in sources_of(db, file_id))
+    kind = "scan" if record.split_parent_id is not None else "document"
+    return {
+        "url": f"/api/files/{file_id}/versions/proof",
+        "others": len(versions.versions_of(db, file_id)) > 2,
+        "sources": kind if visible else None,
+    }
+
+
 def history_of(
     db: Session, record: FileRecord, user_id: str | None, locale: str, *, can_edit: bool
 ) -> dict[str, Any] | None:
@@ -355,6 +390,7 @@ def history_of(
         "entries": found,
         "sources": sources(db, record, user_id, locale),
         "made": letters_of(db, record, user_id, locale),
+        "proof": proof_of(db, record, user_id),
         "comparable": [one for one in found if one["number"] is not None and one["looks"]],
     }
 
