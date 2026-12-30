@@ -26,7 +26,7 @@ from app.utils.features import feature_availability, require_feature
 from app.utils.protection import LEVEL_E
 from app.utils.similarity import embedding_signature
 from app.utils.token_scopes import is_limited_token
-from app.utils.user_scope import apply_owner_filter, get_current_owner_id
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, granted_file_ids
 from app.utils.vector_index import collection_name
 
 logger = logging.getLogger(__name__)
@@ -356,6 +356,8 @@ def _qdrant_authorization_scope(db: Session, request: Request) -> dict[str, Any]
         .order_by(FileShare.file_id.asc())
         .all()
     ]
+    granted = {int(file_id) for (file_id,) in db.execute(granted_file_ids(owner_id))}
+    shared_document_ids = sorted({*shared_document_ids, *granted})
     return {
         "owner_id": owner_id,
         "shared_document_ids": shared_document_ids,

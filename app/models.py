@@ -3446,6 +3446,23 @@ class FileShare(Base):
     __table_args__ = (UniqueConstraint("file_id", "shared_with_user_id", name="uq_file_share_file_user"),)
 
 
+class ReadingGrant(Base):
+    """One member of a Tribe lets another one read all their letters, until they take it back.
+
+    A row alone opens nothing: ``app.utils.user_scope.granted_file_ids`` decides on every access which letters it
+    covers, and only while both people share a Tribe.
+    """
+
+    __tablename__ = "reading_grants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    giver_id = Column(String, nullable=False, index=True)
+    reader_id = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("giver_id", "reader_id", name="uq_reading_grants_giver_reader"),)
+
+
 class Project(Base):
     """Something documents belong to besides person and folder, e.g. a house or a renovation (#1564).
 

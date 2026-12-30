@@ -101,6 +101,9 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("financial_accounts", "/account/financial-accounts", "fas fa-building-columns"),
             AccountNavItem("tribes", "/account/tribes", "fas fa-people-roof"),
             AccountNavItem(
+                "readers", "/account/readers", "fas fa-book-open-reader", enabled=lambda: settings.multi_user_enabled
+            ),
+            AccountNavItem(
                 "calendar", "/account/calendar", "fas fa-calendar-days", enabled=feature_switch("tax_and_deadlines")
             ),
             AccountNavItem("notifications", "/account/notifications", "fas fa-bell"),
