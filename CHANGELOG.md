@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.62 (2026-12-30)
+
+### Bug Fixes
+
+- Contracts of an owners' association belong to its property
+  ([#2131](https://github.com/christianlouis/DocuElevate/pull/2131),
+  [`522ea37`](https://github.com/christianlouis/DocuElevate/commit/522ea3784c8793a34d1f682d9c827695829d5d11))
+
+
 ## v0.278.61 (2026-12-30)
 
 ### Bug Fixes
