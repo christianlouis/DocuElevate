@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.43 (2026-12-30)
+
+### Features
+
+- Show the storage places of a letter with logo and green tick
+  ([#2106](https://github.com/christianlouis/DocuElevate/pull/2106),
+  [`c21e12d`](https://github.com/christianlouis/DocuElevate/commit/c21e12d632e4c387bfe19f9498bfa4136e062c97))
+
+
 ## v0.278.42 (2026-12-30)
 
 ### Bug Fixes
