@@ -15,6 +15,7 @@ from app.database import get_db
 from app.models import FileRecord
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.document_split import source_pdf_path
+from app.utils import document_versions
 from app.utils.agent_access import require_content
 from app.utils.ai_quality import quality_info
 from app.utils.file_metadata import stored_metadata
@@ -83,6 +84,7 @@ def _turn(request: Request, db: Session, file_id: int, clicks: dict[int, int]) -
     if (now_source, now_shown, record.page_turns) != (source, shown, before):
         raise _refuse(request, 409, "pages_changed")
     metadata_before = record.ai_metadata
+    document_versions.keep_present(db, record)  # with the angles it was made with
     record.page_turns = json.dumps(turns)
     record.page_turns_by = get_current_owner_id(request)
     metadata = stored_metadata(record)

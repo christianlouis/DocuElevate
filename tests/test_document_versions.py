@@ -424,7 +424,7 @@ def test_only_the_two_deletions_touch_the_tables():
         str(path.relative_to(ROOT))
         for path in (ROOT / "app").rglob("*.py")
         if "document_versions import" not in (text := path.read_text(encoding="utf-8"))
-        and writes.search(re.sub(r"(?:import|utils\.)?\s*document_versions[,.)\n]", "", text))
+        and writes.search(re.sub(r"(?:import|utils\.)?\s*document_versions(?: as|[,.)\n])", "", text))
     }
     assert users <= {"app/models.py", "app/utils/document_versions.py", "app/utils/junk_cleanup.py"}
     named = {
@@ -432,7 +432,13 @@ def test_only_the_two_deletions_touch_the_tables():
         for path in (ROOT / "app").rglob("*.py")
         if re.search(r"\bDocument(?:Version|Source)\b", path.read_text(encoding="utf-8"))
     }
-    assert named == {"app/models.py", "app/utils/document_versions.py", "app/utils/trash.py"}
+    assert named == {
+        "app/api/document_versions.py",  # these two only read
+        "app/services/document_history.py",
+        "app/models.py",
+        "app/utils/document_versions.py",
+        "app/utils/trash.py",
+    }
 
 
 def _delete(db: Session, *file_ids: int, **options) -> None:

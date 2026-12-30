@@ -757,6 +757,14 @@ Whoever does not use the code gets one new code after three days, then no more m
 
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.
 
+### Original and changes
+
+The file that came in never changes. When a scan is straightened or somebody turns a page, DocuElevate makes a new
+version. On the page of a document, **Original and changes** lists the original and all versions with what was changed,
+when and by whom. You can open or download each one, compare two of them page by page, and use an earlier one again.
+Going back makes a new version too, so nothing is lost. Everybody who may see the document sees the list; going back
+needs the right to edit it. More in [Original and versions](howto/DocumentVersions.md).
+
 ### Merge single-page scans
 
 Older scans sometimes hold one letter as several files, one page each. Open `/files/merges` (linked from the split proposals page, and from the Documents page while proposals are open):

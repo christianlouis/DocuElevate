@@ -41,6 +41,7 @@ from app.api.document_merges import router as document_merges_router
 from app.api.document_signatures import router as document_signatures_router
 from app.api.document_splits import router as document_splits_router
 from app.api.document_transfer import router as document_transfer_router
+from app.api.document_versions import router as document_versions_router
 from app.api.dropbox import router as dropbox_router
 from app.api.dropbox_imports import router as dropbox_imports_router
 from app.api.duplicates import router as duplicates_router
@@ -206,6 +207,7 @@ router.include_router(protection_backfill_router)
 router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(page_turns_router)
+router.include_router(document_versions_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
 router.include_router(matters_router)

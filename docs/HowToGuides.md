@@ -23,6 +23,7 @@ Choose the method that matches your hardware or workflow:
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
 | [Turn pages of a scan](howto/TurnPages.md) | Turn pages that lie on their side and process the document again |
+| [Original and versions](howto/DocumentVersions.md) | See what was changed on a document, compare versions and go back |
 | [Carve-out (copies per person)](howto/CarveOut.md) | Review who gets which document and deliver copies to each person's own storage |
 
 ### 📧 Email & Cloud

@@ -404,6 +404,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
             if not gpt_metadata.get("date"):
                 gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
+        from app.services.document_history import history_of
         from app.utils.arrival_stamp import stamp_of
         from app.utils.document_summary import label_destinations
 
@@ -452,6 +453,9 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "scan_archive_available": scan_archive_available,
                 "mail_available": _mail_available(db, request, file_id),
                 "arrival_stamp": stamp_of(db, file_record),
+                "history": history_of(
+                    db, file_record, get_current_owner_id(request), detect_language(request), can_edit=can_edit
+                ),
                 "failure": failure,
                 "failure_reason": reason_texts(db, {file_id: failure}, detect_language(request)).get(file_id)
                 if failure

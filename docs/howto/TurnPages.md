@@ -18,4 +18,6 @@ You need to be the owner of the document or have the right to edit it. It works 
   old copy in places that keep one file per name, such as Dropbox or OneDrive. If the document gets a new name because its
   text can be read now, or if the place always adds files, the old copy stays there too. DocuElevate deletes nothing there.
 
+You can go back at any time, see [Original and versions](DocumentVersions.md).
+
 Turning pages is available in the web app, not yet in the iPhone app.
