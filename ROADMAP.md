@@ -141,7 +141,6 @@ is.
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
 | #1942 | Calculate deadlines by fixed rules and show how | Antworten | high |
 | #1955 | Find five test households and learn where they get stuck | Verbreiten | high |
-| #2083 | Keep an original as long as something made from it exists | Aktenablage | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1949 | Put a number on paper originals that are kept | Vollständig | medium |
@@ -237,19 +236,12 @@ Epic: #2070. Open: only the epic.
 
 ### Aktenablage
 
-Epic: #2080. Open: 2 ready, 6 blocked, 1 needs decision.
+Epic: #2080. Open: 1 ready, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #2081 | Keep the received file when a PDF password is removed | ready | high |
-| #2082 | Keep every version of a document and what it was made from | ready | high |
-| #2084 | Give every version made by a person its own time stamp | blocked | high |
-| #2085 | Show the versions of a letter, compare them and go back | blocked | medium |
-| #2086 | Split, unpack and merge secured documents with their origin | blocked | medium |
-| #2087 | Edit the pages of a document: turn, mirror, order, leave out, crop | blocked | medium |
-| #2088 | Correct the recognised text of a scan by hand | blocked | medium |
-| #2089 | Download the proof of a document: original, versions, time stamps, log | blocked | medium |
-| #2083 | Keep an original as long as something made from it exists | needs decision | high |
+| #2107 | Stamp photos, Office files and mails as they were sent | ready | medium |
+| #2108 | Renew time stamps before their certificates run out | needs concept | low |
 
 ### Geld zurück
 
@@ -271,11 +263,12 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 2 ready, 1 blocked.
+Open: 3 ready, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
+| #2109 | Make the watch folder capacity test independent of test order | ready | medium |
 | #2021 | Make each scheduled database dump only once | ready | low |
 | #2047 | Find out why browser tests in CI stall by chance | blocked | medium |
 
@@ -293,12 +286,13 @@ Epic: #1624. Open: only the epic.
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 2 in progress.
+Epic: #1603. Open: 2 in progress, 1 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1593 | Give a login to a Tribe member who exists only as a profile | in progress | high |
 | #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | in progress | medium |
+| #2113 | Keep a member's own documents when they are removed from a Tribe | ready | medium |
 
 ### Mobile
 
