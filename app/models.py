@@ -1732,8 +1732,9 @@ class TaxItem(Base):
 
     ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai``, ``user`` or
     ``agent`` (written with an API token; always ``suggested`` until the user confirms);
-    items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is;
-    ``None`` means the household.  A tax item never changes who may see the document.
+    items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is:
+    an account, ``taxperson:<id>`` (:class:`TaxPerson`) or ``property:<id>`` for the papers of an owners'
+    association, which are nobody's return; ``None`` means the household.  A tax item never changes who may see the document.
     """
 
     __tablename__ = "tax_items"
@@ -1764,6 +1765,22 @@ class TaxItem(Base):
     advice_reason = Column(String(300), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TaxPerson(Base):
+    """Somebody whose tax return the owner also does and who has no account, e.g. a parent.
+
+    ``names`` is a JSON list of the ways letters write the name.  Tax items name the person as
+    ``taxperson:<id>`` in ``person_owner_id``; nobody gets access to a document by that.
+    """
+
+    __tablename__ = "tax_people"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    names = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class TaxReview(Base):
@@ -3468,7 +3485,9 @@ class Project(Base):
 
     A project belongs to one person and has no login. ``status`` is ``suggested`` (found in the documents, waits
     for a yes), ``active``, ``archived`` or ``dismissed`` (a no; the same suggestion does not come back). The
-    properties of the context profile (#1579) are the projects of the kinds ``rental`` and ``own_use``.
+    properties of the context profile (#1579) are the projects of the kinds ``rental``, ``own_use`` and
+    ``association`` (a whole building that belongs to several owners). ``tax_person_id`` is whose tax return a
+    property belongs to; ``None`` means the owner's own.
     ``suggestion_key`` is the normalised address a suggestion came from.
     """
 
@@ -3484,6 +3503,9 @@ class Project(Base):
     status = Column(String(12), nullable=False, default="active", server_default="active", index=True)
     source = Column(String(12), nullable=False, default="user", server_default="user")
     suggestion_key = Column(String(200), nullable=True)
+    tax_person_id = Column(
+        Integer, ForeignKey("tax_people.id", name="fk_projects_tax_person", ondelete="SET NULL"), nullable=True
+    )
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

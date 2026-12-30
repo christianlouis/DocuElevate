@@ -298,7 +298,8 @@ dates and folder in place. A correction is saved at once and can be undone.
   everyone after it was taken back; it only leaves the compartment. For people outside the Tribe the page links to the
   shared links of the classic page. Every step is in the audit log (`letter_passed_on`, `letter_taken_back`,
   `letter_filed_for_other`). `FEATURE_SHARING=false` switches passing on off.
-- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected storages.
+- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected
+  storages, each with the logo of its service and a green tick. The logos are in `frontend/templates/next/_brands.html`.
   After a correction the page offers to file the letter again, which waits for *Undo* in the same way.
 - **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
   is behind *All details and functions*, the classic page.
@@ -370,6 +371,10 @@ functions. Both belong to the feature `tax_and_deadlines` and are in the account
   one sender and kind of letter agree; `first_category` keeps what the model said first. A "no" only counts for letters
   suggested for the same group. `app/utils/tax_review.py` starts the AI look after every ten answers. The page takes over
   new suggestions after every answer, but never changes the question on the screen.
+- **People and properties:** `app/utils/tax_places.py` compares the recipient and the addresses a letter is about with the
+  user's own entries, without AI. Somebody without an account is `taxperson:<id>` in `tax_items.person_owner_id`, an
+  association `property:<id>`. Only open suggestions are sorted again; a confirmed wage statement or tax assessment only
+  moves to another person. The learning rules count each property on its own.
 - **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
   step, and DocuElevate does not send it.
 - **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by

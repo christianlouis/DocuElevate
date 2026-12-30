@@ -756,6 +756,8 @@ Whoever does not use the code gets one new code after three days, then no more m
 
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 
+**Whose letter is it?** A letter behind a sheet "For: Julia" lies with Julia and goes to her destinations. The person who scanned it can still open it and bring it back. With "For: Julia, Chris" it lies with both.
+
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.
 
 ### Original and changes

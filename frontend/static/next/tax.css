@@ -72,3 +72,6 @@ button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
 #alike li a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); }
 #reviewing { margin: 14px 0 0; color: var(--muted); }
 #reviewing:empty { display: none; }
+#where-place { width: 100%; min-height: 48px; }
+#where-hint { margin: 8px 0 14px; color: var(--muted); }
+#where-hint[hidden], #where-place[hidden], label[for="where-place"][hidden] { display: none; }

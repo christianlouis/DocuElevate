@@ -18,7 +18,7 @@ from app.utils.network import is_private_ip
 
 REIMBURSEMENTS = ("travel", "overnight", "meals")
 PROFIT_METHODS = ("euer", "balance", "none")
-OBJECT_KINDS = ("rental", "own_use")
+OBJECT_KINDS = ("rental", "own_use", "association")
 MAX_OBJECTS = 20
 MAX_NOTES = 2000
 MAX_URL = 2000
@@ -26,7 +26,7 @@ CONTEXT_FILE = "Kontext.md"
 
 _REIMBURSE_DE = {"travel": "Fahrtkosten", "overnight": "Übernachtung", "meals": "Verpflegung"}
 _METHOD_DE = {"euer": "EÜR", "balance": "Bilanz", "none": "keine"}
-_KIND_DE = {"rental": "Vermietung", "own_use": "selbst genutzt"}
+_KIND_DE = {"rental": "Vermietung", "own_use": "selbst genutzt", "association": "Eigentümergemeinschaft"}
 
 
 class ContextProfileError(ValueError):
@@ -68,12 +68,12 @@ def clean_reimbursements(values: list[str] | None) -> list[str]:
     return [kind for kind in REIMBURSEMENTS if kind in chosen]
 
 
-def clean_objects(values: list[dict[str, Any]] | None) -> list[dict[str, str]]:
-    """Return at most 20 objects with name, address and kind."""
+def clean_objects(values: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Return at most 20 objects with name, address, kind and, when given, id and the person of the tax return."""
     items = list(values or [])
     if len(items) > MAX_OBJECTS:
         raise ContextProfileError(f"At most {MAX_OBJECTS} objects")
-    result = []
+    result: list[dict[str, Any]] = []
     for item in items:
         name = _clean_text(item.get("name"), 120)
         if not name:
@@ -82,6 +82,7 @@ def clean_objects(values: list[dict[str, Any]] | None) -> list[dict[str, str]]:
         if kind not in OBJECT_KINDS:
             raise ContextProfileError("Unknown kind of object: " + kind)
         result.append({"name": name, "address": _clean_text(item.get("address"), 300) or "", "kind": kind})
+        result[-1].update({key: item[key] for key in ("id", "tax_person_id") if key in item})
     return result
 
 
@@ -109,10 +110,14 @@ def get_profile(db: Session, owner_id: str) -> Any | None:
 
 
 def context_view(db: Session, owner_id: str) -> dict[str, Any]:
-    """Return the owner's profile with their properties, which are projects (#1564)."""
+    """Return the owner's profile with their properties, which are projects (#1564), and whose returns they do."""
     from app.utils.projects import property_objects
+    from app.utils.tax_places import people_of
 
-    return public_view(get_profile(db, owner_id)) | {"objects": property_objects(db, owner_id)}
+    return public_view(get_profile(db, owner_id)) | {
+        "objects": property_objects(db, owner_id),
+        "tax_people": people_of(db, owner_id),
+    }
 
 
 def public_view(profile: Any | None) -> dict[str, Any]:

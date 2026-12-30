@@ -164,6 +164,7 @@ def _known(item: TaxItem, details: dict[str, Any]) -> dict[str, Any]:
         "amount": None if cents is None else f"{cents / 100:.2f}",
         "about": details.get("summary"),
         "note": item.note,
+        "property": item.project_label,
     }
     return {key: " ".join(str(value).split())[:300] for key, value in found.items() if value}
 

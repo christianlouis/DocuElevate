@@ -29,6 +29,7 @@ from app.utils.tax_folder import (
     years_of,
 )
 from app.utils.tax_learning import settle
+from app.utils.tax_places import names_by_key
 from app.utils.tax_review import after_answers, is_running
 from app.utils.user_scope import get_current_owner_id, has_file_role
 
@@ -105,6 +106,8 @@ def get_folder(
     persons = persons_of(rows, me)
     keys = [p["key"] for p in persons]
     person = person if person in keys else (keys[0] if keys else person_key(me))
+    names = names_by_key(db, keys)
+    persons = [{**one, **names.get(one["key"], {"association": False})} for one in persons]
     data = folder_for(rows, year, person, purpose=purpose)
     data.update({"years": years, "persons": persons, "hints": hints_for(rows, year, person), "me": me})
     return data

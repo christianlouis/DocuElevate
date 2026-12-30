@@ -275,6 +275,10 @@ class BaseTaskWithRetry(Task):
     #: policies inherit the same durable redelivery behavior.
     acks_late = True
 
+    #: The ``owner_id`` argument may also name a recipient of the document who gets a delivery copy.
+    #: Every other task only runs for the owner of its document.
+    serves_recipients: bool = False
+
     #: Maximum number of retry attempts.
     max_retries: int = 3
 
@@ -357,6 +361,14 @@ class BaseTaskWithRetry(Task):
         finally:
             release(lease)
 
+    def _delivers_to_recipient(self, db: Any, file_id: int, user_id: str) -> bool:
+        """Whether this task may work for *user_id* on somebody else's document: a delivery copy for a recipient."""
+        if not self.serves_recipients:
+            return False
+        from app.utils.document_recipients import is_delivery_recipient
+
+        return is_delivery_recipient(db, file_id, user_id)
+
     def _run_guarded(self, *args: Any, **kwargs: Any) -> Any:
         """Keep account deletion from racing an active document task."""
         import inspect
@@ -382,7 +394,10 @@ class BaseTaskWithRetry(Task):
                 if file_id and not file_record:
                     return {"status": "skipped", "reason": "file_not_found"}
                 if file_record and explicit_owner and file_record.owner_id != explicit_owner:
-                    return {"status": "skipped", "reason": "owner_mismatch"}
+                    if not self._delivers_to_recipient(db, file_id, explicit_owner):
+                        return {"status": "skipped", "reason": "owner_mismatch"}
+                    if deletion_blocked(db, explicit_owner):
+                        return {"status": "skipped", "reason": "account_deletion"}
                 owner = file_record.owner_id if file_record else explicit_owner
                 # New process_document invocations may use the configured default owner.
                 if not owner and "owner_id" in signature.parameters and not file_id:

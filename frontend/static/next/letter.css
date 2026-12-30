@@ -17,6 +17,11 @@
 .field b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .field .blank { color: var(--link); font-weight: 550; }
 .field > svg { color: var(--muted); }
+.filed { --filed: #1c7a43; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.filed > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.filed > span > svg { color: var(--filed); }
+.dark .filed { --filed: #5ccb8a; }
+.service { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; border: 1px solid #dce5ef; border-radius: calc(8px * var(--round, 1)); background: #fff; color: #40536d; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 26px; }
 #place h3 { margin: 22px 0 4px; font-size: 16px; }
 #place .outline { width: 100%; margin-top: 14px; }
