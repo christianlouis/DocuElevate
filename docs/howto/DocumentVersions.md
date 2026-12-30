@@ -32,7 +32,8 @@ own, usually within a minute. The original keeps the stamp of its arrival. Toget
 on this day, changed on that day, and what was changed. The date is never set back.
 
 - **Not stamped yet** means that the service has not answered. The version is saved, and DocuElevate keeps asking.
-- **Download proof** gives you a ZIP file for somebody else. [How to check it](ArrivalTimeStamps.md#check-a-changed-version).
+- **Download proof** gives you a ZIP file for somebody else, with the original, the present version and their time
+  stamps. [What is in it and how to check it](ArrivalTimeStamps.md#give-the-proof-to-somebody-else).
 - When DocuElevate processes a document again on its own, the new version gets a stamp only if the file changed.
 - A letter from a stack names the time stamp of the scan it was cut from.
 
