@@ -102,7 +102,8 @@ Under **What is done** you can open it again.
 
 ## Get the tax year together
 
-Tap your name and choose **Tax**. The page asks about one letter at a time: does it belong in the tax return? Under
+Tap your name and choose **Tax**. The page asks about one letter at a time: does it belong in the tax return? An
+invoice you wrote yourself counts as **Business income**, not as a cost; for this your profile needs your full name. Under
 **Sorted** you can change every letter later. **Prepare the handover** makes one folder for your tax adviser. Nothing is
 sent.
 

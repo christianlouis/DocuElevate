@@ -1,7 +1,8 @@
 // "Tax" line on the document page (#1529). Values are written with x-text only.
 // Fallback so the category list is never empty, even when the list request fails. The server list wins when it loads.
 const DEFAULT_TAX_CATEGORIES = ['wage_statement', 'work_expenses', 'donations', 'health', 'insurance_pension',
-  'household_services', 'childcare', 'capital_income', 'rental', 'tax_office', 'other', 'business_expense', 'travel'];
+  'household_services', 'childcare', 'capital_income', 'rental', 'tax_office', 'other', 'business_expense', 'travel',
+  'business_income'];
 
 // Purpose, object, share, travel kind and reason (#1581). Empty texts are sent as null.
 function taxDetails(source) {
