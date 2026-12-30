@@ -134,6 +134,12 @@ class TestGetGravatarUrl:
 class TestRequireLogin:
     """Tests for require_login decorator."""
 
+    @pytest.fixture(autouse=True)
+    def _no_account_is_being_deleted(self):
+        # The check runs in a worker thread, and every thread has its own empty in-memory database in tests.
+        with patch("app.auth._deletion_fenced", return_value=False):
+            yield
+
     def test_noop_when_auth_disabled(self):
         """Test that require_login is a no-op when AUTH_ENABLED is False."""
 
@@ -446,6 +452,7 @@ class TestSessionValidation:
         assert result == user
 
     @pytest.mark.asyncio
+    @patch("app.auth._deletion_fenced", new=lambda *_: False)
     async def test_require_login_with_user_missing_required_fields(self):
         """Test require_login with user object missing typical fields."""
         with patch("app.auth.AUTH_ENABLED", True):
