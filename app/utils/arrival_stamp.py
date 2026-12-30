@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from app import database
 from app.config import settings
-from app.models import ArrivalStamp, FileRecord, VersionStamp
+from app.models import ArrivalStamp, FileRecord, InboundMail, InboundMailFile, MailStamp, VersionStamp
 from app.utils import original_copy
 
 logger = logging.getLogger(__name__)
@@ -293,6 +293,51 @@ def _stamp_archive(client: Any, result: dict[str, int]) -> None:
         client.set(f"{_KEY}archive-below", settled)
 
 
+def _mails_waiting(since: datetime | None) -> Any:
+    """Received mails without a stamp that brought a document and are still stored."""
+    query = select(InboundMail.id).where(
+        InboundMail.raw_path.isnot(None),
+        exists().where(InboundMailFile.mail_id == InboundMail.id),
+        ~exists().where(MailStamp.mail_id == InboundMail.id),
+    )
+    return query if since is None else query.where(InboundMail.received_at >= since)
+
+
+def _stamp_mails(result: dict[str, int], since: datetime | None, lane: str) -> bool:
+    """Stamp received mails, newest first. Return whether none is left waiting."""
+    from app.services.inbound_mail import raw_file
+
+    with database.SessionLocal() as db:
+        mails = db.query(InboundMail).filter(InboundMail.id.in_(_mails_waiting(since)))
+        rows = [(int(mail.id), raw_file(mail)) for mail in mails.order_by(InboundMail.id.desc()).limit(BATCH)]
+    for mail_id, path in rows:
+        if path is None:
+            result["missing"] += 1
+            continue
+        if result["stamped"] + result["archive"] >= settings.arrival_stamp_per_run or _busy(lane):
+            return False
+        try:
+            values = stamp_file(path, lane)
+        except OSError as exc:  # this file only, the others go on
+            result["failed"] += 1
+            logger.warning("Mail %s cannot be read: %s", mail_id, type(exc).__name__)
+            continue
+        except NotYet:
+            return False
+        except StampError as exc:
+            result["failed"] += 1
+            logger.warning("Mail %s got no time stamp: %s", mail_id, exc)
+            return False
+        result["archive" if lane == ARCHIVE else "stamped"] += 1
+        with database.SessionLocal() as db:
+            db.add(MailStamp(mail_id=mail_id, **values))
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()  # a second run was faster, or the mail was deleted meanwhile
+    return True
+
+
 def _stamp_versions(result: dict[str, int]) -> None:
     from app.utils.version_stamp import stamp_versions
 
@@ -319,11 +364,13 @@ def stamp_new_originals() -> dict[str, int]:
     settled = _stamp_rows(rows, ORIGINAL, result)
     # Only when no original is waiting: the record of a letter names the stamp of the stack it was cut from.
     if not rows or settled == rows[-1][0]:
-        _stamp_versions(result)
+        if _stamp_mails(result, datetime.now(UTC) - LOOKBACK, ORIGINAL):
+            _stamp_versions(result)
     left = settings.arrival_stamp_per_run - result["stamped"] - result["archive"]
     if settings.arrival_stamp_archive_enabled and left > 0 and not result["failed"]:
         try:
-            _stamp_archive(_connect(), result)
+            if _stamp_mails(result, None, ARCHIVE):
+                _stamp_archive(_connect(), result)
         except redis.RedisError as exc:
             logger.warning("The archive waits for its time stamps (%s)", type(exc).__name__)
     return result
@@ -336,7 +383,8 @@ def overdue() -> bool:
     now = datetime.now(UTC)
     with database.SessionLocal() as db:
         query = select(_files.c.id).where(*_waiting(now - LOOKBACK), _files.c.created_at < now - OVERDUE).limit(1)
-        if db.execute(query).first() is not None:
+        mails = _mails_waiting(now - LOOKBACK).where(InboundMail.received_at < now - OVERDUE).limit(1)
+        if db.execute(query).first() is not None or db.execute(mails).first() is not None:
             return True
     return version_overdue(now - OVERDUE)
 
@@ -401,6 +449,8 @@ def look_up_issuers() -> int:
             db.query(VersionStamp).filter_by(issuer_state=PENDING).order_by(VersionStamp.id.desc()).limit(20)
         ):
             waiting.append((version, hashlib.sha256(str(version.record).encode()).digest()))
+        for mail in db.query(MailStamp).filter_by(issuer_state=PENDING).order_by(MailStamp.id.desc()).limit(20):
+            waiting.append((mail, bytes.fromhex(str(mail.sha256))))
         for stamp, digest in waiting:
             token = cms.ContentInfo.load(stamp.token)
             country = country_of(_check(token, digest).signing_cert)
@@ -440,6 +490,11 @@ def write_container(stamp: ArrivalStamp, filename: str) -> Path | None:
     source = Path(settings.workdir).resolve() / relative if relative else None
     if source is None or not source.is_file():
         return None
+    return pack(source, filename, str(stamp.sha256), bytes(stamp.token))
+
+
+def pack(source: Path, filename: str, sha256: str, token: bytes) -> Path | None:
+    """Like ``write_container``, for any stamped file. None when *source* no longer has the checksum *sha256*."""
     folder = Path(settings.workdir) / "tmp"
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, prefix="stamp-", suffix=".asics", delete=False) as handle:
@@ -452,10 +507,10 @@ def write_container(stamp: ArrivalStamp, filename: str) -> Path | None:
                 while chunk := original.read(1024 * 1024):
                     digest.update(chunk)
                     entry.write(chunk)
-            package.writestr("META-INF/timestamp.tst", stamp.token)
-        if digest.hexdigest() == stamp.sha256:
+            package.writestr("META-INF/timestamp.tst", token)
+        if digest.hexdigest() == sha256:
             return target
-        logger.error("The original of document %s is no longer the file that was stamped", stamp.file_id)
+        logger.error("%s is no longer the file that was stamped", source)
     except BaseException:
         target.unlink(missing_ok=True)
         raise

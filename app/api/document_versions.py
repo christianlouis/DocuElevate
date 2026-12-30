@@ -72,6 +72,7 @@ def list_versions(request: Request, file_id: int, db: DbSession) -> dict[str, An
     return {
         "versions": history.entries(db, record, user_id, locale, can_edit=can_edit),
         "sources": history.sources(db, record, user_id, locale),
+        "made": history.letters_of(db, record, user_id, locale),
     }
 
 

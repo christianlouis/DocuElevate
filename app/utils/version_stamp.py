@@ -76,7 +76,8 @@ def _facts(rows: list[DocumentVersion], row: DocumentVersion) -> dict[str, Any]:
 
 
 def _source_facts(source: DocumentSource) -> dict[str, Any]:
-    return {"sha256": str(source.sha256), "pages": json.loads(str(source.pages))}
+    turns = {"turns": json.loads(str(source.turns))} if source.turns else {}
+    return {"sha256": str(source.sha256), "pages": json.loads(str(source.pages)), **turns}
 
 
 def _sources(db: Session, file_id: int) -> list[DocumentSource]:
@@ -115,7 +116,7 @@ def problem_with(db: Session, row: DocumentVersion, stamp: VersionStamp) -> str 
     facts = _facts(document_versions.versions_of(db, int(row.file_id)), row)
     if any(record.get(name) != value for name, value in facts.items()):
         return "history changed"
-    noted = [{"sha256": one["sha256"], "pages": one["pages"]} for one in record["sources"]]
+    noted = [{name: value for name, value in one.items() if name != "received_stamp"} for one in record["sources"]]
     if noted != [_source_facts(source) for source in _sources(db, int(row.file_id))]:
         return "sources changed"
     return None

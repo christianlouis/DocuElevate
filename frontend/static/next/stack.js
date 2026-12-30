@@ -336,6 +336,7 @@
     else if (stack.review === 'wrong') words = [text.staysOne, text.staysOneText];
     else if (stack.review === 'correct') words = [text.noted, text.notedText];
     else if (stack.apply_failed) words = [heading, text.applyFailed];
+    else if (stack.again) words = [heading, text.againText];
     else if (stack.cutting) words = [parts > 1 ? heading : text.cutTitle, text.cutText];
     [title.textContent, document.getElementById('stack-text').textContent] = words;
 
@@ -350,6 +351,7 @@
     ['stack-done', 'stack-single'].forEach((id) => { document.getElementById(id).disabled = asking; });
     if (document.getElementById('stack-skip')) show('stack-skip', editable);
     show('stack-whole', stack.can_keep_whole && (isSplit() || (editable && parts > 1)));
+    show('stack-again', stack.status === 'applied' && stack.can_apply && stack.page_count > 1 && !reading());
     // The old version in one piece can be deleted, but only once every letter has been read from it.
     const old = stack.filed_whole && !stack.keep_whole;
     show('stack-open', stack.status === 'applied' && (stack.keep_whole || (old && !reading())));
@@ -506,7 +508,19 @@
     if (busy) return;
     const changed = JSON.stringify([stack.parts, stack.dropped]) !== JSON.stringify([opened.parts, opened.dropped]);
     if (changed && !await saveParts(opened.parts, opened.dropped, false)) return;
-    location.assign(`/files/${encodeURIComponent(stack.file_id)}`);
+    location.assign(stack.again ? `/files/splits?scan=${encodeURIComponent(stack.file_id)}` : `/files/${encodeURIComponent(stack.file_id)}`);
+  }
+
+  /** Cut a split stack once more. Its letters stay as they are until the new division is confirmed. */
+  async function again() {
+    if (busy) return;
+    busy = true;
+    try {
+      location.assign((await window.ui.api(`${base}/start?again=true`, { method: 'POST' })).path);
+    } catch (error) {
+      busy = false;
+      window.ui.notice(error.status === 409 && typeof error.detail === 'string' ? error.detail : document.body.dataset.error);
+    }
   }
 
   /** The box shows the new state at once; it falls back when the choice cannot be stored. */
@@ -582,7 +596,7 @@
     if (stack.parts.length < 2) judge('wrong');
     else if (!stack.can_apply) judge('correct');
     else {
-      document.getElementById('confirm-text').textContent = fill(stack.keep_whole ? text.confirmWhole : text.confirm, { n: stack.parts.length });
+      document.getElementById('confirm-text').textContent = fill(stack.again ? text.confirmAgain : stack.keep_whole ? text.confirmWhole : text.confirm, { n: stack.parts.length });
       const left = stack.dropped.length;
       show('confirm-dropped', left > 0);
       document.getElementById('confirm-dropped').textContent = left ? count(left, text.leftOne, text.leftMany) : '';
@@ -602,6 +616,7 @@
     const parts = stack.parts.map((part) => ({ ...part, people: idsOf(part) }));
     if (!await decide('/apply', { parts, dropped: stack.dropped }, text.applying, false)) return;
     history.length = 0;
+    stack.again = false;
     draw();
     title.focus();
     watch();
@@ -692,6 +707,7 @@
   document.getElementById('stack-blank').addEventListener('click', () => { if (!busy) drop(blanks()); });
   document.getElementById('stack-undo').addEventListener('click', undo);
   document.getElementById('stack-cancel')?.addEventListener('click', cancel);
+  document.getElementById('stack-again').addEventListener('click', again);
   document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));
   document.getElementById('stack-keep').addEventListener('change', keepWhole);
   document.getElementById('stack-done').addEventListener('click', done);

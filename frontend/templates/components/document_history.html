@@ -5,8 +5,20 @@
   <summary><strong>{{ _("versions.title") }}</strong></summary>
   <p>{{ _("versions.intro") }}</p>
   {% for source in history.sources %}
-  <p class="versions-source">{% if source.url %}<a href="{{ source.url }}">{{ source.text }}</a>{% else %}{{ source.text }}{% endif %}{% if source.at %} <span>({{ _("versions.source_from") }} {{ local_time(source.at) }})</span>{% endif %}{% if source.stamped_at %} {{ _("versions.source_stamp") }} {{ local_time(source.stamped_at, seconds=true) }}.{% endif %}</p>
+  <p class="versions-source">{% if source.url %}<a href="{{ source.url }}">{{ source.text }}</a>{% else %}{{ source.text }}{% endif %}{% if source.at %} <span>({% if source.kind == "mail" %}{{ _("versions.source_received") }}{% else %}{{ _("versions.source_from") }}{% endif %} {{ local_time(source.at) }})</span>{% endif %}{% if source.stamped_at %} {% if source.kind == "mail" %}{{ _("versions.source_mail_stamp") }}{% else %}{{ _("versions.source_stamp") }}{% endif %} {{ local_time(source.stamped_at, seconds=true) }}.{% endif %}{% if source.proof_url %} <a href="{{ source.proof_url }}">{{ _("versions.source_mail_proof") }}</a>{% endif %}{% if source.turned %} {{ _("versions.source_turned", pages=source.turned) }}{% endif %}</p>
   {% endfor %}
+  {% if history.made %}
+  <p>{{ _("versions.letters") }}</p>
+  <ul class="versions-letters">
+    {% for letter in history.made.letters %}
+    <li>{{ letter.pages }}: {% if letter.url %}<a href="{{ letter.url }}">{{ letter.title }}</a>{% else %}{{ _("versions.letter_hidden") }}{% endif %}</li>
+    {% endfor %}
+    {% for letter in history.made.earlier %}
+    <li>{{ letter.pages }}: <a href="{{ letter.url }}">{{ letter.title }}</a> ({{ _("versions.letter_earlier") }})</li>
+    {% endfor %}
+    {% if history.made.unused %}<li>{{ _("versions.unused", pages=history.made.unused) }}</li>{% endif %}
+  </ul>
+  {% endif %}
   <ol>
     {% for one in history.entries %}
     <li{% if one.current %} data-current{% endif %}>

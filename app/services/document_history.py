@@ -11,13 +11,15 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import DocumentSource, DocumentVersion, FileRecord
+from app.models import DocumentSource, DocumentSplitProposal, DocumentVersion, FileRecord
+from app.services.inbound_mail import mail_of_document, stamp_of_mail
 from app.utils import document_versions as versions
 from app.utils import text_layer_backfill as copies
 from app.utils.arrival_stamp import stamp_of
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
 from app.utils.signed_pdf import is_signed
+from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import has_file_role
@@ -91,9 +93,11 @@ def _steps(row: DocumentVersion, by: str, locale: str) -> list[str]:
     return [text for text in dict.fromkeys(found) if text]
 
 
-def _title(row: DocumentVersion, user_id: str | None, names: dict[str | None, str], locale: str) -> str:
+def _title(
+    row: DocumentVersion, user_id: str | None, names: dict[str | None, str], locale: str, received: str = "received"
+) -> str:
     if row.kind == versions.RECEIVED:
-        return translate("versions.received", locale)
+        return translate(f"versions.{received}", locale)
     if row.kind == versions.PROCESSED:
         return translate("versions.processed", locale)
     if row.made_by is None:
@@ -178,6 +182,10 @@ def entries(
     replaceable = can_edit and copies.processed_pdf(record) is not None and not record.signature_level
     latest = rows[-1]
     arrival, stamps = stamp_of(db, record), stamps_of(db, int(record.id))
+    received = "received"
+    if db.query(DocumentSource.id).filter_by(file_id=record.id).first() is not None:
+        # This file did not come in, DocuElevate made it. The line above it says what came in, and when.
+        received = "made_split" if record.split_parent_id is not None else "made_merge"
     found = []
     for row in rows:
         number, kept = int(row.number), versions.stored_file(row.path) is not None
@@ -188,7 +196,7 @@ def entries(
             {
                 "number": number,
                 "name": version_name(number, locale),
-                "title": _title(row, user_id, names, locale),
+                "title": _title(row, user_id, names, locale, received),
                 "at": _when(row, record),
                 "changes": _steps(row, versions.PERSON, locale),
                 "automatic": _steps(row, versions.MACHINE, locale),
@@ -206,13 +214,37 @@ def entries(
     return found
 
 
+def _mail(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
+    """The mail the document came with, only for who may read that mail."""
+    mail = mail_of_document(db, int(record.id), user_id)
+    if mail is None:
+        return []
+    subject = mail.subject or translate("versions.source_no_subject", locale)
+    stamp = stamp_of_mail(db, mail)
+    url = f"/api/files/{record.id}/mail"
+    return [
+        {
+            "text": translate("versions.source_mail", locale, subject=subject, sender=mail.sender),
+            "at": mail.received_at,
+            "url": url,
+            "stamped_at": stamp.stamped_at if stamp else None,
+            "turned": None,
+            "kind": "mail",
+            "proof_url": f"{url}?stamped=true" if stamp else None,
+        }
+    ]
+
+
 def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
     """Where the pages came from. Only who may open the source gets its title and a link."""
-    found: list[dict[str, Any]] = []
+    found = _mail(db, record, user_id, locale)
     rows = db.query(DocumentSource).filter_by(file_id=record.id).order_by(DocumentSource.position).all()
     kind = "scan" if record.split_parent_id is not None else "document"
     for row in rows:
-        pages = page_words(json.loads(str(row.pages)), locale)
+        numbers = json.loads(str(row.pages))
+        pages = page_words(numbers, locale)
+        angles = json.loads(str(row.turns)) if row.turns else []
+        turned = [page for page, angle in zip(numbers, angles, strict=False) if angle]
         source = with_trashed(db.query(FileRecord)).filter(FileRecord.id == row.source_file_id).first()
         text = translate(f"versions.source_{kind}", locale, pages=pages)
         url = None
@@ -220,8 +252,58 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
             url = f"/files/splits?scan={source.id}" if kind == "scan" else f"/files/{source.id}"
         at = source.created_at if source is not None and kind == "scan" else None
         stamp = arrival_of(db, row.source_file_id) if kind == "scan" else None
-        found.append({"text": text, "at": at, "url": url, "stamped_at": stamp.stamped_at if stamp else None})
+        found.append(
+            {
+                "text": text,
+                "at": at,
+                "url": url,
+                "stamped_at": stamp.stamped_at if stamp else None,
+                "turned": page_words(turned, locale) if turned else None,
+                "kind": kind,
+                "proof_url": None,
+            }
+        )
     return found
+
+
+def _letter(letter: FileRecord | None, pages: list[int], locale: str) -> dict[str, Any]:
+    return {
+        "pages": page_words(pages, locale),
+        "title": (letter.document_title or letter.original_filename) if letter is not None else None,
+        "url": f"/files/{letter.id}" if letter is not None else None,
+    }
+
+
+def letters_of(db: Session, record: FileRecord, user_id: str | None, locale: str) -> dict[str, Any] | None:
+    """What became of every page of a split scan: the letters in page order, and the pages that went into none.
+
+    Only who may open a letter gets its title and a link.
+    """
+    row = db.query(DocumentSplitProposal).filter_by(file_id=record.id, status="applied").first()
+    data = load_data(row) if row is not None else {}
+    names = [part.get("name") for part in (data.get("ingest") or {}).get("parts") or []]
+    ranges = ranges_of(data)
+    if row is None or not names or len(names) != len(ranges):
+        return None
+    dropped = dropped_pages(data)
+    made = {
+        str(one.original_filename): one
+        for one in db.query(FileRecord).filter_by(split_parent_id=record.id)
+        if has_file_role(one, user_id, db)
+    }
+    letters, used = [], set()
+    for name, (first, last) in zip(names, ranges, strict=True):
+        pages = {*range(first, last + 1)} - dropped
+        used |= pages
+        letters.append(_letter(made.get(str(name)), [page + 1 for page in pages], locale))
+    unused = [page + 1 for page in range(int(row.page_count or 0)) if page not in used]
+    # Letters of an earlier division stay until the person deletes them.
+    earlier = [
+        _letter(made[str(part["name"])], part["source"]["pages"], locale)
+        for part in written_letters(data)
+        if part.get("name") not in names and str(part.get("name")) in made and part.get("source")
+    ]
+    return {"letters": letters, "unused": page_words(unused, locale) if unused else None, "earlier": earlier}
 
 
 def history_of(
@@ -234,6 +316,7 @@ def history_of(
     return {
         "entries": found,
         "sources": sources(db, record, user_id, locale),
+        "made": letters_of(db, record, user_id, locale),
         "comparable": [one for one in found if one["number"] is not None and one["looks"]],
     }
 

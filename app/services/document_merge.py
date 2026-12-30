@@ -28,6 +28,7 @@ from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
 from app.utils.pdf_security import open_pdf_reader
 from app.utils.protection import inherit_protection
+from app.utils.received_pages import file_to_cut, page_total, turned_copy, with_turns
 from app.utils.signed_pdf import add_page, signed_file
 
 logger = logging.getLogger(__name__)
@@ -52,15 +53,6 @@ def _source_pdf(record: FileRecord) -> str | None:
     return None
 
 
-def _pdf_page_count(path: str) -> int | None:
-    try:
-        with open(path, "rb") as fh:
-            return len(open_pdf_reader(fh).pages)
-    except Exception:  # noqa: BLE001 - a broken PDF is simply not a candidate
-        logger.debug("Could not count pages of a stored PDF", exc_info=True)
-        return None
-
-
 def page_count(record: FileRecord, split_counts: dict[int, int]) -> int | None:
     """Return the page count of *record* from what is stored, reading the PDF only as the last resort."""
     stored = completeness_detail(record).get("page_count")
@@ -69,7 +61,7 @@ def page_count(record: FileRecord, split_counts: dict[int, int]) -> int | None:
     if record.id in split_counts:
         return split_counts[record.id]
     path = _source_pdf(record)
-    return _pdf_page_count(path) if path else None
+    return page_total(path)
 
 
 def _group(record: FileRecord) -> tuple[Any, ...]:
@@ -203,24 +195,32 @@ def merge_dir() -> str:
 
 
 def write_merged_pdf(db: Session, records: list[FileRecord], out_path: str) -> tuple[str, list[dict[str, Any]]]:
-    """Write the pages of *records*, in this order, to *out_path*.
+    """Write the pages of *records*, in this order, to *out_path*. They come from the received files where possible.
 
     Returns the SHA-256 of the result and what each source was at this moment.
     """
     writer = PdfWriter()
     sources = []
     for record in records:
-        path = _source_pdf(record)
-        if path is None:
+        shown = _source_pdf(record)
+        found = file_to_cut(record, shown, page_total(shown))
+        if found is None:
             raise FileNotFoundError(f"no stored PDF for file {record.id}")
         if signed_file(record):
             raise ValueError(f"file {record.id} is signed")
-        with open(path, "rb") as fh:
-            reader = open_pdf_reader(fh)
-            for page in reader.pages:
-                add_page(writer, page)
-            sources.append(source_facts(db, record, path, list(range(1, len(reader.pages) + 1))))
-            db.commit()  # Reading and writing the other files takes long, and nobody should wait for it.
+        path, turns = found
+        upright = turned_copy(path, turns, f"{out_path}.{record.id}.part", [range(len(turns))]) if turns else None
+        try:
+            with open(upright or path, "rb") as fh:
+                reader = open_pdf_reader(fh)
+                for page in reader.pages:
+                    add_page(writer, page)
+                facts = source_facts(db, record, path, list(range(1, len(reader.pages) + 1)))
+                sources.append(with_turns(facts, turns))
+                db.commit()  # Reading and writing the other files takes long, and nobody should wait for it.
+        finally:
+            if upright:
+                os.unlink(upright)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as out:
         writer.write(out)

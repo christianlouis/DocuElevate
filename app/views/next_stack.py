@@ -24,6 +24,7 @@ from app.api.document_splits import (
 )
 from app.models import DocumentSplitProposal, FileRecord
 from app.utils.question_levels import ROUND_SIZE
+from app.utils.split_edit import new_division
 from app.utils.stack_letters import stack_letters
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
@@ -76,16 +77,22 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
         following = next((other for other in _open_stacks(db, request, user_id) if other != scan), None)
 
     row, record, _ = _reviewable(db, request, scan)
+    division = new_division(row) if cutting and _can_apply(db, record, user_id) else None
+    if row.status in SPLIT_STATUSES and division is None:
+        cutting = False
     # Until the scan is split, its letters belong to the owner of the scan; the shared intake has none yet.
     owner = None if record.tribe_intake else next((p for p in people if p.user_id in (record.owner_id, None)), None)
-    item = _review_item(row, record, True, _can_apply(db, record, user_id))
+    item = _review_item(division or row, record, True, _can_apply(db, record, user_id))
     return {
         "me": people[0],
         "stack": {
             **item,
             "person": {"name": owner.name, "color": owner.color} if owner else None,
             "nobody": bool(record.tribe_intake),
-            "letters": stack_letters(db, request, row, people) if row.status in SPLIT_STATUSES else [],
+            "letters": stack_letters(db, request, row, people)
+            if row.status in SPLIT_STATUSES and division is None
+            else [],
+            "again": division is not None,
             "next": f"/files/splits?scan={following}" if following else "/",
             "has_next": following is not None,
             # Stacks come in blocks (ui.block() in app.js), so nobody has to know how many there are beyond the next.

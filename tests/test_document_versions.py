@@ -334,16 +334,150 @@ def test_the_received_file_never_changes(db_session, tmp_path, change, steps):
 def test_a_letter_names_its_stack_the_pages_and_the_checksum(db_session, tmp_path, turned):
     stack = _document(db_session, tmp_path, "stack", 5)
     if turned:
-        db_session.get(FileRecord, stack).page_turns = "[90, 0, 0, 0, 0]"
+        db_session.get(FileRecord, stack).page_turns = "[90, 180, 0, 0, 0]"
         db_session.commit()
         _file_it(db_session, tmp_path, stack)
+    received = _sha(tmp_path / "original" / "stack.pdf")
     _split(db_session, tmp_path, stack)
     letters = db_session.query(FileRecord).filter_by(split_parent_id=stack).order_by(FileRecord.id).all()
     found = [db_session.query(DocumentSource).filter_by(file_id=letter.id).one() for letter in letters]
     assert [json.loads(one.pages) for one in found] == [[1, 3], [4, 5]]  # page 2 was thrown away
-    cut = _rows(db_session, stack)[1 if turned else 0]
-    assert {(one.source_file_id, one.source_version, one.sha256) for one in found} == {(stack, cut.number, cut.sha256)}
+    # Cut from the received file, also when a person turned pages of the finished copy.
+    assert {(one.source_file_id, one.source_version, one.sha256) for one in found} == {(stack, 0, received)}
+    assert _sha(tmp_path / "original" / "stack.pdf") == received
+    assert [one.turns for one in found] == (["[90, 0]", None] if turned else [None, None])
+    angles = []
+    for letter in letters:
+        with pikepdf.open(letter.original_file_path) as pdf:
+            angles.append([int(page.get("/Rotate", 0)) for page in pdf.pages])
+    assert angles == [[90 if turned else 0, 0], [0, 0]]
     assert [_rows(db_session, letter.id)[0].number for letter in letters] == [0, 0]
+
+
+def _split_again(client, scan: int, parts: list[tuple[int, int]], person: str = "anna", status: int = 202, **body):
+    """Cut *scan* once more on the way the page takes, and take in the letters that are new."""
+    base = f"/api/document-splits/{scan}"
+    with signed_in(client, person), patch.object(split_on_ingest.split_incoming_document, "delay") as asked:
+        started = client.post(f"{base}/start?again=true")
+        parts = [{"start": first, "end": last} for first, last in parts]
+        answer = client.post(f"{base}/apply", json={"parts": parts, **body})
+    if status != 202:
+        return started, answer
+    assert (started.status_code, answer.status_code) == (200, 202), answer.text
+    asked.assert_called_once_with(scan)
+    with patch.object(process_document, "delay") as delay, patch.object(split_on_ingest, "invalidate_upcoming_counts"):
+        result = split_on_ingest._hand_on_parts("task", scan)
+    for call in delay.call_args_list:
+        _take_in(*call.args, **call.kwargs)
+    return result, delay.call_count
+
+
+def _letters_with_pages(db: Session, scan: int) -> dict[int, list[int]]:
+    db.expire_all()
+    found = db.query(FileRecord).filter_by(split_parent_id=scan).order_by(FileRecord.id)
+    return {
+        int(one.id): json.loads(db.query(DocumentSource).filter_by(file_id=one.id).one().pages) for one in found.all()
+    }
+
+
+def test_a_stack_is_split_again_and_the_old_letters_stay(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    stack = _document(db_session, tmp_path, "stack", 5)
+    before = _sha(tmp_path / "original" / "stack.pdf")
+    _split(db_session, tmp_path, stack)
+    first, last = _letters_with_pages(db_session, stack)
+    assert _letters_with_pages(db_session, stack) == {first: [1, 3], last: [4, 5]}
+
+    # Page 2 comes back, pages 4 and 5 keep their borders.
+    result, new = _split_again(client, stack, [(1, 2), (3, 3), (4, 5)])
+    assert (result["parts"], new) == (3, 2)
+    pages = _letters_with_pages(db_session, stack)
+    assert list(pages.values()) == [[1, 3], [4, 5], [1, 2], [3]]
+    second, third = list(pages)[2:]
+    with signed_in(client, "anna"):
+        made = client.get(f"/api/files/{stack}/versions").json()["made"]
+        letters = client.get(f"/api/document-splits/{stack}/letters").json()
+    assert [one["url"] for one in made["letters"]] == [f"/files/{one}" for one in (second, third, last)]
+    assert [one["url"] for one in made["earlier"]] == [f"/files/{first}"] and made["unused"] is None
+    assert letters["status"] == "applied" and [one["file_id"] for one in letters["letters"]] == [second, third, last]
+
+    assert split_on_ingest.resume_stalled_splits.run()["cleaned"] == 2  # the part files of both divisions
+
+    # The first borders once more: nothing new. A letter that was deleted for good is made again.
+    result, new = _split_again(client, stack, [(1, 3), (4, 5)], dropped=[2])
+    assert new == 0 and _letters_with_pages(db_session, stack) == pages
+    trash.delete_permanently(db_session, [db_session.get(FileRecord, last)])
+    result, new = _split_again(client, stack, [(1, 3), (4, 5)], dropped=[2])
+    assert new == 1 and sorted(_letters_with_pages(db_session, stack).values()) == [[1, 2], [1, 3], [3], [4, 5]]
+    assert _sha(tmp_path / "original" / "stack.pdf") == before
+
+
+def test_until_it_is_confirmed_nothing_changes(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    stack = _document(db_session, tmp_path, "stack", 5)
+    _split(db_session, tmp_path, stack)
+    base = f"/api/document-splits/{stack}"
+    with signed_in(client, "anna"):
+        letters = client.get(f"{base}/letters").json()
+        assert client.put(f"{base}/parts", json={"parts": [{"start": 1, "end": 5}]}).status_code == 409
+        assert client.post(f"{base}/start?again=true").status_code == 200
+        body = {"parts": [{"start": 1, "end": 4}, {"start": 5, "end": 5}]}
+        assert client.put(f"{base}/parts", json=body).json()["status"] == "proposed"
+        assert client.get(base).json()["status"] == "applied"
+        assert client.get(base).json()["dropped"] == [2]
+        assert client.get(f"{base}/letters").json() == letters
+        assert "ingest" not in (raw := client.get(f"/api/files/{stack}/split-proposal").text)
+        assert str(tmp_path) not in raw and "again" not in raw
+        page = client.get(f"/files/splits?scan={stack}&cut=1")
+        assert page.status_code == 200
+    db_session.expire_all()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=stack).one()
+    assert row.status == "applied" and len(_letters_with_pages(db_session, stack)) == 2
+
+
+@pytest.mark.parametrize("person", ["ben", "zoe"])
+def test_nobody_else_splits_it_again(client, db_session, tmp_path, monkeypatch, person):
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    stack = _document(db_session, tmp_path, "stack", 5)
+    _split(db_session, tmp_path, stack)
+    before = db_session.query(DocumentSplitProposal.parts).filter_by(file_id=stack).scalar()
+    for answer in _split_again(client, stack, [(1, 1), (2, 5)], person, status=403):
+        assert answer.status_code in (403, 404)
+    db_session.expire_all()
+    assert db_session.query(DocumentSplitProposal.parts).filter_by(file_id=stack).scalar() == before
+
+
+def test_a_new_division_that_fails_leaves_the_stack_as_it_was(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    stack = _document(db_session, tmp_path, "stack", 5)
+    _split(db_session, tmp_path, stack)
+    base = f"/api/document-splits/{stack}"
+    with signed_in(client, "anna"), patch.object(split_on_ingest.split_incoming_document, "delay"):
+        letters = client.get(f"{base}/letters").json()
+        client.post(f"{base}/start?again=true")
+        body = {"parts": [{"start": 1, "end": 4}, {"start": 5, "end": 5}]}
+        assert client.post(f"{base}/apply", json=body).status_code == 202
+        assert client.post(f"{base}/start?again=true").status_code in (200, 409)
+        with patch.object(split_on_ingest, "write_parts", side_effect=OSError("disk full")):
+            assert split_on_ingest._hand_on_parts("task", stack)["status"] == "failed"
+        db_session.expire_all()
+        assert client.get(f"{base}/letters").json() == letters
+        item = client.get(base).json()
+        assert (item["status"], item["apply_failed"], item["parts"]) == ("proposed", True, body["parts"])
+        assert client.post(f"{base}/start?again=true").status_code == 200  # a new start forgets the failure
+        assert client.get(base).json()["status"] == "applied"
+
+
+def test_letters_that_still_wait_keep_their_files_and_their_origin(client, db_session, tmp_path, monkeypatch):
+    """The queue is long: the first letters are read only after the stack was split again."""
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    stack = _document(db_session, tmp_path, "stack", 5)
+    with patch(f"{__name__}._take_in") as later:
+        _split(db_session, tmp_path, stack)
+    _split_again(client, stack, [(1, 1), (2, 5)])
+    for call in later.call_args_list:
+        _take_in(*call.args, **call.kwargs)
+    assert sorted(_letters_with_pages(db_session, stack).values()) == [[1], [1, 3], [2, 3, 4, 5], [4, 5]]
 
 
 def test_a_stack_split_at_the_door_is_named_as_well(db_session, tmp_path):
@@ -375,6 +509,47 @@ def test_a_merged_document_names_its_parts_in_order(db_session, tmp_path):
     ]
     merged = db_session.get(FileRecord, sources[0].file_id)
     assert merged.id not in (first, second) and merged.owner_id == "anna"
+    assert [one.sha256 for one in sources] == [
+        _sha(tmp_path / "original" / f"{name}.pdf") for name in ("second", "first")
+    ]
+
+
+def test_a_turned_page_is_merged_upright_from_the_received_file(db_session, tmp_path):
+    first = _document(db_session, tmp_path, "first", 1)
+    received = _sha(tmp_path / "original" / "first.pdf")
+    db_session.get(FileRecord, first).page_turns = "[90]"
+    db_session.commit()
+    _file_it(db_session, tmp_path, first)
+    _merge(db_session, tmp_path, first)
+    source = db_session.query(DocumentSource).filter_by(source_file_id=first).one()
+    assert (source.source_version, source.sha256, source.turns) == (0, received, "[90]")
+    with pikepdf.open(db_session.get(FileRecord, source.file_id).original_file_path) as pdf:
+        assert [int(page.get("/Rotate", 0)) for page in pdf.pages] == [0, 90]
+    assert _sha(tmp_path / "original" / "first.pdf") == received
+    assert not list(tmp_path.rglob("*.part"))
+
+
+@pytest.mark.parametrize(("texts", "forced"), [((True, False), True), ((True, True), False), ((False, False), False)])
+def test_a_merged_scan_is_read_although_the_other_page_has_text(db_session, tmp_path, texts, forced):
+    """The received scan has no text. Beside a page with text the document would pass as read."""
+    ids = [_document(db_session, tmp_path, name, 1) for name in ("first", "second")]
+    for file_id, text in zip(ids, texts, strict=True):
+        with pikepdf.open(db_session.get(FileRecord, file_id).original_file_path, allow_overwriting_input=True) as pdf:
+            font = pikepdf.Dictionary(
+                Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica
+            )
+            pdf.pages[0].obj.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+            pdf.pages[0].obj.Contents = pdf.make_stream(b"BT /F1 12 Tf 50 50 Td (words) Tj ET" if text else b"")
+            pdf.save()
+    row = DocumentMergeProposal(
+        owner_id="anna", first_file_id=ids[0], merge_key="k", merger_version=1, status="applying"
+    )
+    row.file_ids = json.dumps(ids)
+    db_session.add(row)
+    db_session.commit()
+    with patch.object(process_document, "delay") as delay:
+        assert merge_task.apply_document_merge.run(row.id)["status"] == "applied"
+    assert delay.call_args.kwargs.get("force_cloud_ocr", False) is forced
 
 
 def test_a_file_that_happens_to_be_the_same_gets_no_foreign_sources(db_session, tmp_path):
@@ -604,7 +779,7 @@ def test_the_person_who_turns_a_page_is_remembered(client, db_session, tmp_path)
 def test_migration(tmp_path):
     """Set MIGRATION_TEST_URL to an empty PostgreSQL database to run the same check there."""
     migrations = []
-    for name in ("198_document_versions", "200_version_stamps"):
+    for name in ("198_document_versions", "200_version_stamps", "204_source_turns"):
         path = ROOT / "migrations" / "versions" / f"{name}.py"
         spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
         migrations.append(importlib.util.module_from_spec(spec))

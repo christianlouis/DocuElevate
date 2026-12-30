@@ -23,6 +23,7 @@
       </p>
       <button type="button" class="textbtn" id="stack-blank" hidden></button>
       <label class="choice keepwhole" id="stack-whole" hidden><input type="checkbox" id="stack-keep" aria-describedby="stack-keep-hint"><span>{{ _("next.stack.keep_whole") }}<small id="stack-keep-hint">{{ _("next.stack.keep_whole_hint") }}</small></span></label>
+      <button type="button" class="textbtn" id="stack-again" hidden>{{ ui.icon("cut", 18) }}{{ _("next.stack.again") }}</button>
       <a class="textbtn" id="stack-open" href="/files/{{ stack.file_id }}" hidden><span>{{ _("next.stack.open_whole") }}</span>{{ ui.icon("right", 18) }}</a>
     </div>
     <div class="stackdo">
@@ -71,6 +72,7 @@
     "confirm": _("splits.apply_confirm"), "confirmWhole": _("next.stack.confirm_whole"),
     "whoFor": _("next.stack.who_for"), "nowFor": _("next.stack.now_for"),
     "cutTitle": _("next.stack.cut_title"), "cutText": _("next.stack.cut_text"), "cutInto": _("next.stack.cut_into"),
+    "againText": _("next.stack.again_text"), "confirmAgain": _("next.stack.confirm_again"),
     "openWhole": _("next.stack.open_whole"), "oldWhole": _("next.stack.old_whole"),
     "forOne": _("next.stack.for_one"), "forMany": _("next.stack.for_many"),
   },
