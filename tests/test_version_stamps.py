@@ -158,7 +158,7 @@ def test_without_an_answer_the_version_is_there_marked_and_stamped_later(env, cl
     assert entry["stamps"][0]["at"].startswith("2026-12-29T21:22:23")
     assert entry["stamps"][0]["url"] == "/api/files/1/versions/1/proof"
     page = client.get("/files/1").text
-    assert "Not stamped yet" not in page and "/api/files/1/versions/1/proof" in page
+    assert "Not stamped yet" not in page and "/api/files/1/versions/proof" in page
 
 
 def test_the_machine_gets_a_stamp_only_for_a_later_run_that_changed_the_file(env, monkeypatch):  # noqa: F811

@@ -1147,6 +1147,8 @@ For a document that came with a mail whose file is kept, the first entry of `sou
 
 With time stamps switched on, each version also has `stamps` (`label`, `at`, `issuer`, `url`) and `stamp_waits`, which is true while a change has no stamp yet. **GET** `/api/files/{file_id}/versions/{number}/proof` returns a ZIP file with the version, `record.json` and the time stamp on that record (RFC 3161). It answers `404` when there is no stamp or when the file or its history no longer fits it.
 
+**GET** `/api/files/{file_id}/versions/proof` returns one ZIP file for somebody without DocuElevate: the received file, the present version, their time stamps and certificates, `proof.pdf`, `check.txt` with the `openssl` commands, `versions.json` and `SHA256SUMS`. `?every=true` adds all versions, `?sources=true` the scan or the documents the pages came from, as far as the caller may see them. `404` when nothing of the document has a time stamp, `409` when a file, its history or a stamp is not what was noted; `detail` names it. See [the how-to](howto/ArrivalTimeStamps.md#give-the-proof-to-somebody-else).
+
 **POST** `/api/files/{file_id}/versions/{number}/use`
 
 Makes a new version with the content of an earlier one and replaces the copies at the destinations in place. Owner and editors only. No version is removed.
