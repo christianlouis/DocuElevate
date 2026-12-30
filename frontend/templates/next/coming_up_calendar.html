@@ -1,0 +1,69 @@
+{# One month of what is coming up as a calendar. The tasks of the chosen day stand below it. See upcoming.js. #}
+{% extends "next/_layout.html" %}
+{% import "next/_settings.html" as lines with context %}
+{% import "next/_due.html" as rows with context %}
+{% block title %}{{ _("next.upcoming.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/tax.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/calendar.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page settings" id="due" data-said-done="{{ _('next.upcoming.said_done') }}" data-said-dismissed="{{ _('next.upcoming.said_dismissed') }}" data-said-open="{{ _('next.upcoming.said_open') }}">
+  <h1 tabindex="-1">{{ _("next.upcoming.title") }}</h1>
+  {{ rows.views("calendar") }}
+
+  <div class="monthhead">
+    <h2 id="month">{{ month_name }}</h2>
+    {% if month != today.replace(day=1) %}<a class="textbtn" href="?view=calendar">{{ _("next.upcoming.today") }}</a>{% endif %}
+    <a class="round" href="?view=calendar&amp;month={{ before }}" title="{{ _('next.upcoming.month_before') }}" aria-label="{{ _('next.upcoming.month_before') }}">{{ ui.icon("left") }}</a>
+    <a class="round" href="?view=calendar&amp;month={{ after }}" title="{{ _('next.upcoming.month_after') }}" aria-label="{{ _('next.upcoming.month_after') }}">{{ ui.icon("right") }}</a>
+  </div>
+  <table class="month" data-month="{{ month.strftime('%Y-%m') }}" aria-labelledby="month">
+    <thead><tr>{% for day in weeks[0] %}<th scope="col" data-weekday="{{ day.isoformat() }}"></th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for week in weeks %}
+      <tr>
+        {% for day in week %}
+        {% set tasks = days.get(day, []) %}
+        <td class="{{ 'other' if day.month != month.month }}{{ ' today' if day == today }}"{% if day == today %} aria-current="date"{% endif %}>
+          {% if tasks %}
+          <button type="button" class="day" data-day="{{ day.isoformat() }}" aria-pressed="{{ 'true' if day == chosen else 'false' }}">
+            <span class="number" aria-hidden="true">{{ day.day }}</span><span class="sr-only">{{ format_date_l10n(day) }}</span>
+            {% for one in tasks %}<span class="entry{{ ' late' if one.group == 'overdue' else ' info-only' if one.group == 'info' }}" data-entry="{{ one.id }}"{% if loop.index > (3 if tasks | length == 3 else 2) %} hidden{% endif %}>{{ one.label }}</span>{% endfor %}
+            <span class="more" data-more{% if tasks | length < 4 %} hidden{% endif %}>+{{ tasks | length - 2 }}</span>
+            <span class="howmany{{ ' late' if tasks | selectattr('group', 'equalto', 'overdue') | list }}" data-howmany>{{ tasks | length }}</span>
+          </button>
+          {% else %}
+          <span class="day"><span class="number">{{ day.day }}</span></span>
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% for day, tasks in days.items() %}
+  <section class="due" data-tasks="{{ day.isoformat() }}"{% if day != chosen %} hidden{% endif %}>
+    <h2 tabindex="-1"{% if tasks | selectattr("group", "equalto", "overdue") | list %} class="late"{% endif %}>{{ format_date_l10n(day) }} <span data-count>{{ tasks | length }}</span></h2>
+    <ul>
+      {% for one in tasks %}
+      {{ rows.line(one) }}
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  <div class="sumup" id="nothing"{% if chosen %} hidden{% endif %}>
+    <strong>{{ _("next.upcoming.day_done") if chosen else _("next.upcoming.month_empty") }}</strong>
+    {% if not chosen and next_day %}<a class="textbtn" href="?view=calendar&amp;day={{ next_day.isoformat() }}">{{ _("next.upcoming.next_date", date=format_date_l10n(next_day)) }}</a>{% endif %}
+  </div>
+
+  {% if overdue or undated %}
+  <div class="after">
+    {% if overdue %}{{ lines.line("/upcoming", _("next.upcoming.earlier_overdue"), overdue, _("next.settings.view"), bad=True) }}{% endif %}
+    {% if undated %}{{ lines.line("/upcoming", _("upcoming.group_undated"), undated, _("next.settings.view")) }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block dialogs %}{{ rows.pay_dialog() }}{% endblock %}
+{% block js %}<script src="/static/next/upcoming.js?v={{ version | urlencode }}" defer></script>{% endblock %}

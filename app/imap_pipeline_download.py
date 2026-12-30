@@ -409,6 +409,7 @@ def _account_from_ref(db, account_ref: str) -> dict[str, Any] | None:
             "profile_id": account.profile_id,
             "categories": category_keys(account),
             "rules": rules_for(account),
+            "keep_mails": account.keep_mails is True,
             "source_integration_id": None,
         }
     if account_ref.startswith("integration_"):
@@ -442,6 +443,7 @@ def _account_from_ref(db, account_ref: str) -> dict[str, Any] | None:
             "delete_after_process": config.get("delete_after_process", False),
             "gmail_apply_labels": config.get("gmail_apply_labels", True),
             "profile_id": config.get("profile_id"),
+            "keep_mails": config.get("keep_mails") is True,
             "source_integration_id": account.id,
         }
     return None
@@ -661,6 +663,7 @@ def download_claimed_batch(
                     ingestion_prefix=f"{row.owner_key}:{row.mailbox_key}:{row.uidvalidity}:{row.uid}",
                     background=lane == "backlog",
                     **({"rules": rules} if rules else {}),
+                    **({"keep_raw": raw} if account.get("keep_mails") else {}),
                 )
                 handoff_seconds += time.monotonic() - handoff_started
                 if accepted and not settings.imap_readonly_mode:

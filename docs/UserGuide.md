@@ -699,6 +699,9 @@ then [reminds you to change the standing order](howto/StandingOrders.md) when a 
 
 ### Regular mail that does not arrive
 
+**What is coming up** shows your payments, deadlines and appointments as a list. **Calendar** at the top shows the same
+tasks as a month: click a day to see its tasks and to mark them as paid or done.
+
 When a letter that comes every month, quarter or year is missing, **What is coming up** asks **Is this mail still
 coming?**. You answer with **Still coming**, **Not this time** or **No longer coming**. See
 [Regular Mail That Does Not Arrive](howto/RegularMail.md).

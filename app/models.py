@@ -2514,6 +2514,8 @@ class RetiredInboundName(Base):
 class InboundMail(Base):
     """One mail that arrived at an :class:`InboundAddress` (#1557); the original is the file at ``raw_path``.
 
+    A mail that DocuElevate collected from a mailbox and kept (#2118) has the provider ``mailbox`` and no address.
+
     ``state``: ``held`` (waits for a decision about the sender), ``queued``, ``processing``, ``done``,
     ``no_documents``, ``failed``, ``rejected`` or ``expired``. ``message_key`` is a hash of the Message-ID, so a
     provider that delivers twice creates one mail.
@@ -2616,6 +2618,8 @@ class UserImapAccount(Base):
     collect_since = Column(DateTime(timezone=True), nullable=True)
     # False keeps the documents of this mailbox away from AI. Only used together with ``collect_since``.
     ai_processing = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    # True also keeps the whole mail a document came with, as proof of its origin (#2118).
+    keep_mails = Column(Boolean, nullable=False, default=False, server_default=sa_false())
 
     # Last time this mailbox was successfully polled
     last_checked_at = Column(DateTime(timezone=True), nullable=True)

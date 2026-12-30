@@ -102,7 +102,8 @@ the page of each document, open **Original and changes**. If you may read the ma
 the time of the stamp, and **Download mail with time stamp**. You get an `.asics` file, a ZIP file with the mail and
 `META-INF/timestamp.tst`, which can be checked with the same commands. The stamp is deleted together with the mail.
 
-Attachments that DocuElevate collects from your mailbox have a stamp of their own, but the mail itself is not kept.
+Attachments that DocuElevate collects from your own mailbox have a stamp of their own. The mail itself is only kept, and
+stamped, if you [switch that on](EmailIngestion.md#keep-whole-mails).
 
 ## How long it holds
 
