@@ -133,6 +133,7 @@ class TestLabelDestinations:
             ("sftp", '{"host": "u1.your-storagebox.de"}', "hetzner"),
             ("sftp", '{"host": "nas.local"}', "sftp"),
             ("webdav", "no json", "webdav"),
+            ("webdav", "[]", "webdav"),
             (None, None, None),
         ],
     )
