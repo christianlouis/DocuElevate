@@ -690,6 +690,14 @@ def browser():
         yield started
 
 
+def test_the_address_check_is_there_before_the_form_can_be_used(client, db_session: Session, tmp_path: Path) -> None:
+    """Alpine shows the form as soon as it has started; a script loaded later made a quick click fail."""
+    record = _document(db_session, tmp_path)
+    with signed_in(client, "alice", "de", interface="classic"):
+        page = client.get(f"/files/{record.id}/letter").text
+    assert '<script src="/static/js/address-check.js"></script>' in page
+
+
 def test_in_a_browser(client, db_session: Session, tmp_path: Path, service: Service, browser, monkeypatch) -> None:
     """Connect, look at letter and price, send, find it in the list and take it back."""
     monkeypatch.setattr(settings, "workdir", str(tmp_path))
