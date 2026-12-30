@@ -2281,12 +2281,18 @@ or a price notice is filed (communication type `Vertrag`, a document type naming
 owner's contract with the same provider **and** the same reference, or suggests a new one. Matching never crosses
 providers and never guesses: no reference, no contract. `cancel_by` and `contract_end` facts set the dates; a
 `price_change` fact with an amount sets the new price and keeps the old one in the price history. Contracts a
-person edited keep their values.
+person edited keep their values. Invoices, offers and applications suggest nothing.
+
+With `CONTRACT_REVIEW_AI_ENABLED` the AI finds the contracts by looking at all letters of a sender together. Then `name`,
+`category` (`home`, `energy`, `loan`, `insurance`, `telecom`, `savings`, `membership`, `subscription`, `service`, `other`),
+`holder`, `reason`, `project_id` (the property), `ended_on` and `cancelled_on` are filled, and new letters suggest nothing
+by themselves. Suggestions the search did not confirm get the status `replaced`.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `dismissed`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. `one_off` marks a suggestion that looks like a ticket or voucher, `same_as` names the contract a row probably repeats. |
-| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. `payment_kind` (`standing_order`, `transfer`, `direct_debit` or null) says how you pay; see [reminders for standing orders](howto/StandingOrders.md). A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
+| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `dismissed`, `replaced`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. `one_off` marks a suggestion that looks like a ticket or voucher, `same_as` names the contract a row probably repeats. `properties` lists the caller's properties, `can_review` says whether the AI may search, `review` is the state of the last search. |
+| `POST /api/contracts/review` | Search all of the caller's letters for contracts; answers `202`, `409` while a search is running and `403` when it is switched off. |
+| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit name, category, property (`project_id`, one of `properties`), provider, price, period and dates, `cancelled_on` and `ended_on` included. On the day after `ended_on` the contract is marked as ended. `payment_kind` (`standing_order`, `transfer`, `direct_debit` or null) says how you pay; see [reminders for standing orders](howto/StandingOrders.md). A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
 | `POST /api/contracts/dismiss` | Body `{"ids": [n, …]}`: take suggestions that are no contracts off the list. `PATCH` with `status: suggested` puts one back. |
 | `POST /api/contracts/{id}/merge` | Body `{"other_id": n}`: move the other contract's documents and price history into this one. |
 

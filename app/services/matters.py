@@ -31,7 +31,7 @@ from app.models import (
     MatterDocument,
     SentLetter,
 )
-from app.utils.contracts import provider_key
+from app.utils.contracts import HIDDEN_STATUSES, provider_key
 from app.utils.matter_rules import (
     ASK,
     COPY,
@@ -201,7 +201,7 @@ def _find_references(db: Session, record: FileRecord, content: str) -> list[Refe
         for (key,) in db.query(Contract.reference_key).filter(
             is_same(Contract.owner_id, record.owner_id),
             Contract.reference_key.isnot(None),
-            Contract.status != "dismissed",
+            Contract.status.notin_(HIDDEN_STATUSES),
         )
     }
     return [reference for key, reference in found.items() if key not in lasting]

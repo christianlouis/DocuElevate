@@ -30,7 +30,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.models import Contract, FileRecord, Project, ProjectDocument, ProjectIdentifier, TaxItem
 from app.utils import default_tree
-from app.utils.contracts import provider_key, reference_key
+from app.utils.contracts import HIDDEN_STATUSES, provider_key, reference_key
 from app.utils.protection import metadata_of
 from app.utils.recipient_classifier import _fold, _name_pattern
 
@@ -570,7 +570,7 @@ def _learn(db: Session, project: Project, records: list[FileRecord], marks: list
 def _is_contract_number(db: Session, owner_id: str, key: str) -> bool:
     return (
         db.query(Contract.id)
-        .filter(Contract.owner_id == owner_id, Contract.reference_key == key, Contract.status != "dismissed")
+        .filter(Contract.owner_id == owner_id, Contract.reference_key == key, Contract.status.notin_(HIDDEN_STATUSES))
         .first()
         is not None
     )

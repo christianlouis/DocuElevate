@@ -1331,6 +1331,43 @@ def matters_link_command(ctx: click.Context, owner: str, days: int, apply_: bool
         _output(link_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
 
 
+@cli.command("contracts-review")
+@click.option("--owner", required=True, help="Account whose own letters should be looked at.")
+@click.option("--sender", "senders", multiple=True, help="Only this sender, for a first sample. Can be repeated.")
+@click.option("--apply", "apply_", is_flag=True, help="Ask the AI and store the contracts (default: only count).")
+@click.pass_context
+def contracts_review_command(ctx: click.Context, owner: str, senders: tuple[str, ...], apply_: bool) -> None:
+    """Find contracts in older letters. Without --apply it only counts letters and AI calls, and asks no AI."""
+    import datetime as dt
+
+    from fastapi import Request
+
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.services import contract_reviews
+    from app.tasks.contract_reviews import review_contracts
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    account = owner if settings.multi_user_enabled else None
+    with SessionLocal() as db:
+        planned = contract_reviews.plan(db, account, dt.date.today(), senders=senders)
+        result = {"dry_run": not apply_, "letters": planned["letters"], "senders": planned["groups"]}
+        result["ai_calls"] = len(planned["todo"])
+        if apply_:
+            if not contract_reviews.available(db, account):
+                raise click.ClickException("Switch CONTRACT_REVIEW_AI_ENABLED on first.")
+            review = contract_reviews.start(db, account, senders=senders)
+            if review is None:
+                raise click.ClickException("A run is going on, or there is nothing to look at.")
+            review_contracts.delay(int(review.id))
+            result["review_id"] = review.id
+    _output(result, "json")
+
+
 @cli.command("addresses-read")
 @click.option("--owner", required=True, help="Account whose own older letters should be read.")
 @click.option("--days", type=click.IntRange(min=1, max=36500), default=90, show_default=True)

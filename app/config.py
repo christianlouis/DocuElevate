@@ -1157,6 +1157,14 @@ class Settings(BaseSettings):
             "Up to three small calls per question; the person still decides."
         ),
     )
+    contract_review_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI find the running contracts in the letters of a person: on a click for all letters, then every "
+            "night for the senders of new ones. It sees title, sender, kind, date, number, amounts and description, "
+            "never the text of a letter."
+        ),
+    )
     tax_review_ai_enabled: bool = Field(
         default=False,
         description=(

@@ -3115,6 +3115,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "contract_review_ai_enabled": {
+        "category": "Processing",
+        "description_key": "contracts.setting_review_ai",
+        "description": "Let the AI find the running contracts in a person's letters",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "tax_review_ai_enabled": {
         "category": "Processing",
         "description_key": "tax.setting_review_ai",

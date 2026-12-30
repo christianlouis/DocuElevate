@@ -48,7 +48,7 @@ from app.services.reply_letter import (
 )
 from app.utils import document_versions
 from app.utils import letter_reading as reading
-from app.utils.contracts import provider_key
+from app.utils.contracts import HIDDEN_STATUSES, provider_key
 from app.utils.file_operations import hash_file
 from app.utils.filename_utils import get_unique_filepath_with_counter, sanitize_filename
 from app.utils.logging import log_task_progress
@@ -165,7 +165,7 @@ def contract_of(db: Session, record: FileRecord) -> Contract | None:
         db.query(Contract)
         .join(ContractDocument, ContractDocument.contract_id == Contract.id)
         .filter(ContractDocument.file_id == record.id, _same_owner(Contract.owner_id, record.owner_id))
-        .filter(Contract.status != "dismissed")
+        .filter(Contract.status.notin_(HIDDEN_STATUSES))
         .order_by(Contract.id.desc())
         .first()
     )
