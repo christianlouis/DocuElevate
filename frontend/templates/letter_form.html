@@ -1,7 +1,7 @@
 {# Send one document as a printed letter: address and options, then exactly what is printed with its price, then send. #}
 {% extends "base.html" %}
 {% block title %}{{ _("letters.send_title") }} - DocuElevate{% endblock %}
-{% block head_extra %}<style>[x-cloak] { display: none !important; }</style><link rel="stylesheet" href="/static/address-suggest.css"><script src="/static/js/letters.js"></script><script src="/static/js/address-suggest.js" defer></script><script src="/static/js/address-check.js" defer></script>{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style><link rel="stylesheet" href="/static/address-suggest.css"><script src="/static/js/letters.js"></script><script src="/static/js/address-suggest.js" defer></script><script src="/static/js/address-check.js"></script>{% endblock %}
 {% block content %}
 {% import "components/ui.html" as ui %}
 {% import "components/address_check.html" as google with context %}

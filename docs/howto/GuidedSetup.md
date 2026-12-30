@@ -1,8 +1,9 @@
 # Guided setup: four questions, then you know what to do
 
 DocuElevate asks where your documents are and how you want to file, and shows the steps that fit. You find it under
-**Setup → Guided setup** (`/setup/guided`). New accounts get there right after the first sign-in; people who were
-invited into a Tribe skip it, because everything is set up for them.
+**Setup → Guided setup** (`/setup/guided`). New accounts get there right after the first sign-in. People who were
+invited into a Tribe need it only when they also want to add post of their own, for example because they live at another
+address: the button **Add my own post** on their welcome page leads here.
 
 ![The four questions and the result](../images/guided-setup.webp)
 

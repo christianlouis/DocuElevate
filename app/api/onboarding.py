@@ -87,8 +87,9 @@ class OnboardingConsentBody(BaseModel):
     accept_privacy: bool = False
     terms_version: str = Field(default="", max_length=64)
     privacy_version: str = Field(default="", max_length=64)
-    next_step: Literal["upload", "start"] | None = None
-    """Where the person wants to go after a trial's setup: add the first document, or the start page."""
+    next_step: Literal["upload", "start", "guided"] | None = None
+    """Where the person wants to go next. After a trial's setup: add the first document, or the start page. After
+    the welcome of an invited person: the guided setup, because they also want to add post of their own."""
 
 
 class DestinationBody(BaseModel):
@@ -555,7 +556,7 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     the guided setup (#1607) when the session key is absent; at home, where the wizard was
     about the same things, to ``/upload?onboarding=first-document``. A plain ``/upload`` saved
     by the authentication flow counts as absent, while explicit custom redirects are preserved. Someone who was invited into a Tribe goes to their documents
-    instead of the upload page (#1597).
+    instead of the upload page (#1597), or to the guided setup when they chose to add post of their own.
     """
     user_id = _get_current_user_id(request)
     invited = tribe_joined_as_guest(db, user_id) is not None
@@ -571,7 +572,8 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     profile.onboarding_completed_at = now
     profile.onboarding_current_step = 8
     ensure_personal_scope(db, user_id)
-    if invited:
+    own_post = invited and body.next_step == "guided"
+    if invited and not own_post:
         # The welcome says there is nothing to set up, so the start page must not ask for it either.
         _update_start_checklist(profile, "dismissed")
 
@@ -584,12 +586,12 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     redirect_url = request.session.pop("post_onboarding_redirect", "/upload?onboarding=first-document")
     if redirect_url in ("/upload", "/upload?onboarding=first-document"):
         if invited:
-            redirect_url = "/files"
+            redirect_url = GUIDED_SETUP_PATH if own_post else "/files"
         elif home_mode():  # the wizard at home asked about the scanner already
             redirect_url = "/upload?onboarding=first-document"
         else:
             redirect_url = GUIDED_SETUP_PATH
-    if body.next_step and not invited and tribe_invitations.INVITE_PATH not in redirect_url:
+    if body.next_step in ("upload", "start") and not invited and tribe_invitations.INVITE_PATH not in redirect_url:
         redirect_url = "/" if body.next_step == "start" else "/upload?onboarding=first-document"
     logger.info("Onboarding: completed for user %s, redirecting to %s", user_id, redirect_url)
     return {"success": True, "redirect_url": redirect_url}

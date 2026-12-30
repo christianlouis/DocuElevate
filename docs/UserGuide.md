@@ -724,7 +724,7 @@ If you answer the question about a scan with **Split is right** (on a card, in t
 
 **Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.
 
-**First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up. The button leads to their documents. People who create their own account still get the full wizard.
+**First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up for the post that is scanned in the Tribe. The first button leads to their documents. **Add my own post** is for members who also get post somewhere else, for example at an address of their own: it leads to the [guided setup](howto/GuidedSetup.md), and its steps then wait on their start page. People who create their own account still get the full wizard.
 
 ![Welcome page for an invited member, in German](images/welcome-member.png)
 
