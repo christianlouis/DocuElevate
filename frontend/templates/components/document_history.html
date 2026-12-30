@@ -5,7 +5,7 @@
   <summary><strong>{{ _("versions.title") }}</strong></summary>
   <p>{{ _("versions.intro") }}</p>
   {% for source in history.sources %}
-  <p class="versions-source">{% if source.url %}<a href="{{ source.url }}">{{ source.text }}</a>{% else %}{{ source.text }}{% endif %}{% if source.at %} <span>({{ _("versions.source_from") }} {{ local_time(source.at) }})</span>{% endif %}</p>
+  <p class="versions-source">{% if source.url %}<a href="{{ source.url }}">{{ source.text }}</a>{% else %}{{ source.text }}{% endif %}{% if source.at %} <span>({{ _("versions.source_from") }} {{ local_time(source.at) }})</span>{% endif %}{% if source.stamped_at %} {{ _("versions.source_stamp") }} {{ local_time(source.stamped_at, seconds=true) }}.{% endif %}</p>
   {% endfor %}
   <ol>
     {% for one in history.entries %}
@@ -14,6 +14,10 @@
       <p>{{ one.title }}{% if one.at %} · {{ local_time(one.at) }}{% endif %}</p>
       {% if one.changes %}<p>{{ one.changes | join(". ") }}.</p>{% endif %}
       {% if one.automatic %}<p class="versions-automatic">{{ _("versions.automatic", steps=one.automatic | join(", ")) }}</p>{% endif %}
+      {% for stamp in one.stamps %}
+      <p class="versions-stamp">{{ stamp.label }}: {{ local_time(stamp.at, seconds=true) }}. {{ stamp.issuer }} <a href="{{ stamp.url }}" aria-label="{{ _('versions.proof') }}: {{ one.name }}, {{ stamp.label }}">{{ _("versions.proof") }}</a></p>
+      {% endfor %}
+      {% if one.stamp_waits %}<p class="versions-stamp">{{ _("versions.stamp_waits") }}</p>{% endif %}
       {% if one.open_url %}
       <p class="versions-actions">
         <a href="{{ one.open_url }}" target="_blank" rel="noopener" aria-label="{{ _('versions.open') }}: {{ one.name }}">{{ _("versions.open") }}</a>

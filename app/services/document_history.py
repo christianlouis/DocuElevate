@@ -10,15 +10,18 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import DocumentSource, DocumentVersion, FileRecord
 from app.utils import document_versions as versions
 from app.utils import text_layer_backfill as copies
+from app.utils.arrival_stamp import stamp_of
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
 from app.utils.signed_pdf import is_signed
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import has_file_role
+from app.utils.version_stamp import arrival_of, stamps_of
 
 PDF = "application/pdf"
 #: Pictures that every browser shows. Other originals can be downloaded.
@@ -117,6 +120,23 @@ def _looks(media_type: str | None) -> str:
     return "pages" if media_type == PDF else "picture" if media_type in _PICTURES else ""
 
 
+def _proof(stamp: Any, label: str, url: str, locale: str) -> dict[str, Any]:
+    issuer = translate(f"arrival_stamp.issuer_{stamp.issuer_state}", locale, name=stamp.authority)
+    return {"label": translate(f"versions.{label}", locale), "at": stamp.stamped_at, "issuer": issuer, "url": url}
+
+
+def _proofs(row: DocumentVersion, arrival: Any, stamps: dict[int, Any], locale: str) -> list[dict[str, Any]]:
+    """The time stamps of one version: when it was sealed, by whom, and where to get the proof."""
+    base, number = f"/api/files/{row.file_id}", int(row.number)
+    found = []
+    if arrival is not None and row.path == arrival.source_path:
+        found.append(_proof(arrival, "stamp", f"{base}/download?version=stamped", locale))
+    if number in stamps:
+        label = "stamp" if number else "stamp_origin"
+        found.append(_proof(stamps[number], label, f"{base}/versions/{number}/proof", locale))
+    return found
+
+
 def _without_rows(record: FileRecord, locale: str) -> list[dict[str, Any]]:
     """The two files of a document from before versions were kept."""
     found = []
@@ -135,6 +155,8 @@ def _without_rows(record: FileRecord, locale: str) -> list[dict[str, Any]]:
                 "at": record.created_at if which == "original" else None,
                 "changes": [],
                 "automatic": [],
+                "stamps": [],
+                "stamp_waits": False,
                 "current": which == "processed",
                 "looks": _looks(media_type),
                 "open_url": f"{base}/preview?version={which}",
@@ -155,11 +177,13 @@ def entries(
     names = {person.user_id: person.name for person in tribe_people(db, user_id)}
     replaceable = can_edit and copies.processed_pdf(record) is not None and not record.signature_level
     latest = rows[-1]
+    arrival, stamps = stamp_of(db, record), stamps_of(db, int(record.id))
     found = []
     for row in rows:
         number, kept = int(row.number), versions.stored_file(row.path) is not None
         url = f"/api/files/{record.id}/versions/{number}"
         pdf = row.media_type == PDF
+        proofs = _proofs(row, arrival, stamps, locale)
         found.append(
             {
                 "number": number,
@@ -168,6 +192,10 @@ def entries(
                 "at": _when(row, record),
                 "changes": _steps(row, versions.PERSON, locale),
                 "automatic": _steps(row, versions.MACHINE, locale),
+                "stamps": proofs,
+                "stamp_waits": bool(
+                    settings.arrival_stamp_enabled and row.kind == versions.EDITED and kept and not proofs
+                ),
                 "current": row is latest,
                 "looks": _looks(str(row.media_type)) if kept else "",
                 "open_url": f"{url}/file" if kept else None,
@@ -178,9 +206,9 @@ def entries(
     return found
 
 
-def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, str | None]]:
+def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
     """Where the pages came from. Only who may open the source gets its title and a link."""
-    found: list[dict[str, str | None]] = []
+    found: list[dict[str, Any]] = []
     rows = db.query(DocumentSource).filter_by(file_id=record.id).order_by(DocumentSource.position).all()
     kind = "scan" if record.split_parent_id is not None else "document"
     for row in rows:
@@ -191,7 +219,8 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
         if source is not None and source.deleted_at is None and has_file_role(source, user_id, db):
             url = f"/files/splits?scan={source.id}" if kind == "scan" else f"/files/{source.id}"
         at = source.created_at if source is not None and kind == "scan" else None
-        found.append({"text": text, "at": at, "url": url})
+        stamp = arrival_of(db, row.source_file_id) if kind == "scan" else None
+        found.append({"text": text, "at": at, "url": url, "stamped_at": stamp.stamped_at if stamp else None})
     return found
 
 
