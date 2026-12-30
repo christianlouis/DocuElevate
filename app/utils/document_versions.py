@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.utils.file_operations import hash_file
 from app.utils.page_turns import stored_turns
+from app.utils.split_edit import load_data, written_letters
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -324,7 +325,7 @@ def _stored_facts(db: Session, record: FileRecord) -> list[dict[str, Any]]:
     """What was noted when the file of this new document was written."""
     if record.split_parent_id:
         row = db.query(DocumentSplitProposal).filter_by(file_id=record.split_parent_id).first()
-        parts = (json.loads(row.parts or "{}").get("ingest") or {}).get("parts") or [] if row else []
+        parts = written_letters(load_data(row)) if row else []
         return [one["source"] for one in parts if one.get("name") == record.original_filename and one.get("source")]
     owner = DocumentMergeProposal.owner_id
     merged = (

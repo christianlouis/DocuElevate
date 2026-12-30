@@ -1104,7 +1104,9 @@ Turns pages by hand and runs the whole processing again. Owner and editors only.
 
 **GET** `/api/files/{file_id}/versions`
 
-Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made, and which of them were `turned` for it. For a scan that was split, `made` lists its `letters` (`pages`, and `title` and `url` for those the caller may open) and the `unused` pages. Documents from before versions were kept have `number: null`.
+Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made, and which of them were `turned` for it. For a scan that was split, `made` lists its `letters` (`pages`, and `title` and `url` for those the caller may open) the `unused` pages, and under `earlier` the letters of former divisions that the caller may open. Documents from before versions were kept have `number: null`.
+
+For a document that came with a mail whose file is kept, the first entry of `sources` is that mail (`kind: "mail"`). **GET** `/api/files/{file_id}/mail` returns the mail as an `.eml` file, and with `?stamped=true` together with its time stamp in one `.asics` container (`404` without a stamp that fits the mail). Only for the person who owns all documents of the mail.
 
 **GET** `/api/files/{file_id}/versions/{number}/file` returns the file of one version, with `?download=true` as an attachment. `.../{number}/pages` returns its number of pages and `.../{number}/pages/{page}` one page as a PNG.
 
@@ -1432,6 +1434,8 @@ The letters a split scan became. Same rights as a verdict. Returns `status` and 
 **POST** `/api/document-splits/{file_id}/start`
 
 Prepare any PDF with two or more pages for a split by hand, also one that no check took for a stack. For the owner and editors (`403` otherwise). Returns `file_id` and `path`, the address of the split page. A document that counted as one piece starts as one part with all pages; an open proposal stays as it is. Uses no AI and splits nothing. `409` with a sentence for the person when the document is being processed, has no readable PDF or only one page.
+
+With `?again=true` a scan that is split already gets a new division. `PUT .../parts` and `POST .../apply` then work on it; until it is applied, the scan and its letters stay as they are. Afterwards a letter whose pages did not change is the same document as before, new documents are made for the others, and the former letters stay until somebody deletes them. When the new letters cannot be written, the scan is split as before, and `GET /api/document-splits/{file_id}` returns the new division with `apply_failed` once more.
 
 **PUT** `/api/document-splits/{file_id}/parts`
 

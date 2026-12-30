@@ -47,11 +47,12 @@ from app.utils.document_recipients import add_sheet_recipient
 from app.utils.document_versions import source_facts
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
+from app.utils.pass_on import address_to, deliver_to
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.received_pages import file_to_cut, turned_copy, with_turns
 from app.utils.separator_codes import sheet_before
 from app.utils.signed_pdf import add_page
-from app.utils.split_edit import dropped_pages, ranges_of
+from app.utils.split_edit import back_to_earlier, dropped_pages, ranges_of, written_letters
 from app.utils.split_start import seconds_left
 from app.utils.upcoming import invalidate_upcoming_counts
 
@@ -168,12 +169,28 @@ def read_whole_scan(record: FileRecord) -> bool:
     return True
 
 
-def _split_dir(file_id: int) -> str:
-    return os.path.join(settings.workdir, "tmp", f"split-{file_id}")
+def _split_dir(file_id: int, earlier: int = 0) -> str:
+    """The folder for the new letters. Those of an *earlier* division may still wait in theirs to be read."""
+    return os.path.join(settings.workdir, "tmp", f"split-{file_id}" + (f"-{earlier + 1}" if earlier else ""))
 
 
-def _load_outbox(db, file_id: int) -> tuple[DocumentSplitProposal | None, dict]:
-    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+def _same_letter(db, file_id: int, source: dict, data: dict) -> tuple[str, FileRecord] | None:
+    """A letter of an earlier division with exactly the pages in *source*, unless the person deleted it."""
+    for part in written_letters({"earlier": data.get("earlier")}):
+        if part.get("source") == source:
+            letter = (
+                db.query(FileRecord)
+                .filter(FileRecord.split_parent_id == file_id, FileRecord.original_filename == part["name"])
+                .first()
+            )
+            if letter is not None:
+                return part["name"], letter
+    return None
+
+
+def _load_outbox(db, file_id: int, *, lock: bool = False) -> tuple[DocumentSplitProposal | None, dict]:
+    query = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id)
+    row = (query.populate_existing().with_for_update() if lock else query).first()
     data: dict = {}
     if row is not None and row.parts:
         try:
@@ -210,7 +227,10 @@ def _write_manual_parts(file_id: int) -> bool:
         ranges = ranges_of(data)
         found = _manual_source(record, row.page_count)
         stem = os.path.splitext(record.original_filename or "scan")[0]
-        out_dir = _split_dir(file_id)
+        earlier = len(data.get("earlier") or [])
+        if earlier:
+            stem = f"{stem}_{earlier + 1}"  # the letters of a scan are told apart by their names
+        out_dir = _split_dir(file_id, earlier)
         shutil.rmtree(out_dir, ignore_errors=True)  # leftovers of an attempt that was never recorded
         try:
             if found is None:
@@ -228,6 +248,9 @@ def _write_manual_parts(file_id: int) -> bool:
         except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
             logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
             shutil.rmtree(out_dir, ignore_errors=True)
+            if back_to_earlier(row):
+                db.commit()
+                return False
             asked = data.pop("ingest", None) or {}
             data["apply_failed"] = True
             row.status = STATUS_PROPOSED
@@ -239,19 +262,30 @@ def _write_manual_parts(file_id: int) -> bool:
             return False
         data["ingest"]["dir"] = out_dir
         people = data["ingest"].get("people") or [[] for _ in written]
-        data["ingest"]["parts"] = [
-            {
-                "path": p,
-                "name": n,
-                "queued": False,
-                "sheet_id": None,
-                "people": who,
-                "source": with_turns(source | {"pages": _page_numbers(*pages, dropped)}, turns),
-            }
-            for (p, n), who, pages in zip(written, people, ranges, strict=True)
-        ]
+        data["ingest"]["parts"] = entries = []
+        deliveries = []
+        for (p, n), who, pages in zip(written, people, ranges, strict=True):
+            facts = with_turns(source | {"pages": _page_numbers(*pages, dropped)}, turns)
+            same = _same_letter(db, file_id, facts, data)
+            if same is not None:
+                # Its borders did not change, so it stays the document it is.
+                os.unlink(p)
+                letter = same[1]
+                deliveries.append((letter, address_to(db, letter, who) if who else []))
+            entries.append(
+                {
+                    "path": p,
+                    "name": same[0] if same is not None else n,
+                    "queued": same is not None,
+                    "sheet_id": None,
+                    "people": who,
+                    "source": facts,
+                }
+            )
         row.parts = json.dumps(data)
         db.commit()
+        for letter, added in deliveries:
+            deliver_to(letter, added)
     return True
 
 
@@ -498,6 +532,19 @@ def _parts_have_originals(db, file_id: int, parts: list[dict]) -> bool:
     return True
 
 
+def _part_folders(data: dict) -> list[dict]:
+    """The records of all divisions of a scan, each with the folder that its letters were written to."""
+    return [one["ingest"] for one in (data, *(data.get("earlier") or [])) if one.get("ingest")]
+
+
+def _done_with(db, file_id: int, ingest: dict) -> bool:
+    """Whether the part files of one division are still there although every letter has its own original."""
+    out_dir = ingest.get("dir")
+    if not out_dir or ingest.get("cleaned") or not os.path.isdir(out_dir):
+        return False
+    return _parts_have_originals(db, file_id, ingest.get("parts") or [])
+
+
 @celery.task(name="resume_stalled_splits", soft_time_limit=240, time_limit=300)
 def resume_stalled_splits() -> dict:
     """Restart scans stuck in the split check and remove part files that are no longer needed."""
@@ -515,23 +562,26 @@ def resume_stalled_splits() -> dict:
             if when is None or when < cutoff:
                 resumed.append(file_id)
 
+        waiting: list[int] = []
         applied = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.status == STATUS_APPLIED).all()
         for row in applied:
             try:
                 data = json.loads(row.parts or "{}")
             except ValueError:
                 continue
-            ingest = data.get("ingest") or {}
-            out_dir = ingest.get("dir")
-            if not out_dir or ingest.get("cleaned") or not os.path.isdir(out_dir):
-                continue
-            if _parts_have_originals(db, row.file_id, ingest.get("parts") or []):
-                shutil.rmtree(out_dir, ignore_errors=True)
-                ingest["cleaned"] = True
-                data["ingest"] = ingest
+            if any(_done_with(db, row.file_id, one) for one in _part_folders(data)):
+                waiting.append(row.file_id)
+        for file_id in waiting:
+            # Read again under the lock: somebody may just be dividing the scan anew.
+            row, data = _load_outbox(db, file_id, lock=True)
+            if row is not None and row.status == STATUS_APPLIED:
+                for ingest in _part_folders(data):
+                    if _done_with(db, file_id, ingest):
+                        shutil.rmtree(ingest["dir"], ignore_errors=True)
+                        ingest["cleaned"] = True
+                        cleaned += 1
                 row.parts = json.dumps(data)
-                cleaned += 1
-        db.commit()
+            db.commit()
 
     for file_id in resumed:
         logger.info("Resuming stalled split for file_id=%s", file_id)

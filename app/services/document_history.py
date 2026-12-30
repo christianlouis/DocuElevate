@@ -19,7 +19,7 @@ from app.utils.arrival_stamp import stamp_of
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
 from app.utils.signed_pdf import is_signed
-from app.utils.split_edit import dropped_pages, load_data, ranges_of
+from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import has_file_role
@@ -266,6 +266,14 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
     return found
 
 
+def _letter(letter: FileRecord | None, pages: list[int], locale: str) -> dict[str, Any]:
+    return {
+        "pages": page_words(pages, locale),
+        "title": (letter.document_title or letter.original_filename) if letter is not None else None,
+        "url": f"/files/{letter.id}" if letter is not None else None,
+    }
+
+
 def letters_of(db: Session, record: FileRecord, user_id: str | None, locale: str) -> dict[str, Any] | None:
     """What became of every page of a split scan: the letters in page order, and the pages that went into none.
 
@@ -278,23 +286,24 @@ def letters_of(db: Session, record: FileRecord, user_id: str | None, locale: str
     if row is None or not names or len(names) != len(ranges):
         return None
     dropped = dropped_pages(data)
-    made = {str(one.original_filename): one for one in db.query(FileRecord).filter_by(split_parent_id=record.id)}
+    made = {
+        str(one.original_filename): one
+        for one in db.query(FileRecord).filter_by(split_parent_id=record.id)
+        if has_file_role(one, user_id, db)
+    }
     letters, used = [], set()
     for name, (first, last) in zip(names, ranges, strict=True):
         pages = {*range(first, last + 1)} - dropped
         used |= pages
-        letter = made.get(str(name))
-        if letter is not None and not has_file_role(letter, user_id, db):
-            letter = None
-        letters.append(
-            {
-                "pages": page_words([page + 1 for page in pages], locale),
-                "title": (letter.document_title or letter.original_filename) if letter is not None else None,
-                "url": f"/files/{letter.id}" if letter is not None else None,
-            }
-        )
+        letters.append(_letter(made.get(str(name)), [page + 1 for page in pages], locale))
     unused = [page + 1 for page in range(int(row.page_count or 0)) if page not in used]
-    return {"letters": letters, "unused": page_words(unused, locale) if unused else None}
+    # Letters of an earlier division stay until the person deletes them.
+    earlier = [
+        _letter(made[str(part["name"])], part["source"]["pages"], locale)
+        for part in written_letters(data)
+        if part.get("name") not in names and str(part.get("name")) in made and part.get("source")
+    ]
+    return {"letters": letters, "unused": page_words(unused, locale) if unused else None, "earlier": earlier}
 
 
 def history_of(

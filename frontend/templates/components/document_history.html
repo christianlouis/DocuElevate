@@ -13,6 +13,9 @@
     {% for letter in history.made.letters %}
     <li>{{ letter.pages }}: {% if letter.url %}<a href="{{ letter.url }}">{{ letter.title }}</a>{% else %}{{ _("versions.letter_hidden") }}{% endif %}</li>
     {% endfor %}
+    {% for letter in history.made.earlier %}
+    <li>{{ letter.pages }}: <a href="{{ letter.url }}">{{ letter.title }}</a> ({{ _("versions.letter_earlier") }})</li>
+    {% endfor %}
     {% if history.made.unused %}<li>{{ _("versions.unused", pages=history.made.unused) }}</li>{% endif %}
   </ul>
   {% endif %}

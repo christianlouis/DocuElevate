@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import ColumnElement, or_
@@ -35,7 +36,7 @@ class InvalidParts(ValueError):
     """The division does not fit the scan."""
 
 
-def load_data(row: DocumentSplitProposal) -> dict[str, Any]:
+def load_data(row: DocumentSplitProposal | SimpleNamespace) -> dict[str, Any]:
     """Return the proposal JSON of *row*, or an empty dict when there is none or it is broken."""
     try:
         data = json.loads(row.parts) if row.parts else {}
@@ -116,7 +117,9 @@ def start_by_hand(row: DocumentSplitProposal, page_count: int) -> None:
     row.status = "single"
 
 
-def set_person_parts(row: DocumentSplitProposal, ranges: Ranges, dropped: set[int] | None = None) -> None:
+def set_person_parts(
+    row: DocumentSplitProposal | SimpleNamespace, ranges: Ranges, dropped: set[int] | None = None
+) -> None:
     """Store *ranges* as the division a person chose, without the *dropped* pages. The caller commits.
 
     A caller that knows nothing about dropped pages names none, and then every page stays.
@@ -142,6 +145,88 @@ def set_person_parts(row: DocumentSplitProposal, ranges: Ranges, dropped: set[in
     # A person looked at it, so it is no longer unsure. "single" becomes a proposal again when it is cut.
     # A document nobody took for a stack is no open question again once its cuts are taken back.
     row.status = "single" if data.get("by_hand") and len(ranges) == 1 else "proposed"
+
+
+# ── Another division of a scan that is split already (#2086) ─────────────────
+#
+# ``again`` holds the new division while a person works on it; until they confirm it, the scan stays split as it is.
+# ``earlier`` holds every division before the present one, with the names of its letters, which all stay.
+
+_DIVISION = ("parts", "part_count", "dropped", "droppable", "decided_by")
+
+
+def _part_of(data: dict[str, Any], names: tuple[str, ...]) -> dict[str, Any]:
+    return {name: data[name] for name in names if name in data}
+
+
+def start_again(row: DocumentSplitProposal) -> None:
+    """Begin a new division of a split scan with the present one. The caller holds the row and commits."""
+    data = load_data(row)
+    data["again"] = _part_of(data, _DIVISION)
+    data["again"]["droppable"] = sorted(droppable_pages(data, int(row.page_count or 0)))
+    row.parts = json.dumps(data)
+
+
+def new_division(row: DocumentSplitProposal) -> SimpleNamespace | None:
+    """The new division of a split scan, in the shape of an open proposal, or None when nobody works on one."""
+    again = load_data(row).get("again") if row.status == "applied" else None
+    if not isinstance(again, dict):
+        return None
+    return SimpleNamespace(
+        file_id=row.file_id,
+        status="proposed",
+        page_count=row.page_count,
+        part_count=again.get("part_count"),
+        confidence=row.confidence,
+        parts=json.dumps(again),
+        review=None,
+        reviewed_at=None,
+        keep_whole=row.keep_whole,
+    )
+
+
+def store_new_division(row: DocumentSplitProposal, division: SimpleNamespace) -> None:
+    """Write a changed *division* back. The caller holds the row and commits."""
+    data = load_data(row)
+    data["again"] = load_data(division)
+    row.parts = json.dumps(data)
+
+
+def take_new_division(row: DocumentSplitProposal) -> None:
+    """Make the new division the present one, ready to be split. The caller holds the row and commits."""
+    data = load_data(row)
+    again = data.pop("again")
+    again.pop("apply_failed", None)
+    before = {name: data.pop(name) for name in (*_DIVISION, "ingest") if name in data}
+    data["earlier"] = [*(data.get("earlier") or []), before]
+    data |= again
+    row.parts = json.dumps(data)
+    row.part_count = len(ranges_of(data))
+    row.status = "proposed"
+
+
+def back_to_earlier(row: DocumentSplitProposal) -> bool:
+    """After a new division could not be written: the scan is split as before. False when it never was."""
+    data = load_data(row)
+    if not data.get("earlier"):
+        return False
+    failed = {name: data.pop(name) for name in (*_DIVISION, "ingest") if name in data}
+    failed.pop("ingest", None)
+    data |= data["earlier"].pop()
+    data["again"] = failed | {"apply_failed": True}
+    row.parts = json.dumps(data)
+    row.part_count = len(ranges_of(data))
+    row.status = "applied"
+    return True
+
+
+def written_letters(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The entries of all letters ever cut from a scan, those of the present division first."""
+    found = {}
+    for division in (data, *reversed(data.get("earlier") or [])):
+        for part in (division.get("ingest") or {}).get("parts") or []:
+            found.setdefault(part.get("name"), part)
+    return list(found.values())
 
 
 def is_split(db: Session, file_id: int) -> bool:

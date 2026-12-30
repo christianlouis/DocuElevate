@@ -18,6 +18,7 @@ import tempfile
 import threading
 import uuid
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -47,7 +48,7 @@ from app.utils.document_boundaries import DETECTOR_VERSION, extract_page_texts
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import translate
 from app.utils.page_turns import PageTurnError, count_pages
-from app.utils.pass_on import address_to, addressees, take_back, takers
+from app.utils.pass_on import address_to, addressees, deliver_to, take_back, takers
 from app.utils.signed_pdf import signed_file
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
@@ -58,10 +59,14 @@ from app.utils.split_edit import (
     dropped_pages,
     is_protected,
     load_data,
+    new_division,
     ranges_of,
     recalc_pending,
     set_person_parts,
+    start_again,
     start_by_hand,
+    store_new_division,
+    take_new_division,
 )
 from app.utils.split_start import queue_split, start_split
 from app.utils.stack_letters import stack_letters
@@ -93,6 +98,8 @@ def _serialise(row: DocumentSplitProposal, record: FileRecord | None = None) -> 
             if isinstance(proposal, dict):
                 # The worker outbox contains internal paths and recipient sheet IDs.
                 proposal.pop("ingest", None)
+                proposal.pop("earlier", None)
+                proposal.pop("again", None)
                 proposal.pop("separator_codes", None)
                 proposal.pop("recalc", None)
         except (TypeError, ValueError):
@@ -299,7 +306,7 @@ def _children(db: Session, request: Request, file_ids: list[int]) -> dict[int, l
 
 
 def _review_item(
-    row: DocumentSplitProposal,
+    row: DocumentSplitProposal | SimpleNamespace,
     record: FileRecord,
     can_review: bool,
     can_apply: bool,
@@ -365,7 +372,7 @@ def _require_editable(row: DocumentSplitProposal) -> None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan has no pages to divide")
 
 
-def _set_parts(row: DocumentSplitProposal, body: SplitPartsRequest) -> None:
+def _set_parts(row: DocumentSplitProposal | SimpleNamespace, body: SplitPartsRequest) -> None:
     try:
         set_person_parts(row, body.ranges(), {page - 1 for page in body.dropped})
     except InvalidParts as exc:
@@ -397,18 +404,6 @@ def _audit_people(db: Session, request: Request, file_id: int, people: list[list
             resource_id=str(file_id),
             details={"people": people},
         )
-
-
-def _deliver_to(record: FileRecord, person_ids: list[str]) -> None:
-    """Queue a copy of a finished letter for the storage of everyone in *person_ids* who has one."""
-    from app.tasks.send_to_all import get_user_destination_count, send_to_user_destinations
-
-    path = str(record.processed_file_path or "")
-    if not os.path.isfile(path):
-        return  # still being processed: the normal delivery takes the new people along
-    for person_id in person_ids:
-        if get_user_destination_count(person_id) > 0:
-            send_to_user_destinations.delay(path, person_id, record.id, from_tribe=True)
 
 
 @router.get("/document-splits")
@@ -492,7 +487,7 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
         close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
     db.commit()
     _audit_people(db, request, file_id, [added])
-    _deliver_to(record, added)
+    deliver_to(record, added)
     logger.info("Split proposal reviewed: file_id=%s review=%s", file_id, body.review)
     return _review_item(row, record, True, _can_apply(db, record, user_id))
 
@@ -503,7 +498,11 @@ def get_review_item(request: Request, file_id: int, db: DbSession) -> dict:
     """Return one proposal as the review page shows it, for example while it is being recalculated."""
     row, record, user_id = _reviewable(db, request, file_id)
     children = _children(db, request, [file_id]) if row.status in SPLIT_STATUSES else {}
-    return _review_item(row, record, True, _can_apply(db, record, user_id), children.get(file_id))
+    can_apply = _can_apply(db, record, user_id)
+    division = new_division(row) if can_apply else None
+    if division is not None and load_data(division).get("apply_failed"):
+        return _review_item(division, record, True, can_apply)  # who waits for the new letters learns that it failed
+    return _review_item(row, record, True, can_apply, children.get(file_id))
 
 
 @router.get("/document-splits/{file_id}/people")
@@ -561,10 +560,16 @@ def _cannot_start(request: Request, key: str) -> HTTPException:
 
 @router.post("/document-splits/{file_id}/start")
 @require_login
-def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
+def start_split_by_hand(
+    request: Request,
+    file_id: int,
+    db: DbSession,
+    again: Annotated[bool, Query(description="Begin a new division of a scan that is split already")] = False,
+) -> dict:
     """Let a person cut any PDF with several pages, also one that no check took for a stack.
 
-    Only prepares the proposal that the split page (``path``) shows. Nothing is split, and no AI is asked.
+    Only prepares the proposal that the split page (``path``) shows. Nothing is split, and no AI is asked. With
+    ``again`` a split scan gets a second division: until it is applied, nothing changes, and the letters there are stay.
     """
     record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
     if record is None:
@@ -576,9 +581,10 @@ def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
         )
     proposals = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id)
     row = proposals.first()
-    if row is None or row.status not in SPLIT_STATUSES:  # a split one just shows its letters
+    again = again and row is not None and row.status == "applied"
+    if again or row is None or row.status not in SPLIT_STATUSES:  # a split one just shows its letters
         processing = get_files_processing_status(db, [file_id])[file_id]["status"] == "processing"
-        if processing or (row is not None and row.status in LOCKED_STATUSES):
+        if processing or (not again and row is not None and row.status in LOCKED_STATUSES):
             raise _cannot_start(request, "turn_pages.error_busy")
         path = source_pdf_path(record)
         if path is None:
@@ -593,6 +599,14 @@ def start_split_by_hand(request: Request, file_id: int, db: DbSession) -> dict:
         if pages < 2:
             raise _cannot_start(request, "split_document.error_one_page")
         row = proposals.with_for_update().first()
+        if again:
+            if row is None or row.status != "applied":
+                raise _cannot_start(request, "turn_pages.error_busy")
+            if pages != row.page_count:  # the pages on the screen would not be those of the division
+                raise _cannot_start(request, "split_document.error_no_file")
+            start_again(row)
+            db.commit()
+            return {"file_id": file_id, "path": f"/files/splits?scan={file_id}&cut=1"}
         if row is None:
             # Version 0: the automatic check has not seen this document yet and may still do so.
             row = DocumentSplitProposal(file_id=file_id, status="single", detector_version=0)
@@ -614,6 +628,12 @@ def set_split_parts(request: Request, file_id: int, body: SplitPartsRequest, db:
     person throws away (``dropped``). Those may also lie inside a part.
     """
     row, record, user_id = _reviewable(db, request, file_id, lock=True)
+    division = new_division(row) if _can_apply(db, record, user_id) else None
+    if division is not None:
+        _set_parts(division, body)
+        store_new_division(row, division)
+        db.commit()
+        return _review_item(division, record, True, True)
     _require_editable(row)
     _set_parts(row, body)
     db.commit()
@@ -655,7 +675,8 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
 
     Each part becomes a new document of the scan's owner and goes through the normal processing and
     delivery. With ``people`` the letter lies with them and is delivered to their storage; the owner can
-    still open it. The scan stays as it is. A second call for the same scan is refused.
+    still open it. The scan stays as it is. A second call for the same scan is refused, unless a new division was begun
+    (``/start?again=true``). Then letters whose pages did not change stay the same documents, and all others stay as well.
     """
     from app.utils.attention_items import KIND_SPLIT, close_for_file
 
@@ -664,13 +685,17 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner or an editor can split this scan"
         )
-    _require_editable(row)
+    again = new_division(row) is not None
+    if not again:
+        _require_editable(row)
     if signed_file(record):
         raise _cannot_start(request, "split_document.error_signed")
     if len(body.parts) < 2:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A split needs two or more parts")
     people = [part.people for part in body.parts]
     _check_people(db, record, user_id, [person for part in people for person in part])
+    if again:
+        take_new_division(row)
     _set_parts(row, body)
     ingest = start_split(db, row, record, user_id, people=people)
     if ingest is None:

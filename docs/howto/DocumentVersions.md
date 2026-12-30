@@ -9,9 +9,21 @@ version. On the page of a document, open **Original and changes** to see them al
 - A document that came with a mail names the mail, but only for people who may read all of it.
 - The page of the scan lists the letters made from it, and the pages that went into none of them. You see the title of a
   letter only when you may open it.
+- A letter from an earlier split of the same scan is marked as such.
 - Letters from a stack and merged documents are made from the files that came in, not from the finished copies. When you
   turned a page before, it is turned in the new document as well, and the entry says so.
 - **Open** and **Download** give you exactly the file of that version.
+
+## Split a scan again
+
+When the borders between the letters were wrong, open the scan's split page (the link in a letter leads there) and
+choose **Split differently**. Move the borders and confirm.
+
+- Until you confirm, nothing changes.
+- A letter whose pages stay the same is kept. For every other letter DocuElevate makes a new document, which is
+  processed, filed and delivered like any new one.
+- The letters you had stay, also in your storage places, until you delete them.
+- This works as long as the scan exists. The button is in the new interface.
 
 ## Time stamps of versions
 
