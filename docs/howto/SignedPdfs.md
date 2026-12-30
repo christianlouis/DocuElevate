@@ -36,7 +36,11 @@ to read what that means.
 | Signed through a service | The certificate names a service or an organisation. Many providers do this for simple and advanced signatures. |
 | Probably a simple signature (SES) | The signer issued the certificate themselves. |
 | Signed, level unclear | The trusted list could not be used, the certificate has expired and no trusted time stamp shows that it was still valid, the certificate calls itself qualified but its issuer is not on today's list (common for German signatures from before 2017), or something was added between two signatures. The box says which. |
-| Changed after signing | The signature does not cover what the file says today. |
+| Extended after signing | What was signed is unchanged, but something was added to the file afterwards. Often that is only check data from the provider. DocuElevate cannot rule out that more was added. |
+| Signature not valid | The file was changed or damaged after signing. The signature does not cover what the file says today. |
+
+A signature that is not valid gets a red sign with a warning triangle and these words in the list instead of the small mark,
+and the box on the page of the document is open and has a red border.
 
 With several signatures, the mark shows the weakest one, and the box lists them all. "Probably" means what it says: a PDF
 does not contain its level, only the provider's record proves it. DocuElevate does not check whether a certificate was

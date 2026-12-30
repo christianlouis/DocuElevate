@@ -12,7 +12,7 @@ from app.api import tax_items as tax_api
 from app.config import settings
 from app.models import DocumentFact, FileRecord, RecipientProfile, TaxItem, Tribe, UserProfile
 from app.tasks import extract_metadata_with_gpt as extract
-from app.utils.own_invoices import correct_suggestions, is_person, wrote_invoice
+from app.utils.own_invoices import correct_suggestions, is_bill_of_others, is_person, wrote_invoice
 from app.utils.tax_items import replace_ai_items
 from app.utils.tax_learning import look_again
 from app.utils.tribe_scope import ensure_document_scope
@@ -126,6 +126,55 @@ def test_nobody_is_asked_to_pay_an_own_invoice(tine: Session, monkeypatch: pytes
     extract._store_facts(own, OWN, raw)
     extract._store_facts(bought, BOUGHT, raw)
     assert [f.file_id for f in tine.query(DocumentFact)] == [bought]
+
+
+BILL = {**OWN, "document_type": "Nebenkostenabrechnung", "title": "Nebenkosten- und Heizkostenabrechnung 2024",
+        "empfaenger": "Eheleute Schmidt"}  # fmt: skip
+HOUSEHOLD = {**COST, "category": "household_services", "purpose": None}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("recipient", "expected"),
+    [
+        ("Eheleute Schmidt", True),
+        ("Jan Muster-Beispiel", False),  # a relative: the person may do their tax return
+        ("Tine Beispiel", False),
+        ("Tine Beispiel und Jan Schmidt", False),
+        ("Familie Beispiel", False),  # may be me: the person decides
+        ("Unknown", False),
+        (None, False),
+    ],
+)
+def test_a_utility_bill_counts_for_its_recipient(recipient, expected) -> None:
+    bill = {**BILL, "empfaenger": recipient}
+    assert is_bill_of_others(bill, [ME], "household_services") is expected
+    assert not is_bill_of_others(bill, [ME], "rental") and not is_bill_of_others(bill, [], "household_services")
+    assert not is_bill_of_others({**OWN, "empfaenger": recipient}, [ME], "household_services")
+
+
+@pytest.mark.parametrize("category", ["household_services", "other", "business_expense"])
+def test_a_bill_to_tenants_is_no_cost_and_no_business_income(tine: Session, category: str) -> None:
+    mine = {**BILL, "absender": "Hausverwaltung GmbH", "correspondent": "Hausverwaltung", "empfaenger": ME}
+    sent, got = _doc(tine, BILL), _doc(tine, mine, number=2)
+    replace_ai_items(tine, sent, {**HOUSEHOLD, "category": category}, BILL)
+    replace_ai_items(tine, got, {**HOUSEHOLD, "category": category}, mine)
+    assert [(i.file_id, i.category) for i in tine.query(TaxItem)] == [(got.id, category)]
+
+
+def test_old_suggestions_on_bills_of_others_are_rejected(
+    client: TestClient, tine: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tax_api, "queue_sidecar_refresh", lambda *a, **k: None)
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": "tine"})
+    sent = _item(tine, _doc(tine, BILL), category="household_services")
+    mine = _item(tine, _doc(tine, {**BILL, "empfaenger": ME}, number=2), category="household_services")
+    cleaner = _item(tine, _doc(tine, OWN, number=3), category="household_services")
+    assert client.post("/api/tax-items/own-invoices", json={}).json()["file_ids"] == [sent.file_id]
+    client.post("/api/tax-items/own-invoices", json={"apply": True})
+    tine.expire_all()
+    assert [i.status for i in (sent, mine, cleaner)] == ["rejected", "suggested", "suggested"]
+    assert {i.category for i in (sent, mine, cleaner)} == {"household_services"}
 
 
 def test_correcting_old_suggestions(client: TestClient, tine: Session, monkeypatch: pytest.MonkeyPatch) -> None:
