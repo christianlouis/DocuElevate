@@ -131,8 +131,30 @@ def is_telling(letter: Letter) -> bool:
     return bool(_TELLING_RE.search(f"{letter.kind} {letter.title}"))
 
 
+def _is_short_for(short: str, full: str) -> bool:
+    """Can *short* be the abbreviation of *full*, such as "MVG" of "Musterverkehrsgesellschaft"? Both are keys."""
+    rest = iter(full)
+    return len(full) >= 12 and full[0] == short[0] and all(char in rest for char in short)
+
+
+def _short_names(known: list[tuple[Letter, str]]) -> list[tuple[str, str]]:
+    """Pairs of keys of one sender that is known by its abbreviation and, in other letters, by its full name.
+
+    The letters of the abbreviation have to name the full name, because many names fit three characters.
+    """
+    full_names = {key for _, key in known if len(key) >= 12}
+    pairs = set()
+    for letter, key in known:
+        if letter.sender.isupper() and letter.sender.isalpha() and 3 <= len(key) <= 5:
+            text = provider_key(f"{letter.title} {letter.summary}")
+            pairs |= {(key, full) for full in full_names if _is_short_for(key, full) and full in text}
+    return sorted(pairs)
+
+
 def group_letters(letters: Iterable[Letter]) -> list[list[Letter]]:
     """Put the letters of one sender together, and those of two senders that share a long number.
+
+    A sender that some letters name by its abbreviation and others by its full name is one sender.
 
     Somebody whose numbers appear at many senders, such as the person writing own letters, joins nobody to anybody:
     each of those letters goes to the sender that uses its number.
@@ -162,6 +184,9 @@ def group_letters(letters: Iterable[Letter]) -> list[list[Letter]]:
         joined = sorted(keys - hubs)
         for key in joined[1:]:
             parent[root(key)] = root(joined[0])
+    for short, full in _short_names(known):
+        if not {short, full} & hubs:
+            parent[root(short)] = root(full)
     groups: dict[str, list[Letter]] = defaultdict(list)
     for letter, key in known:
         if key in hubs:
@@ -175,9 +200,9 @@ def group_letters(letters: Iterable[Letter]) -> list[list[Letter]]:
 def condense(letters: list[Letter], limit: int = MAX_LETTERS) -> list[Letter]:
     """Show a series of equal letters once (the newest, with how many there are) and keep the telling ones.
 
-    *letters* come newest first, and so does the result.
+    *letters* come newest first, and so does the result. The yearly bills for two properties are two series.
     """
-    series: dict[tuple[str, str, str], list[Letter]] = defaultdict(list)
+    series: dict[tuple[str, str, str, tuple[int, ...]], list[Letter]] = defaultdict(list)
     for letter in letters:
         title = " ".join(_VARIABLE_RE.sub(" ", letter.title.lower()).split())
         numbers = number_keys(letter.reference)
@@ -185,7 +210,7 @@ def condense(letters: list[Letter], limit: int = MAX_LETTERS) -> list[Letter]:
         number = (
             "" if re.search(r"rechnung|invoice|bill\b", f"{letter.kind} {letter.title}", re.I) else "".join(numbers)
         )
-        series[(provider_key(letter.sender), title, number)].append(letter)
+        series[(provider_key(letter.sender), title, number, letter.places)].append(letter)
     shown = [
         replace(one[0], alike=len(one), first=one[-1].date, series=tuple(letter.id for letter in one))
         for one in series.values()

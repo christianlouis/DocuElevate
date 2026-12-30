@@ -509,6 +509,29 @@ class TestWords:
         assert [one.conditions.to_dict() for one in drafts] == [some([cond("recipient", "Rosa")])]
         assert (drafts[0].target, drafts[0].wanted) == ("", "Oma")
 
+    @pytest.mark.parametrize(
+        ("value", "kept"),
+        [
+            ("Stadtwerke Musterstadt", True),
+            ("Stadtwerken Musterstadt", True),
+            ("Mahnung", True),
+            ("Gartenweg 7", False),
+            ("Stadtwerke Beispielstadt", False),
+        ],
+    )
+    def test_a_word_may_lose_its_ending(self, value, kept):
+        said = "Alles von den Stadtwerken Musterstadt im Gartenweg 51, außer Mahnungen"
+        raw = json.dumps({"rules": [some([cond("text", value)])]})
+        drafts, _left = rule_words.read_answer(raw, said, [], [])
+        assert bool(drafts) is kept
+
+    def test_two_senders_mean_either(self):
+        senders = [cond("sender", "Finanzamt"), cond("sender", "Stadtwerke")]
+        raw = json.dumps({"rules": [some([*senders, cond("recipient", "Rosa")])]})
+        drafts, _left = rule_words.read_answer(raw, "Finanzamt und Stadtwerke an Rosa", [], [])
+        expected = some(*([one, cond("recipient", "Rosa")] for one in senders))
+        assert drafts[0].conditions.to_dict() == expected
+
     @pytest.mark.parametrize("raw", ["", "I am sorry", "[1]", '{"rules": 3}', '{"rules": [{"any": 1}]}', "{broken}"])
     def test_unusable_answers(self, raw):
         assert rule_words.read_answer(raw, "text", [], []) == ([], "")

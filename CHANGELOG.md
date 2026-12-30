@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.63 (2026-12-30)
+
+### Bug Fixes
+
+- Keep the bills of two properties apart when looking for contracts
+  ([#2133](https://github.com/christianlouis/DocuElevate/pull/2133),
+  [`05dc03f`](https://github.com/christianlouis/DocuElevate/commit/05dc03f570cf2bc33df71ec92801148ec31d1a01))
+
+
+## v0.278.62 (2026-12-30)
+
+### Bug Fixes
+
+- Contracts of an owners' association belong to its property
+  ([#2131](https://github.com/christianlouis/DocuElevate/pull/2131),
+  [`522ea37`](https://github.com/christianlouis/DocuElevate/commit/522ea3784c8793a34d1f682d9c827695829d5d11))
+
+
+## v0.278.61 (2026-12-30)
+
+### Bug Fixes
+
+- Rules in own words understand inflected names and several senders
+  ([#2130](https://github.com/christianlouis/DocuElevate/pull/2130),
+  [`602741f`](https://github.com/christianlouis/DocuElevate/commit/602741f26b9a139bb62ec84e94cdfb3b44daba96))
+
+
 ## v0.278.60 (2026-12-30)
 
 ### Bug Fixes

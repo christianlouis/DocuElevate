@@ -112,6 +112,22 @@ def test_somebody_who_writes_to_everybody_joins_no_senders() -> None:
 
 
 @pytest.mark.unit
+def test_an_abbreviation_and_the_full_name_are_one_sender_when_a_letter_says_so() -> None:
+    full = _letter(1, "Musterverkehrsgesellschaft")
+    named = _letter(2, "MVG", summary="Die Musterverkehrsgesellschaft stellt den Jahresbeitrag in Rechnung.")
+    assert len(group_letters([full, named])) == 1
+    assert len(group_letters([full, _letter(2, "MVG", summary="Der Jahresbeitrag ist fällig.")])) == 2
+    other = _letter(2, "XYZ", summary="Die Musterverkehrsgesellschaft hat den Schaden gemeldet.")
+    assert len(group_letters([full, other])) == 2
+
+
+@pytest.mark.unit
+def test_equal_bills_for_two_properties_stay_two_series() -> None:
+    bills = [_letter(n, title=f"Jahresabrechnung {2020 + n}", places=(n % 2,)) for n in range(4)]
+    assert sorted(one.series for one in condense(bills)) == [(0, 2), (1, 3)]
+
+
+@pytest.mark.unit
 def test_monthly_letters_are_shown_once_and_calls_have_a_limit() -> None:
     invoices = [
         _letter(i, date=f"2026-{i:02d}-01", kind="Rechnung", title="Rechnung", reference=f"R-{i}00")
@@ -276,6 +292,53 @@ def test_the_address_in_a_letter_gives_the_property_and_the_home_only_a_hint(db_
     _run(db_session)
     assert f'"property": [{ids[0]}]' in prompts[0] and "Verbrauchsstelle" not in prompts[0]
     assert db_session.query(Contract).one().project_id == ids[0]
+
+
+@pytest.mark.integration
+def test_the_name_of_the_holder_gives_the_property_when_the_ai_names_none(db_session: Session, monkeypatch) -> None:
+    ids = []
+    for name, spellings in (("Hausgemeinschaft", ("Gartenweg 5", "Gartenwech 5")), ("Mietshaus", ("Seeweg 14",))):
+        project = Project(owner_id="alice", name=name, kind="association", status="active")
+        db_session.add(project)
+        db_session.flush()
+        for value in spellings:
+            mark = ProjectIdentifier(project_id=project.id, kind="address", value=value)
+            mark.value_key = mark_key("address", value)
+            db_session.add(mark)
+        ids.append(int(project.id))
+    first, second = _file(db_session, "Haftpflicht"), _file(db_session, "Privathaftpflicht")
+    common = {"category": "insurance", "state": "running", "property": None}
+    _ai(
+        monkeypatch,
+        _answer(
+            {**common, "name": "Haftpflicht", "holder": "WEG Gartenwech 5", "letters": [first.id]},
+            {**common, "name": "Privathaftpflicht", "holder": "Alice Beispiel", "letters": [second.id]},
+        ),
+    )
+    _run(db_session)
+    places = {one.name: one.project_id for one in db_session.query(Contract)}
+    assert places == {"Haftpflicht": ids[0], "Privathaftpflicht": None}
+
+
+@pytest.mark.integration
+def test_the_same_bill_for_two_properties_is_shown_twice(db_session: Session, monkeypatch) -> None:
+    for street in ("Seeweg 14", "Gartenweg 5"):
+        project = Project(owner_id="alice", name=street, kind="rental", status="active")
+        db_session.add(project)
+        db_session.flush()
+        mark = ProjectIdentifier(project_id=project.id, kind="address", value=street)
+        mark.value_key = mark_key("address", street)
+        db_session.add(mark)
+        for year in (2024, 2025):
+            _file(
+                db_session,
+                f"Jahresabrechnung {year}",
+                text=f"Verbrauchsstelle: {street}",
+                filename=f"2026-05-01_{street}",
+            ).filehash = f"{street}-{year}"
+    prompts = _ai(monkeypatch, _answer())
+    _run(db_session)
+    assert prompts[0].count("Jahresabrechnung") == 2
 
 
 @pytest.mark.integration
