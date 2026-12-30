@@ -30,6 +30,7 @@ from app.models import (
     DocumentVersion,
     FileRecord,
     ProcessingLog,
+    VersionStamp,
 )
 from app.services import document_merge
 from app.services.account_deletion import CONFIRMATION, delete_account
@@ -438,6 +439,7 @@ def test_only_the_two_deletions_touch_the_tables():
         "app/models.py",
         "app/utils/document_versions.py",
         "app/utils/trash.py",
+        "app/utils/version_stamp.py",  # only reads them, and drops its own stamps
     }
 
 
@@ -601,19 +603,22 @@ def test_the_person_who_turns_a_page_is_remembered(client, db_session, tmp_path)
 
 def test_migration(tmp_path):
     """Set MIGRATION_TEST_URL to an empty PostgreSQL database to run the same check there."""
-    path = ROOT / "migrations" / "versions" / "198_document_versions.py"
-    spec = importlib.util.spec_from_file_location("migration_198", path)
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
+    migrations = []
+    for name in ("198_document_versions", "200_version_stamps"):
+        path = ROOT / "migrations" / "versions" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
+        migrations.append(importlib.util.module_from_spec(spec))
+        spec.loader.exec_module(migrations[-1])
     engine = sa.create_engine(os.environ.get("MIGRATION_TEST_URL") or f"sqlite:///{tmp_path / 'm.db'}")
-    tables = [DocumentVersion.__table__, DocumentSource.__table__]
+    tables = [DocumentVersion.__table__, DocumentSource.__table__, VersionStamp.__table__]
     with engine.begin() as connection:
         for name in ("files", "document_merge_proposals"):
             connection.execute(sa.text(f"CREATE TABLE {name} (id INTEGER PRIMARY KEY)"))
         connection.execute(sa.text("INSERT INTO files (id) VALUES (1)"))
-        migration.op = Operations(MigrationContext.configure(connection))
-        migration.upgrade()
-        migration.upgrade()  # a second run changes nothing
+        for migration in migrations:
+            migration.op = Operations(MigrationContext.configure(connection))
+            migration.upgrade()
+            migration.upgrade()  # a second run changes nothing
         inspector = sa.inspect(connection)
         for table in tables:
             assert {column["name"] for column in inspector.get_columns(table.name)} == set(table.columns.keys())
@@ -622,7 +627,8 @@ def test_migration(tmp_path):
             }
         assert "page_turns_by" in {column["name"] for column in inspector.get_columns("files")}
         assert connection.scalar(sa.text("SELECT count(*) FROM files")) == 1
-        migration.downgrade()
+        for migration in reversed(migrations):
+            migration.downgrade()
         assert not {table.name for table in tables} & set(sa.inspect(connection).get_table_names())
         for name in ("files", "document_merge_proposals"):
             connection.execute(sa.text(f"DROP TABLE {name}"))

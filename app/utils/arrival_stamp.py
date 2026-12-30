@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from app import database
 from app.config import settings
-from app.models import ArrivalStamp, FileRecord
+from app.models import ArrivalStamp, FileRecord, VersionStamp
 from app.utils import original_copy
 
 logger = logging.getLogger(__name__)
@@ -214,7 +214,11 @@ def stamp_file(path: Path, lane: str = ORIGINAL) -> dict[str, Any]:
         StampError: The service gave no usable stamp.
         OSError: The file cannot be read.
     """
-    digest = original_copy.sha256_of(path)
+    return stamp_digest(original_copy.sha256_of(path), lane)
+
+
+def stamp_digest(digest: str, lane: str) -> dict[str, Any]:
+    """Like ``stamp_file``, for a SHA-256 checksum in hexadecimal."""
     token = request_token(bytes.fromhex(digest), lane=lane)
     status = _check(token, bytes.fromhex(digest))
     return {
@@ -289,8 +293,19 @@ def _stamp_archive(client: Any, result: dict[str, int]) -> None:
         client.set(f"{_KEY}archive-below", settled)
 
 
+def _stamp_versions(result: dict[str, int]) -> None:
+    from app.utils.version_stamp import stamp_versions
+
+    for by_machine in (False, True):
+        if not result["failed"]:
+            stamp_versions(result, by_machine=by_machine)
+
+
 def stamp_new_originals() -> dict[str, int]:
-    """Stamp originals without a stamp, newest first, at most ``arrival_stamp_per_run``. The archive comes last."""
+    """Stamp what has no stamp yet, newest first, at most ``arrival_stamp_per_run``.
+
+    Originals come first, then what people changed, then what the machine changed again, and the archive last.
+    """
     result = {"stamped": 0, "archive": 0, "failed": 0, "missing": 0}
     if not settings.arrival_stamp_enabled:
         return result
@@ -301,8 +316,11 @@ def stamp_new_originals() -> dict[str, int]:
             .order_by(_files.c.id.desc())
             .limit(BATCH)
         ).all()
-    _stamp_rows(rows, ORIGINAL, result)
-    left = settings.arrival_stamp_per_run - result["stamped"]
+    settled = _stamp_rows(rows, ORIGINAL, result)
+    # Only when no original is waiting: the record of a letter names the stamp of the stack it was cut from.
+    if not rows or settled == rows[-1][0]:
+        _stamp_versions(result)
+    left = settings.arrival_stamp_per_run - result["stamped"] - result["archive"]
     if settings.arrival_stamp_archive_enabled and left > 0 and not result["failed"]:
         try:
             _stamp_archive(_connect(), result)
@@ -312,11 +330,15 @@ def stamp_new_originals() -> dict[str, int]:
 
 
 def overdue() -> bool:
-    """Whether a document has been waiting for its stamp for hours."""
+    """Whether a document or a change to one has been waiting for its stamp for hours."""
+    from app.utils.version_stamp import overdue as version_overdue
+
     now = datetime.now(UTC)
     with database.SessionLocal() as db:
         query = select(_files.c.id).where(*_waiting(now - LOOKBACK), _files.c.created_at < now - OVERDUE).limit(1)
-        return db.execute(query).first() is not None
+        if db.execute(query).first() is not None:
+            return True
+    return version_overdue(now - OVERDUE)
 
 
 # ---------------------------------------------------------------------------
@@ -370,8 +392,17 @@ def look_up_issuers() -> int:
 
     done = 0
     with database.SessionLocal() as db:
-        for stamp in db.query(ArrivalStamp).filter_by(issuer_state=PENDING).order_by(ArrivalStamp.id.desc()).limit(20):
-            token, digest = cms.ContentInfo.load(stamp.token), bytes.fromhex(str(stamp.sha256))
+        waiting: list[tuple[Any, bytes]] = []
+        for original in (
+            db.query(ArrivalStamp).filter_by(issuer_state=PENDING).order_by(ArrivalStamp.id.desc()).limit(20)
+        ):
+            waiting.append((original, bytes.fromhex(str(original.sha256))))
+        for version in (
+            db.query(VersionStamp).filter_by(issuer_state=PENDING).order_by(VersionStamp.id.desc()).limit(20)
+        ):
+            waiting.append((version, hashlib.sha256(str(version.record).encode()).digest()))
+        for stamp, digest in waiting:
+            token = cms.ContentInfo.load(stamp.token)
             country = country_of(_check(token, digest).signing_cert)
             state = OTHER
             if country in COUNTRIES:

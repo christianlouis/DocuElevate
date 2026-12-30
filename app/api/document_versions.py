@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from app.api.document_splits import _cached_thumbnail
 from app.api.files import _editable_file, _metadata_locale
@@ -24,6 +25,7 @@ from app.utils.i18n import translate
 from app.utils.page_turns import PageTurnError, count_pages
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+from app.utils.version_stamp import write_package
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/files/{file_id}/versions", tags=["files"])
@@ -51,6 +53,14 @@ def _kept(request: Request, db: Session, file_id: int, number: int) -> tuple[Fil
     return record, row, str(path)
 
 
+def _file_name(request: Request, record: FileRecord, number: int, path: str) -> str:
+    name = sanitize_filename(str(record.original_filename or "document"))
+    if not number:
+        return name
+    stem = name.rsplit(".", 1)[0]
+    return f"{stem} ({history.version_name(number, _metadata_locale(request))}).{path.rsplit('.', 1)[-1]}"
+
+
 @router.get("", summary="Original and versions of a document")
 @require_login
 def list_versions(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
@@ -76,16 +86,34 @@ def get_version_file(
 ) -> FileResponse:
     """Return the file of one version, byte for byte as it was kept."""
     record, row, path = _kept(request, db, file_id, number)
-    name = sanitize_filename(str(record.original_filename or "document"))
-    if number:
-        stem = name.rsplit(".", 1)[0]
-        name = f"{stem} ({history.version_name(number, _metadata_locale(request))}).{path.rsplit('.', 1)[-1]}"
+    name = _file_name(request, record, number, path)
     return FileResponse(
         path=path,
         media_type=str(row.media_type) if download else safe_preview_media_type(str(row.media_type), path),
         filename=name,
         content_disposition_type="attachment" if download else "inline",
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
+
+
+@router.get("/{number}/proof", summary="Download one version with its time stamp")
+@require_login
+def get_version_proof(request: Request, file_id: int, number: int, db: DbSession) -> FileResponse:
+    """Return a ZIP file with the version, the record of how it was made, and the time stamp on that record.
+
+    Everything is checked first. There is no download when the file or its history does not fit the stamp.
+    """
+    record, row, path = _kept(request, db, file_id, number)
+    name = _file_name(request, record, number, path)
+    package = write_package(db, row, name)
+    if package is None:
+        raise _refuse(request, 404, "no_proof")
+    return FileResponse(
+        path=package,
+        media_type="application/zip",
+        filename=f"{name.rsplit('.', 1)[0]}.zip",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+        background=BackgroundTask(package.unlink, missing_ok=True),
     )
 
 
