@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, TaxItem
-from app.utils.own_invoices import INCOME, MISTAKEN, names_of, wrote_invoice
+from app.utils.own_invoices import INCOME, MISTAKEN, is_bill_of_others, names_of, wrote_invoice
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, default_purpose, normalize_category
 
 logger = logging.getLogger(__name__)
@@ -111,8 +111,11 @@ def replace_ai_items(
     for person in persons_for(db, record):
         category = certain or suggestion["category"]
         purpose = suggestion.get("purpose")
+        names = names_of(db, person)
+        if is_bill_of_others(metadata, names, category):  # only the person who gets the bill can deduct it
+            continue
         # An invoice the person wrote is money they get, whatever the model says.
-        if category in MISTAKEN and wrote_invoice(metadata, names_of(db, person)):
+        if category in MISTAKEN and wrote_invoice(metadata, names):
             category, purpose = INCOME, None
         if (suggestion["tax_year"], category, person) in known:
             continue

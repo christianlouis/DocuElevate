@@ -2258,7 +2258,7 @@ A document can be marked as relevant for the income tax return of a year, in a c
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
 - `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
 - `DELETE /api/tax-items/{id}` removes an item.
-- `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
+- `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. It also rejects suggestions on utility bills (Nebenkostenabrechnungen) that are addressed to somebody else. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
 - `GET /api/tax-items?year=&status=` lists the items on your own documents.
 
 When a document has recorded recipients (QR separator sheets), every recipient gets an item for their own return; otherwise the owner does.

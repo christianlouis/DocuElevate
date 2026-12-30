@@ -6,6 +6,9 @@ the recipient does not.  Such a document counts as ``business_income`` and asks 
 
 Names come from the person's profile and from the names their Tribe keeps for sorting post.  A double name also
 matches with one of its parts ("Christian Muster-Beispiel" also signs as "Christian Beispiel").  No names are logged.
+
+A utility bill (Nebenkostenabrechnung) follows its own rule: it lowers the tax of the person it is addressed to, and
+nobody else's.  The one a landlord writes to their tenants is neither a cost nor business income.
 """
 
 from __future__ import annotations
@@ -25,6 +28,10 @@ from app.utils.tax_categories import default_purpose
 INCOME = "business_income"
 #: What the model may have said about an own invoice by mistake.  Rent, donations and the like stay as they are.
 MISTAKEN = ("business_expense", "travel", "work_expenses", "other")
+#: What the model says about a utility bill when it takes it for a cost of the reader.
+_BILL_CATEGORIES = (*MISTAKEN, "household_services")
+_UTILITY_BILL = re.compile(r"(?:neben|betriebs|heiz)kosten.*abrechnung|abrechnung.*(?:neben|betriebs|heiz)kosten", re.S)
+_NOT_A_NAME = {"familie", "fam", "eheleute", "ehepaar", "und", "u", "an", "unknown", "unbekannt"}
 _TITLES = {"dr", "prof", "med", "jur", "dipl", "ing", "herr", "herrn", "frau", "mr", "mrs", "ms"}
 
 
@@ -81,6 +88,23 @@ def wrote_invoice(metadata: dict[str, Any], names: list[str]) -> bool:
     return sent and not is_person(metadata.get("empfaenger"), names)
 
 
+def _names_somebody_else(text: object, names: list[str]) -> bool:
+    """Does *text* name a recipient who is certainly not the person?  Only their last name is not certain."""
+    lasts = {word for name in names if (part := _name_parts(name)) for word in part[1]}
+    if not lasts or is_person(text, names):
+        return False
+    return bool(set(_words(text)) - lasts - _TITLES - _NOT_A_NAME)
+
+
+def is_bill_of_others(metadata: dict[str, Any], names: list[str], category: str) -> bool:
+    """Is this a utility bill addressed to somebody else, which the person with *names* cannot deduct?"""
+    if category not in _BILL_CATEGORIES:
+        return False
+    if not any(_UTILITY_BILL.search(str(metadata.get(key) or "").lower()) for key in ("document_type", "title")):
+        return False
+    return _names_somebody_else(metadata.get("empfaenger"), names)
+
+
 def _metadata(record: FileRecord) -> dict[str, Any]:
     try:
         data = json.loads(str(record.ai_metadata or "{}"))
@@ -92,6 +116,8 @@ def _metadata(record: FileRecord) -> dict[str, Any]:
 def correct_suggestions(db: Session, rows: list[tuple[TaxItem, FileRecord]], apply: bool) -> list[int]:
     """Turn open AI suggestions on own invoices into income; returns the ids of the documents concerned.
 
+    Suggestions on utility bills addressed to somebody else are rejected, so they can still be taken back.
+
     Entries a person or an assistant wrote, confirmed or rejected stay as they are.  Open payments that the AI read
     from such an invoice are dismissed: nobody pays their own invoice.  Without *apply* nothing changes.
     """
@@ -99,19 +125,30 @@ def correct_suggestions(db: Session, rows: list[tuple[TaxItem, FileRecord]], app
 
     names: dict[str | None, list[str]] = {}
     found: dict[int, FileRecord] = {}
+    written: set[int] = set()
     for item, record in rows:
-        if item.source != "ai" or item.status != "suggested" or item.category not in MISTAKEN:
+        if item.source != "ai" or item.status != "suggested" or item.category not in _BILL_CATEGORIES:
             continue
         person = str(item.person_owner_id) if item.person_owner_id else None
         if person not in names:
             names[person] = names_of(db, person)
-        if not wrote_invoice(_metadata(record), names[person]):
+        metadata = _metadata(record)
+        own = wrote_invoice(metadata, names[person])
+        if is_bill_of_others(metadata, names[person], str(item.category)):
+            found[int(record.id)] = record
+            if own:
+                written.add(int(record.id))
+            if apply:
+                item.status = "rejected"
+            continue
+        if not own or item.category not in MISTAKEN:
             continue
         found[int(record.id)] = record
+        written.add(int(record.id))
         if apply:
             item.category, item.purpose, item.travel_kind = INCOME, default_purpose(INCOME), None
     if apply and found:
-        ids = list(found)
+        ids = list(written)
         now = dt.datetime.now(dt.timezone.utc)
         for start in range(0, len(ids), 500):
             db.query(DocumentFact).filter(
