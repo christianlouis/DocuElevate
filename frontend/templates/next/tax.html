@@ -8,7 +8,7 @@
 {% block content %}
 <div class="page slim settings" id="tax">
   <h1 tabindex="-1">{{ _("next.tax.title", year=year) }}</h1>
-  <p>{{ _("next.tax.text") }}</p>
+  <p>{{ _("next.tax.text_association") if whose and whose.association else _("next.tax.text") }}</p>
   {% if years | length > 1 %}
   <nav class="chips" aria-label="{{ _('next.tax.years') }}">{% for one in years %}<a href="/tax/{{ one }}{% if persons | length > 1 %}?person={{ person | urlencode }}{% endif %}"{% if one == year %} aria-current="page"{% endif %}>{{ one }}</a>{% endfor %}</nav>
   {% endif %}
@@ -66,12 +66,12 @@
     {% if groups %}
     <h2>{{ _("next.tax.sorted") }}</h2>
     {% for group in groups %}
-    <details class="rest" data-group="{{ group.category }}">
-      <summary class="row line"><span class="info"><strong>{{ _("tax.category." ~ group.category) }}</strong><span>{{ [counted(group.count), group.total, _("next.tax.unchecked", count=group.open) if group.open else ""] | select | join(", ") }}</span></span><span class="act">{{ _("next.settings.view") }}</span></summary>
+    <details class="rest" data-group="{{ [group.category, group.place] | select | join('|') }}">
+      <summary class="row line"><span class="info"><strong>{{ [_("tax.category." ~ group.category), group.place] | select | join(" · ") }}</strong><span>{{ [counted(group.count), group.total, _("next.tax.unchecked", count=group.open) if group.open else ""] | select | join(", ") }}</span></span><span class="act">{{ _("next.settings.view") }}</span></summary>
       <ul>
         {% for one in group.letters %}
         <li><a class="info" href="/files/{{ one.file_id }}"><strong>{{ one.title }}</strong><span>{{ [one.correspondent, format_date_l10n(one.day) if one.day else "", one.amount, _("next.tax.not_checked") if one.status == "suggested" else ""] | select | join(" · ") }}</span></a>
-          {% if one.editable %}<button type="button" class="textbtn" data-change="{{ one.id }}" data-title="{{ one.title }}" data-category="{{ one.category }}" data-status="{{ one.status }}" aria-label="{{ _('next.tax.change_label', title=one.title) }}">{{ _("next.tax.change") }}</button>{% endif %}</li>
+          {% if one.editable %}<button type="button" class="textbtn" data-change="{{ one.id }}" data-title="{{ one.title }}" data-category="{{ one.category }}" data-status="{{ one.status }}" data-place="{{ one.place }}" aria-label="{{ _('next.tax.change_label', title=one.title) }}">{{ _("next.tax.change") }}</button>{% endif %}</li>
         {% endfor %}
       </ul>
     </details>
@@ -92,14 +92,16 @@
 {% set asked = [] %}
 {% for one in questions %}{% set _one = asked.append({
   "id": one.id, "file": one.file_id, "title": one.title, "category": one.category,
+  "place": one.place, "label": one.project_label or "",
   "about": [one.correspondent, format_date_l10n(one.day) if one.day else "", one.amount] | select | join(" · "),
   "sender": one.correspondent, "similar": one.similar, "out": one.advice_out,
   "why": one.advice_reason if one.advice == "ai" else _("next.tax.why_answers", sender=one.correspondent or "") if one.advice == "answers" else "",
 }) %}{% endfor %}
+{% set question = _("next.tax.question_association") if whose and whose.association else _("next.tax.question") if not whose or whose.me or whose.household else _("next.tax.question_of", person=whose.name, category="{category}") %}
 <script type="application/json" id="tax-data">{{ {
   "year": year, "person": person, "questions": asked, "categories": names, "reviewing": reviewing,
   "text": {
-    "question": _("next.tax.question"), "questionOut": _("next.tax.question_out"), "reviewing": _("next.tax.reviewing"),
+    "question": question, "questionOut": _("next.tax.question_out_association") if whose and whose.association else _("next.tax.question_out"), "reviewing": _("next.tax.reviewing"),
     "look": _("next.tax.look"), "lookLabel": _("next.tax.look_label"),
     "alikeOne": _("next.tax.alike_one"), "alikeMany": _("next.tax.alike_many"),
     "alikeIn": _("next.tax.alike_in"), "alikeOut": _("next.tax.alike_out"),
@@ -114,6 +116,13 @@
 {% endblock %}
 {% block dialogs %}
 {% call ui.dialog("where", _("next.tax.change_title")) %}
+{% if places %}
+<label for="where-place">{{ _("next.tax.place") }}</label>
+<select id="where-place">
+  {% for one in places %}<option value="{{ one.key }}">{% if one.kind == "me" %}{{ _("next.tax.place_me") }}{% elif one.kind == "person" %}{{ _("next.tax.place_person", person=one.name) }}{% else %}{{ [one.name, _("context_profile.kind_" ~ one.kind), one.person] | select | join(" · ") }}{% endif %}</option>{% endfor %}
+</select>
+<p id="where-hint">{{ _("next.tax.place_hint") }}</p>
+{% endif %}
 <div id="where-list">
   {% for one in categories %}<button type="button" class="choice" data-category="{{ one }}">{{ _("tax.category." ~ one) }}</button>{% endfor %}
   <button type="button" class="choice danger" data-category="">{{ _("next.tax.out") }}</button>

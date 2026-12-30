@@ -18,7 +18,7 @@
       <input type="text" maxlength="120" required class="{{ field }}" x-model="form.name"></label>
     <label class="block text-sm"><span class="text-gray-700">{{ _("projects.kind") }}</span>
       <select class="{{ field }}" x-model="form.kind">
-        {% for kind in ["other", "rental", "own_use"] %}<option value="{{ kind }}">{{ _("projects.kind_" ~ kind) }}</option>{% endfor %}
+        {% for kind in ["other", "rental", "own_use", "association"] %}<option value="{{ kind }}">{{ _("projects.kind_" ~ kind) }}</option>{% endfor %}
       </select></label>
     <label class="block text-sm sm:col-span-2"><span class="text-gray-700">{{ _("projects.address") }}</span>
       <input type="text" maxlength="300" class="{{ field }}" x-model="form.address"></label>
@@ -181,7 +181,7 @@
 <script>
 function projectsPage(locale) {
   const i18n = {{ {
-    "kinds": {"rental": _("projects.kind_rental"), "own_use": _("projects.kind_own_use"), "other": _("projects.kind_other")},
+    "kinds": {"rental": _("projects.kind_rental"), "own_use": _("projects.kind_own_use"), "association": _("projects.kind_association"), "other": _("projects.kind_other")},
     "marks": {"address": _("projects.mark_address"), "name": _("projects.mark_name"), "person": _("projects.mark_person"), "sender": _("projects.mark_sender"), "number": _("projects.mark_number"), "filing": _("projects.mark_filing"), "similar": _("projects.mark_similar"), "ai": _("projects.mark_ai")},
     "lists": {"suggested": _("projects.to_check"), "confirmed": _("projects.belonging")},
     "confirmed": _("projects.count_confirmed"), "suggested": _("projects.count_suggested"),

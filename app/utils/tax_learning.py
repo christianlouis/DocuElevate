@@ -65,11 +65,14 @@ def sender_of(details: dict[str, Any]) -> str:
     return ""
 
 
-def similar_key(details: dict[str, Any]) -> str:
-    """Return the same text for letters of one kind from one sender; empty when the sender is not known."""
+def similar_key(details: dict[str, Any], place: Any = None) -> str:
+    """Return the same text for letters of one kind from one sender about one property; empty without a sender.
+
+    The same company may work in a rented flat and at home, and that counts differently.
+    """
     sender = provider_key(sender_of(details))
     kind = provider_key(str(details.get("kommunikationsart") or details.get("document_type") or ""))
-    return f"{sender}|{kind}" if len(sender) >= 3 else ""
+    return "|".join([sender, kind, *([str(place)] if place else [])]) if len(sender) >= 3 else ""
 
 
 def _same(column: Any, value: str | None) -> Any:
@@ -108,10 +111,10 @@ def _rule(items: list[TaxItem]) -> Rule | None:
 
 
 def rules_from(answers: Iterable[tuple[TaxItem, str]]) -> dict[str, Rule]:
-    """Return the rule for each kind of letter on which the last answers agree."""
+    """Return the rule for each kind of letter (and property) on which the last answers agree."""
     seen: dict[str, _Answers] = {}
     for item, metadata in answers:
-        if key := similar_key(details_of(metadata)):
+        if key := similar_key(details_of(metadata), item.project_label):
             latest = seen.setdefault(key, _Answers())
             if len(latest.items) < LAST_ANSWERS:
                 latest.items.append(item)
@@ -146,7 +149,7 @@ def settle(item: TaxItem) -> None:
 
 def advise(item: TaxItem, details: dict[str, Any], rules: dict[str, Rule]) -> None:
     """Let the rules speak about one open suggestion; without a rule an earlier one no longer counts."""
-    rule = rules.get(similar_key(details))
+    rule = rules.get(similar_key(details, item.project_label))
     first = str(item.first_category or item.category)
     if rule is not None and not rule.out and first == INCOME:
         rule = None  # an invoice the person wrote is recognised by its sender; older answers do not make it a cost

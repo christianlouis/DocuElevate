@@ -18,6 +18,7 @@ from app.database import get_db
 from app.models import FileRecord, Project, ProjectDocument, ProjectIdentifier
 from app.tasks.agent_sidecar import queue_context_mirror, queue_sidecar_refresh
 from app.tasks.projects import queue_match, queue_suggestions
+from app.tasks.tax_review import queue_tax_sorting
 from app.utils.project_delivery import PROJECTS_KEY, SLICE, earlier_documents, project_destinations, queue_for_files
 from app.utils.projects import (
     PROPERTY_KINDS,
@@ -31,6 +32,7 @@ from app.utils.projects import (
     own_documents,
     projects_of,
     reasons_of,
+    rename_project,
     set_address,
 )
 from app.utils.protection import document_date
@@ -41,7 +43,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["projects"])
 
 DbSession = Annotated[Session, Depends(get_db)]
-Kind = Literal["rental", "own_use", "other"]
+Kind = Literal["rental", "own_use", "association", "other"]
 MarkKind = Literal["address", "name", "person", "sender", "number"]
 
 
@@ -195,6 +197,7 @@ def _changed(project: Project, *, search: bool, was_property: bool = False) -> N
         queue_match(int(project.id))
     if was_property or project.kind in PROPERTY_KINDS:
         queue_context_mirror(str(project.owner_id))
+        queue_tax_sorting(str(project.owner_id))
 
 
 @router.post("/projects/search", status_code=202)
@@ -219,7 +222,8 @@ def update_project(request: Request, project_id: int, body: ProjectPatch, db: Db
             data["name"] = " ".join(data["name"].split())
             if not data["name"]:
                 raise ProjectError("A project needs a name")
-        for key in ("name", "kind", "status"):
+            rename_project(db, project, data["name"])
+        for key in ("kind", "status"):
             if key in data:
                 setattr(project, key, data[key])
         if "description" in data:
