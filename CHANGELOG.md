@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.66 (2026-12-30)
+
+### Bug Fixes
+
+- Say that unclear contracts need no action
+  ([#2136](https://github.com/christianlouis/DocuElevate/pull/2136),
+  [`650ebc5`](https://github.com/christianlouis/DocuElevate/commit/650ebc5fcd6842c4a8e36205a21873c109e97d92))
+
+
 ## v0.278.65 (2026-12-30)
 
 ### Bug Fixes
