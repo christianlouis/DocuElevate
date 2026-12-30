@@ -674,7 +674,7 @@ the contracts of each of your properties together, such as the electricity of a 
 month and the next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
 
 Your properties are your projects that have an address (**Account > Context for agents** or **Projects**). A letter that names such an address
-is sorted to it. Your home counts only when the contract is for the home itself, because most letters are sent there.
+is sorted to it, and so is a contract whose holder is named after it, as with "WEG Gartenweg 5". Your home counts only when the contract is for the home itself, because most letters are sent there.
 You can choose another property under **Edit**.
 
 **Look for contracts** lets the AI read what DocuElevate knows about all your letters, sender by sender: title, date,
