@@ -18,11 +18,19 @@ from sqlalchemy.orm import Session, aliased
 
 from app.models import INCLUDE_TRASHED, FileRecord, InboundMail, InboundMailFile
 from app.utils.document_versions import keep_only_received
+from app.utils.version_stamp import forget_removed
 
 #: What still belongs to a kept original: its time stamp and checksums, which pages became which letter,
 #: and the mail it came with.
 _STAYING_TABLES = frozenset(
-    {"arrival_stamps", "document_sources", "document_split_proposals", "document_versions", "inbound_mail_files"}
+    {
+        "arrival_stamps",
+        "document_sources",
+        "document_split_proposals",
+        "document_versions",
+        "inbound_mail_files",
+        "version_stamps",
+    }
 )
 
 #: Everything DocuElevate read or made from the document.  Only the received file is kept.
@@ -98,6 +106,7 @@ def keep_only_original(db: Session, record: FileRecord, original: Path) -> None:
             else:
                 db.execute(update(table).where(column == record.id).values({column.name: None}))
     keep_only_received(db, int(record.id), original)
+    forget_removed(db, int(record.id))
     for name in _CLEARED:
         setattr(record, name, None)
     if not record.original_file_path or not str(original).endswith(record.original_file_path):

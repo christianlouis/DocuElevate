@@ -3894,7 +3894,10 @@ class DocumentVersion(Base):
     """
 
     __tablename__ = "document_versions"
-    __table_args__ = (UniqueConstraint("file_id", "number", name="uq_document_versions_file_number"),)
+    __table_args__ = (
+        UniqueConstraint("file_id", "number", name="uq_document_versions_file_number"),
+        Index("ix_document_versions_kind_created_at", "kind", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True)
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
@@ -3914,6 +3917,26 @@ class DocumentVersion(Base):
     made_by = Column(String(255), nullable=True, index=True)
     reason = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class VersionStamp(Base):
+    """The time stamp of a version (#2084), see ``app.utils.version_stamp``.
+
+    ``record`` is the exact text that was stamped: the checksums of the version, of the one it was made from and of the
+    received file, and the steps. ``token`` and ``issuer_state`` are the same as in ``ArrivalStamp``.
+    """
+
+    __tablename__ = "version_stamps"
+    __table_args__ = (UniqueConstraint("file_id", "number", name="uq_version_stamps_file_number"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
+    number = Column(Integer, nullable=False)
+    record = Column(Text, nullable=False)
+    token = Column(LargeBinary, nullable=False)
+    stamped_at = Column(DateTime(timezone=True), nullable=False)
+    authority = Column(String(255), nullable=False)
+    issuer_state = Column(String(12), nullable=False, index=True)
 
 
 class DocumentSource(Base):

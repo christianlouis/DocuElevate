@@ -1108,6 +1108,8 @@ Returns the received file first, then every version in `versions`: `number` (0 i
 
 **GET** `/api/files/{file_id}/versions/{number}/file` returns the file of one version, with `?download=true` as an attachment. `.../{number}/pages` returns its number of pages and `.../{number}/pages/{page}` one page as a PNG.
 
+With time stamps switched on, each version also has `stamps` (`label`, `at`, `issuer`, `url`) and `stamp_waits`, which is true while a change has no stamp yet. **GET** `/api/files/{file_id}/versions/{number}/proof` returns a ZIP file with the version, `record.json` and the time stamp on that record (RFC 3161). It answers `404` when there is no stamp or when the file or its history no longer fits it.
+
 **POST** `/api/files/{file_id}/versions/{number}/use`
 
 Makes a new version with the content of an earlier one and replaces the copies at the destinations in place. Owner and editors only. No version is removed.

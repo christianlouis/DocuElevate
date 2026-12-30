@@ -2524,6 +2524,10 @@ What the stamp proves, what it does not prove, and how others check it is explai
 - Only the SHA-256 checksum of the file is sent. The service sees the address of your server and the time, not the
   document, its name or its owner. It appears on the page "Data processors" while the switch is on.
 - The file is never changed. A PDF that is already signed keeps its signature.
+- Every version that a person changes gets a stamp of its own, on a small record of what was done
+  ([how it works](howto/ArrivalTimeStamps.md#check-a-changed-version)). It is as urgent as a new original and has no time
+  limit after an outage. A version that DocuElevate made in a later run of its own only gets the turns that nothing new
+  needs, and only within two days.
 - The answer is checked before it is stored: the signature of the service, the checksum and the request number. That is
   why a plain `http` address is fine.
 - DocuElevate looks up in the trusted lists of the EU whether the service is qualified and shows the result. The default
