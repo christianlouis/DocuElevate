@@ -10,7 +10,7 @@ of it; who can open it is decided by its owner, the Tribe and **private**.
 | **B** everyday | Advertising, tickets, ordinary invoices and contracts | Everything |
 | **C** confidential | Salary, tax, pension, official notices, health insurer letters without a diagnosis | Everything |
 | **D1** health and finances | Usual medical letters and findings, bank statements, loans, credit reports | Everything |
-| **D2** especially sensitive | Psychotherapy, addiction, HIV, genetics, reproductive health, debt collection, insolvency, card data with PIN | Header data: title, date, sender, recipient, type, amounts, reference, tags. No description, no text, no file |
+| **D2** especially sensitive | Psychotherapy, addiction, HIV, genetics, sexual and reproductive health, debt collection, insolvency, card data with PIN | Header data: title, date, sender, recipient, type, amounts, reference, tags. No description, no text, no file |
 | **E** locked away | Whatever must never leave | Nothing. For agents the document does not exist |
 
 A document **without a level** is treated like D2. "Everything" still depends on what you allowed the agent.

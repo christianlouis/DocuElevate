@@ -13,10 +13,19 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
-from app.models import FileDestinationLink, FileRecord, IntegrationDirection, UserIntegration
+from app.models import (
+    DocumentRecipient,
+    FileDestinationLink,
+    FileRecord,
+    IntegrationDirection,
+    UserIntegration,
+    UserProfile,
+)
 from app.utils.destination_links import safe_link
+from app.utils.i18n import translate
 from app.utils.money import parse_money
 from app.utils.paperless_fields import document_date
+from app.utils.tribe_people import readable_name
 
 logger = logging.getLogger(__name__)
 
@@ -202,8 +211,33 @@ def build_text_excerpt(file_record: FileRecord) -> dict[str, Any]:
     }
 
 
+def _recipient_places(
+    db: Session, file_record: FileRecord, integration_ids: set[int]
+) -> dict[int, tuple[UserIntegration, str]]:
+    """Return the destinations that belong to people the document is for, each with the name of its person."""
+    if not integration_ids:
+        return {}
+    rows = (
+        db.query(UserIntegration, UserProfile.display_name)
+        .join(DocumentRecipient, DocumentRecipient.user_id == UserIntegration.owner_id)
+        .outerjoin(UserProfile, UserProfile.user_id == UserIntegration.owner_id)
+        .filter(
+            DocumentRecipient.file_id == file_record.id,
+            UserIntegration.id.in_(integration_ids),
+            UserIntegration.direction == IntegrationDirection.DESTINATION,
+        )
+        .all()
+    )
+    return {int(row.id): (row, readable_name(name, str(row.owner_id))) for row, name in rows}
+
+
 def label_destinations(
-    db: Session, file_record: FileRecord, destinations: list[dict[str, Any]]
+    db: Session,
+    file_record: FileRecord,
+    destinations: list[dict[str, Any]],
+    *,
+    viewer_id: str | None = None,
+    locale: str | None = None,
 ) -> list[dict[str, Any]]:
     """Add a human-readable ``label``, ``kind``, ``brand`` and ``url`` to each delivery destination.
 
@@ -214,12 +248,16 @@ def label_destinations(
 
     Personal destinations (``user_integration_<id>``) are labelled with the
     integration's name, but only for integrations owned by the file's owner, so
-    another tenant's integration name can never be revealed.
+    another tenant's integration name can never be revealed. A copy that went to
+    a person the document is for is named after the service and that person
+    ("Dropbox of Julia"), and only for the owner of the document.
 
     Args:
         db: Database session.
         file_record: The (already owner-scoped) file record.
         destinations: Entries from ``summarize_destinations``.
+        viewer_id: Owner id of the person who looks at the document.
+        locale: Language of the labels that are not names.
 
     Returns:
         New list of destination dicts with these keys added.
@@ -243,6 +281,8 @@ def label_destinations(
             .all()
         )
         integrations = {int(row.id): row for row in rows}
+    sees_people = viewer_id is not None and viewer_id == file_record.owner_id
+    others = _recipient_places(db, file_record, integration_ids - integrations.keys()) if sees_people else {}
 
     links: dict[str, str] = {}
     if destinations:
@@ -259,13 +299,16 @@ def label_destinations(
         config: str | None = None
         label: str
         if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
-            integration = integrations.get(int(suffix))
+            integration, person = others.get(int(suffix), (integrations.get(int(suffix)), ""))
             kind = str(integration.integration_type).lower() if integration else None
-            if integration is not None:
-                label = str(integration.name or integration.integration_type)
-                config = str(integration.config or "{}")
+            if integration is None:
+                label = translate("destination.somewhere_else", locale)
             else:
-                label = "Personal destination"
+                config = str(integration.config or "{}")
+                label = str(integration.name or integration.integration_type)
+            if person:
+                service = BUILTIN_DESTINATION_LABELS.get(str(kind), str(kind).replace("_", " ").title())
+                label = translate("destination.of_person", locale, service=service, person=person)
         else:
             label = BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
         brand = destination_brand(kind, config)

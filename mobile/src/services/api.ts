@@ -177,6 +177,8 @@ export interface FileDestination {
   updated_at: string | null;
   label?: string;
   kind?: string | null;
+  /** Whose logo stands for the destination, e.g. `hetzner` for an SFTP storage box. */
+  brand?: string | null;
   /** Link to the document at this destination, when known. */
   url?: string | null;
 }
