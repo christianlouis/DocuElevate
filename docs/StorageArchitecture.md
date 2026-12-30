@@ -155,6 +155,10 @@ When a person changed pages of the document (`files.page_turns`, see [Edit pages
 working copy that way. The original is never changed. If the suggested name is still the same, the new processed file then
 replaces the old one instead of getting a suffix, so storage places that keep one file per name do not get a second copy.
 
+Corrected lines of the recognized text (`files.text_corrections`, see [Correct text](howto/CorrectText.md)) are kept with
+their page in the original, their place, and the old and new words. They are written into the invisible text of the filed
+PDF, and every later run puts them into its working copy again. A line that a later run does not find is marked as lost.
+
 ## Versions of a document
 
 The received file never changes. Whatever is made from it becomes a new version, and no version overwrites another one.

@@ -8016,7 +8016,7 @@
   "correct_text.accept": "Übernehmen",
   "correct_text.no_suggestions": "Die KI hat auf dieser Seite nichts zu korrigieren gefunden.",
   "correct_text.no_lines": "Auf dieser Seite wurde kein Text erkannt.",
-  "correct_text.lost": "Das Dokument wurde neu gelesen, und diese Korrekturen passen zu keiner Zeile mehr. Korrigier die Zeile noch einmal oder verwirf die Korrektur.",
+  "correct_text.lost": "Das Dokument wurde neu gelesen, und diese Korrekturen passen zu keiner Zeile mehr. Korrigiere die Zeile noch einmal oder verwirf die Korrektur.",
   "correct_text.lost_line": "Seite {page}: Aus „{old}“ wurde „{new}“.",
   "correct_text.forget": "Verwerfen",
   "correct_text.save": "Speichern",

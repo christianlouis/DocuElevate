@@ -1109,6 +1109,29 @@ To only turn pages, send clockwise angles (90, 180 or 270) by page number, relat
 
 **Response** (`202`): `{"status": "queued", "file_id": 123, "task_id": "..."}`
 
+**GET** `/api/files/{file_id}/text`
+
+Says what can be corrected in the recognized text of a scan: `pages`, `ai` (suggestions are possible), `lost` (corrections whose line the last run did not find, each with `id`, `page`, `old` and `new`) and `state`. Owner and editors only, like all addresses below. `409` when the document has no PDF, is signed or is being processed.
+
+- **GET** `/api/files/{file_id}/text/pages/{page}` returns `lines`, each with `text`, `box` (left, top, right and bottom as parts of the page) and `words`. `can_correct` is `false` when the page has visible text of its own.
+- **GET** `/api/files/{file_id}/text/pages/{page}/doubts` reads the page once more on this server and returns the `words` the OCR is not sure of, those with digits first: `line`, `word` (both from 0) and `read` (the other reading, or `null`).
+- **POST** `/api/files/{file_id}/text/pages/{page}/suggestions` sends the text of the page to the AI and returns `lines` with `line` and `text`. It changes nothing. `409` when AI is off for the document.
+
+**POST** `/api/files/{file_id}/text`
+
+Saves corrected lines of one page. The original file and the picture are not changed. An empty `text` takes the line out. `forget` drops lost corrections by their `id`. `409` when the pages or a line changed since `GET`.
+
+```json
+{
+  "page": 1,
+  "state": "...",
+  "lines": [{"line": 2, "old": "Total 8.40 EUR", "text": "Total 3.40 EUR"}],
+  "forget": []
+}
+```
+
+**Response** (`202`): `{"status": "queued", "file_id": 123, "state": "..."}`. The filed PDF and the search follow in the background.
+
 **Error Responses**:
 - `404`: File not found, or you may not edit it
 - `409`: The document is being processed, has no usable or a password-protected file, has more than 100 pages, is signed, changed in the meantime, or is split into letters and would get another order
