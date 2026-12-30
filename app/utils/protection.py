@@ -162,6 +162,9 @@ HEALTH_D2_PATTERN = (
     r"|methadon|substitutionsbehand|addiction|substance abuse"
     r"|\bhiv\b|\baids\b|\baids-?hilfe|hepatitis[ -]?[bc]\b|syphilis|chlamyd|gonorrh|sexual health"
     r"|humangenet|genetisch|gentest|genetic|dna[- ]test"
+    r"|\b(?:tadalafil|sildenafil|vardenafil|avanafil|viagra|cialis|levitra|spedra)\b|erektion|erectile|potenzmittel"
+    r"|sexualmedi|sexualthera|sexuelle gesundheit|sexuell übertragb|geschlechtskrank"
+    r"|empfängnisverhüt|verhütungsmittel|antibabypille|pille danach|contracepti"
     r"|schwangerschaftsabbr|schwangerschaftskonflikt|abortion|kinderwunsch|fertility"
     r"|rehabilitation|reha-?(?:klinik|bericht|entlass|zentrum)"
 )

@@ -25,6 +25,7 @@ import {
   View,
 } from "react-native";
 import { WebView } from "react-native-webview";
+import ServiceLogo from "../components/ServiceLogo";
 import { themed, useColors } from "../context/BrandContext";
 import type { FileDestination, FileDetail } from "../services/api";
 import api from "../services/api";
@@ -92,19 +93,11 @@ function logStepIcon(status: string): { name: keyof typeof Ionicons.glyphMap; co
   return { name: "ellipse-outline", color: "#6b7280" };
 }
 
-function destinationIcon(kind: string | null | undefined): keyof typeof Ionicons.glyphMap {
-  const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
-    dropbox: "logo-dropbox",
-    google_drive: "logo-google",
-    email: "mail-outline",
-    icloud: "logo-apple",
-    s3: "server-outline",
-    s3_secondary: "server-outline",
-    ftp: "server-outline",
-    sftp: "server-outline",
-    webdav: "server-outline",
-  };
-  return (kind && icons[kind]) || "cloud-upload-outline";
+/** Status of the document in the language of the app. A status the app does not know yet is shown as it comes. */
+function statusText(status: string): string {
+  const key = `files.status_${status?.toLowerCase()}`;
+  const translated = t(key);
+  return translated === key ? status.replace(/_/g, " ") : translated;
 }
 
 function destinationStatusText(dest: FileDestination): string {
@@ -296,7 +289,7 @@ export default function FileDetailScreen() {
                 </Text>
               ) : null}
               <Text style={[styles.statusBadge, { color: statusColor(status.status) }]}>
-                {status.status.charAt(0).toUpperCase() + status.status.slice(1).replace(/_/g, " ")}
+                {statusText(status.status)}
               </Text>
             </View>
           </View>
@@ -355,7 +348,7 @@ export default function FileDetailScreen() {
               const url = openableUrl(dest.url);
               const row = (
                 <>
-                  <Ionicons name={destinationIcon(dest.kind)} size={20} color="#374151" style={styles.logIcon} />
+                  <ServiceLogo brand={dest.brand} kind={dest.kind} />
                   <View style={styles.logContent}>
                     <Text style={[styles.destLabel, url ? styles.destLabelLink : null]}>
                       {dest.label ?? dest.destination}

@@ -4940,6 +4940,8 @@
   "integrations.borrowed_locked": "Diese Verbindung nutzt das Konto einer anderen Person. Nur ein Tribe-Admin kann das Ziel oder die Anmeldung ändern.",
   "integrations.borrowed_notice": "Nutzt das Konto von __NAME__. Nur ein Tribe-Admin kann den Ordner oder die Anmeldung ändern.",
   "integrations.borrowed_someone": "einer anderen Person",
+  "destination.of_person": "{service} von {person}",
+  "destination.somewhere_else": "Anderer Speicherort",
   "einvoice.not_an_invoice": "Diese XML-Datei ist keine E-Rechnung. DocuElevate nimmt XML nur als XRechnung oder ZUGFeRD-Rechnung an.",
   "einvoice.pdf.title": "Rechnung {number}",
   "einvoice.pdf.note": "Lesbare Kopie einer E-Rechnung (XRechnung). Die Original-XML-Datei ist diesem PDF angehängt.",

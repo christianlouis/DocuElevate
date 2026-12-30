@@ -100,18 +100,21 @@ def _receivers(record: FileRecord, people: list[Person]) -> list[dict[str, Any]]
     return receivers
 
 
-def _place(db: Session, record: FileRecord, destinations: list[dict[str, Any]], can_edit: bool) -> dict[str, Any]:
+def _place(
+    db: Session, request: Request, record: FileRecord, destinations: list[dict[str, Any]], can_edit: bool
+) -> dict[str, Any]:
     """Return the topic folder and the copies in the owner's storage."""
     topics = topics_for_file(db, record) if can_edit else []
     delivered = [entry for entry in destinations if entry["status"] == "success"]
     failed = [entry for entry in destinations if entry["status"] == "failure"]
     edited = str(stored_metadata(record).get("edited_at") or "")
+    names = {"viewer_id": get_current_owner_id(request), "locale": detect_language(request)}
     newest = max((str(entry["updated_at"] or "") for entry in delivered), default="")
     return {
         "topic": topic_of(record) if topics else "",
         "topics": list(dict.fromkeys([*topics, FALLBACK_TOPIC])) if topics else [],
-        "copies": label_destinations(db, record, delivered) if can_edit else [],
-        "failed": label_destinations(db, record, failed) if can_edit else [],
+        "copies": label_destinations(db, record, delivered, **names) if can_edit else [],
+        "failed": label_destinations(db, record, failed, **names) if can_edit else [],
         "outdated": bool(can_edit and newest and edited and _instant(edited) > _instant(newest)),
     }
 
@@ -212,7 +215,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "can_bring_back": role == "owner" and any(user_id != record.owner_id for user_id in for_ids),
         "copies": _copies(db, record, people, role == "owner", addressed),
         "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],
-        "place": _place(db, record, status["destinations"], can_edit),
+        "place": _place(db, request, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,
         "question": _question(db, request, record, owner_id),
         "scan": scan,
