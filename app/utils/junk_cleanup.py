@@ -237,6 +237,11 @@ def apply(db: Session, ids: list[int], backup_root: str, batch_size: int = 200) 
                 for row in db.execute(select(table).where(table.c.file_id.in_(chunk))):
                     backup.write(json.dumps({"table": name, "row": _row(row)}) + "\n")
                     counts[name] += 1
+                    if name == "document_versions" and row.path:
+                        real = os.path.realpath(row.path)
+                        known = {path for path, _target in moves}
+                        if real.startswith(workdir + os.sep) and os.path.isfile(real) and real not in known:
+                            moves.append((real, _quarantine_target(quarantine_dir, real)))
             duplicate_refs = db.execute(
                 select(files.c.id, files.c.duplicate_of_id).where(
                     files.c.duplicate_of_id.in_(chunk), files.c.id.not_in(chunk)

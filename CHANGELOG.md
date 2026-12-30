@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.33 (2026-12-30)
+
+### Features
+
+- Keep every version of a document and where its pages came from
+  ([#2096](https://github.com/christianlouis/DocuElevate/pull/2096),
+  [`6dcd6a4`](https://github.com/christianlouis/DocuElevate/commit/6dcd6a4072b09bbbe8f9664979e6af9abfe3bf69))
+
+
 ## v0.278.32 (2026-12-30)
 
 ### Features

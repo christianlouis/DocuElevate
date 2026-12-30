@@ -117,7 +117,7 @@ def test_it_is_never_proposed_or_cut(client, db_session, old) -> None:
 
 def test_single_pages_are_not_merged(db_session, old, tmp_path) -> None:
     with pytest.raises(ValueError, match="signed"):
-        document_merge.write_merged_pdf([old], str(tmp_path / "merged" / "x.pdf"))
+        document_merge.write_merged_pdf(db_session, [old], str(tmp_path / "merged" / "x.pdf"))
 
 
 def test_no_archive_copy_no_repair_no_shrinking(db_session, old, tmp_path, signed) -> None:

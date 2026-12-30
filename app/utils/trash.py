@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import shutil
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,12 +25,15 @@ from app.models import (
     INCLUDE_TRASHED,
     ArrivalStamp,
     DocumentReference,
+    DocumentSource,
+    DocumentVersion,
     EmergencyDocument,
     FileRecord,
     MatterDocument,
     MetadataCorrection,
     TrashedCopy,
 )
+from app.utils import document_versions
 
 logger = logging.getLogger(__name__)
 
@@ -140,11 +144,12 @@ def restore(db: Session, records: list[FileRecord]) -> list[int]:
     return ids
 
 
-def _own_files(record: FileRecord, root: Path) -> dict[Path, set[str]]:
-    """Files of *record* inside *root*, each with every spelling the database may hold for it (#1972)."""
+def _own_files(record: FileRecord, root: Path, versions: Iterable[str] = ()) -> dict[Path, set[str]]:
+    """Files of *record* and its *versions* inside *root*, each with every spelling the database may hold (#1972)."""
     names = [value for column in FILE_COLUMNS if (value := getattr(record, column.key))]
     if record.processed_file_path:
         names.append(str(Path(record.processed_file_path).with_suffix(".json")))  # the metadata next to the PDF
+    names.extend(versions)
     files: dict[Path, set[str]] = {}
     for name in names:
         path = Path(name) if Path(name).is_absolute() else root / name
@@ -171,6 +176,10 @@ def _users_of(db: Session, files: list[dict[Path, set[str]]]) -> dict[Path, set[
             for name in names:
                 if name in by_name:
                     users[by_name[name]].add(int(file_id))
+        for file_id, name in db.query(DocumentVersion.file_id, DocumentVersion.path).filter(
+            DocumentVersion.path.in_(by_name)
+        ):
+            users[by_name[name]].add(int(file_id))
     return users
 
 
@@ -231,7 +240,8 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
     ids = [int(r.id) for r in records]
     parents = {int(r.split_parent_id) for r in records if r.split_parent_id}
     root = Path(settings.workdir).resolve()
-    own_files = {int(r.id): _own_files(r, root) for r in records}
+    versions = document_versions.stored_paths(db, ids)
+    own_files = {int(r.id): _own_files(r, root, versions.get(int(r.id), ())) for r in records}
     users = _users_of(db, list(own_files.values()))
     # Before the rows, so no text stays behind when the index is down.  Nothing is lost if a document then stays: it
     # left the index when it went to the trash, and restoring it adds it again.
@@ -249,7 +259,8 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                 # EmergencyDocument is not left to the foreign key: SQLite does not enforce it and gives ids out again,
                 # and a new document must never take the place of a deleted one in the emergency folder.
                 for table in (
-                    *(() if proof else (ArrivalStamp,)),  # the stamp is what makes a kept original a proof
+                    # The stamp and the checksums are what makes a kept original a proof.
+                    *(() if proof else (ArrivalStamp, DocumentVersion, DocumentSource)),
                     EmergencyDocument,
                     MatterDocument,
                     DocumentReference,
@@ -260,6 +271,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                 if proof:
                     keep_only_original(db, record, proof)
                 else:
+                    document_versions.forget_sources(db, [file_id])
                     _release_references(db, file_id)
                     db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone
@@ -285,6 +297,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
         owner_id, years = memberships[file_id]
         discard_delivery_copies(file_id)
         shutil.rmtree(root / "tmp" / "split-thumbs" / str(file_id), ignore_errors=True)
+        shutil.rmtree(document_versions.folder_of(file_id), ignore_errors=True)
         queue_property_index(owner_id, years)
         invalidate_attention_counts(owner_id)
     logger.info("Deleted %d file(s) permanently: %s", len(gone), gone)

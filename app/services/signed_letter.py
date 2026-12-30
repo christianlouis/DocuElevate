@@ -20,11 +20,12 @@ from typing import Any
 
 import pypdf
 from pypdf.errors import PyPdfError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.config import settings
 from app.models import FileRecord, LetterDraft
 from app.services.letter_pdf import MAX_BYTES
+from app.utils import document_versions
 from app.utils import text_layer_backfill as copies
 
 logger = logging.getLogger(__name__)
@@ -245,14 +246,18 @@ def report_of(draft: LetterDraft) -> dict[str, Any] | None:
     return json.loads(str(draft.signed_report)) if draft.signed_report else None
 
 
-def _put(file_id: int, path: Path, data: bytes) -> None:
+def _put(draft: LetterDraft, record: FileRecord, path: Path, data: bytes, step: str) -> None:
     """Replace the processed PDF and keep the letter without a signature for the way back."""
+    file_id, db = int(record.id), object_session(record)
+    if db is None:
+        raise SignedLetterError("still_filing")
     folder = copies.folder_of(file_id)
     folder.mkdir(parents=True, exist_ok=True)
     unsigned = folder / "unsigned.pdf"
     if not unsigned.exists():
         shutil.copy2(path, unsigned)
-    copies.put_processed(file_id, path, data)
+    done = {"step": step, "by": document_versions.PERSON}
+    copies.put_processed(db, file_id, path, data, done, made_by=str(draft.owner_id))
 
 
 def _place(record: FileRecord) -> Path:
@@ -274,7 +279,7 @@ def take(draft: LetterDraft, record: FileRecord, data: bytes) -> None:
     path = _place(record)
     if not record.original_file_path or not _same_letter(str(record.original_file_path), data):
         raise SignedLetterError("other_letter")
-    _put(int(record.id), path, data)
+    _put(draft, record, path, data, "signature")
     draft.signed_report = json.dumps(
         {"sha256": hashlib.sha256(data).hexdigest(), "signers": signers}, ensure_ascii=False
     )
@@ -289,7 +294,7 @@ def take_back(draft: LetterDraft, record: FileRecord) -> None:
     path, unsigned = _place(record), copies.folder_of(int(record.id)) / "unsigned.pdf"
     if not unsigned.is_file():
         raise SignedLetterError("still_filing")
-    _put(int(record.id), path, unsigned.read_bytes())
+    _put(draft, record, path, unsigned.read_bytes(), "take_back")
     draft.signed_report = None
 
 
