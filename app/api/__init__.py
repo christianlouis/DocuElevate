@@ -89,6 +89,7 @@ from app.api.properties import router as properties_router  # Property year file
 from app.api.protection_backfill import router as protection_backfill_router
 from app.api.qr_auth import router as qr_auth_router
 from app.api.queue import router as queue_router
+from app.api.reading_grants import router as reading_grants_router
 from app.api.receipt_session import router as receipt_session_router  # Monthly receipts session (#1620)
 from app.api.regular_mail import router as regular_mail_router
 from app.api.reply_drafts import router as reply_drafts_router  # Own letters (#1943)
@@ -239,6 +240,7 @@ router.include_router(calendar_feed_router)
 router.include_router(setup_interview_router)
 router.include_router(topic_folders_router)
 router.include_router(emergency_folder_router)
+router.include_router(reading_grants_router)
 router.include_router(account_context_router)
 router.include_router(financial_accounts_router)
 router.include_router(bank_connections_router)

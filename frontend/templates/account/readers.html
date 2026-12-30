@@ -1,0 +1,87 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.readers") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set small = "min-h-10 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50" %}
+{% set givers = people | selectattr("lets_me_read") | list %}
+<div class="max-w-3xl space-y-6" x-data="readers()">
+  {{ ui.page_header(_("account.nav.readers"), subtitle=_("readers.intro"), icon="fas fa-book-open-reader") }}
+  <p role="status" x-cloak x-show="status" x-text="status" class="text-sm text-gray-700"></p>
+  <p role="alert" x-cloak x-show="error" x-text="error" class="break-words text-sm text-red-700"></p>
+
+  {% call ui.card(_("readers.mine")) %}
+    {% if people %}
+    <ul class="divide-y divide-gray-200">
+      <template x-for="one in people" :key="one.user_id">
+        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div class="min-w-0">
+            <p class="break-words text-sm font-medium text-gray-900" x-text="one.name"></p>
+            <p class="text-sm text-gray-700" x-text="one.may_read_mine ? labels.can : labels.cannot"></p>
+          </div>
+          <button type="button" class="{{ small }}" :disabled="busy" :aria-label="(one.may_read_mine ? labels.end : labels.allow) + ': ' + one.name"
+                  @click="change(one)" x-text="one.may_read_mine ? labels.end : labels.allow"></button>
+        </li>
+      </template>
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-600">{{ _("readers.nobody") }}</p>
+    {% endif %}
+  {% endcall %}
+
+  {% call ui.card(_("readers.scope")) %}
+    <ul class="list-disc space-y-1 pl-5 text-sm text-gray-700">
+      <li>{{ _("readers.scope_letters") }}</li>
+      <li>{{ _("readers.scope_rights") }}</li>
+      <li>{{ _("readers.scope_several") }}</li>
+      <li>{{ _("readers.scope_not") }}</li>
+    </ul>
+  {% endcall %}
+
+  {% call ui.card(_("readers.theirs")) %}
+    {% if givers %}
+    <ul class="divide-y divide-gray-200">
+      {% for one in givers %}
+      <li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+        <span class="min-w-0 break-words font-medium text-gray-900">{{ one.name }}</span>
+        <a href="/files?person={{ one.user_id | urlencode }}" class="text-blue-700 underline">{{ _("next.tribe.letters") }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-600">{{ _("readers.theirs_none") }}</p>
+    {% endif %}
+  {% endcall %}
+</div>
+<script>
+function readers() {
+  const labels = {{ {
+    "can": _("readers.can"), "cannot": _("readers.cannot"), "allow": _("readers.allow"), "end": _("readers.end"),
+    "confirm": _("readers.confirm"), "allowed": _("readers.allowed"), "ended": _("readers.ended"),
+    "failed": _("readers.failed"),
+  } | tojson }};
+  return {
+    labels, people: {{ people | tojson }}, busy: false, status: '', error: '',
+    async change(one) {
+      const allow = !one.may_read_mine;
+      if (allow && !window.confirm(labels.confirm.replace('__name__', () => one.name))) return;
+      this.busy = true; this.status = ''; this.error = '';
+      try {
+        const response = await fetch('/api/reading-grants/' + encodeURIComponent(one.user_id), {
+          method: allow ? 'PUT' : 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        one.may_read_mine = (await response.json()).may_read_mine;
+        this.status = (allow ? labels.allowed : labels.ended).replace('__name__', () => one.name);
+      } catch (e) {
+        this.error = labels.failed;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

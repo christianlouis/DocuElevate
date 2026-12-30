@@ -4692,6 +4692,14 @@ Returns who a document is shared with.  Accessible to any user with at least `vi
 ]
 ```
 
+## Reading all letters of somebody else
+
+See the [guide](howto/LetOthersReadYourLetters.md). Everybody decides only about their own letters. Restricted API
+tokens are refused, and the calls answer `404` without user accounts.
+
+- **GET** `/api/reading-grants`: the members of your Tribes, whether they may read all your letters and whether you may read theirs
+- **PUT**, **DELETE** `/api/reading-grants/{user_id}`: let a member of your Tribe read all your letters, take it back
+
 ## Emergency folder
 
 Documents that trusted people may open after a waiting period (#1543). See the [guide](howto/EmergencyFolder.md). All

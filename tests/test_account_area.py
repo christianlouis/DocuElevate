@@ -42,6 +42,7 @@ _GUARDED_VIEWS = [
     ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),
     ("app.views.account", "separator_sheets_page", "/account/separator-sheets"),
     ("app.views.tribes", "tribes_page", "/account/tribes"),
+    ("app.views.tribes", "readers_page", "/account/readers"),
     ("app.views.devices", "devices_page", "/account/devices"),
     ("app.views.api_tokens", "api_tokens_page", "/account/api-tokens"),
     ("app.views.shared_links", "shared_links_page", "/account/shared-links"),
@@ -76,6 +77,7 @@ def test_account_nav_lists_the_sections_in_order():
         "context",
         "financial_accounts",
         "tribes",
+        "readers",
         "calendar",
         "notifications",
         "devices",
@@ -158,6 +160,7 @@ def test_section_renders_inside_the_account_frame(client, path):
         patch.object(settings, "tribe_billing_enabled", path == "/account/recommend"),
         patch.object(settings, "referral_program_enabled", True),
         patch("app.views.referrals.get_current_owner_id", return_value="anna"),
+        patch("app.views.tribes.get_current_owner_id", return_value="anna"),
     ):
         response = client.get(path, follow_redirects=False)
     assert response.status_code == 200

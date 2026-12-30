@@ -285,6 +285,7 @@ button above the page) leads to its sections:
 | **Sign-ins** | `/account/logins` | Connect Google or another sign-in to your account, or disconnect it; shown only when such a sign-in is set up. See [how it works](SocialLoginSetup.md#connect-a-sign-in-to-an-existing-account) |
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
 | **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
+| **Who reads my letters** | `/account/readers` | Let a member of your Tribe read all your letters, and take it back ([guide](howto/LetOthersReadYourLetters.md)) |
 | **Where your documents are** | `/account/places` | The folders your documents are filed in, with a link where the service has one. It says so when a folder is in someone else's account and has to be shared with you |
 | **How often the AI is right** | `/account/accuracy` | How many documents the AI read each month, on how many you corrected nothing, and which field you corrected most often |
 | **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
