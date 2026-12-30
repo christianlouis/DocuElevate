@@ -511,6 +511,11 @@ class FileRecord(Base):
     # Who chose these angles; the version made from them names this person.
     page_turns_by = Column(String(255), nullable=True)
 
+    # Level of the weakest electronic signature and what is known about each (app.services.document_signatures).
+    # NULL = not signed, or not looked at yet.
+    signature_level = Column(String(20), nullable=True, index=True)
+    signature_report = Column(Text, nullable=True)
+
     # Pre-computed text embedding vector stored as JSON array of floats
     embedding = Column(Text, nullable=True)
     # Provider and model that made ``embedding`` ("api:<model>" or "local:<model>@<rev>");

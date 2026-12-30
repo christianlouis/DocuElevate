@@ -157,7 +157,7 @@ class TestLimits:
             return [one["title"] for one in self.rows(client, user_id, "ben", show)["letters"]]
 
         answer = self.rows(client, "ben", "ben")
-        assert answer["counts"] == {"all": 3, "new": 1, "added": 0, "open": 1, "shared": 1}
+        assert answer["counts"] == {"all": 3, "new": 1, "added": 0, "open": 1, "shared": 1, "signed": 0}
         by_title = {one["title"]: one for one in answer["letters"]}
         assert [one["name"] for one in by_title["Both"]["people"]] == ["Ben Sonntag", "Anna Sonntag"]
         assert [one["name"] for one in by_title["Old"]["people"]] == ["Ben Sonntag"]
