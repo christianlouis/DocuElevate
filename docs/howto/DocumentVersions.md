@@ -1,6 +1,6 @@
 # See the original and go back to an earlier version
 
-DocuElevate never changes the file that came in. When it straightens a scan, or when you turn a page, it makes a new
+DocuElevate never changes the file that came in. When it straightens a scan, or when you turn or crop a page, it makes a new
 version. On the page of a document, open **Original and changes** to see them all.
 
 - The **original** is always the first entry, with the time it came in.
