@@ -63,3 +63,12 @@ button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
 .also summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); cursor: pointer; }
 .due .also a { display: flex; align-items: center; min-height: 44px; color: var(--link); overflow-wrap: anywhere; }
 .due li:has(.also) { flex-wrap: wrap; }
+#check-why { color: var(--muted); }
+#alike[hidden] { display: none; }
+#alike ul { margin: 0 0 14px; padding: 0; list-style: none; }
+#alike li { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); }
+#alike li input { flex: none; width: 24px; height: 24px; }
+#alike li label { margin: 0; color: var(--ink); font-weight: 400; display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; min-height: 52px; padding: 8px 0; cursor: pointer; }
+#alike li a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); }
+#reviewing { margin: 14px 0 0; color: var(--muted); }
+#reviewing:empty { display: none; }
