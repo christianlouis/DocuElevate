@@ -39,12 +39,13 @@
     {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "grouping = 'category'", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
-    {{ ui.button(_("contracts.filter_open"), size="sm", attrs={"@click": "show('open')", ":aria-pressed": "status === 'open'", ":class": "status === 'open' ? '' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? '' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":aria-pressed": "status === 'dismissed'", ":class": "status === 'dismissed' ? '' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_open"), variant="secondary", size="sm", attrs={"@click": "show('open', 'active')", ":aria-pressed": "status === 'open' && view === 'active'", ":class": "status === 'open' && view === 'active' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_unclear"), variant="secondary", size="sm", attrs={"@click": "show('open', 'suggested')", ":aria-pressed": "status === 'open' && view === 'suggested'", ":class": "status === 'open' && view === 'suggested' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":aria-pressed": "status === 'dismissed'", ":class": "status === 'dismissed' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
-       x-show="oneOffs().length > 1" x-cloak>
+       x-show="view === 'suggested' && oneOffs().length > 1" x-cloak>
     <span x-text="oneOffText()"></span>
     {{ ui.button(_("contracts.dismiss_all"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss(oneOffs())", ":disabled": "busy"}) }}
   </div>
@@ -53,6 +54,9 @@
   <div x-show="loaded && !contracts.length" x-cloak>
     {{ ui.empty_state(_("contracts.empty_title"), _("contracts.empty_hint"), icon="fas fa-file-signature", image="empty") }}
   </div>
+
+  <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="unclearHere()" x-text="unclearText()" x-cloak></p>
+  <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="loaded && contracts.length && !shown().length" x-cloak>{{ _("contracts.none_here") }}</p>
 
   <template x-for="group in groups()" :key="group.key">
   <section class="mb-8">
@@ -126,7 +130,7 @@
             <template x-if="contract.status === 'ended'">
               {{ ui.button(_("contracts.runs_again"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'active', ended_on: null, cancelled_on: null})", ":disabled": "busy"}) }}
             </template>
-            <template x-if="(contract.status === 'suggested' || contract.status === 'active') && editing === contract.id">
+            <template x-if="contract.status === 'suggested' || (contract.status === 'active' && editing === contract.id)">
               {{ ui.button(_("contracts.end"), variant="secondary", size="sm", icon="fas fa-flag-checkered", attrs={"@click": "save(contract, {status: 'ended'})", ":disabled": "busy"}) }}
             </template>
           </div>
@@ -223,11 +227,11 @@ function contractsPage(locale) {
     "looked": _("contracts.look_done"), "lookFailed": _("contracts.look_failed"),
     "until": _("contracts.price_until"),
     "sameAs": _("contracts.same_as"),
-    "oneOffs": _("contracts.one_offs"),
+    "oneOffs": _("contracts.one_offs"), "unclear": _("contracts.unclear_hint"),
     "cancelled": _("reply.cancellation_written"),
   } | tojson }};
   return {
-    locale, status: 'open', contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
+    locale, status: 'open', view: null, contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
     busy: false, editing: null, cancelling: null, form: {}, periods: i18n.periods,
     categories: i18n.categories, order: i18n.order, properties: [], grouping: 'property', canReview: false, review: null, timer: null,
 
@@ -257,6 +261,10 @@ function contractsPage(locale) {
       if (c.ended_on) parts.push(String(c.status === 'ended' ? i18n.endedOn : i18n.endsOn).replace('{date}', () => this.date(c.ended_on)));
       return parts.join(' ');
     },
+    // Running contracts and those whose letters leave it open are two lists.
+    shown() { return this.status === 'open' ? this.contracts.filter((c) => c.status === this.view) : this.contracts; },
+    unclearHere() { return this.status === 'open' && this.view === 'suggested' && this.shown().length > 0; },
+    unclearText() { return String(i18n.unclear).replace('{count}', this.shown().length); },
     groups() {
       // By property: first the properties, then everything else by kind.
       const found = new Map();
@@ -267,7 +275,7 @@ function contractsPage(locale) {
         if (c.status === 'active' && (c.currency || 'EUR') === 'EUR') group.monthly += c.monthly_cents || 0;
       };
       const order = i18n.order.concat('');
-      const sorted = [...this.contracts].sort((a, b) => order.indexOf(a.category || '') - order.indexOf(b.category || ''));
+      const sorted = [...this.shown()].sort((a, b) => order.indexOf(a.category || '') - order.indexOf(b.category || ''));
       if (this.grouping === 'property') {
         for (const one of this.properties) sorted.filter((c) => c.project_id === one.id).forEach((c) => add('p' + one.id, one.name, c));
       }
@@ -308,6 +316,7 @@ function contractsPage(locale) {
         if (!response.ok) throw new Error();
         const data = await response.json();
         this.contracts = data.contracts;
+        if (!this.view) this.view = data.contracts.some((c) => c.status === 'active') || !data.contracts.length ? 'active' : 'suggested';
         this.monthlyTotal = data.monthly_total_cents;
         this.nextCancel = data.next_cancel;
         this.properties = data.properties;
@@ -323,7 +332,7 @@ function contractsPage(locale) {
       if (this.editing === null && this.cancelling === null) { this.load(); return; }
       this.timer = setTimeout(() => this.refresh(), 15000);
     },
-    show(status) { this.status = status; this.editing = null; this.cancelling = null; this.load(); },
+    show(status, view) { this.status = status; if (view) this.view = view; this.editing = null; this.cancelling = null; this.load(); },
 
     startCancel(c) {
       const now = new Date();

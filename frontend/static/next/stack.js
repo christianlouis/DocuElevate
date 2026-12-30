@@ -526,7 +526,10 @@
   /** The box shows the new state at once; it falls back when the choice cannot be stored. */
   async function keepWhole() {
     const keeps = document.getElementById('stack-keep').checked;
+    const before = stack.keep_whole;
+    stack.keep_whole = keeps; // a redraw while it is being stored keeps the tick; taken back when it cannot be stored
     const stored = await send('POST', '/keep-whole', { keep: keeps });
+    if (!stored) stack.keep_whole = before;
     drawHead();
     if (stored) window.ui.notice(keeps ? text.keptWhole : text.notKept);
   }

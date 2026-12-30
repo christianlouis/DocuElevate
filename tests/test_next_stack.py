@@ -367,6 +367,32 @@ class TestKeepWhole:
             assert page.problems == []
         assert self.kept(db_session, scan) is True
 
+    def test_tick_stays_when_the_page_is_drawn_again(self, client, db_session, tribe, browser):
+        """The answer about the people may arrive while the choice is still being stored."""
+        scan = make_stack(db_session, [(0, 1), (2, 3)], 4)
+        pass_on, held = through(client), {}
+
+        def answer(route) -> bool:
+            name = route.request.url.rsplit("/", 1)[-1]
+            if name not in ("people", "keep-whole"):
+                return pass_on(route)
+            held[name] = route
+            return True
+
+        with signed_in(client, "anna"):
+            address = f"{PATH}?scan={scan}"
+            page = open_page(browser, client.get(address).text, answer, address)
+            page.set_default_timeout(5000)
+            with page.expect_request("**/keep-whole"):
+                page.locator("#stack-keep").check()
+            pass_on(held["people"])
+            page.wait_for_function("!document.getElementById('stack-done').disabled")
+            assert page.locator("#stack-keep").is_checked()
+            pass_on(held["keep-whole"])
+            page.locator("#notice", has_text="folder is kept").wait_for()
+            assert page.locator("#stack-keep").is_checked()
+        assert self.kept(db_session, scan) is True
+
     def test_failed_choice_is_taken_back(self, client, db_session, tribe, browser):
         scan = make_stack(db_session, [(0, 1), (2, 3)], 4)
         with signed_in(client, "anna"):
