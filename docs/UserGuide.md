@@ -680,10 +680,11 @@ You can choose another property under **Edit**.
 **Look for contracts** lets the AI read what DocuElevate knows about all your letters, sender by sender: title, date,
 number, amounts and description, not the text. It appears when your administrator switched on
 `CONTRACT_REVIEW_AI_ENABLED`. Contracts that a recent letter shows to be running are added as current, those with a
-confirmed end as ended, and unclear ones as a suggestion. After that DocuElevate looks at new letters every night. What you
+confirmed end as ended. Where the letters leave it open, the contract waits under **Unclear** until you confirm or end
+it. After that DocuElevate looks at new letters every night. What you
 edited, ended or took off the list stays that way, unless a later letter says that the contract has ended.
 
-Without this search, a contract, policy or price notice with a contract number appears as a suggestion; confirm it, correct
+Without this search, a contract, policy or price notice with a contract number appears under **Unclear**; confirm it, correct
 the values, merge two rows that are the same contract, or mark it ended.
 
 Did you cancel a contract yourself? Click **Cancelled** and enter the day and, if you know it, the last day. The contract
