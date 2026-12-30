@@ -4,6 +4,7 @@ Both pages show the numbers of the classic pages: they call the same functions, 
 API. The template says it in words and lets the scripts ``tax.js`` and ``upcoming.js`` change things.
 """
 
+import calendar
 import datetime as dt
 from collections import Counter
 from typing import Any
@@ -17,18 +18,20 @@ from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord
 from app.services.payment_matching import overview
 from app.services.regular_mail import page_hints
 from app.utils.contracts import monthly_total
-from app.utils.i18n import detect_language
+from app.utils.i18n import detect_language, format_month
 from app.utils.money import shown_money
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
 from app.utils.tax_folder import HOUSEHOLD, folder_for, hints_for, person_key, persons_of, visible_rows, years_of
 from app.utils.tax_places import choice_of, choices, names_by_key, section_of
 from app.utils.tax_review import is_running
 from app.utils.tribe_people import readable_name, tribe_people
-from app.utils.upcoming import upcoming_list
+from app.utils.upcoming import upcoming_between, upcoming_list
 from app.utils.user_scope import get_current_owner_id, has_file_role
 from app.views.base import render_next_page
 
 PAGE_SIZE = 200
+#: The calendar opens on the current month when an address asks for a year outside of these.
+CALENDAR_YEARS = range(1900, 2200)
 
 
 def _day(value: Any) -> dt.date | None:
@@ -138,15 +141,20 @@ def _running_contracts(db: Session, owner_id: str | None, language: str) -> dict
     return {"count": len(contracts), "monthly": shown_money(total, "EUR", language) if total else ""}
 
 
-def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
-    owner_id = get_current_owner_id(request)
-    language = detect_language(request)
-    page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
-    for item in page["items"]:  # the groups hold the same objects
+def _show_items(items: list[dict[str, Any]], language: str) -> None:
+    """Add to *items* what the page shows: days as dates and the amount in words."""
+    for item in items:
         item["day"] = _day(item["due_date"])
         item["paid"] = _day(item["paid_on"])
         cents = item["amount_cents"]
         item["amount"] = "" if cents is None else shown_money(cents, item["currency"], language)
+
+
+def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
+    language = detect_language(request)
+    page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
+    _show_items(page["items"], language)  # the groups hold the same objects
     return {
         "groups": page["groups"],
         "done": done,
@@ -160,3 +168,41 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
 def upcoming_page(request: Request, db: Session, done: bool, offset: int) -> Response | None:
     """Return the list of what is coming up, or of what is done, or ``None`` for the classic page."""
     return render_next_page(request, "coming_up.html", lambda: _upcoming_context(request, db, done, offset), db)
+
+
+def _calendar_context(request: Request, db: Session, month: str, day: str, today: dt.date) -> dict[str, Any]:
+    wanted = _day(day)
+    start = _day(f"{month}-01") or wanted or today
+    if start.year not in CALENDAR_YEARS:
+        wanted, start = None, today
+    start = start.replace(day=1)
+    weeks = calendar.Calendar().monthdatescalendar(start.year, start.month)  # whole weeks, from Monday
+    found = upcoming_between(db, request, get_current_owner_id(request), weeks[0][0], weeks[-1][-1], today)
+    language = detect_language(request)
+    _show_items(found["items"], language)
+    days: dict[dt.date, list[dict[str, Any]]] = {}
+    for item in found["items"]:
+        days.setdefault(item["day"], []).append(item)
+    # Open on the day that was asked for, else on the next one of this month with a task, else on its first one.
+    inside = [one for one in days if one.month == start.month]
+    chosen = wanted if wanted in days else next((one for one in inside if one >= today), inside[0] if inside else None)
+    return {
+        "month": start,
+        "month_name": format_month(start.year, start.month, language),
+        "weeks": weeks,
+        "days": days,
+        "chosen": chosen,
+        "today": today,
+        "before": (start - dt.timedelta(days=1)).strftime("%Y-%m"),
+        "after": (start + dt.timedelta(days=31)).strftime("%Y-%m"),
+        "overdue": found["overdue"],
+        "undated": found["undated"],
+        "next_day": found["next"],
+        "done": False,
+    }
+
+
+def calendar_page(request: Request, db: Session, month: str, day: str) -> Response | None:
+    """Return one month of what is coming up as a calendar, or ``None`` for the classic page."""
+    context = lambda: _calendar_context(request, db, month, day, dt.date.today())  # noqa: E731
+    return render_next_page(request, "coming_up_calendar.html", context, db)
