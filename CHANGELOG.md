@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.67 (2026-12-30)
+
+### Features
+
+- Merge contracts with one click and show costs by person
+  ([#2137](https://github.com/christianlouis/DocuElevate/pull/2137),
+  [`5a081a7`](https://github.com/christianlouis/DocuElevate/commit/5a081a77a7da2177ae326aa834e8e96355c6d2b2))
+
+
 ## v0.278.66 (2026-12-30)
 
 ### Bug Fixes
