@@ -53,10 +53,13 @@ in "except", then it concerns the target. Kinds of condition:
 - "text": a word that stands anywhere in the letter. Only when none of the others fits.
 
 Rules for you:
-- "A or B" are two groups. "A and B" are one group with two conditions. One sentence with several targets makes several \
+- "A or B" are two groups. "A and B" are one group with two conditions, but two senders \
+are always two groups, because a letter has one sender. One sentence with several targets makes several \
 rules.
 - "goes to X" is a recipient when X is a name, and an address when X is a street with a number.
-- Copy each value exactly as the person wrote it, without titles, articles or prepositions. Invent no spellings.
+- Copy each value as the person wrote it, without titles, articles or prepositions. Invent no spellings. Only take \
+off the ending a word has because of the sentence, so that the value reads as in a letterhead: "von den Stadtwerken \
+Musterstadt" is "Stadtwerke Musterstadt", "außer Mahnungen" is "Mahnung".
 - "target" is the id from the list that is meant, also when the person uses another word for them, such as "Mum" for \
 somebody whom the sentence or an earlier rule shows to be that. When you are not sure, "target" is "" and "wanted" is \
 the person's word.
@@ -148,11 +151,30 @@ def _plain(text: str) -> str:
     return re.sub(r"[^0-9a-z]", "", _fold(text))
 
 
+def _was_said(value: str, known: str) -> bool:
+    """Return whether *value* stands in what is *known*; a word may lack up to two letters of its ending."""
+    if _plain(value) in "|".join(_plain(one) for one in known.split("|")):
+        return True
+    said = [_plain(word) for word in re.split(r"[^\w]+", known)]
+
+    def found(word: str) -> bool:
+        if word in said:
+            return True
+        return (
+            len(word) >= 4
+            and word.isalpha()
+            and any(one.startswith(word) and len(one) <= len(word) + 2 for one in said)
+        )
+
+    words = [word for word in (_plain(one) for one in re.split(r"[^\w]+", value)) if word]
+    return bool(words) and all(found(word) for word in words)
+
+
 def _checked(items: Any, known: str) -> list[dict[str, str]]:
     """Keep the conditions whose value was really said and that a rule can hold."""
     result = []
     for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict) or _plain(str(item.get("value") or "")) not in known:
+        if not isinstance(item, dict) or not _was_said(str(item.get("value") or ""), known):
             continue
         # A street without a number is no address, and "12" is no number, but both may still be words to look for.
         for kind in (str(item.get("kind")), "text"):
@@ -166,6 +188,14 @@ def _checked(items: Any, known: str) -> list[dict[str, str]]:
     return result
 
 
+def _one_sender_each(group: list[dict[str, str]]) -> list[list[dict[str, str]]]:
+    """Split a group with several senders: "from A and B" means either, since a letter has one sender."""
+    senders = [one for one in group if one["kind"] == "sender"]
+    if len(senders) < 2:
+        return [group]
+    return [[one for one in group if one is sender or one["kind"] != "sender"] for sender in senders]
+
+
 def read_answer(answer: str | None, text: str, targets: list[Target], known: list[str]) -> tuple[list[Draft], str]:
     """Return the drafts in an answer and what the AI could not turn into a rule."""
     raw = str(answer or "")
@@ -173,9 +203,7 @@ def read_answer(answer: str | None, text: str, targets: list[Target], known: lis
         data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     except ValueError:
         return [], ""
-    said = "|".join(
-        _plain(one) for one in [text, *known, *(name for one in targets for name in (one.name, *one.names))]
-    )
+    said = "|".join([text, *known, *(name for one in targets for name in (one.name, *one.names))])
     by_id = {f"P{at}": one for at, one in enumerate(targets, start=1)}
     drafts = []
     rules = data.get("rules") if isinstance(data, dict) else None
@@ -187,7 +215,7 @@ def read_answer(answer: str | None, text: str, targets: list[Target], known: lis
             checked = _checked(group, said)
             # A group that lost a condition would catch more than the person said.
             if checked and len(checked) == len(group):
-                groups.append(checked)
+                groups += _one_sender_each(checked)
         try:
             conditions = read_conditions({"any": groups, "except": _checked(item.get("except"), said)})
         except RuleError:
