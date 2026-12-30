@@ -4786,7 +4786,7 @@
   "contracts.one_off": "Das sieht nach einer Fahrkarte oder einem Gutschein aus, nicht nach einem Vertrag.",
   "contracts.one_offs": "{count} Einträge sehen nach Fahrkarten oder Gutscheinen aus, nicht nach Verträgen.",
   "contracts.same_as": "Wahrscheinlich derselbe Vertrag wie {contract}: Die Nummer unterscheidet sich nur in den Buchstaben davor.",
-  "contracts.setting_review_ai": "Die KI die laufenden Verträge in den Briefen einer Person finden lassen: auf Klick in allen Briefen, danach jede Nacht in den neuen. Sie sieht Titel, Absender, Art, Datum, Nummer, Beträge und Beschreibung, nie den Text eines Briefs.",
+  "contracts.setting_review_ai": "Die KI die laufenden Verträge in den Briefen einer Person finden lassen: auf Klick in allen Briefen, danach jede Nacht in den neuen. Die KI sieht Titel, Absender, Art, Datum, Nummer, Beträge und Beschreibung, nie den Text eines Briefs.",
   "contracts.look": "Nach Verträgen suchen",
   "contracts.look_hint": "Die KI sieht Titel, Absender, Datum und Beschreibung deiner Briefe, nicht ihren Text. Was du selbst geändert hast, bleibt so.",
   "contracts.look_first": "DocuElevate kann alle deine Briefe nach laufenden Verträgen durchsehen: Kredite, Versicherungen, Energie, Telefon und mehr.",
