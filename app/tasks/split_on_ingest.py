@@ -47,9 +47,10 @@ from app.utils.document_recipients import add_sheet_recipient
 from app.utils.document_versions import source_facts
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
+from app.utils.page_turns import PageEdits
 from app.utils.pass_on import address_to, deliver_to
 from app.utils.pdf_security import classify_pdf_input
-from app.utils.received_pages import file_to_cut, turned_copy, with_turns
+from app.utils.received_pages import edited_copy, file_to_cut, with_edits
 from app.utils.separator_codes import sheet_before
 from app.utils.signed_pdf import add_page
 from app.utils.split_edit import back_to_earlier, dropped_pages, ranges_of, written_letters
@@ -209,8 +210,8 @@ def _child_exists(db, file_id: int, name: str) -> bool:
     )
 
 
-def _manual_source(record: FileRecord, page_count: int | None) -> tuple[str, list[int] | None] | None:
-    """Return the PDF to cut for a split a person asked for, and the angles its pages have to be turned by first."""
+def _manual_source(record: FileRecord, page_count: int | None) -> tuple[str, PageEdits | None] | None:
+    """Return the PDF to cut for a split a person asked for, and how its pages have to stand first."""
     return file_to_cut(record, source_pdf_path(record), page_count)
 
 
@@ -235,11 +236,11 @@ def _write_manual_parts(file_id: int) -> bool:
         try:
             if found is None:
                 raise FileNotFoundError("no PDF with the reviewed pages")
-            path, turns = found
+            path, edits = found
             dropped = dropped_pages(data)
-            if turns:
+            if edits:
                 groups = [{*range(first, last + 1)} - dropped for first, last in ranges]
-                upright = turned_copy(path, turns, os.path.join(out_dir, "upright.pdf"), groups)
+                upright = edited_copy(path, edits, os.path.join(out_dir, "upright.pdf"), groups)
                 written = write_parts(upright, ranges, out_dir, stem, dropped)
                 os.unlink(upright)
             else:
@@ -265,7 +266,7 @@ def _write_manual_parts(file_id: int) -> bool:
         data["ingest"]["parts"] = entries = []
         deliveries = []
         for (p, n), who, pages in zip(written, people, ranges, strict=True):
-            facts = with_turns(source | {"pages": _page_numbers(*pages, dropped)}, turns)
+            facts = with_edits(source | {"pages": _page_numbers(*pages, dropped)}, edits)
             same = _same_letter(db, file_id, facts, data)
             if same is not None:
                 # Its borders did not change, so it stays the document it is.

@@ -36,7 +36,7 @@ from app.utils.ocr_provider import (
     get_ocr_providers,
     merge_ocr_results,
 )
-from app.utils.page_turns import stored_turns
+from app.utils.page_turns import stored_edits
 from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
 from app.utils.text_quality import TextSource, check_text_quality, compare_text_quality
 from app.utils.tribe_usage import book_ocr
@@ -481,7 +481,7 @@ def process_with_ocr(
         # Continue pipeline: rotate pages (if needed), then extract metadata
         if rotation_data and file_id is not None:
             with SessionLocal() as db:
-                if stored_turns(db.query(FileRecord).filter_by(id=file_id).first()) is not None:
+                if stored_edits(db.query(FileRecord).filter_by(id=file_id).first()) is not None:
                     rotation_data = {}  # a person decided how the pages stand
         if handled_pages:
             rotate_pdf_pages.delay(

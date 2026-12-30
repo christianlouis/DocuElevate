@@ -1085,11 +1085,23 @@ An editor can reprocess a document using its current quality level by omitting t
 
 **GET** `/api/files/{file_id}/page-turns`
 
-Returns the number of pages that can be turned: `{"file_id": 123, "pages": 3}`.
+Says how the pages stand now, relative to the original: `pages` (number of pages in the original), `arrangement` (all pages that stay, in their order, each with `page`, `turn`, `mirror` and `crop`), `as_scanned`, `empty` (pages that look empty), `can_crop` (PDFs only) and `state`. With `full: false` the pages can only be turned. Owner and editors only. **GET** `/api/files/{file_id}/page-turns/pages/{page}/picture?width=400` returns a page of the original as a PNG.
 
 **POST** `/api/files/{file_id}/page-turns`
 
-Turns pages by hand and runs the whole processing again. Owner and editors only. The keys are page numbers starting at 1, the values clockwise angles (90, 180 or 270) relative to the page as the thumbnail shows it now. Pages you leave out stay as they are. The original file is not changed.
+Changes pages by hand and runs the whole processing again. Owner and editors only. The original file is not changed. Send all pages that stay, in their order, with the `state` from the last `GET`:
+
+```json
+{
+  "pages": [{"page": 3, "turn": 90}, {"page": 1, "mirror": true, "crop": [0, 0, 1, 0.8]}],
+  "as_scanned": false,
+  "state": "..."
+}
+```
+
+`page` is the number in the original. A page is first cropped (left, top, right and bottom of the part that stays visible, from 0 to 1, at least a tenth of the page), then mirrored left to right, then turned clockwise. The cropped part is only hidden and stays in the file. `as_scanned` leaves out the automatic straightening and cropping.
+
+To only turn pages, send clockwise angles (90, 180 or 270) by page number, relative to the page as the thumbnail shows it now. Pages you leave out stay as they are:
 
 ```json
 {"turns": {"1": 90, "3": 180}}
@@ -1099,12 +1111,12 @@ Turns pages by hand and runs the whole processing again. Owner and editors only.
 
 **Error Responses**:
 - `404`: File not found, or you may not edit it
-- `409`: The document is being processed, has no usable or a password-protected file, has more than 100 pages, or changed in the meantime
+- `409`: The document is being processed, has no usable or a password-protected file, has more than 100 pages, is signed, changed in the meantime, or is split into letters and would get another order
 - `503`: The processing could not be started; nothing was changed
 
 **GET** `/api/files/{file_id}/versions`
 
-Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made, and which of them were `turned` for it. For a scan that was split, `made` lists its `letters` (`pages`, and `title` and `url` for those the caller may open) the `unused` pages, and under `earlier` the letters of former divisions that the caller may open. Documents from before versions were kept have `number: null`.
+Returns the received file first, then every version in `versions`: `number` (0 is the original), `name`, `title`, `at`, `changes` (made by a person), `automatic` (made by DocuElevate), `current`, `can_use`, `open_url` and `download_url`. `sources` says from which pages of a scan or of other documents it was made, and which of them were `turned`, `mirrored` or `cropped` for it. For a scan that was split, `made` lists its `letters` (`pages`, and `title` and `url` for those the caller may open) the `unused` pages, and under `earlier` the letters of former divisions that the caller may open. Documents from before versions were kept have `number: null`.
 
 For a document that came with a mail whose file is kept, the first entry of `sources` is that mail (`kind: "mail"`). **GET** `/api/files/{file_id}/mail` returns the mail as an `.eml` file, and with `?stamped=true` together with its time stamp in one `.asics` container (`404` without a stamp that fits the mail). Only for the person who owns all documents of the mail.
 

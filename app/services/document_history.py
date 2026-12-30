@@ -18,6 +18,7 @@ from app.utils import text_layer_backfill as copies
 from app.utils.arrival_stamp import stamp_of
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
+from app.utils.page_turns import PageEdits
 from app.utils.signed_pdf import is_signed
 from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
 from app.utils.trash import with_trashed
@@ -76,6 +77,27 @@ def version_name(number: int, locale: str) -> str:
     return translate("versions.original", locale) if number == 0 else translate("versions.name", locale, number=number)
 
 
+def _pages_text(edits: PageEdits, locale: str) -> str:
+    """Say what a person did to the pages, with the page numbers of the original."""
+    kept = [page.page for page in edits.pages]
+    found = {
+        "turn": [page.page for page in edits.pages if page.turn],
+        "mirror": [page.page for page in edits.pages if page.mirror],
+        "cut": [page.page for page in edits.pages if page.crop],
+        "left_out": [number for number in range(1, edits.total + 1) if number not in kept],
+    }
+    words = [
+        translate(f"versions.step_{name}", locale, pages=page_words(pages, locale))
+        for name, pages in found.items()
+        if pages
+    ]
+    if kept != sorted(kept):
+        words.append(translate("versions.step_order", locale))
+    if edits.as_scanned:
+        words.append(translate("versions.step_as_scanned", locale))
+    return ", ".join(words)
+
+
 def _step_text(step: dict[str, Any], locale: str) -> str | None:
     name = step.get("step")
     if name == "turn":
@@ -83,6 +105,8 @@ def _step_text(step: dict[str, Any], locale: str) -> str | None:
         if pages:
             return translate("versions.step_turn", locale, pages=page_words(pages, locale))
         return translate("versions.step_turn_none" if "angles" in step else "versions.step_turn_some", locale)
+    if name == "pages":
+        return _pages_text(PageEdits.from_data(step), locale)
     if name == "restore":
         return translate("versions.step_restore", locale, version=version_name(int(step["version"]), locale))
     return translate(f"versions.step_{name}", locale) if name in _PLAIN_STEPS else None
@@ -228,11 +252,22 @@ def _mail(db: Session, record: FileRecord, user_id: str | None, locale: str) -> 
             "at": mail.received_at,
             "url": url,
             "stamped_at": stamp.stamped_at if stamp else None,
-            "turned": None,
+            **_source_changes([], [], locale),
             "kind": "mail",
             "proof_url": f"{url}?stamped=true" if stamp else None,
         }
     ]
+
+
+def _source_changes(numbers: list[int], changes: list[Any], locale: str) -> dict[str, str | None]:
+    """Which pages of a source were turned, mirrored or cropped for the new document, in words."""
+    found: dict[str, list[int]] = {"turned": [], "mirrored": [], "cropped": []}
+    for page, noted in zip(numbers, changes, strict=False):
+        change = noted if isinstance(noted, dict) else {"turn": noted}
+        for name, key in (("turned", "turn"), ("mirrored", "mirror"), ("cropped", "crop")):
+            if change.get(key):
+                found[name].append(page)
+    return {name: page_words(pages, locale) if pages else None for name, pages in found.items()}
 
 
 def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
@@ -243,8 +278,7 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
     for row in rows:
         numbers = json.loads(str(row.pages))
         pages = page_words(numbers, locale)
-        angles = json.loads(str(row.turns)) if row.turns else []
-        turned = [page for page, angle in zip(numbers, angles, strict=False) if angle]
+        changes = _source_changes(numbers, json.loads(str(row.turns)) if row.turns else [], locale)
         source = with_trashed(db.query(FileRecord)).filter(FileRecord.id == row.source_file_id).first()
         text = translate(f"versions.source_{kind}", locale, pages=pages)
         url = None
@@ -258,7 +292,7 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
                 "at": at,
                 "url": url,
                 "stamped_at": stamp.stamped_at if stamp else None,
-                "turned": page_words(turned, locale) if turned else None,
+                **changes,
                 "kind": kind,
                 "proof_url": None,
             }
@@ -342,9 +376,9 @@ def use_again(db: Session, record: FileRecord, number: int, user_id: str | None)
         raise HistoryError("signed")
     if hash_file(str(kept)) != chosen.sha256:
         raise HistoryError("damaged")
-    turns = versions.chosen_turns(rows, number)
-    # The next processing run starts from the original again and has to turn the pages the same way.
-    record.page_turns = json.dumps(turns) if turns is not None else None  # type: ignore[assignment]
-    record.page_turns_by = user_id if turns is not None else None  # type: ignore[assignment]
+    edits = versions.chosen_edits(rows, number)
+    # The next processing run starts from the original again and has to change the pages the same way.
+    record.page_turns = json.dumps(edits.to_data()) if edits is not None else None  # type: ignore[assignment]
+    record.page_turns_by = user_id if edits is not None else None  # type: ignore[assignment]
     step = {"step": "restore", "version": number, "by": versions.PERSON}
     copies.put_processed(db, int(record.id), present, kept.read_bytes(), step, made_by=user_id, made_from=number)

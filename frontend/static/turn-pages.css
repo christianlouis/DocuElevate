@@ -1,4 +1,4 @@
-/* Turn the pages of a scan (components/turn_pages.html), the same in both interfaces. Plain CSS, no build step. The
+/* Change the pages of a document (components/turn_pages.html), the same in both interfaces. Plain CSS, no build step. The
    colours come from the interface around the dialog, as in decision-cards.css. */
 .turn-pages {
   --d-surface: var(--surface, #fff);
@@ -33,7 +33,7 @@ html.dark .turn-pages {
 .turn-pages::backdrop { background: #0b24478c; }
 .turn-pages [hidden] { display: none !important; }
 .turn-pages p { margin: 0 0 16px; color: var(--d-muted); font-size: 16px; line-height: 1.45; }
-.turn-pages :is(button, p):focus-visible { outline: 3px solid var(--d-link); outline-offset: 2px; }
+.turn-pages :is(button, p, input):focus-visible { outline: 3px solid var(--d-link); outline-offset: 2px; }
 .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .turn-head h2 { margin: 0; color: var(--d-ink); font-size: 23px; font-weight: 700; line-height: 1.25; }
 .turn-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--d-tint); color: var(--d-link); cursor: pointer; }
@@ -44,6 +44,33 @@ html.dark .turn-pages {
 .turn-frame { display: flex; align-items: center; justify-content: center; overflow: hidden; aspect-ratio: 1; padding: 6px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-tint); color: var(--d-muted); font-size: 14px; text-align: center; }
 .turn-frame img { display: block; max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 5px #0003; transition: transform .2s ease; }
 .turn-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: var(--d-ink); font-size: 15px; }
+.turn-tools + .turn-tools { justify-content: center; gap: 4px; }
+.turn-icon:disabled, .turn-text:disabled { opacity: .4; cursor: default; }
+.turn-text { min-height: 44px; padding: 6px 12px; border: 0; background: none; color: var(--d-link); font-size: 15px; font-weight: 600; cursor: pointer; }
+.turn-list .turn-text { display: block; width: 100%; text-align: center; }
+.turn-list li[draggable="true"] { cursor: grab; }
+.turn-list .out .turn-frame { opacity: .35; }
+.turn-check { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; color: var(--d-ink); font-size: 16px; }
+.turn-check input { flex: none; width: 22px; height: 22px; margin: 0; }
+.turn-check small { display: block; font-weight: 400; color: var(--d-muted); font-size: 14px; line-height: 1.4; }
+.turn-crop h3 { margin: 0 0 8px; color: var(--d-ink); font-size: 18px; font-weight: 700; outline: 0; }
+.turn-stage { position: relative; overflow: hidden; width: fit-content; max-width: 100%; margin: 0 auto 20px; background: #fff; box-shadow: 0 1px 5px #0003; }
+.turn-stage canvas { display: block; max-width: 100%; max-height: 52dvh; }
+.turn-box { position: absolute; outline: 2px solid var(--d-fill); box-shadow: 0 0 0 200vmax #0b244780; }
+.turn-box i { position: absolute; width: 44px; height: 44px; touch-action: none; }
+.turn-box i::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--d-fill); border: 2px solid #fff; }
+.turn-box i:nth-child(odd) { left: -10px; }
+.turn-box i:nth-child(even) { right: -10px; }
+.turn-box i:nth-child(-n+2) { top: -10px; }
+.turn-box i:nth-child(n+3) { bottom: -10px; }
+.turn-box i:is(:first-child, :last-child) { cursor: nwse-resize; }
+.turn-box i:not(:first-child, :last-child) { cursor: nesw-resize; }
+.turn-edges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px 24px; margin-bottom: 16px; color: var(--d-ink); font-size: 15px; }
+.turn-edges label { margin: 0; }
+.turn-edges input { display: block; width: 100%; height: 32px; accent-color: var(--d-fill); }
+.turn-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.turn-choice .turn-save { width: auto; }
+.turn-pages .turn-said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .turn-pages .turn-hint { font-size: 14px; }
 .turn-pages .turn-error { color: var(--d-danger); }
 .turn-pages .turn-error:empty { display: none; }

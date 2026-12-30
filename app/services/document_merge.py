@@ -28,7 +28,7 @@ from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
 from app.utils.pdf_security import open_pdf_reader
 from app.utils.protection import inherit_protection
-from app.utils.received_pages import file_to_cut, page_total, turned_copy, with_turns
+from app.utils.received_pages import edited_copy, file_to_cut, page_total, with_edits
 from app.utils.signed_pdf import add_page, signed_file
 
 logger = logging.getLogger(__name__)
@@ -208,15 +208,15 @@ def write_merged_pdf(db: Session, records: list[FileRecord], out_path: str) -> t
             raise FileNotFoundError(f"no stored PDF for file {record.id}")
         if signed_file(record):
             raise ValueError(f"file {record.id} is signed")
-        path, turns = found
-        upright = turned_copy(path, turns, f"{out_path}.{record.id}.part", [range(len(turns))]) if turns else None
+        path, edits = found
+        upright = edited_copy(path, edits, f"{out_path}.{record.id}.part", [range(len(edits.pages))]) if edits else None
         try:
             with open(upright or path, "rb") as fh:
                 reader = open_pdf_reader(fh)
                 for page in reader.pages:
                     add_page(writer, page)
                 facts = source_facts(db, record, path, list(range(1, len(reader.pages) + 1)))
-                sources.append(with_turns(facts, turns))
+                sources.append(with_edits(facts, edits))
                 db.commit()  # Reading and writing the other files takes long, and nobody should wait for it.
         finally:
             if upright:
