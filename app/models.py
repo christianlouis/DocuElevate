@@ -3953,6 +3953,20 @@ class ArrivalStamp(Base):
     issuer_state = Column(String(12), nullable=False, index=True)
 
 
+class MailStamp(Base):
+    """A time stamp on a received mail that brought documents (#2086). Goes when the mail itself is deleted."""
+
+    __tablename__ = "mail_stamps"
+
+    id = Column(Integer, primary_key=True)
+    mail_id = Column(Integer, ForeignKey("inbound_mails.id", ondelete="CASCADE"), nullable=False, unique=True)
+    sha256 = Column(String(64), nullable=False)
+    token = Column(LargeBinary, nullable=False)
+    stamped_at = Column(DateTime(timezone=True), nullable=False)
+    authority = Column(String(255), nullable=False)
+    issuer_state = Column(String(12), nullable=False, index=True)
+
+
 class DocumentVersion(Base):
     """One state of a document's file (#2082). Rows are only ever added, see ``app.utils.document_versions``.
 
@@ -4025,6 +4039,8 @@ class DocumentSource(Base):
     sha256 = Column(String(64), nullable=False)
     #: JSON list of page numbers in the source, starting at 1.
     pages = Column(Text, nullable=False)
+    #: JSON list with the clockwise angle each of these pages was turned by first; NULL when none was (#2086).
+    turns = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False)
 
 

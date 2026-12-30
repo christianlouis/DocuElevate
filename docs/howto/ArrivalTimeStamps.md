@@ -22,7 +22,8 @@ For a **qualified** time stamp, European law presumes that the date and time are
 - **When the document arrived.** The time is that of the stamp. It lies shortly after the arrival, or later when the
   service could not be reached.
 - **What happened before DocuElevate stored it.** A photo, an office file or the text of a mail is turned into a PDF on
-  arrival. For these, the PDF is the stored original that gets the stamp, not the file you sent.
+  arrival. For these, the PDF is the stored original that gets the stamp, not the file you sent. A mail that is stored
+  as a whole has [a stamp of its own](#mails).
 
 - **Anything about the time before the stamp.** The operator can also have older documents stamped. Such a stamp says that
   the file is unchanged since that day, not since it arrived.
@@ -89,6 +90,15 @@ openssl dgst -sha256 "letter (Version 2).pdf"                      # must be "sh
 
 The stamp proves that this version and this record existed at that time and are unchanged since. It does not prove who
 made the change.
+
+## Mails
+
+A mail that reached DocuElevate at [its own address](InboundMail.md) and brought documents gets a time stamp as well. On
+the page of each document, open **Original and changes**. If you may read the mail, you see its subject and sender there,
+the time of the stamp, and **Download mail with time stamp**. The package works like the one for an original and can be
+checked in the same way. The stamp is deleted together with the mail.
+
+Attachments that DocuElevate collects from your mailbox have a stamp of their own, but the mail itself is not kept.
 
 ## How long it holds
 

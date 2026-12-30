@@ -16,11 +16,12 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from limits import parse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import get_current_user, require_login
@@ -29,6 +30,7 @@ from app.database import get_db
 from app.models import InboundAddress, InboundMail, Tribe
 from app.services import inbound_addresses as addresses
 from app.services import inbound_mail, inbound_providers, mail_copies
+from app.utils.arrival_stamp import pack
 from app.utils.i18n import detect_language, translate
 from app.utils.user_scope import get_current_owner_id
 
@@ -466,15 +468,33 @@ def decide_mail(request: Request, mail_id: int, body: Decision, db: DbSession) -
 
 @router.get("/files/{file_id}/mail", summary="Download the mail a document arrived with", response_model=None)
 @require_login
-def download_mail(request: Request, file_id: int, db: DbSession) -> FileResponse:
+def download_mail(
+    request: Request,
+    file_id: int,
+    db: DbSession,
+    stamped: bool = Query(False, description="Together with its time stamp in one ASiC-S container"),
+) -> FileResponse:
     """Return the original mail as an ``.eml`` file, for the owner of all documents that came out of it."""
     mail = inbound_mail.mail_of_document(db, file_id, get_current_owner_id(request))
     path = inbound_mail.raw_file(mail) if mail else None
     if path is None:
         raise HTTPException(status_code=404, detail="No mail for this document")
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
+    if stamped:
+        stamp = inbound_mail.stamp_of_mail(db, mail)
+        package = pack(path, f"mail-{file_id}.eml", str(stamp.sha256), bytes(stamp.token)) if stamp else None
+        if package is None:
+            raise HTTPException(status_code=404, detail="No time stamp that fits this mail")
+        return FileResponse(
+            package,
+            media_type="application/vnd.etsi.asic-s+zip",
+            filename=f"mail-{file_id}.asics",
+            headers=headers,
+            background=BackgroundTask(package.unlink, missing_ok=True),
+        )
     return FileResponse(
         path,
         media_type="application/octet-stream",
         filename=f"mail-{file_id}.eml",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+        headers=headers,
     )

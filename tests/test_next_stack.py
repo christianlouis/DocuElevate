@@ -10,6 +10,8 @@ from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, Use
 from app.utils.stack_letters import missing_pages
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
+from tests.test_page_turns import scan as scan_file
+from tests.test_page_turns import sheet
 
 PATH = "/files/splits"
 
@@ -245,6 +247,35 @@ class TestChanging:
             for title in ("power", "<b>school</b>"):
                 make_letter(db_session, "anna", title, "sonntag", split_parent_id=scan)
             page.locator("a.caption b", has_text="<b>school</b>").wait_for(timeout=8000)
+
+    @pytest.mark.parametrize("width", [390, 1280])
+    def test_split_again(self, client, db_session, tribe, browser, tmp_path, width):
+        path = scan_file(tmp_path / "stack.pdf", *(sheet() for _ in range(4)))
+        files = {"original_file_path": path, "processed_file_path": path, "mime_type": "application/pdf"}
+        scan = make_stack(db_session, [(0, 1), (2, 3)], 4, status="applied", **files)
+        row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan).one()
+        row.parts = json.dumps({**json.loads(row.parts), "ingest": {"parts": [{"name": "a.pdf"}, {"name": "b.pdf"}]}})
+        for title in ("a", "b"):
+            make_letter(db_session, "anna", title, "sonntag", split_parent_id=scan)
+        with signed_in(client, "anna"), patch("app.tasks.split_on_ingest.split_incoming_document.delay") as split:
+            page = show(client, browser, scan, viewport={"width": width, "height": 800})
+            with page.expect_request("**/start?again=true"):
+                page.get_by_role("button", name="Split differently").click()
+            page = open_page(
+                browser, client.get(f"{PATH}?scan={scan}&cut=1").text, through(client), PATH, reduced_motion="reduce"
+            )
+            assert "Move the borders" in page.locator("#stack-text").inner_text()
+            assert page.locator("#stack-again").is_hidden()
+            page.locator('[data-cut="2"]').click()
+            settle(page)
+            assert stored(db_session, scan)["status"] == "applied"  # not before it is confirmed
+            page.locator("#stack-done").click()
+            assert "The letters you have now stay" in page.locator("#confirm-text").inner_text()
+            page.locator("#confirm-yes").click()
+            page.locator("h1", has_text="being separated").wait_for()
+            split.assert_called_once_with(scan)
+        kept = stored(db_session, scan)
+        assert (kept["status"], kept["count"], len(kept["parts"]["earlier"])) == ("applying", 3, 1)
 
     def test_one_letter_and_back(self, client, db_session, tribe, browser):
         scan = make_stack(db_session, [(0, 1), (2, 3)], 4)

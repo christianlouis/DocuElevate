@@ -21,6 +21,7 @@ from app.services.document_merge import (
     proposal_file_ids,
     write_merged_pdf,
 )
+from app.utils.received_pages import text_on_some_pages
 
 logger = logging.getLogger(__name__)
 
@@ -68,12 +69,14 @@ def apply_document_merge(self, proposal_id: int) -> dict:
         db.commit()
         owner_id, source_integration_id = first.owner_id, first.source_integration_id
 
+    recognize = {"force_cloud_ocr": True} if text_on_some_pages(out_path) else {}
     process_document.delay(
         out_path,
         name,
         owner_id=owner_id,
         source_integration_id=source_integration_id,
         split_checked=True,
+        **recognize,
     )
     logger.info("Merge proposal %s applied: %d files into one document", proposal_id, len(ids))
     return {"status": "applied", "proposal_id": proposal_id}

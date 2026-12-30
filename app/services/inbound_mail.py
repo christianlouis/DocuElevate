@@ -30,7 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import AttentionItem, FileRecord, InboundAddress, InboundMail, InboundMailFile
+from app.models import AttentionItem, FileRecord, InboundAddress, InboundMail, InboundMailFile, MailStamp
 from app.services import inbound_addresses, mail_copies
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.utils import attention_events
@@ -592,6 +592,11 @@ def mail_of_document(db: Session, file_id: int, user_id: str | None) -> InboundM
     return mail if all(_owns(db, sibling, user_id) for sibling in siblings) else None
 
 
+def stamp_of_mail(db: Session, mail: InboundMail) -> MailStamp | None:
+    """The time stamp on the received mail, if it has one."""
+    return db.query(MailStamp).filter_by(mail_id=mail.id).first()
+
+
 def discard_mails(db: Session, address: InboundAddress) -> list[Path]:
     """Drop the mails of a given-up address that never became a document; returns their files.
 
@@ -635,6 +640,7 @@ def drop_originals_of_files(db: Session, file_ids: list[int], *, keep_for_others
     paths = [path for mail in mails if (path := raw_file(mail))]
     for mail in mails:
         mail.raw_path = None
+    db.query(MailStamp).filter(MailStamp.mail_id.in_([mail.id for mail in mails])).delete(synchronize_session=False)
     db.query(InboundMailFile).filter(InboundMailFile.file_id.in_(file_ids)).delete(synchronize_session=False)
     return paths
 

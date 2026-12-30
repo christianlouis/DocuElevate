@@ -341,12 +341,17 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         for file_id in file_ids:
             shutil.rmtree(document_versions.folder_of(file_id), ignore_errors=True)
         # Incoming mails (#1557): a Tribe's address goes to another admin, the person's own originals go.
+        from app.models import InboundMail, MailStamp
         from app.services.inbound_addresses import release_for_account_deletion
         from app.services.inbound_mail import originals_of_owner
 
         release_for_account_deletion(db, owner_id)
         for path in originals_of_owner(db, owner_id):
             path.unlink(missing_ok=True)
+        # SQLite gives the ids of deleted mails out again, so their stamps are not left to the foreign key.
+        db.query(MailStamp).filter(
+            MailStamp.mail_id.in_(db.query(InboundMail.id).filter(InboundMail.owner_id == owner_id))
+        ).delete(synchronize_session=False)
 
         # Delete indirect children before their owner-scoped parent rows.
         pipeline_ids = db.query(Pipeline.id).filter(Pipeline.owner_id == owner_id)

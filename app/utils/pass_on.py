@@ -5,6 +5,8 @@ copies nothing. Putting a file into the person's own storage is a second, explic
 cannot be taken back.
 """
 
+import os
+
 from sqlalchemy.orm import Session
 
 from app.models import FILE_SHARE_ROLE_VIEWER, DocumentRecipient, FileRecord, FileShare, SeparatorSheet, TribeMembership
@@ -140,3 +142,15 @@ def add_storage_copy(db: Session, file_id: int, person: Person, tribe_id: str | 
     tribe = tribe_id if tribe_id in person.tribe_ids else min(person.tribe_ids)
     db.add(DocumentRecipient(file_id=file_id, user_id=person.user_id, tribe_id=tribe, reason=REASON_PASSED_ON))
     return True
+
+
+def deliver_to(record: FileRecord, person_ids: list[str]) -> None:
+    """Queue a copy of a finished letter for the storage of everyone in *person_ids* who has one."""
+    from app.tasks.send_to_all import get_user_destination_count, send_to_user_destinations
+
+    path = str(record.processed_file_path or "")
+    if not os.path.isfile(path):
+        return  # still being processed: the normal delivery takes the new people along
+    for person_id in person_ids:
+        if get_user_destination_count(person_id) > 0:
+            send_to_user_destinations.delay(path, person_id, record.id, from_tribe=True)

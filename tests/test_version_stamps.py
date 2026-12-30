@@ -196,6 +196,7 @@ def test_a_letter_names_the_stamp_of_its_stack(env, client, monkeypatch):  # noq
             source_version=0,
             sha256=stack.filehash,
             pages="[2, 3]",
+            turns="[0, 90]",
             created_at=datetime.now(UTC),
         )
     )
@@ -208,7 +209,7 @@ def test_a_letter_names_the_stamp_of_its_stack(env, client, monkeypatch):  # noq
     assert not _stamped(env, 1)
     (source,) = json.loads(_stamped(env, 2)[0].record)["sources"]
     arrival = env.db.query(ArrivalStamp).filter_by(file_id=1).one()
-    assert (source["pages"], source["sha256"]) == ([2, 3], stack.filehash)
+    assert (source["pages"], source["sha256"], source["turns"]) == ([2, 3], stack.filehash, [0, 90])
     assert source["received_stamp"]["token_sha256"] == hashlib.sha256(arrival.token).hexdigest()
     answer = client.get("/api/files/2/versions").json()
     assert [one["label"] for one in answer["versions"][0]["stamps"]] == [
@@ -217,6 +218,11 @@ def test_a_letter_names_the_stamp_of_its_stack(env, client, monkeypatch):  # noq
     ]
     assert answer["sources"][0]["stamped_at"].startswith("2026-12-29T21:22:23")
     assert client.get("/api/files/2/versions/0/proof").status_code == 200
+    env.db.query(DocumentSource).update({"turns": None})
+    env.db.commit()
+    assert client.get("/api/files/2/versions/0/proof").status_code == 404
+    env.db.query(DocumentSource).update({"turns": "[0, 90]"})
+    env.db.commit()
     # The stack goes for good: the letter still proves which one it was.
     versions.forget_sources(env.db, [1])
     env.db.commit()
