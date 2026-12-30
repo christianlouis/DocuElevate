@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
+from app.services.document_signatures import report_of
 from app.services.letters import sent_as
 from app.services.matters import direction_of
 from app.tasks.document_split import _is_pdf
@@ -218,6 +219,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "matter": matter_of_letter(db, request, record),
         "ask_path": ASK_PATH,
         "state": state,
+        "signatures": report_of(record),
         "sent_letters": sent_as(db, owner_id or "default", [int(record.id)]).get(int(record.id), [])
         if role == "owner"
         else [],

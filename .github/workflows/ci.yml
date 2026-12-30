@@ -142,7 +142,9 @@ jobs:
       - run: pip install pip-audit>=2.7.0
       # CVE-2026-137940: Pillow ImageMath crash, no fixed release yet; DocuElevate does not use ImageMath.
       # Remove the exception once Pillow 13.1.0 is out.
-      - run: pip-audit -r requirements.txt --desc on --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-137940
+      # GHSA-g75f-g53v-794x: slow bleach.linkify(parse_email=True), no fixed release yet. bleach comes with fints, which
+      # only calls bleach.clean. Remove the exception once a bleach release after 6.4.0 fixes it.
+      - run: pip-audit -r requirements.txt --desc on --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-g75f-g53v-794x
 
   mobile-checks:
     name: Mobile Lockfile & Static Checks

@@ -29,6 +29,7 @@ from app.utils.learned_identifiers import route_or_learn
 # Import notification utilities
 from app.utils.notification import notify_file_processed
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, retire_encrypted_original
+from app.utils.signed_pdf import signed_file
 from app.utils.stack_people import address_by_source
 from app.utils.user_notification import notify_user_document_processed
 
@@ -68,6 +69,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     unlocked = False
     superseded = False
     relinked = False
+    signed = False
     if file_id is None:
         with SessionLocal() as db:
             # Only as a last resort, try to find by exact match on local_filename
@@ -76,6 +78,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             if file_record:
                 file_id = file_record.id
                 owner_id = file_record.owner_id
+                signed = signed_file(file_record) is not None
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
                     privacy_changed_file_id = cast(int, file_record.id)
@@ -89,6 +92,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
             if file_record:
                 owner_id = file_record.owner_id
+                signed = signed_file(file_record) is not None
                 superseded = isinstance(file_record.superseded_by_id, int)
                 relinked = getattr(file_record, "delivery_suppressed", False) is True
                 unlocked = str(file_record.original_file_path or "").endswith(UNLOCKED_SUFFIX)
@@ -167,6 +171,15 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             check_page_completeness.delay(file_id)
         except Exception as e:
             logger.warning("[%s] Could not queue page completeness check: %s", task_id, e)
+
+    # 4e. Read who signed an electronically signed PDF
+    if signed:
+        try:
+            from app.tasks.signed_letters import read_signatures
+
+            read_signatures.delay(file_id)
+        except Exception as e:
+            logger.warning("[%s] Could not queue reading the signatures: %s", task_id, e)
 
     # 4a. Trigger PDF/A archival conversion if enabled
     if settings.enable_pdfa_conversion:

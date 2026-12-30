@@ -36,6 +36,8 @@ MAX_SIGNATURES = 10
 #: What is known about the certificate of a signer.
 PENDING, QUALIFIED, SEAL, OTHER = "pending", "qualified", "seal", "other"
 EXPIRED, UNCHECKED = "expired", "unchecked"
+#: The certificate calls itself qualified, but its issuer is not on the list of today. Anybody can write that.
+UNLISTED = "unlisted"
 #: The countries whose lists the list of the European Union names.
 COUNTRIES = frozenset(
     "AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split()
@@ -54,7 +56,82 @@ class SignedLetterError(ValueError):
 def _signatures(data: bytes) -> list[Any]:
     from pyhanko.pdf_utils.reader import PdfFileReader
 
-    return list(PdfFileReader(io.BytesIO(data), strict=False).embedded_regular_signatures)
+    reader = PdfFileReader(io.BytesIO(data), strict=False)
+    if reader.encrypted:
+        reader.decrypt("")  # opens a file that is only protected against changes
+    signatures = list(reader.embedded_regular_signatures)
+    for one in signatures:
+        attributes = one.signer_info["signed_attrs"]
+        one.attributes_in_file = attributes.untag().dump() if attributes else None
+    return signatures
+
+
+#: The start of a SHA-2 hash inside an RSA signature, in the short form some signing programs use, and ECDSA signatures
+#: in the plain form of the German BSI (TR-03111). Both are common in German and Italian qualified signatures.
+_SHORT_HASHES = {
+    "sha256": bytes.fromhex("302f300b06096086480165030402010420"),
+    "sha384": bytes.fromhex("303f300b06096086480165030402020430"),
+    "sha512": bytes.fromhex("304f300b06096086480165030402030440"),
+}
+_PLAIN_ECDSA = {
+    f"0.4.0.127.0.7.1.1.4.1.{number}": name for number, name in ((3, "sha256"), (4, "sha384"), (5, "sha512"))
+}
+
+
+def _verifies(signature: bytes, data: bytes, key_info: Any, algorithm: Any) -> bool:
+    """Check a signature in one of the two forms above, which the library does not know."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+    key = serialization.load_der_public_key(key_info.dump())
+    try:
+        if isinstance(key, ec.EllipticCurvePublicKey):
+            digest = _PLAIN_ECDSA.get(algorithm["algorithm"].dotted)
+            size = (key.curve.group_order.bit_length() + 7) // 8
+            if digest is None or len(signature) != 2 * size:
+                return False
+            pair = encode_dss_signature(int.from_bytes(signature[:size]), int.from_bytes(signature[size:]))
+            key.verify(pair, data, ec.ECDSA(getattr(hashes, digest.upper())()))
+            return True
+        if isinstance(key, rsa.RSAPublicKey) and algorithm.signature_algo == "rsassa_pkcs1v15":
+            signed = key.recover_data_from_signature(signature, padding.PKCS1v15(), None)
+            return any(signed == start + hashlib.new(name, data).digest() for name, start in _SHORT_HASHES.items())
+    except (InvalidSignature, ValueError):
+        pass
+    return False
+
+
+def _validator(original: bytes | None) -> Any:
+    """Return the check of a single signature.
+
+    *original* are the signed attributes exactly as they stand in the file. The library may write them anew while it
+    reads them, and then a genuine signature no longer matches.
+    """
+    from cryptography.exceptions import InvalidSignature
+    from pyhanko_certvalidator.errors import AlgorithmNotSupported
+    from pyhanko_certvalidator.sig_validate import DefaultSignatureValidator, SignatureValidationContext
+
+    class Validator(DefaultSignatureValidator):  # type: ignore[misc]
+        def validate_signature(
+            self,
+            signature: bytes,
+            signed_data: bytes,
+            public_key_info: Any,
+            signature_algorithm: Any,
+            context: SignatureValidationContext = SignatureValidationContext(),
+        ) -> None:
+            for data in filter(None, (signed_data, original)):
+                try:
+                    super().validate_signature(signature, data, public_key_info, signature_algorithm, context)
+                    return
+                except (InvalidSignature, AlgorithmNotSupported):
+                    if not context.prehashed and _verifies(signature, data, public_key_info, signature_algorithm):
+                        return
+            raise InvalidSignature
+
+    return Validator()
 
 
 def _status(signature: Any, trust: Any = None, moment: dt.datetime | None = None) -> Any:
@@ -63,7 +140,11 @@ def _status(signature: Any, trust: Any = None, moment: dt.datetime | None = None
     from pyhanko_certvalidator import ValidationContext
 
     context = ValidationContext(
-        trust_manager=trust, trust_roots=None if trust else [], allow_fetching=False, moment=moment
+        trust_manager=trust,
+        trust_roots=None if trust else [],
+        allow_fetching=False,
+        moment=moment,
+        signature_validator=_validator(getattr(signature, "attributes_in_file", None)),
     )
     return validate_pdf_signature(signature, signer_validation_context=context)
 
@@ -240,29 +321,69 @@ def country_of(certificate: Any) -> str:
     return {"GR": "EL", "GB": ""}.get(value, value)
 
 
-def _issuer_state(signature: Any, registry: Any) -> str:
-    """Return whether the certificate was qualified when the letter was signed."""
-    from pyhanko.sign.validation.qualified.assess import QualificationAssessor
-    from pyhanko.sign.validation.qualified.tsp import QcCertType, TSPTrustManager
+def _trust(registry: Any) -> Any:
+    """Return the trust in the services of the lists. Some time stamp services stand there as an issuer of stamps."""
+    from pyhanko.sign.validation.qualified.tsp import TSPTrustManager
 
-    trust = TSPTrustManager(registry)
-    status = _status(signature, trust)
-    stamp = status.timestamp_validity
-    now = dt.datetime.now(dt.timezone.utc)
-    # Certificates of remote signatures live for hours. Only a trusted time stamp proves that it was in time.
-    moment = stamp.timestamp if stamp is not None and stamp.valid and stamp.intact and stamp.trusted else None
-    if moment is not None:
-        status = _status(signature, trust, moment)
+    class Trust(TSPTrustManager):  # type: ignore[misc]
+        def find_potential_issuers(self, cert: Any) -> Any:
+            yield from super().find_potential_issuers(cert)
+            for authority in self.tsp_registry.known_timestamp_authorities:
+                anchor = self.as_trust_anchor(authority)
+                if anchor is not None and authority.is_potential_issuer_of(cert):
+                    yield anchor
+
+    return Trust(registry)
+
+
+def _proven_time(signature: Any, trust: Any) -> dt.datetime | None:
+    """Return the time a trusted time stamp proves. The certificate of the stamp itself may have expired since."""
+    stamp = _status(signature, trust).timestamp_validity
+    if stamp is None or not (stamp.valid and stamp.intact):
+        return None
+    if not stamp.trusted:
+        stamp = _status(signature, trust, stamp.timestamp).timestamp_validity
+    return stamp.timestamp if stamp.trusted else None
+
+
+def _state(signature: Any, registry: Any, trust: Any, moment: dt.datetime | None) -> str:
+    """Return whether the certificate was qualified at *moment*, or is now."""
+    from pyhanko.sign.ades.qualified_asn1 import get_qc_statements
+    from pyhanko.sign.validation.qualified.assess import QualificationAssessor
+    from pyhanko.sign.validation.qualified.tsp import QcCertType
+
+    status = _status(signature, trust, moment)
     certificate = status.signing_cert
+    now = dt.datetime.now(dt.timezone.utc)
     if not certificate.not_valid_before <= (moment or now) <= certificate.not_valid_after:
         return EXPIRED
     if not status.trusted or status.validation_path is None:
-        return OTHER
+        claims = {one["statement_id"].native for one in get_qc_statements(certificate)}
+        return UNLISTED if "qc_compliance" in claims else OTHER
     result = QualificationAssessor(registry).check_entity_cert_qualified(status.validation_path, moment)
     if not result.status.qualified or not result.status.qc_key_security.is_qscd:
         return OTHER
     # A seal stands for an organisation. It does not replace the signature of a person.
     return {QcCertType.QC_ESIGN: QUALIFIED, QcCertType.QC_ESEAL: SEAL}.get(result.status.qc_type, OTHER)
+
+
+def issuer_state(signature: Any, registry: Any) -> str:
+    """Return whether the certificate was qualified when the letter was signed."""
+    trust = _trust(registry)
+    # Certificates of remote signatures live for minutes. Only a trusted time stamp proves that it was in time.
+    state = _state(signature, registry, trust, _proven_time(signature, trust))
+    return OTHER if state == UNLISTED else state
+
+
+def state_as_stated(signature: Any, registry: Any) -> str:
+    """Return what :func:`issuer_state` would be if the time that the file itself states were true. Not a proof.
+
+    :data:`UNLISTED` is told apart here.
+    """
+    when, _ = _time(_status(signature))
+    if when is None:
+        return EXPIRED
+    return _state(signature, registry, _trust(registry), when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc))
 
 
 def look_up(db: Session, draft_id: int) -> None:
@@ -284,7 +405,7 @@ def look_up(db: Session, draft_id: int) -> None:
         if registry is not None and any(True for _ in registry.known_certificate_authorities):
             for number, signature in enumerate(signatures):
                 if country_of(signature.signer_cert) in COUNTRIES:
-                    states[number] = _issuer_state(signature, registry)
+                    states[number] = issuer_state(signature, registry)
     except Exception as exc:  # noqa: BLE001 - an unreachable list is no verdict on the signature
         logger.warning("The issuers of a signature could not be looked up (%s)", type(exc).__name__)
     db.refresh(draft)
