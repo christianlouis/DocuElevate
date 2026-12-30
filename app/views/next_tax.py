@@ -21,6 +21,7 @@ from app.utils.i18n import detect_language
 from app.utils.money import shown_money
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
 from app.utils.tax_folder import HOUSEHOLD, folder_for, hints_for, person_key, persons_of, visible_rows, years_of
+from app.utils.tax_places import choice_of, choices, names_by_key, section_of
 from app.utils.tax_review import is_running
 from app.utils.tribe_people import readable_name, tribe_people
 from app.utils.upcoming import upcoming_list
@@ -50,13 +51,26 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
     language = detect_language(request)
     rows = visible_rows(db, me, request)
     names = {one.user_id: one.name for one in tribe_people(db, owner_id)}
+    found = persons_of(rows, me)
+    others = names_by_key(db, [one["key"] for one in found])
     persons = [
-        {**one, "name": names.get(one["key"]) or readable_name(None, one["key"])} for one in persons_of(rows, me)
+        {
+            **one,
+            "name": others.get(one["key"], {}).get("name") or names.get(one["key"]) or readable_name(None, one["key"]),
+            "association": others.get(one["key"], {}).get("association", False),
+        }
+        for one in found
     ]
     keys = [one["key"] for one in persons]
     person = person if person in keys else (keys[0] if keys else person_key(me))
+    chosen = next((one for one in persons if one["key"] == person), None)
+    building = chosen["name"] if chosen and chosen["association"] else None
     folder = folder_for(rows, year, person)
     records = {record.id: record for item, record in rows if item.tax_year == year}
+    places = choices(db, owner_id)
+    place_of = {
+        item.id: choice_of(item, places) if places and record.owner_id == owner_id else "" for item, record in rows
+    }
     editable = {file_id: _editable(db, record, me) for file_id, record in records.items()}
 
     def shown(item: dict[str, Any]) -> dict[str, Any]:
@@ -65,19 +79,28 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
             **item,
             "day": _day(item["date"]),
             "amount": "" if cents is None else shown_money(cents, "EUR", language),
+            "place": place_of[item["id"]],
             "editable": editable[item["file_id"]],
         }
 
-    groups = [
-        {
-            "category": group["category"],
-            "count": group["count"],
-            "open": sum(1 for item in group["items"] if item["status"] == "suggested"),
-            "total": shown_money(group["confirmed_cents"], "EUR", language) if group["confirmed_cents"] else "",
-            "letters": [shown(item) for item in group["items"]],
-        }
-        for group in folder["categories"]
-    ]
+    groups = []
+    for group in folder["categories"]:
+        by_place: dict[str, list[dict[str, Any]]] = {}  # one group per property, as the tax return asks for each one
+        for item in group["items"]:
+            label = section_of(group["category"], item["project_label"])
+            by_place.setdefault("" if label == building else label, []).append(item)
+        for label, items in sorted(by_place.items(), key=lambda one: (not one[0], one[0].casefold())):
+            cents = sum(item["counted_cents"] or 0 for item in items if item["status"] == "confirmed")
+            groups.append(
+                {
+                    "category": group["category"],
+                    "place": label,
+                    "count": len(items),
+                    "open": sum(1 for item in items if item["status"] == "suggested"),
+                    "total": shown_money(cents, "EUR", language) if cents else "",
+                    "letters": [shown(item) for item in items],
+                }
+            )
     missing_receipts = len(overview(db, owner_id, year)["missing"]) if owner_id and person == person_key(me) else 0
     # The kinds of letters with the most open ones come first: one answer can settle them together.
     questions = [shown(item) for item in folder["to_check"] if editable[item["file_id"]]]
@@ -88,6 +111,8 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
         "years": sorted({year, *years_of(rows)}, reverse=True),
         "person": person,
         "persons": persons,
+        "whose": chosen,
+        "places": places,
         "hints": hints_for(rows, year, person),
         "missing_receipts": missing_receipts,
         "ready": sum(group["count"] - group["open"] for group in groups),

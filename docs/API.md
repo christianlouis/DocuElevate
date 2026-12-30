@@ -1363,7 +1363,7 @@ Detection reads the text layer of each page and uses deterministic signals: sepa
 
 **Separator sheets with a QR code.** Signed-in users print separator sheets at **Account → Separator sheets** (`/account/separator-sheets`), or with `GET /api/separator-sheets.pdf?count=N` (1–100, default 20; returns `application/pdf`). Each A4 page carries the word `TRENNBLATT` and a QR code with the payload `DE-SEP:1:<sheet_id>` (`sheet_id` = 12 random URL-safe characters; no user id, URL or personal data). The split check renders every page and looks for these codes (`SPLIT_SEPARATOR_CODES_ENABLED`, time budget `SPLIT_SEPARATOR_CODE_TIMEOUT_SECONDS`), so detection does not depend on OCR quality. A page with such a code is a separator sheet whatever its text says; when one is found the detail is `separator_codes` (`separator_codes_page_ocr`). When the time budget runs out or the check fails, the scan falls back to the printed word. Sheets are disposable: print, put one between two documents, scan the stack, shred.
 
-**Separator sheets for a person.** When the account belongs to a shared Tribe, the print page offers a **For** choice (`recipient=<tribe_id>:<user_id>` on `GET /api/separator-sheets.pdf`). Everyone may print for themselves; a Tribe admin may print for every member of the Tribe; anything else is `403`. The sheet ids are then stored in `separator_sheets` (the QR code still holds only the id) and the sheet shows "For: <name>" in plain text. When a scan is split, each part takes the sheet directly in front of it (only blank pages may lie between); a scan with one document behind one such sheet counts as a whole. The person becomes a recipient of the document (`document_recipients`) if, at that moment, both the person and the scan owner are members of the sheet's Tribe. The document's owner, Tribe, privacy and shares do not change; after the owner's delivery, the document is also delivered to the recipient's own active destinations. A private document goes only to recipients of sheets its owner printed.
+**Separator sheets for a person.** When the account belongs to a shared Tribe, the print page offers a **For** choice (`recipient=<tribe_id>:<user_id>` on `GET /api/separator-sheets.pdf`). Everyone may print for themselves; a Tribe admin may print for every member of the Tribe; anything else is `403`. The sheet ids are then stored in `separator_sheets` (the QR code still holds only the id) and the sheet shows "For: <name>" in plain text. When a scan is split, each part takes the sheet directly in front of it (only blank pages may lie between); a scan with one document behind one such sheet counts as a whole. The person becomes a recipient of the document (`document_recipients`) if, at that moment, both the person and the scan owner are members of the sheet's Tribe. The document then lies with the people on the sheet, like a letter addressed to them on the split page: they can read it, and it is also delivered to their own active destinations. Its owner stays the owner, still gets their own delivery, can open it and can bring it back; when the owner is on the sheet too, it lies with them as well. Tribe and privacy do not change. Nobody gets access to a private document; a copy of it goes only to recipients of sheets its owner printed.
 
 **One colour per person.** Every member of a Tribe has a colour (`color` in `GET /api/tribes/{tribe_id}/members`). New members get one nobody in the Tribe has yet. `PUT /api/tribes/{tribe_id}/members/{membership_id}/color` with `{"color": "mint"}` changes it: a Tribe admin for everyone, members for themselves; `409` when somebody else has it and another colour is free. Names: `peach`, `sky`, `sun`, `mint`, `lavender`, `rose`, `leaf`, `stone`. Separator sheets for people carry a band in their colours at the top and bottom, one field per person. The QR code stays black and white, and the name is printed too, so the sheets also work from a black-and-white printer.
 
@@ -2179,8 +2179,8 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 ## Projects
 
 A project collects the documents about a house, a renovation or another long-running topic of one person. See
-[Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use` (both are the
-properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
+[Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use`, `association` (a
+building of an owners' association; these three are the properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
 
 | Method and path | Purpose |
 |---|---|
@@ -2258,7 +2258,7 @@ A document can be marked as relevant for the income tax return of a year, in a c
 
 - `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
-- `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
+- `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone. `place` moves it to another tax return or property: `me`, `taxperson:<id>` or `property:<id>` (`422` for one that is not yours).
 - `POST /api/tax-items/answers` answers several suggestions at once: `{"answers": [{"id": 1, "category": "travel"}, {"id": 2, "category": null}]}`, where `null` rejects (max. 500, browser only, 403 with an API token). Items that are no longer `suggested` are left alone; `answered` lists the ids that were stored.
 - `DELETE /api/tax-items/{id}` removes an item.
 - `POST /api/tax-items/own-invoices` finds open AI suggestions that call an invoice you wrote a cost and, with `{"apply": true}`, turns them into `business_income`. It also rejects suggestions on utility bills (Nebenkostenabrechnungen) that are addressed to somebody else. Without `apply` it only reports. No AI is used; an API token may only do the dry run.
@@ -2281,7 +2281,7 @@ An item created or changed with an API token (an assistant) gets `source: agent`
 
 The tax folder (`/tax/{year}`) shows tax items per year and person: persons as tabs, a "to check" list, categories with sums, and modest hints (a wage statement or donation receipts existed last year but not this year). You see the items on your own documents and on documents shared with you; a Tribe admin gets no extra view.
 
-- `GET /api/tax-folder?year=&person=&purpose=` returns years, persons, the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
+- `GET /api/tax-folder?year=&person=&purpose=` returns years, persons (with `name` for somebody without an account and for an association, and `association`), the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
 - `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
 - `GET /api/tax-folder/review?year=&person=` returns `running`: whether the AI is looking at your open suggestions again right now.
 - `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
@@ -4744,8 +4744,11 @@ See [howto/ReceiptInbox.md](howto/ReceiptInbox.md).
 
 `GET /api/account/context` returns the caller's own profile: `calendar_configured`, `employer`,
 `employer_reimburses` (`travel`, `overnight`, `meals`), `has_business`, `business_profit_method` (`euer`, `balance`,
-`none`), `objects` (`name`, `address`, `kind` = `rental` | `own_use`, max. 20) and `notes_for_agents` (max. 2,000
-characters). `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
+`none`), `objects` (`id`, `name`, `address`, `kind` = `rental` | `own_use` | `association`, `tax_person_id`, max. 20),
+`tax_people` (`id`, `name`, `names` = spellings on letters; people without an account whose tax return you do, max. 10)
+and `notes_for_agents` (max. 2,000 characters). `objects` and `tax_people` replace the whole list: send the `id` of the
+ones you keep. An unknown `tax_person_id`, or removing a person with answered receipts, answers `422`. Open tax
+suggestions are sorted again after a change. `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
 when it is not http(s)/webcal or points at a private host; an empty string removes it. Saving refreshes `Kontext.md`
 in the `_index` folder of destinations with companion files. See [howto/AgentCompanionFiles.md](howto/AgentCompanionFiles.md).
 

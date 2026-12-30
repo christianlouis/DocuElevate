@@ -7,7 +7,7 @@ cannot be taken back.
 
 from sqlalchemy.orm import Session
 
-from app.models import FILE_SHARE_ROLE_VIEWER, DocumentRecipient, FileRecord, FileShare, TribeMembership
+from app.models import FILE_SHARE_ROLE_VIEWER, DocumentRecipient, FileRecord, FileShare, SeparatorSheet, TribeMembership
 from app.utils.protection import LEVEL_E
 from app.utils.tribe_people import Person
 
@@ -65,12 +65,14 @@ def take_back(db: Session, file_id: int, person_id: str) -> bool:
     return bool(db.query(FileShare).filter_by(file_id=file_id, shared_with_user_id=person_id).delete())
 
 
-def address_to(db: Session, record: FileRecord, person_ids: list[str]) -> list[str]:
+def address_to(
+    db: Session, record: FileRecord, person_ids: list[str], sheet: SeparatorSheet | None = None
+) -> list[str]:
     """Record that *record* is addressed to *person_ids* and return those who newly get it.
 
     They can read it and it is delivered to their storage; the owner stays the owner. With the owner among *person_ids*
     the letter stays with them as well. Only people who share a Tribe of the letter's tenant with the owner count,
-    checked now and not only when the owner chose them. Idempotent. The caller checked that the owner decided this,
+    checked now and not only when the owner chose them. *sheet* is the separator sheet that names them. Idempotent. The caller checked that the owner decided this,
     and commits.
     """
     from app.utils.tribe_people import tribe_people
@@ -78,7 +80,7 @@ def address_to(db: Session, record: FileRecord, person_ids: list[str]) -> list[s
     if not record.owner_id or record.protection_level == LEVEL_E or record.assignment_pending:
         return []
     if record.owner_id in person_ids:
-        _keep_with_owner(db, record)
+        _keep_with_owner(db, record, sheet)
     reachable = {person.user_id: person for person in takers(db, record, tribe_people(db, str(record.owner_id)))}
     added = []
     for person_id in dict.fromkeys(person_ids):
@@ -87,7 +89,11 @@ def address_to(db: Session, record: FileRecord, person_ids: list[str]) -> list[s
             continue
         db.add(
             DocumentRecipient(
-                file_id=record.id, user_id=person_id, tribe_id=min(person.tribe_ids), reason=REASON_ADDRESSEE
+                file_id=record.id,
+                user_id=person_id,
+                tribe_id=sheet.tribe_id if sheet else min(person.tribe_ids),
+                reason=REASON_ADDRESSEE,
+                sheet_id=sheet.id if sheet else None,
             )
         )
         give(db, record, str(record.owner_id), person_id)
@@ -96,13 +102,17 @@ def address_to(db: Session, record: FileRecord, person_ids: list[str]) -> list[s
     return added
 
 
-def _keep_with_owner(db: Session, record: FileRecord) -> None:
+def _keep_with_owner(db: Session, record: FileRecord, sheet: SeparatorSheet | None = None) -> None:
     """Note that the letter is for its owner, so that nothing addresses it to somebody else on its own."""
     if db.query(DocumentRecipient.id).filter_by(file_id=record.id, user_id=record.owner_id).first():
         return
     db.add(
         DocumentRecipient(
-            file_id=record.id, user_id=record.owner_id, tribe_id=str(record.tribe_id or ""), reason=REASON_ADDRESSEE
+            file_id=record.id,
+            user_id=record.owner_id,
+            tribe_id=str(record.tribe_id or ""),
+            reason=REASON_ADDRESSEE,
+            sheet_id=sheet.id if sheet else None,
         )
     )
 

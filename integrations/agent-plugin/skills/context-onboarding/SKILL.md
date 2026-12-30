@@ -34,7 +34,7 @@ Ask one thing at a time and skip what you know. Every question may be left open.
 3. Do you run a business besides or instead? How is the profit worked out: income minus expenses, balance sheet?
    (`has_business`, `business_profit_method`: `euer`, `balance`, `none`)
 4. Do you own or rent out flats or houses? For each: a short name, the address, rented out or lived in. (`objects`
-   with `name`, `address`, `kind`: `rental` or `own_use`)
+   with `name`, `address`, `kind`: `rental`, `own_use`, or `association` for a whole building of several owners)
 5. Is there anything an assistant should always know when it sorts your documents? (`notes_for_agents`, at most 2,000
    characters)
 

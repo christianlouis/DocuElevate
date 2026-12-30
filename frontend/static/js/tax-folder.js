@@ -35,7 +35,7 @@ function taxFolder(initialYear, locale, labels) {
         item.travel_kind ? this.labels['travel_' + item.travel_kind] : '', item.source === 'agent' ? this.labels.from_agent : '',
       ].filter(Boolean).join(' · ');
     },
-    personLabel(p) { return p.me ? this.labels.me : (p.household ? this.labels.household : p.key); },
+    personLabel(p) { return p.me ? this.labels.me : (p.household ? this.labels.household : p.name || p.key); },
     date(value) { return value ? new Date(value + 'T00:00:00').toLocaleDateString(locale || undefined) : ''; },
     hintText(hint) { return this.labels['hint_' + hint.kind] + (hint.names.length ? ' ' + hint.names.join(', ') : ''); },
 

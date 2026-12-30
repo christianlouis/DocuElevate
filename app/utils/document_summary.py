@@ -9,6 +9,7 @@ already stored on the file record, without touching the file system.
 import json
 import logging
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -56,6 +57,38 @@ BUILTIN_DESTINATION_LABELS: dict[str, str] = {
 }
 
 _USER_INTEGRATION_PREFIX = "user_integration_"
+
+#: Services that are reached over a general protocol, by the end of their host name.
+_BRAND_HOSTS = {
+    "amazonaws.com": "amazon_s3",
+    "your-objectstorage.com": "hetzner",
+    "your-storagebox.de": "hetzner",
+}
+
+
+def destination_brand(kind: str | None, config: str | None = None) -> str | None:
+    """Return whose logo stands for a destination: *kind* itself, or the service behind S3, SFTP, FTP and WebDAV.
+
+    Args:
+        kind: Type of the destination in lower case, e.g. ``dropbox`` or ``s3``.
+        config: The non-sensitive settings of a personal destination as JSON.
+    """
+    if kind not in ("s3", "sftp", "ftp", "webdav"):
+        return kind
+    try:
+        values = json.loads(config or "{}")
+    except ValueError:
+        return kind
+    if not isinstance(values, dict):
+        return kind
+    address = str(values.get("endpoint_url") or values.get("url") or values.get("host") or "")
+    if not address:
+        return "amazon_s3" if kind == "s3" and config else kind
+    try:
+        host = urlsplit(address if "://" in address else f"//{address}").hostname or ""
+    except ValueError:
+        return kind
+    return next((brand for end, brand in _BRAND_HOSTS.items() if host == end or host.endswith(f".{end}")), kind)
 
 
 def destination_label(key: str, own_destinations: dict[int, str]) -> str | None:
@@ -172,7 +205,9 @@ def build_text_excerpt(file_record: FileRecord) -> dict[str, Any]:
 def label_destinations(
     db: Session, file_record: FileRecord, destinations: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Add a human-readable ``label``, ``kind`` and ``url`` to each delivery destination.
+    """Add a human-readable ``label``, ``kind``, ``brand`` and ``url`` to each delivery destination.
+
+    ``brand`` says whose logo stands for it (see ``destination_brand``).
 
     ``url`` is the stored link to the document at that destination (see
     ``app.utils.destination_links``), or None when none is known.
@@ -187,7 +222,7 @@ def label_destinations(
         destinations: Entries from ``summarize_destinations``.
 
     Returns:
-        New list of destination dicts with ``label`` and ``kind`` keys added.
+        New list of destination dicts with these keys added.
     """
     integration_ids: set[int] = set()
     for dest in destinations:
@@ -221,15 +256,18 @@ def label_destinations(
         key = str(dest.get("destination") or "")
         suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
         kind: str | None = key
+        config: str | None = None
         label: str
         if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
             integration = integrations.get(int(suffix))
             kind = str(integration.integration_type).lower() if integration else None
             if integration is not None:
                 label = str(integration.name or integration.integration_type)
+                config = str(integration.config or "{}")
             else:
                 label = "Personal destination"
         else:
             label = BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
-        labelled.append({**dest, "label": label, "kind": kind, "url": links.get(key)})
+        brand = destination_brand(kind, config)
+        labelled.append({**dest, "label": label, "kind": kind, "brand": brand, "url": links.get(key)})
     return labelled

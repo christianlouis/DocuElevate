@@ -31,6 +31,9 @@ matching documents. Under **Edit** you can add more marks:
 | Contract, customer or meter number | The number appears in the text, with or without spaces |
 | Co-owner or other person, Sender | Only together with a second mark |
 
+A project can also be a property: rented out, own use, or the building of an owners' association. Tax receipts are then
+sorted by it, see [Get the tax year together](NewInterface.md#get-the-tax-year-together).
+
 ## Say which documents belong
 
 **Documents** shows what was found and why. Answer with **Belongs** or **Does not belong**, or accept the whole list

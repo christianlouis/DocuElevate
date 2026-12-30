@@ -216,7 +216,7 @@ def _attach_contract(db, record: FileRecord, metadata: dict) -> None:
         logger.warning("Could not attach file %s to a contract (%s)", record.id, type(exc).__name__)
 
 
-def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
+def _store_tax(file_id: int | None, metadata: dict, raw_tax: object, text: str | None = None) -> None:
     """Validate and store the tax suggestion. A failure here never stops the pipeline."""
     if file_id is None:
         return
@@ -225,7 +225,7 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
             if record is not None and not is_split(db, file_id):
-                replace_ai_items(db, record, suggestion, metadata)
+                replace_ai_items(db, record, suggestion, metadata, text)
     except Exception as exc:  # noqa: BLE001 - tax items are optional
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
 
@@ -602,7 +602,7 @@ def extract_metadata_with_gpt(
             )
             return {"skipped": True}
         _store_facts(file_id, metadata, raw_facts)
-        _store_tax(file_id, metadata, raw_tax)
+        _store_tax(file_id, metadata, raw_tax, cleaned_text)
         _store_protection_level(file_id, metadata, raw_level)
         _assign_projects(file_id, metadata, cleaned_text)
         _attach_matter(file_id, metadata, cleaned_text)

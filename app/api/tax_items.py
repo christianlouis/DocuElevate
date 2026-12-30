@@ -13,11 +13,13 @@ from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecor
 from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.utils.agent_access import tax_item_for_token
 from app.utils.own_invoices import correct_suggestions
+from app.utils.projects import ProjectError
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
 from app.utils.tax_items import STATUSES, item_to_dict
 from app.utils.tax_learning import set_group, settle
+from app.utils.tax_places import place_by_hand
 from app.utils.tax_review import after_answers
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
@@ -42,6 +44,8 @@ class TaxItemBody(BaseModel):
     share_percent: int | None = Field(default=None, ge=0, le=100)
     reason: str | None = Field(default=None, max_length=300)
     travel_kind: str | None = None
+    #: Whose return or which property, one of ``app.utils.tax_places.choices``; sets person and object together.
+    place: str | None = Field(default=None, max_length=64)
 
 
 def _by_token(request: Request) -> bool:
@@ -87,8 +91,14 @@ def _refresh_property_years(db: Session, file_id: int, before: set[tuple[str, in
         queue_property_index(record.owner_id, before ^ property_memberships(db, file_id))
 
 
-def _apply(item: TaxItem, body: TaxItemBody) -> None:
+def _apply(item: TaxItem, body: TaxItemBody, db: Session | None = None) -> None:
     data = body.model_dump(exclude_unset=True)
+    place = data.pop("place", None)
+    if place is not None and db is not None:
+        try:
+            place_by_hand(db, item, place)
+        except ProjectError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
     if "category" in data:
         category = normalize_category(data["category"])
         if category is None or category not in categories():
@@ -188,14 +198,14 @@ def change_item(request: Request, item_id: int, body: TaxItemBody, db: Session) 
         if item.status != "suggested" or item.source == "user":
             raise HTTPException(status_code=409, detail="The user has decided on this item")
         before = property_memberships(db, int(item.file_id))
-        _apply(item, body)
+        _apply(item, body, db)
         item.source = "agent"
         db.commit()
         queue_sidecar_refresh(int(item.file_id), db)
         _refresh_property_years(db, int(item.file_id), before)
         return item_to_dict(item)
     before = property_memberships(db, int(item.file_id))
-    _apply(item, body)
+    _apply(item, body, db)
     item.source = "user"
     db.commit()
     queue_sidecar_refresh(int(item.file_id), db)

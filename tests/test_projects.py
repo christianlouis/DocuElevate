@@ -70,7 +70,7 @@ def _status(db: Session, project: Project, record: FileRecord) -> str | None:
 )
 def test_one_address_in_all_spellings(text: str) -> None:
     mark = ProjectIdentifier(kind="address", value="Dünenstr. 32", value_key=pj.address_key("Dünenstr. 32"))
-    assert pj._mark_matches(mark, pj.document_text(None, {}, text))
+    assert pj.mark_matches(mark, pj.document_text(None, {}, text))
 
 
 @pytest.mark.unit
@@ -79,7 +79,7 @@ def test_one_address_in_all_spellings(text: str) -> None:
 )
 def test_another_house_is_not_the_address(text: str) -> None:
     mark = ProjectIdentifier(kind="address", value="Dünenstr. 32", value_key=pj.address_key("Dünenstr. 32"))
-    assert not pj._mark_matches(mark, pj.document_text(None, {}, text))
+    assert not pj.mark_matches(mark, pj.document_text(None, {}, text))
 
 
 @pytest.mark.unit
@@ -267,7 +267,10 @@ def test_context_profile_properties_are_projects(db_session: Session) -> None:
     other = _project(db_session, "Renovation", None)
     pj.replace_property_objects(db_session, "alice", [{"name": "Flat", "address": HOUSE, "kind": "rental"}])
     db_session.commit()
-    assert pj.property_objects(db_session, "alice") == [{"name": "Flat", "address": HOUSE, "kind": "rental"}]
+    flat = db_session.query(Project).filter_by(name="Flat").one()
+    assert pj.property_objects(db_session, "alice") == [
+        {"id": flat.id, "name": "Flat", "address": HOUSE, "kind": "rental", "tax_person_id": None}
+    ]
     pj.replace_property_objects(db_session, "alice", [])
     db_session.commit()
     assert pj.property_objects(db_session, "alice") == []

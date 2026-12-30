@@ -386,6 +386,7 @@ class TestGetFileDetails:
                 "updated_at": data["destinations"][0]["updated_at"],
                 "label": "Dropbox",
                 "kind": "dropbox",
+                "brand": "dropbox",
                 "url": "https://www.dropbox.com/home/x",
             }
         ]

@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.45 (2026-12-30)
+
+### Bug Fixes
+
+- Letters behind a separator sheet lie with the person on it and reach their storage
+  ([#2111](https://github.com/christianlouis/DocuElevate/pull/2111),
+  [`f814529`](https://github.com/christianlouis/DocuElevate/commit/f81452982e14686e472ddf76d3658afa90f95eb9))
+
+
+## v0.278.44 (2026-12-30)
+
+### Features
+
+- Keep tax receipts apart by person and by property
+  ([#2110](https://github.com/christianlouis/DocuElevate/pull/2110),
+  [`b1ed9ea`](https://github.com/christianlouis/DocuElevate/commit/b1ed9eaa41b4c1e108722cee57723fc0bc7838d2))
+
+
+## v0.278.43 (2026-12-30)
+
+### Features
+
+- Show the storage places of a letter with logo and green tick
+  ([#2106](https://github.com/christianlouis/DocuElevate/pull/2106),
+  [`c21e12d`](https://github.com/christianlouis/DocuElevate/commit/c21e12d632e4c387bfe19f9498bfa4136e062c97))
+
+
 ## v0.278.42 (2026-12-30)
 
 ### Bug Fixes

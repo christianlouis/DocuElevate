@@ -25,7 +25,9 @@ from app.models import (
 from app.tasks.send_to_all import _dispatch_recipient_copies
 from app.tasks.split_on_ingest import _sheets_before_parts
 from app.utils.document_recipients import add_sheet_recipient, delivery_recipients, is_delivery_recipient
+from app.utils.pass_on import holders
 from app.utils.separator_codes import sheet_before, sheet_id_from_payload
+from app.utils.shelf import lies_elsewhere
 from app.utils.tribe_scope import ensure_personal_scope
 
 TRIBE = "family"
@@ -99,8 +101,53 @@ class TestRecording:
         assert add_sheet_recipient(family, record.id, sheet_id, "christian") == "julia"
         family.commit()
         rows = family.query(DocumentRecipient).filter_by(file_id=record.id).all()
-        assert [(r.user_id, r.reason, r.sheet_id) for r in rows] == [("julia", "separator_sheet", sheet_id)]
+        assert [(r.user_id, r.reason, r.sheet_id) for r in rows] == [("julia", "addressee", sheet_id)]
         assert family.get(SeparatorSheet, sheet_id).first_used_file_id == record.id
+
+    @pytest.mark.parametrize(
+        ("on_sheet", "elsewhere", "readers"),
+        [
+            (["julia"], True, {"julia"}),
+            (["julia", "christian"], False, {"julia"}),
+            (["christian"], False, set()),
+            (["julia", "emma"], True, {"julia", "emma"}),
+        ],
+    )
+    def test_letter_lies_with_the_people_on_the_sheet(self, family, on_sheet, elsewhere, readers):
+        """A sheet for Julia alone must not leave the letter with the person who scanned it."""
+        record = _file(family)
+        sheet_id = _sheet(family, recipient=on_sheet[0])
+        family.get(SeparatorSheet, sheet_id).recipient_ids = json.dumps(on_sheet)
+        add_sheet_recipient(family, record.id, sheet_id, "christian")
+        family.commit()
+        found = family.query(FileRecord.id).filter(lies_elsewhere(), FileRecord.id == record.id).first()
+        assert (found is not None) is elsewhere
+        assert holders(family, record.id) == readers == set(delivery_recipients(family, record.id))
+        assert record.owner_id == "christian"
+
+    def test_sheet_for_the_whole_tribe_keeps_the_letter_with_its_owner_too(self, family):
+        record = _file(family)
+        sheet_id = _sheet(family)
+        family.get(SeparatorSheet, sheet_id).audience = "tribe"
+        add_sheet_recipient(family, record.id, sheet_id, "christian")
+        family.commit()
+        assert family.query(FileRecord.id).filter(lies_elsewhere(), FileRecord.id == record.id).first() is None
+        assert holders(family, record.id) == {"julia", "emma"}
+
+    def test_private_document_gives_nobody_access(self, family):
+        record = _file(family, private=True)
+        add_sheet_recipient(family, record.id, _sheet(family), "christian")
+        family.commit()
+        assert holders(family, record.id) == set()
+
+    def test_letter_made_private_later_follows_who_printed_the_sheet(self, family):
+        record = _file(family, owner="emma")
+        add_sheet_recipient(family, record.id, _sheet(family, by="christian"), "emma")
+        family.commit()
+        assert delivery_recipients(family, record.id) == ["julia"]
+        record.is_private = True
+        family.commit()
+        assert delivery_recipients(family, record.id) == []
 
     def test_scan_owner_outside_the_tribe_routes_nothing(self, family):
         record = _file(family, owner="stranger")
@@ -190,6 +237,65 @@ class TestDeliveryRecipients:
         ):
             assert _dispatch_recipient_copies("/tmp/x.pdf", record.id, task) == 1
         task.delay.assert_called_once_with("/tmp/x.pdf", "julia", record.id)
+
+    @pytest.mark.parametrize(
+        ("person", "outcome"), [("julia", "Queued"), ("emma", "owner_mismatch"), ("stranger", "owner_mismatch")]
+    )
+    def test_worker_delivers_to_recipients_only(self, family, tmp_path, monkeypatch, person, outcome):
+        """The real task, with its guard: a recipient is not the owner of the document and still gets the copy."""
+        from app.tasks.send_to_all import send_to_user_destinations
+
+        record = _file(family)
+        add_sheet_recipient(family, record.id, _sheet(family), "christian")
+        for user in ("julia", "emma"):
+            family.add(
+                UserIntegration(
+                    owner_id=user,
+                    direction=IntegrationDirection.DESTINATION,
+                    integration_type="DROPBOX",
+                    name=user,
+                    is_active=True,
+                )
+            )
+        family.commit()
+        pdf = tmp_path / "letter.pdf"
+        pdf.write_bytes(b"%PDF")
+
+        @contextmanager
+        def session():
+            yield family
+
+        @contextmanager
+        def lock(db, owner, **kwargs):
+            yield
+
+        monkeypatch.setattr("app.database.SessionLocal", session)
+        monkeypatch.setattr("app.tasks.send_to_all.SessionLocal", session)
+        monkeypatch.setattr("app.tasks.send_to_all.log_task_progress", MagicMock())
+        monkeypatch.setattr("app.services.account_lifecycle_lock.account_lifecycle_lock", lock)
+        with patch("app.tasks.upload_to_user_integration.upload_to_user_integration.delay") as upload:
+            upload.return_value.id = "t1"
+            result = send_to_user_destinations(str(pdf), person, record.id)
+        assert outcome in (result["status"], result.get("reason"))
+        assert upload.call_count == (1 if person == "julia" else 0)
+
+    def test_other_tasks_still_refuse_a_recipient(self, family, monkeypatch):
+        from app.tasks.retry_config import BaseTaskWithRetry
+
+        record = _file(family)
+        add_sheet_recipient(family, record.id, _sheet(family), "christian")
+        family.commit()
+
+        @contextmanager
+        def session():
+            yield family
+
+        class OwnerTask(BaseTaskWithRetry):
+            def run(self, file_id, owner_id):
+                raise AssertionError("must not run")
+
+        monkeypatch.setattr("app.database.SessionLocal", session)
+        assert OwnerTask()(record.id, "julia") == {"status": "skipped", "reason": "owner_mismatch"}
 
     def test_dispatch_never_raises(self):
         with patch("app.tasks.send_to_all.SessionLocal", side_effect=RuntimeError("db down")):
