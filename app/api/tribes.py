@@ -18,6 +18,7 @@ from app.services.outgoing_webhook import tribe_webhook_notes
 from app.utils import tribe_history
 from app.utils.destination_rules import members_taking_tribe_mail
 from app.utils.i18n import detect_language, translate
+from app.utils.reading_grants import end_without_shared_tribe
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
 from app.utils.tribe_subscriptions import free_seat_missing
@@ -586,6 +587,7 @@ def remove_member(request: Request, tribe_id: str, membership_id: int, db: DbSes
         if admin_count <= 1:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
     db.delete(membership)
+    end_without_shared_tribe(db, str(membership.user_id))
     db.commit()
 
 

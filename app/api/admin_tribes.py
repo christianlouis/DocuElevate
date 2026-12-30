@@ -31,6 +31,7 @@ from app.models import (
     TribeSettings,
     UserProfile,
 )
+from app.utils.reading_grants import end_without_shared_tribe
 from app.utils.tribe_scope import canonical_tribe_name, new_tribe_id, personal_tribe_id
 from app.utils.tribe_subscriptions import (
     describe,
@@ -257,6 +258,7 @@ def remove_tribe_member(
         if admins <= 1:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
     db.delete(membership)
+    end_without_shared_tribe(db, user_id)
     db.commit()
     _audit(db, request, admin, "tribe.member_remove", tribe_id, {"member": user_id})
     members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe_id).all()

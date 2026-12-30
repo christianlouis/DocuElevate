@@ -10,15 +10,27 @@ documents are visible to all users (single-user / shared mode).
 import logging
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import and_, func, or_, select, tuple_
-from sqlalchemy.orm import Query, Session
+from sqlalchemy import and_, exists, func, or_, select, tuple_
+from sqlalchemy.orm import Query, Session, aliased
 from sqlalchemy.sql import Select, false
 
 from app.config import settings
-from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, FileShare, TribeMembership
+from app.models import (
+    FILE_SHARE_ROLE_EDITOR,
+    FILE_SHARE_ROLE_VIEWER,
+    DocumentRecipient,
+    DocumentSplitProposal,
+    FileRecord,
+    FileShare,
+    ReadingGrant,
+    TribeMembership,
+)
 from app.utils.token_scopes import TokenScopeDenied, is_limited_token
 
 logger = logging.getLogger(__name__)
+
+# Stack scans that may hold letters of several people: cut already, or waiting for somebody to decide about it.
+_STACK_STATUSES = ("checking", "proposed", "needs_review", "applying", "applied")
 
 # Role hierarchy: higher index = more rights
 _ROLE_RANK: dict[str, int] = {
@@ -130,7 +142,8 @@ def apply_owner_filter(query: Query, request: Request) -> Query:
 
     In multi-user mode users see their own documents and non-private
     documents in their Tribes. Explicit shares grant access to non-private
-    documents within the same tenant. An absent owner never widens access.
+    documents within the same tenant, and so does a member who lets the user
+    read all their letters (:func:`granted_file_ids`). An absent owner never widens access.
 
     When multi-user mode is disabled the query is returned unchanged.
 
@@ -180,6 +193,9 @@ def apply_owner_filter(query: Query, request: Request) -> Query:
         )
     )
 
+    # Letters of people who let this user read everything of theirs
+    conditions.append(FileRecord.id.in_(granted_file_ids(owner_id)))
+
     # Optionally include unclaimed (owner_id IS NULL) documents, but only for
     # members of the document's quarantine Tribe. Tenant membership alone must
     # not make shared intake visible across otherwise isolated Tribes.
@@ -205,6 +221,67 @@ def tribe_peer_user_ids(user_id: str) -> Select[tuple[str]]:
     )
 
 
+def granted_file_ids(reader_id: str) -> Select[tuple[int]]:
+    """Return a SQL subquery of the letters others let *reader_id* read with a ``ReadingGrant``.
+
+    A giver opens the letters they own, and those that lie with them because the owner's scan was addressed to them.
+    A letter that concerns several people opens only when each of them besides the reader has agreed. Never opened:
+    private letters, protection level E, post that waits for a person, and stack scans that hold several letters.
+    It counts only while giver and reader share a Tribe.
+    """
+    from app.utils.pass_on import REASON_ADDRESSEE, REASON_PASSED_ON
+
+    letter = aliased(FileRecord)
+    givers = select(ReadingGrant.giver_id).where(
+        ReadingGrant.reader_id == reader_id,
+        ReadingGrant.giver_id != reader_id,
+        ReadingGrant.giver_id.in_(tribe_peer_user_ids(reader_id)),
+    )
+    tenants = select(TribeMembership.tenant_id).where(TribeMembership.user_id == reader_id)
+    # Like the owner's own access: only inside a current membership of the letter's Tribe.
+    owned = and_(
+        letter.owner_id.in_(givers),
+        exists().where(
+            TribeMembership.user_id == letter.owner_id,
+            TribeMembership.tenant_id == letter.tenant_id,
+            TribeMembership.tribe_id == letter.tribe_id,
+        ),
+    )
+    # Nobody passes on what they cannot open themselves, so the owner's share must still be there.
+    addressed = letter.id.in_(
+        select(DocumentRecipient.file_id)
+        .join(
+            FileShare,
+            and_(
+                FileShare.file_id == DocumentRecipient.file_id,
+                FileShare.shared_with_user_id == DocumentRecipient.user_id,
+            ),
+        )
+        .where(DocumentRecipient.reason == REASON_ADDRESSEE, DocumentRecipient.user_id.in_(givers))
+    )
+    # Passing a letter on does not make it that person's letter; every other entry says that it is for them.
+    concerns_somebody_else = exists().where(
+        DocumentRecipient.file_id == letter.id,
+        DocumentRecipient.reason != REASON_PASSED_ON,
+        DocumentRecipient.user_id != reader_id,
+        DocumentRecipient.user_id.notin_(givers),
+    )
+    part = aliased(FileRecord)
+    is_stack = or_(
+        exists().where(part.split_parent_id == letter.id),
+        exists().where(DocumentSplitProposal.file_id == letter.id, DocumentSplitProposal.status.in_(_STACK_STATUSES)),
+    )
+    return select(letter.id).where(
+        or_(owned, addressed),
+        letter.tenant_id.in_(tenants),
+        letter.is_private.is_(False),
+        letter.assignment_pending.is_(False),
+        func.coalesce(letter.protection_level, "") != "E",
+        ~concerns_somebody_else,
+        ~is_stack,
+    )
+
+
 def get_file_role(file_record: FileRecord, user_id: str | None, db: Session) -> str | None:
     """Return the effective role a user has on a ``FileRecord``.
 
@@ -214,8 +291,9 @@ def get_file_role(file_record: FileRecord, user_id: str | None, db: Session) -> 
                     or multi-user mode is disabled (everyone is effectively an
                     owner in single-user mode).
     ``"editor"``  — the user has an explicit ``FileShare`` with role=editor.
-    ``"viewer"``  — a non-private file in the user's Tribe or an explicit
-                    viewer share of a non-private file in the same tenant.
+    ``"viewer"``  — a non-private file in the user's Tribe, an explicit
+                    viewer share of a non-private file in the same tenant, or
+                    a letter covered by :func:`granted_file_ids`.
     ``None``      — no access.
 
     Args:
@@ -274,6 +352,10 @@ def get_file_role(file_record: FileRecord, user_id: str | None, db: Session) -> 
     # Match apply_owner_filter: even unclaimed documents require membership
     # in the exact Tribe unless explicitly shared above.
     if tribe_membership is not None:
+        return FILE_SHARE_ROLE_VIEWER
+
+    granted = select(FileRecord.id).where(FileRecord.id == file_record.id, FileRecord.id.in_(granted_file_ids(user_id)))
+    if db.execute(granted).first() is not None:
         return FILE_SHARE_ROLE_VIEWER
 
     return None
