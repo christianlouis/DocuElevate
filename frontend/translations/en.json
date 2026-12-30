@@ -4135,7 +4135,7 @@
   "separator_sheets.count": "Number of sheets",
   "separator_sheets.count_hint": "Between {min} and {max} sheets. Each sheet has its own code and is used once.",
   "separator_sheets.recipient": "For",
-  "separator_sheets.recipient_hint_colors": "Choose nobody to only separate. Choose one or more people, or everyone in the Tribe. Each sheet shows the colours of the selected people, so you see at once whose post comes next. Documents behind the sheet also go to those people's destinations. For a shared Tribe source, the first person becomes the owner. The QR code still holds no name.",
+  "separator_sheets.recipient_hint_colors": "Choose nobody to only separate. Choose one or more people, or everyone in the Tribe. Each sheet shows the colours of the selected people, so you see at once whose post comes next. Documents behind the sheet lie with those people and go to their destinations. If you are not on the sheet, they no longer lie with you, but you can still open them and bring them back. For a shared Tribe source, the first person becomes the owner. The QR code still holds no name.",
   "separator_sheets.recipient_forbidden": "You can't print separator sheets for this person.",
   "separator_sheets.sheet_for": "For: {name}",
   "separator_sheets.print": "Print separator sheets",

@@ -476,7 +476,7 @@ def send_to_all_destinations(self, file_path: str, use_validator=True, file_id: 
     return {"status": "Queued", "file_path": file_path, "tasks": results}
 
 
-@celery.task(base=BaseTaskWithRetry, bind=True)
+@celery.task(base=BaseTaskWithRetry, bind=True, serves_recipients=True)
 def send_to_user_destinations(
     self, file_path: str, owner_id: str, file_id: int | None = None, from_tribe: bool = False
 ):
