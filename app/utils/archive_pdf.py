@@ -1,9 +1,9 @@
 """Turn the filed copy of a document into PDF/A with a time stamp inside.
 
-The conversion must not change what a person sees or copies. Most files only miss the formal parts of PDF/A; those are
-added without touching text, fonts or pictures. The others go through Ghostscript. Either way the result only replaces
-the ordinary copy when it passes the check for PDF/A, looks the same, and gives the same words with the same spaces.
-Otherwise the document is filed as before.
+The conversion must not change what a person sees or copies. Most files only miss the formal parts of PDF/A and perhaps
+a standard font; those are added without touching the text. The others go through Ghostscript, which writes the text
+anew and often splits or joins words. Either way the result only replaces the ordinary copy when no violation of PDF/A
+is found, it looks the same, and it gives the same words with the same spaces. Otherwise the document is filed as before.
 """
 
 from __future__ import annotations
@@ -33,6 +33,32 @@ _SAME_LOOK = 24
 _PDFA = "2b"
 
 
+#: The fonts every PDF reader must know, so old files do not contain them. The free fonts have the same widths. They come
+#: with Ghostscript.
+_FONT_FOLDER = Path("/usr/share/fonts/type1/urw-base35")
+_STANDARD_FONTS = {
+    "Helvetica": "NimbusSans-Regular",
+    "Helvetica-Bold": "NimbusSans-Bold",
+    "Helvetica-Oblique": "NimbusSans-Italic",
+    "Helvetica-BoldOblique": "NimbusSans-BoldItalic",
+    "Times-Roman": "NimbusRoman-Regular",
+    "Times-Bold": "NimbusRoman-Bold",
+    "Times-Italic": "NimbusRoman-Italic",
+    "Times-BoldItalic": "NimbusRoman-BoldItalic",
+    "Courier": "NimbusMonoPS-Regular",
+    "Courier-Bold": "NimbusMonoPS-Bold",
+    "Courier-Oblique": "NimbusMonoPS-Italic",
+    "Courier-BoldOblique": "NimbusMonoPS-BoldItalic",
+}
+
+
+class _NoPen:
+    """Takes the outline of a letter and drops it: fontTools knows the width of a letter only after drawing it."""
+
+    def __getattr__(self, _name: str) -> Any:
+        return lambda *_points: None
+
+
 class ArchiveError(Exception):
     """The document stays an ordinary PDF. The text is a short reason without contents of the document."""
 
@@ -44,8 +70,88 @@ def _remaining(deadline: float) -> float:
     return left
 
 
+def _embed_standard_font(pdf: Any, font: Any) -> None:
+    """Put the free twin of a standard font such as Helvetica into the PDF, if *font* lacks its font file."""
+    import pikepdf
+    from fontTools import agl
+    from fontTools.encodings.StandardEncoding import StandardEncoding
+    from fontTools.t1Lib import T1Font, findEncryptedChunks
+
+    name = str(font.get("/BaseFont", "")).lstrip("/")
+    descriptor = font.get("/FontDescriptor")
+    if font.get("/Subtype") != "/Type1" or name not in _STANDARD_FONTS:
+        return
+    if descriptor is not None and any(key in descriptor for key in ("/FontFile", "/FontFile2", "/FontFile3")):
+        return
+    path = _FONT_FOLDER / f"{_STANDARD_FONTS[name]}.t1"
+    if not path.is_file():
+        return
+    encoding = font.get("/Encoding")
+    if descriptor is None and encoding not in (None, "/WinAnsiEncoding"):
+        return
+    twin = T1Font(str(path))
+    # The parts of a Type 1 font: readable head, encrypted outlines, zeros at the end.
+    parts = {True: b"", False: b""}
+    tail = b""
+    for encrypted, chunk in findEncryptedChunks(twin.data):
+        if encrypted:
+            parts[True] += chunk
+        elif parts[True]:
+            tail += chunk
+        else:
+            parts[False] += chunk
+    file = pdf.make_stream(parts[False] + parts[True] + tail)
+    file.Length1, file.Length2, file.Length3 = len(parts[False]), len(parts[True]), len(tail)
+    if descriptor is None:
+        glyphs = twin.getGlyphSet()
+        names = list(StandardEncoding)
+        if encoding is not None:
+            names = [agl.UV2AGL.get(ord(bytes([code]).decode("cp1252", "replace")), ".notdef") for code in range(256)]
+            names[0xA0], names[0xAD] = "space", "hyphen"
+        widths = []
+        for code in range(32, 256):
+            glyph = glyphs[names[code]] if names[code] in glyphs else glyphs[".notdef"]
+            glyph.draw(_NoPen())
+            widths.append(round(glyph.width))
+        font.FirstChar, font.LastChar, font.Widths = 32, 255, widths
+        info = twin.font
+        descriptor = pikepdf.Dictionary(
+            Type=pikepdf.Name.FontDescriptor,
+            FontName=font.BaseFont,
+            Flags=32 | (1 if name.startswith("Courier") else 0) | (2 if name.startswith("Times") else 0),
+            FontBBox=[round(value) for value in info["FontBBox"]],
+            ItalicAngle=round(info["FontInfo"]["ItalicAngle"]),
+            Ascent=750,
+            Descent=-250,
+            CapHeight=700,
+            StemV=140 if "Bold" in name else 80,
+        )
+        font.FontDescriptor = pdf.make_indirect(descriptor)
+    font.FontDescriptor.FontFile = file
+
+
+def _drop_extras(item: Any) -> None:
+    """Remove entries that neither show nor say anything, but keep a file from being PDF/A or from being checked."""
+    kind = item.get("/Type")
+    if kind == "/Page":
+        # How a slide show changes pages, and private notes of the program that made the file.
+        extras = [key for key in item.keys() if key in ("/Trans", "/PieceInfo") or key.startswith("/AAPL:")]
+    elif kind == "/FontDescriptor":
+        extras = ["/CIDSet"]
+        for key in ("/FontFile", "/FontFile2", "/FontFile3"):
+            if key in item and "/Metadata" in item[key]:
+                del item[key]["/Metadata"]
+    elif item.get("/ImageMask"):
+        extras = ["/BlackIs1"]  # belongs to the settings of the compression, has no meaning here
+    else:
+        return
+    for key in extras:
+        if key in item:
+            del item[key]
+
+
 def _add_formal_parts(source: Path, target: Path) -> bool:
-    """Declare *source* as PDF/A when that is all it lacks. Text, fonts and pictures stay byte for byte."""
+    """Add what *source* lacks to be PDF/A. The text and the pictures stay byte for byte."""
     import pikepdf
     from pikepdf import pdfa
 
@@ -55,6 +161,11 @@ def _add_formal_parts(source: Path, target: Path) -> bool:
             for key in ("/OpenAction", "/ViewerPreferences"):
                 if key in pdf.Root:
                     del pdf.Root[key]
+            for item in list(pdf.objects):
+                if isinstance(item, pikepdf.Dictionary | pikepdf.Stream):
+                    _drop_extras(item)
+                    if item.get("/Type") == "/Font":
+                        _embed_standard_font(pdf, item)
             pdfa.save(pdf, target, _PDFA, output_intent="sRGB")
         return True
     except (pdfa.PdfaError, pikepdf.PdfError, ValueError, NotImplementedError):
@@ -118,12 +229,14 @@ def _compare(before: Path, after: Path, deadline: float) -> None:
     """Refuse a result that looks different or whose text cannot be copied like before.
 
     Two independent readers look at the text, Poppler and PDFium (the one in Chrome), because each guesses missing
-    spaces in its own way.
+    spaces in its own way. Poppler also guesses the order of columns from tiny distances, so only its words count. The
+    order must be the same in PDFium.
     """
     import pypdfium2
     from PIL import ImageChops, ImageFilter
 
-    if _poppler_text(before, deadline) != _poppler_text(after, deadline):
+    pages = [[sorted(page) for page in _poppler_text(path, deadline)] for path in (before, after)]
+    if pages[0] != pages[1]:
         raise ArchiveError("has other words or spaces after the conversion")
     with pypdfium2.PdfDocument(before) as old, pypdfium2.PdfDocument(after) as new:
         if len(old) != len(new):

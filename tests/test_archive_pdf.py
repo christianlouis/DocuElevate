@@ -110,6 +110,38 @@ def test_a_missing_font_is_embedded_and_the_text_stays(tmp_path: Path, scan: boo
     assert _copied(target) == TEXT
 
 
+@pytest.mark.skipif(not archive_pdf._FONT_FOLDER.is_dir(), reason="needs the free standard fonts")
+def test_a_standard_font_is_embedded_without_ghostscript(tmp_path: Path) -> None:
+    source, target = _letter(tmp_path / "in.pdf", embedded=False), tmp_path / "out.pdf"
+    assert archive_pdf._add_formal_parts(source, target)
+    archive_pdf._compare(source, target, time.monotonic() + 60)
+
+
+def test_entries_without_meaning_do_not_stop_the_light_way(tmp_path: Path) -> None:
+    source, target = _letter(tmp_path / "in.pdf"), tmp_path / "out.pdf"
+    with pikepdf.open(source, allow_overwriting_input=True) as pdf:
+        page = pdf.pages[0].obj
+        page.Trans, page.PieceInfo = pikepdf.Dictionary(S=pikepdf.Name.Fade), pikepdf.Dictionary()
+        page["/AAPL:PPK"] = True
+        for item in pdf.objects:
+            if isinstance(item, pikepdf.Dictionary) and item.get("/Type") == "/FontDescriptor":
+                item.CIDSet = pdf.make_stream(b"\xff")
+        pdf.save(source)
+    assert archive_pdf._add_formal_parts(source, target)
+    assert _is_pdfa(target)
+    archive_pdf._compare(source, target, time.monotonic() + 60)
+
+
+def test_another_order_counts_only_when_both_readers_see_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path, copy = _letter(tmp_path / "a.pdf"), _letter(tmp_path / "b.pdf")
+    texts = {path: [["Betrag", "12,50"]], copy: [["12,50", "Betrag"]]}
+    monkeypatch.setattr(archive_pdf, "_poppler_text", lambda file, _deadline: texts[file])
+    archive_pdf._compare(path, copy, time.monotonic() + 60)
+    texts[copy] = [["Betrag", "12", ",50"]]
+    with pytest.raises(archive_pdf.ArchiveError, match="words or spaces"):
+        archive_pdf._compare(path, copy, time.monotonic() + 60)
+
+
 def _with_pattern(path: Path) -> Path:
     """Fill a box with a pattern: allowed in PDF/A, but pikepdf cannot judge it."""
     with pikepdf.open(path, allow_overwriting_input=True) as pdf:

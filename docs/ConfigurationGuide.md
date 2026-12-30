@@ -2546,10 +2546,15 @@ With this switch, the copy that goes to the destinations is itself PDF/A, the fo
 second file. The stored original is not touched. With `ARRIVAL_STAMP_ENABLED`, the filed copy also gets a time stamp
 inside, which PDF programs such as Adobe Acrobat show.
 
-- DocuElevate first adds only the formal parts of PDF/A and leaves text, fonts and pictures alone. Only if that is not
-  enough, for example because a font is missing in the file, OCRmyPDF and Ghostscript write the PDF anew.
+- DocuElevate first adds only the formal parts of PDF/A and leaves the text and the pictures alone. If a standard font
+  such as Helvetica is missing in the file, it adds a free font with the same widths. It removes slide show effects and
+  private notes of the program that made the file. Only if that is not enough, OCRmyPDF and Ghostscript write the PDF
+  anew.
 - Afterwards DocuElevate compares both files: the number of pages, the look of every page, and the words and spaces that
   two PDF programs copy from it. If anything differs, the document is filed as an ordinary PDF.
+- The built-in check for PDF/A cannot judge every part of a PDF, for example spot colours. DocuElevate accepts such a
+  file only when Ghostscript wrote it as PDF/A and the check finds no violation. To be certain about a single file, use
+  veraPDF.
 - Signed PDFs, encrypted PDFs, forms to fill in, and files above 200 MB or 500 pages stay as they are.
 - If the service does not answer, or has no free turn within 30 seconds, for example during a large upload, the PDF/A is
   filed without a stamp inside. The original still gets its own time stamp later.
