@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.35 (2026-12-30)
+
+### Features
+
+- Count invoices the user wrote as business income
+  ([#2098](https://github.com/christianlouis/DocuElevate/pull/2098),
+  [`cbc7e1d`](https://github.com/christianlouis/DocuElevate/commit/cbc7e1d1e93f28883fa34375edb4384f4a31d6d9))
+
+
 ## v0.278.34 (2026-12-30)
 
 ### Features
