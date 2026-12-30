@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from app.config import settings
+from app.main import app
 from app.models import UserProfile
 from app.utils.tour import is_waiting, mark_seen
 from tests.browser import launch_browser
@@ -32,6 +33,8 @@ def tribe(db_session):
         patch.object(settings, "ui_interface_mode", "optional"),
         patch.object(settings, "multi_user_enabled", True),
         patch.object(settings, "auth_enabled", True),
+        # Built anew with sign-in on, and put back so that later tests do not inherit the CSRF check.
+        patch.object(app, "middleware_stack", None),
         patch("app.utils.tour.SessionLocal", lambda: _Same(db_session)),
     ):
         yield
