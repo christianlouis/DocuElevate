@@ -96,11 +96,15 @@ def wrote_invoice(metadata: dict[str, Any], names: list[str]) -> bool:
 
 
 def _names_somebody_else(text: object, names: list[str]) -> bool:
-    """Does *text* name a recipient who is certainly not the person?  Only their last name is not certain."""
+    """Does *text* name a recipient outside the person's family?
+
+    Somebody with the same last name may be a relative whose tax return the person does, so that is not certain.
+    """
     lasts = {word for name in names if (part := _name_parts(name)) for word in part[1]}
-    if not lasts or is_person(text, names):
+    words = set(_words(text))
+    if not lasts or lasts & words or is_person(text, names):
         return False
-    return bool(set(_words(text)) - lasts - _TITLES - _NOT_A_NAME)
+    return bool(words - _TITLES - _NOT_A_NAME)
 
 
 def is_bill_of_others(metadata: dict[str, Any], names: list[str], category: str) -> bool:
