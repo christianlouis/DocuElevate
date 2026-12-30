@@ -758,6 +758,8 @@ Whoever does not use the code gets one new code after three days, then no more m
 
 **Whose letter is it?** A letter behind a sheet "For: Julia" lies with Julia and goes to her destinations. The person who scanned it can still open it and bring it back. With "For: Julia, Chris" it lies with both.
 
+**Copy for the person who scanned it.** A letter that is only for others is also filed in the storage of the person who scanned it. A Tribe admin can switch that off for the whole Tribe under **Manage Tribe → Letters for others**. New letters of this kind are then filed only with the people they are for. If none of them has connected a storage, the letter is still filed with the person who scanned it. Files that are already in a storage stay there, and a destination of a project still gets the letters of that project.
+
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.
 
 ### Original and changes

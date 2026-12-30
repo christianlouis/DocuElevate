@@ -642,6 +642,39 @@ def update_tribe_ai_settings(
     return _tribe_ai_settings_payload(db, tribe_id)
 
 
+class TribeDeliverySettings(BaseModel):
+    """Where letters for other members are filed."""
+
+    file_owner_copies: bool = Field(
+        description="Also file a letter that is only for other members in the storage of the person who scanned it."
+    )
+
+
+@router.get("/{tribe_id}/delivery-settings")
+def get_tribe_delivery_settings(request: Request, tribe_id: str, db: DbSession) -> dict[str, Any]:
+    """Return where the Tribe files letters for other members. Members can read it; other Tribes cannot see it."""
+    _require_membership(db, tribe_id, _current_user_id(request))
+    stored = db.query(TribeSettings.file_owner_copies).filter(TribeSettings.tribe_id == tribe_id).scalar()
+    return {"tribe_id": tribe_id, "file_owner_copies": stored is not False}
+
+
+@router.put("/{tribe_id}/delivery-settings")
+def update_tribe_delivery_settings(
+    request: Request, tribe_id: str, body: TribeDeliverySettings, db: DbSession
+) -> dict[str, Any]:
+    """Set where letters for other members are filed (Tribe admins only). Files that are already filed stay."""
+    actor_id = _current_user_id(request)
+    _require_admin(db, tribe_id, actor_id)
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    if row is None:
+        row = TribeSettings(tribe_id=tribe_id)
+        db.add(row)
+    row.file_owner_copies = body.file_owner_copies
+    row.updated_by = actor_id
+    db.commit()
+    return {"tribe_id": tribe_id, "file_owner_copies": body.file_owner_copies}
+
+
 class TribeTopicList(BaseModel):
     """Default topic folders for members without their own list (#1609), and the default filing structure (#1617)."""
 
