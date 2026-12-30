@@ -298,7 +298,8 @@ dates and folder in place. A correction is saved at once and can be undone.
   everyone after it was taken back; it only leaves the compartment. For people outside the Tribe the page links to the
   shared links of the classic page. Every step is in the audit log (`letter_passed_on`, `letter_taken_back`,
   `letter_filed_for_other`). `FEATURE_SHARING=false` switches passing on off.
-- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected storages.
+- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected
+  storages, each with the logo of its service and a green tick. The logos are in `frontend/templates/next/_brands.html`.
   After a correction the page offers to file the letter again, which waits for *Undo* in the same way.
 - **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
   is behind *All details and functions*, the classic page.
