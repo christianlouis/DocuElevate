@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base
 from app.models import AccountDeletionTombstone, DocumentIntake, FileRecord, FileShare, LocalUser, ProviderGrant
+from app.utils import document_versions
 
 CONFIRMATION = "DELETE MY ACCOUNT"
 
@@ -246,9 +248,12 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             )
         root = workdir or settings.workdir
         paths = _safe_paths(files, root)
+        # Files that no column of the document names: accepted intakes, and the versions of each document (#2082).
         intake_paths = [
             i.local_path for i in db.query(DocumentIntake).filter_by(principal_id=owner_id).all() if i.local_path
         ]
+        for names in document_versions.stored_paths(db, [f.id for f in files]).values():
+            intake_paths.extend(names)
         paths.extend(
             _safe_paths(
                 [
@@ -288,6 +293,8 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
                         ).resolve(strict=False)
                     )
                 )
+        for names in document_versions.stored_paths(db, [f.id for f in others]).values():
+            shared.update(str(Path(name).resolve(strict=False)) for name in names)
         paths = [p for p in paths if str(p.resolve(strict=False)) not in shared]
         file_ids = [f.id for f in files]
         # Last step before the account is closed: when Stripe does not answer, nothing has changed yet (#1845).
@@ -331,6 +338,8 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         for path in paths:
             if path.exists():
                 path.unlink()
+        for file_id in file_ids:
+            shutil.rmtree(document_versions.folder_of(file_id), ignore_errors=True)
         # Incoming mails (#1557): a Tribe's address goes to another admin, the person's own originals go.
         from app.services.inbound_addresses import release_for_account_deletion
         from app.services.inbound_mail import originals_of_owner
@@ -368,6 +377,8 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         db.query(DropboxImportObject).filter(
             or_(DropboxImportObject.integration_id.in_(integration_ids), DropboxImportObject.intake_id.in_(intake_ids))
         ).delete(synchronize_session=False)
+        document_versions.forget_sources(db, file_ids)
+        document_versions.forget_person(db, owner_id)
         dependent_deleted = 0
         for table in reversed(Base.metadata.sorted_tables):
             if table.name in {FileRecord.__table__.name, AccountDeletionTombstone.__table__.name}:

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord, PdfPassword, ProcessingLog
+from app.utils import document_versions
 from app.utils.encryption import decrypt_value, is_encryption_available
 from app.utils.file_operations import hash_file
 from app.utils.filename_utils import sanitize_filename
@@ -121,7 +122,13 @@ def unlock_pdf(source_path: str, password: str, target_path: str, *, stage_only:
 
 
 def swap_in_unlocked_copy(
-    db: Session, record: FileRecord, unlocked_path: str, *, batch: bool = False, continue_processing: bool = False
+    db: Session,
+    record: FileRecord,
+    unlocked_path: str,
+    *,
+    batch: bool = False,
+    continue_processing: bool = False,
+    asked_by: str | None = None,
 ) -> str:
     """Commit a complete copy before publishing. A broker failure leaves a usable retry source."""
     from app.tasks.process_document import process_document
@@ -153,6 +160,10 @@ def swap_in_unlocked_copy(
             )
         )
     file_id, filename, owner = record.id, record.original_filename, record.owner_id
+    document_versions.keep_present(db, record)
+    step = {"step": "unlock", "by": document_versions.PERSON if asked_by else document_versions.MACHINE}
+    # Nothing writes to the unlocked file again, so its version names it directly.
+    document_versions.add(db, record, target, [step], edited=bool(asked_by), made_by=asked_by, in_place=True)
     record.original_file_path = str(target)
     record.file_size = target.stat().st_size
     db.commit()
@@ -183,6 +194,7 @@ def publish_staged_unlock(
     *,
     batch: bool = False,
     continue_processing: bool = False,
+    asked_by: str | None = None,
 ) -> str:
     """Publish a verified staging file together with pending password changes.
 
@@ -210,7 +222,9 @@ def publish_staged_unlock(
         db.rollback()
         raise
     try:
-        return swap_in_unlocked_copy(db, record, str(target), batch=batch, continue_processing=continue_processing)
+        return swap_in_unlocked_copy(
+            db, record, str(target), batch=batch, continue_processing=continue_processing, asked_by=asked_by
+        )
     except UnlockQueueError:
         raise
     except Exception:

@@ -71,6 +71,7 @@ def _turn(request: Request, db: Session, file_id: int, clicks: dict[int, int]) -
     if is_signed(shown):
         raise _refuse(request, 409, "signed")
     before = record.page_turns
+    by_before = record.page_turns_by
     known = stored_turns(record)
     db.rollback()  # comparing the pages takes seconds: do not hold the row meanwhile
     try:
@@ -83,6 +84,7 @@ def _turn(request: Request, db: Session, file_id: int, clicks: dict[int, int]) -
         raise _refuse(request, 409, "pages_changed")
     metadata_before = record.ai_metadata
     record.page_turns = json.dumps(turns)
+    record.page_turns_by = get_current_owner_id(request)
     metadata = stored_metadata(record)
     if metadata.pop("text_repair", None) is not None:
         # The repaired copy was made from the pages as they stood before. The repair may run once more.
@@ -96,7 +98,7 @@ def _turn(request: Request, db: Session, file_id: int, clicks: dict[int, int]) -
     except Exception as exc:
         logger.error("Could not queue file %s after turning its pages (%s)", file_id, type(exc).__name__)
         db.rollback()
-        record.page_turns, record.ai_metadata = before, metadata_before
+        record.page_turns, record.page_turns_by, record.ai_metadata = before, by_before, metadata_before
         db.commit()
         raise _refuse(request, 503, "queue") from None
     invalidate_attention_counts(get_current_owner_id(request))

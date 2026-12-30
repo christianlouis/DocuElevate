@@ -44,6 +44,7 @@ from app.tasks.document_split import (
 from app.utils.attention_items import produce_split, safe_produce
 from app.utils.document_facts import retire_scan_facts
 from app.utils.document_recipients import add_sheet_recipient
+from app.utils.document_versions import source_facts
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
 from app.utils.page_turns import stored_turns
@@ -90,6 +91,10 @@ def write_parts(
                 writer.write(out)
             written.append((path, name))
     return written
+
+
+def _page_numbers(first: int, last: int, dropped: set[int] | None = None) -> list[int]:
+    return [page + 1 for page in range(first, last + 1) if not dropped or page not in dropped]
 
 
 def _parts_from_values(values: dict) -> list[tuple[int, int]]:
@@ -229,6 +234,7 @@ def _write_manual_parts(file_id: int) -> bool:
             if path is None:
                 raise FileNotFoundError("no PDF with the reviewed pages")
             written = write_parts(path, ranges, out_dir, stem, dropped_pages(data))
+            source = source_facts(db, record, path, [])
         except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
             logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
             shutil.rmtree(out_dir, ignore_errors=True)
@@ -244,8 +250,15 @@ def _write_manual_parts(file_id: int) -> bool:
         data["ingest"]["dir"] = out_dir
         people = data["ingest"].get("people") or [[] for _ in written]
         data["ingest"]["parts"] = [
-            {"path": p, "name": n, "queued": False, "sheet_id": None, "people": who}
-            for (p, n), who in zip(written, people, strict=True)
+            {
+                "path": p,
+                "name": n,
+                "queued": False,
+                "sheet_id": None,
+                "people": who,
+                "source": source | {"pages": _page_numbers(*pages, dropped_pages(data))},
+            }
+            for (p, n), who, pages in zip(written, people, ranges, strict=True)
         ]
         row.parts = json.dumps(data)
         db.commit()
@@ -425,6 +438,9 @@ def _check_and_hand_on(
         stem = os.path.splitext(name or os.path.basename(path))[0]
         try:
             written = write_parts(path, parts, out_dir, stem)
+            with SessionLocal() as db:
+                source = source_facts(db, db.get(FileRecord, file_id), path, [])
+                db.commit()
         except Exception as exc:  # noqa: BLE001 - fall back to one piece
             logger.warning("Writing split parts failed for file_id=%s: %s", file_id, type(exc).__name__)
             shutil.rmtree(out_dir, ignore_errors=True)
@@ -464,7 +480,13 @@ def _check_and_hand_on(
         "source_integration_id": source_integration_id,
         "dir": _split_dir(file_id),
         "parts": [
-            {"path": p, "name": n, "queued": False, "sheet_id": sheet_ids[i] if i < len(sheet_ids) else None}
+            {
+                "path": p,
+                "name": n,
+                "queued": False,
+                "sheet_id": sheet_ids[i] if i < len(sheet_ids) else None,
+                "source": source | {"pages": _page_numbers(*parts[i])},
+            }
             for i, (p, n) in enumerate(written)
         ],
     }

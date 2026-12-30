@@ -46,6 +46,7 @@ from app.services.reply_letter import (
     render_pdf,
     rewrite,
 )
+from app.utils import document_versions
 from app.utils import letter_reading as reading
 from app.utils.contracts import provider_key
 from app.utils.file_operations import hash_file
@@ -598,6 +599,7 @@ def _store(
         record.is_private = owner_id is not None
     db.add(record)
     db.flush()
+    document_versions.keep_received(db, record)
     return record, working, text, metadata
 
 

@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # Subdirectories inside *workdir* that contain user-generated data.
 # Everything else (app code, static assets, config) is left untouched.
-_USER_DATA_SUBDIRS = ("original", "processed", "tmp", "pdfa", "backups")
+_USER_DATA_SUBDIRS = ("original", "processed", "tmp", "pdfa", "versions", "backups")
 
 # JSON cache files written by watch-folder / ingest tasks.
 _CACHE_FILES = (

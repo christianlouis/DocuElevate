@@ -1399,6 +1399,21 @@ def text_layer_command(
     _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "queued": queued}, "json")
 
 
+@cli.command("versions")
+@click.option("--owner", required=True, help="Account whose own documents should be handled.")
+@click.option(
+    "--limit", type=click.IntRange(min=1), default=100, show_default=True, help="At most this many documents."
+)
+@click.option("--apply", "apply_", is_flag=True, help="Write the rows (default: only count the documents).")
+def versions_command(owner: str, limit: int, apply_: bool) -> None:
+    """Note the received and the present file of older documents as versions 0 and 1. Changes no file. No AI."""
+    from app.database import SessionLocal
+    from app.utils.document_versions import record_older
+
+    with SessionLocal() as db:
+        _output(record_older(db, owner, limit=limit, apply=apply_), "json")
+
+
 @cli.command("signed-pdfs")
 @click.option("--owner", required=True, help="Account whose own documents should be handled.")
 @click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")
@@ -1435,6 +1450,28 @@ def signed_pdfs_command(
             replace_signed_copy.delay(file_id, integration_id)
             queued += 1
     _output({"dry_run": not apply_, "count": len(ids), "file_ids": ids, "documents": done, "queued": queued}, "json")
+
+
+@cli.command("signatures")
+@click.option("--owner", required=True, help="Account whose own documents should be read.")
+@click.option("--file-id", "file_ids", type=int, multiple=True, help="Only this document. Can be repeated.")
+@click.option("--limit", type=click.IntRange(min=1), help="At most this many documents.")
+def signatures_command(owner: str, file_ids: tuple[int, ...], limit: int | None) -> None:
+    """Read who signed the documents that came in earlier. Only this information is stored, no file changes. No AI."""
+    from collections import Counter
+    from functools import cache
+    from itertools import islice
+
+    from app.database import SessionLocal
+    from app.services import document_signatures as signatures
+    from app.services.signed_letter import trusted_lists
+
+    found: Counter[str] = Counter()
+    lists = cache(trusted_lists)
+    for file_id in islice(signatures.unread(owner, list(file_ids)), limit):
+        with SessionLocal() as db:
+            found[signatures.note(db, file_id, lists) or "none"] += 1
+    _output({"count": sum(found.values()), "levels": dict(found)}, "json")
 
 
 @cli.command("payments-close")

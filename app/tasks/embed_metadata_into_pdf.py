@@ -20,7 +20,14 @@ from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.finalize_document_storage import finalize_document_storage
 from app.tasks.retry_config import BaseTaskWithRetry
-from app.utils import archive_pdf, arrival_stamp, get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
+from app.utils import (
+    archive_pdf,
+    arrival_stamp,
+    document_versions,
+    get_unique_filepath_with_counter,
+    log_task_progress,
+    remove_nul_bytes,
+)
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
@@ -137,6 +144,24 @@ def _claim_processed_path(final_dir: str, suggested_filename: str, task_id: str 
             logger.warning("[%s] Could not reserve %s (%s); using it unreserved", task_id, candidate, exc)
             return candidate
     return candidate
+
+
+def _put_in_place(finished: str, final_path: str, file_id: int | None) -> None:
+    """Move the finished PDF to *final_path*, after the file it may replace has its version (#2082).
+
+    The working copy can lie on another disk, where a move writes into the existing file. A kept version is a hard
+    link to that file, so the PDF is brought next to its place first and swapped in.
+    """
+    if file_id:
+        with SessionLocal() as db:
+            record = db.query(FileRecord).filter_by(id=file_id).first()
+            if record is not None:
+                document_versions.keep_present(db, record)
+                db.commit()
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(final_path), prefix=".publish-") as folder:
+        staged = os.path.join(folder, os.path.basename(final_path))
+        shutil.move(finished, staged)
+        os.replace(staged, final_path)
 
 
 def _own_processed_path(final_dir: str, suggested_filename: str, file_id: int | None) -> str | None:
@@ -450,8 +475,7 @@ def embed_metadata_into_pdf(
             f"Moving to processed: {os.path.basename(final_file_path)}",
             file_id=file_id,
         )
-        # Move the processed file using shutil.move to handle cross-device moves.
-        shutil.move(processed_file, final_file_path)
+        _put_in_place(processed_file, final_file_path, file_id)
         # Ensure the temporary file is deleted if it still exists.
         if os.path.exists(processed_file):
             os.remove(processed_file)
@@ -493,6 +517,7 @@ def embed_metadata_into_pdf(
                     original_file_path = file_record.original_file_path
                     # Update the processed_file_path in the database
                     file_record.processed_file_path = final_file_path
+                    document_versions.add_processed(db, file_record, final_file_path)
                     # Persist extracted text and AI metadata to DB for full-text search / RAG
                     file_record.ocr_text = extracted_text or None
                     if metadata or repaired:
