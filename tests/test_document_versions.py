@@ -609,8 +609,9 @@ def test_only_the_two_deletions_touch_the_tables():
         if re.search(r"\bDocument(?:Version|Source)\b", path.read_text(encoding="utf-8"))
     }
     assert named == {
-        "app/api/document_versions.py",  # these two only read
+        "app/api/document_versions.py",  # these three only read
         "app/services/document_history.py",
+        "app/services/proof_package.py",
         "app/models.py",
         "app/utils/document_versions.py",
         "app/utils/trash.py",

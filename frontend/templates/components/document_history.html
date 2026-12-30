@@ -27,7 +27,7 @@
       {% if one.changes %}<p>{{ one.changes | join(". ") }}.</p>{% endif %}
       {% if one.automatic %}<p class="versions-automatic">{{ _("versions.automatic", steps=one.automatic | join(", ")) }}</p>{% endif %}
       {% for stamp in one.stamps %}
-      <p class="versions-stamp">{{ stamp.label }}: {{ local_time(stamp.at, seconds=true) }}. {{ stamp.issuer }} <a href="{{ stamp.url }}" aria-label="{{ _('versions.proof') }}: {{ one.name }}, {{ stamp.label }}">{{ _("versions.proof") }}</a></p>
+      <p class="versions-stamp">{{ stamp.label }}: {{ local_time(stamp.at, seconds=true) }}. {{ stamp.issuer }}</p>
       {% endfor %}
       {% if one.stamp_waits %}<p class="versions-stamp">{{ _("versions.stamp_waits") }}</p>{% endif %}
       {% if one.open_url %}
@@ -43,5 +43,15 @@
     {% endfor %}
   </ol>
   {% if history.comparable | length > 1 %}<button type="button" class="versions-compare" data-versions-compare>{{ _("versions.compare") }}</button>{% endif %}
+  {% if history.proof %}
+  <form class="versions-proof" id="versions-proof" action="{{ history.proof.url }}" data-versions-proof data-failed="{{ _('proof.failed') }}" data-busy="{{ _('proof.busy') }}">
+    <p><strong>{{ _("proof.heading") }}</strong></p>
+    <p>{{ _("proof.intro") }}</p>
+    {% if history.proof.others %}<label><input type="checkbox" name="every" value="true"> {{ _("proof.every") }}</label>{% endif %}
+    {% if history.proof.sources %}<label><input type="checkbox" name="sources" value="true"> {{ _("proof.with_" ~ history.proof.sources) }}</label>{% endif %}
+    <button type="submit">{{ _("versions.proof") }}</button>
+    <p role="status" data-proof-says></p>
+  </form>
+  {% endif %}
 </details>
 {% endif %}
