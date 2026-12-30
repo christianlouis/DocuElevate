@@ -137,7 +137,7 @@ HOUSEHOLD = {**COST, "category": "household_services", "purpose": None}
     ("recipient", "expected"),
     [
         ("Eheleute Schmidt", True),
-        ("Jan Muster-Beispiel", True),  # somebody else in the household
+        ("Jan Muster-Beispiel", False),  # a relative: the person may do their tax return
         ("Tine Beispiel", False),
         ("Tine Beispiel und Jan Schmidt", False),
         ("Familie Beispiel", False),  # may be me: the person decides
