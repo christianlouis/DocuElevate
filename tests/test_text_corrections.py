@@ -17,7 +17,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.models import DocumentVersion, FileProcessingStep, FileRecord, FileShare
 from app.tasks import correct_text as task
-from app.utils import text_doubts
+from app.utils import text_corrections, text_doubts
 from app.utils.page_turns import PageEdit, PageEdits
 from app.utils.scan_archive_writer import Word
 from app.utils.text_corrections import (
@@ -36,10 +36,15 @@ from app.utils.text_corrections import (
 )
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
+from tests.pdf_reading import HAS_POPPLER, bbox_layout, picture_of, text_of
 
-needs_poppler = pytest.mark.skipif(
-    shutil.which("pdftotext") is None or shutil.which("pdftoppm") is None, reason="needs Poppler"
-)
+
+@pytest.fixture(autouse=True)
+def _reads_pdfs(monkeypatch):
+    if not HAS_POPPLER:
+        stand_in = SimpleNamespace(run=bbox_layout, SubprocessError=subprocess.SubprocessError)
+        monkeypatch.setattr(text_corrections, "subprocess", stand_in)
+
 
 ROWS = ["Stadtwerke Beispiel GmbH", "Rechnung Nr. 4711", "Betrag 8.40 EUR", "faellig am 3. Mai 2026"]
 WRONG, RIGHT = "Betrag 8.40 EUR", "Betrag 3.40 EUR"
@@ -78,14 +83,6 @@ def scan(path: Path, turned: int = 0, moved: int = 0, visible: bool = False) -> 
     return str(path)
 
 
-def picture_of(path: str) -> bytes:
-    return subprocess.run(["pdftoppm", "-r", "100", path, "-"], capture_output=True, check=True).stdout  # noqa: S603, S607
-
-
-def text_of(path: str) -> str:
-    return subprocess.run(["pdftotext", path, "-"], capture_output=True, check=True, text=True).stdout  # noqa: S603, S607
-
-
 def word_at(page: TextPage, text: str) -> Word:
     return next(word for line in page.lines for word in line if word.text == text)
 
@@ -95,7 +92,6 @@ def correction_of(path: str, old: str = WRONG, new: str = RIGHT) -> Correction:
     return Correction(1, page.box(next(line for line in page.lines if line_text(line) == old)), old, new)
 
 
-@needs_poppler
 @pytest.mark.parametrize(("turned", "moved"), [(0, 0), (0, 30), (90, 0), (180, 0), (270, 20)])
 def test_the_number_stands_at_the_same_place_and_the_picture_stays(tmp_path, turned, moved):
     path = scan(tmp_path / "a.pdf", turned, moved)
@@ -106,12 +102,13 @@ def test_the_number_stands_at_the_same_place_and_the_picture_stays(tmp_path, tur
     assert [line_text(line) for line in after.lines] == [ROWS[0], ROWS[1], RIGHT, ROWS[3]]
     old, new = word_at(before, "8.40"), word_at(after, "3.40")
     for side in ("left", "top", "right", "bottom"):
-        assert abs(getattr(old, side) - getattr(new, side)) <= 12  # one millimetre at 300 dpi
+        assert (
+            abs(getattr(old, side) - getattr(new, side)) <= 18
+        )  # a millimetre and a half at 300 dpi; PDFium measures a little wider than Poppler
     assert "3.40" in text_of(path) and "8.40" not in text_of(path)
     assert picture_of(path) == picture
 
 
-@needs_poppler
 @pytest.mark.parametrize("way", [1, -1])
 def test_text_that_stands_on_its_side_keeps_its_place(tmp_path, way):
     """A note in the margin, or a page that nobody has turned yet."""
@@ -128,7 +125,6 @@ def test_text_that_stands_on_its_side_keeps_its_place(tmp_path, way):
             assert abs(getattr(word_at(before, old), side) - getattr(word_at(after, new), side)) <= 25
 
 
-@needs_poppler
 def test_text_of_the_document_itself_is_left_alone(tmp_path):
     path = scan(tmp_path / "a.pdf", visible=True)
     assert read_page(path, 1).can_correct is False
@@ -138,7 +134,6 @@ def test_text_of_the_document_itself_is_left_alone(tmp_path):
     assert Path(path).read_bytes() == before
 
 
-@needs_poppler
 def test_a_line_that_is_not_found_is_lost_and_never_guessed(tmp_path):
     path = scan(tmp_path / "a.pdf")
     correction = Correction(1, correction_of(path).box, "Betrag 9.99 EUR", RIGHT)
@@ -146,7 +141,6 @@ def test_a_line_that_is_not_found_is_lost_and_never_guessed(tmp_path):
     assert "8.40" in text_of(path)
 
 
-@needs_poppler
 def test_a_correction_waits_while_its_page_is_left_out(tmp_path):
     path = scan(tmp_path / "a.pdf")
     edits = PageEdits(2, (PageEdit(2),))
@@ -409,7 +403,6 @@ def store(db_session, file_id: int, *corrections: Correction) -> None:
     db_session.commit()
 
 
-@needs_poppler
 def test_the_filed_pdf_the_search_and_the_copies_get_the_right_text(db_session, people, quiet):
     record = db_session.get(FileRecord, people.id)
     original, picture = Path(record.original_file_path).read_bytes(), picture_of(people.path)
@@ -432,7 +425,6 @@ def test_the_filed_pdf_the_search_and_the_copies_get_the_right_text(db_session, 
     assert task.write_corrected_text(people.id) == "unchanged"
 
 
-@needs_poppler
 def test_a_new_run_keeps_the_correction(db_session, people, quiet):
     """A run reads the original again; the working copy gets the corrections before anything uses its text."""
     store(db_session, people.id, correction_of(people.path))
@@ -460,7 +452,6 @@ def test_a_run_never_writes_outside_its_folder(db_session, people, quiet):
     assert Path(people.path).read_bytes() == before
 
 
-@needs_poppler
 def test_a_faster_run_wins(db_session, people, quiet):
     store(db_session, people.id, correction_of(people.path))
 
