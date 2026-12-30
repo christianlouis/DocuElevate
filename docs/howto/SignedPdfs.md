@@ -21,6 +21,30 @@ name follows your naming rules, and that does not affect the signature.
 If a signed PDF is protected by a password, the unlocked copy has no valid signature, because unlocking changes the file. In
 that case DocuElevate also keeps the protected original.
 
+## Who signed, and of what level
+
+Signed documents carry a small signature mark in the document list, and the search page has the filter **Signed**. On the
+page of the document you see who signed, when, who issued the certificate and which level the signature has. Open the box
+to read what that means.
+
+| Shown | What DocuElevate found |
+|---|---|
+| Qualified signature (QES) | The issuer stands on the EU trusted list, and the certificate was valid at that time. |
+| Qualified seal | The same, but for an organisation instead of a person. |
+| Probably a qualified signature (QES) | The issuer was qualified at the time the file states, but the certificate has expired since and no trusted time stamp proves the time. |
+| Probably an advanced signature (AES) | The certificate names a person but does not count as qualified in the EU. |
+| Signed through a service | The certificate names a service or an organisation. Many providers do this for simple and advanced signatures. |
+| Probably a simple signature (SES) | The signer issued the certificate themselves. |
+| Signed, level unclear | The trusted list could not be used, the certificate has expired and no trusted time stamp shows that it was still valid, the certificate calls itself qualified but its issuer is not on today's list (common for German signatures from before 2017), or something was added between two signatures. The box says which. |
+| Changed after signing | The signature does not cover what the file says today. |
+
+With several signatures, the mark shows the weakest one, and the box lists them all. "Probably" means what it says: a PDF
+does not contain its level, only the provider's record proves it. DocuElevate does not check whether a certificate was
+revoked. A mere picture of a signature is not an electronic signature and gets no mark.
+
+Everyone who may open the document can see this. The operator reads the signatures of earlier documents with
+[`docuelevate signatures`](../CLIGuide.md#signatures--read-who-signed-earlier-documents).
+
 ## Older documents
 
 Documents filed before the end of December 2026 can have a filed copy whose signature is broken. The original in DocuElevate

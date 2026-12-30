@@ -14,6 +14,10 @@ workdir/
 │   ├── <uuid>.pdf
 │   ├── <uuid>-0001.pdf
 │   └── ...
+├── versions/          # Every processed file a document ever had
+│   └── <file id>/
+│       ├── 1-<checksum>.pdf
+│       └── 2-<checksum>.pdf
 ├── tmp/               # Temporary processing area
 │   ├── <uuid>.pdf
 │   └── ...
@@ -32,6 +36,14 @@ workdir/
 - **Naming**: UUID-based to prevent collisions (e.g., `a1b2c3d4-e5f6.pdf`)
 - **Immutability**: Files in this directory are never modified or deleted
 - **Database Reference**: `FileRecord.original_file_path`
+
+#### `/workdir/versions`
+- **Purpose**: Keeps every file that was made from a document, also after a newer one took its place in `processed/`
+- **When Created**: Each time a finished file is put in place (see [Versions of a document](#versions-of-a-document))
+- **Disk space**: The newest version is a hard link to the file in `processed/` and takes no extra space. Older versions
+  take the space of one PDF each. On storage without hard links every version is a copy.
+- **Deletion**: Goes with the document when it is deleted for good. Do not clear this folder by hand
+- **Database Reference**: `DocumentVersion.path`
 
 #### `/workdir/tmp`
 - **Purpose**: Temporary working directory for document processing
@@ -142,6 +154,36 @@ New processed file may get -0001 suffix
 When a person turned pages of the document (`files.page_turns`, see [Turn pages](howto/TurnPages.md)), every run turns the
 working copy that way. The original is never changed. If the suggested name is still the same, the new processed file then
 replaces the old one instead of getting a suffix, so storage places that keep one file per name do not get a second copy.
+
+## Versions of a document
+
+The received file never changes. Whatever is made from it becomes a new version, and no version overwrites another one.
+The table `document_versions` has one row per version, and `processed_file_path` is always the newest one.
+
+| Column | Content |
+|---|---|
+| `number` | 0 is the received file, 1 and up are the files made from it. |
+| `kind` | `received`, `processed` (the machine made it) or `edited` (a person did). |
+| `path`, `sha256`, `size_bytes`, `media_type` | The file and its checksum. |
+| `made_from` | The number of the version it was made from. |
+| `steps` | What was done, as JSON: for example turned, straightened, text added, signed original put back. |
+| `program`, `made_by`, `reason`, `created_at` | The version of DocuElevate, the person, their reason, and the time. |
+
+- A run whose result has the same bytes as the newest version adds no row.
+- Rows are only added. The code refuses to change or delete a single row. They go when the document is deleted for good.
+  Only the name of the person can change: deleting an account clears it in the documents of others, and moving the first
+  admin account to a real account carries it along.
+- When a password was removed from a PDF, the protected file is deleted. Its row and its checksum stay.
+- A document from before this table gets its rows the next time it changes, or with
+  [`docuelevate versions`](CLIGuide.md#versions-note-the-versions-of-older-documents).
+
+`document_sources` says where the pages of a split or merged document came from: the source document, the version of it
+that was cut, its checksum, and the page numbers starting at 1. When the source is deleted for good, only the link to it is
+cleared; the checksum and the pages stay. Splits and merges from before the table have no such row.
+
+A rotated page therefore keeps three files: the received one, the first processed one and the turned one. Plan about
+one more PDF per edit. The [copy of new originals](ConfigurationGuide.md) covers the received files only; versions are part
+of the file backup of the work directory.
 
 ## Metadata JSON Structure
 

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app import database
 from app.models import FileRecord
+from app.utils import document_versions
 from app.utils import text_layer_backfill as copies
 from app.utils.file_operations import hash_file
 from app.utils.signed_pdf import is_signed
@@ -72,9 +73,11 @@ def restore(file_id: int, owner_id: str) -> str:
             return "skipped"
         path = _broken_copy(record)
         original = record.original_file_path
-    if path is None or not original:
-        return "skipped"
-    copies.put_processed(file_id, path, Path(original).read_bytes())
+        if path is None or not original:
+            return "skipped"
+        step = {"step": "signed_original", "by": document_versions.MACHINE}
+        copies.put_processed(db, file_id, path, Path(original).read_bytes(), step)
+        db.commit()
     return "restored"
 
 

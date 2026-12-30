@@ -7,6 +7,7 @@ Running it twice for one proposal does nothing the second time.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import datetime, timezone
@@ -51,7 +52,7 @@ def apply_document_merge(self, proposal_id: int) -> dict:
         name = merged_filename(ordered, proposal_id)
         out_path = os.path.join(merge_dir(), name)
         try:
-            filehash = write_merged_pdf(ordered, out_path)
+            filehash, sources = write_merged_pdf(db, ordered, out_path)
         except (OSError, ValueError) as exc:
             row.status = "proposed"
             db.commit()
@@ -61,6 +62,7 @@ def apply_document_merge(self, proposal_id: int) -> dict:
         first = ordered[0]
         row.merged_path = out_path
         row.merged_filehash = filehash
+        row.merged_sources = json.dumps(sources)
         row.status = "applied"
         row.resolved_at = datetime.now(timezone.utc)
         db.commit()

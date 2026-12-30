@@ -19,6 +19,8 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 def tribe(client, db_session, monkeypatch):
+    # A run that crosses midnight must not take the day of its start for today.
+    monkeypatch.setitem(globals(), "TODAY", dt.date.today())
     monkeypatch.delenv("UI_INTERFACE_MODE", raising=False)
     monkeypatch.setattr(settings, "ui_interface_mode", "optional")
     monkeypatch.setattr(settings, "multi_user_enabled", True)

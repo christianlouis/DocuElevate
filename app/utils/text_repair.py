@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
+from app.utils import document_versions
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_privacy import apply_first_matching_privacy_rule, queue_privacy_reconciliation
@@ -297,6 +298,9 @@ def _finish(
         if replacement is None:
             db.commit()
         else:
+            document_versions.keep_present(db, record)
+            step = {"step": "text", "by": document_versions.MACHINE}
+            document_versions.add(db, record, replacement, [step], from_latest=True)
             _commit_replacement(db, path, replacement)
         if privacy_changed:
             queue_privacy_reconciliation([file_id])
