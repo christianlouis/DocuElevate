@@ -136,6 +136,9 @@ Titles, people and missing pages appear once the letters have been read. Until t
 scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
 admin can correct and approve a member's stack; only its owner or an editor can split it.
 
+Open stacks come in blocks of ten, with a bar that says how many are done. The page moves on by itself inside a block and
+stays at its end, where **Next** opens the following block. A skipped stack does not count.
+
 Recalculating a proposal and the lists of earlier decisions exist only on the classic page (`?ui=classic`).
 
 ## Decision cards
@@ -347,6 +350,9 @@ other two open `/integrations`.
 - **Letters that were not filed:** the line opens the existing list, where a delivery can be tried again.
 
 ## Tax and what is coming up
+
+`/upcoming` shows what is overdue or due within seven days in blocks of ten. Later dates stay folded and are no part of a
+block, because nothing has to be done about them yet.
 
 `/tax/<year>` and `/upcoming` show the numbers of the classic pages, because `app/views/next_tax.py` calls the same
 functions. Both belong to the feature `tax_and_deadlines` and are in the account dialog.

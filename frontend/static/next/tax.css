@@ -7,9 +7,10 @@
 .check p { margin: 14px 0; color: var(--ink); }
 .acts .primary, .acts .outline { min-width: 88px; }
 #check .progress { margin: 14px 0; }
+#due-progress { margin-top: 24px; }
 #check-all { margin-top: 8px; }
-#check-done { justify-items: start; gap: 12px; }
-#check-done[hidden] { display: none; }
+.blockdone { justify-items: start; gap: 12px; }
+.blockdone[hidden] { display: none; }
 .rest li, .due li { display: flex; align-items: center; gap: 14px; }
 .rest li { padding: 10px 4px 10px 20px; border-top: 1px solid var(--line); }
 .rest li a, .due li a { min-height: 44px; justify-content: center; color: inherit; text-decoration: none; }

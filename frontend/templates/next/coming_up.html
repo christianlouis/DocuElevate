@@ -29,6 +29,15 @@
   </section>
   {% endif %}
 
+  {% if not done and groups | selectattr("key", "in", ("overdue", "this_week")) | list %}
+  {{ ui.progress("due-progress") }}
+  <section id="due-done" class="sumup blockdone" hidden>
+    <strong tabindex="-1">{{ _("next.block.finished") }}</strong>
+    <button type="button" class="primary" id="due-next" data-many="{{ _('next.block.next') }}" data-one="{{ _('next.block.next_one') }}"></button>
+    <a class="textbtn" href="/">{{ _("decision_cards.enough") }}</a>
+  </section>
+  {% endif %}
+
   {% for group in groups %}
   {% set folded = not done and group.key in ("this_month", "later", "undated", "info") %}
   <section class="due" data-group="{{ group.key }}">

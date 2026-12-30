@@ -385,6 +385,37 @@ class TestNextStackByItself:
             assert stored(db_session, newer)["review"] is None
             assert page.problems == []
 
+    def test_stacks_come_in_blocks_of_ten(self, client, db_session, tribe, browser):
+        scans = [make_stack(db_session, [(0, 1), (2, 3)], 4, title=f"scan-{n}") for n in range(12)][::-1]
+        with signed_in(client, "anna"):
+            page = self.open(client, browser, scans[0], viewport={"width": 390, "height": 800})
+            said = page.locator("#stack-progress strong")
+            assert said.inner_text() == "0 of 10 done"
+            page.locator("#stack-single").click()
+            self.arrive(page, scans[1])
+            assert said.inner_text() == "1 of 10 done"
+            page.locator("#notice button").click()  # taken back: it counts no more
+            self.arrive(page, scans[0])
+            assert said.inner_text() == "0 of 10 done"
+            for following in scans[1:10]:
+                page.locator("#stack-single").click()
+                self.arrive(page, following)
+            assert said.inner_text() == "9 of 10 done"
+
+            # The end of a block stays on the page until the person wants more.
+            page.locator("#stack-single").click()
+            page.locator("#stack-finished").wait_for()
+            assert said.inner_text() == "10 of 10 done"
+            page.locator("#stack-enough").wait_for()
+            page.locator("#stack-undo").click()
+            page.locator("#stack-single").wait_for()
+            assert said.inner_text() == "9 of 10 done" and page.locator("#stack-finished").is_hidden()
+            page.locator("#stack-single").click()
+            page.get_by_role("link", name="Next 2").click()
+            self.arrive(page, scans[10])
+            assert said.inner_text() == "0 of 2 done"
+            assert page.problems == []
+
     def test_split_goes_on_without_undo(self, client, db_session, two, browser):
         older, newer = two
         with signed_in(client, "anna"), patch("app.tasks.split_on_ingest.split_incoming_document.delay") as split:

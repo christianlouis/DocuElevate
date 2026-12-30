@@ -367,6 +367,49 @@ def test_done_undo_and_open_again(client, db_session, tribe, browser):
         assert _row(db_session, DocumentFact, bill).status == "open"
 
 
+def test_what_is_due_comes_in_blocks_of_ten(client, db_session, tribe, browser):
+    ids = [_fact(db_session, f"Bill {number:02}", number % 7, amount_cents=100, currency="EUR") for number in range(12)]
+    later = _fact(db_session, "Next year", 400)
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.goto(address + "/upcoming")
+        said, lines = page.locator("#due-progress strong"), page.locator('[data-group="this_week"] li:visible')
+        assert said.inner_text() == "0 of 10 done" and lines.count() == 10
+        for _ in range(7):
+            lines.first.locator('[data-status="done"]').click()
+        assert said.inner_text() == "7 of 10 done" and lines.count() == 3
+        assert page.locator('[data-group="this_week"] [data-count]').inner_text() == "3"
+
+        # What lies further down in the list is no part of the block, and the block goes on after a pause.
+        page.locator('[data-group="later"] summary').first.click()
+        page.locator(f'[data-fact="{later}"] [data-status="done"]').click()
+        assert said.inner_text() == "7 of 10 done"
+        page.locator('a[href="/upcoming?status=done"]').click()
+        page.wait_for_url("**status=done")
+        page.goto(address + "/upcoming")
+        assert said.inner_text() == "7 of 10 done" and lines.count() == 3
+
+        # A question about one bill finds it, however far down the list it is.
+        last = db_session.query(DocumentFact).filter_by(status="open").order_by(DocumentFact.due_date.desc()).first().id
+        page.goto(f"{address}/upcoming?pay={last}")
+        page.locator("#pay[open]").wait_for()
+        page.keyboard.press("Escape")
+        assert page.locator(f'[data-fact="{last}"]').is_visible() and lines.count() == 3
+
+        for _ in range(3):
+            lines.first.locator('[data-status="done"]').click()
+        page.get_by_text("This block is finished").wait_for()
+        assert lines.count() == 0
+        page.get_by_role("button", name="Undo").click()
+        assert said.inner_text() == "9 of 10 done" and lines.count() == 1
+        lines.first.locator('[data-status="done"]').click()
+        page.get_by_role("button", name="Next 2").click()
+        page.get_by_text("0 of 2 done").wait_for()
+        assert lines.count() == 2
+    db_session.expire_all()
+    assert sum(db_session.get(DocumentFact, one).status == "done" for one in ids) == 10
+
+
 def test_paying_shows_the_values_and_changes_nothing(client, db_session, tribe, browser):
     values = {"amount_cents": 8420, "currency": "EUR", "payee": "Power Company"}
     bill = _fact(db_session, "Bill", 1, iban=encrypt_value("DE89370400440532013000"), **values)
