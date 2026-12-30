@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.53 (2026-12-30)
+
+### Features
+
+- Correct the recognized text of a scan
+  ([#2121](https://github.com/christianlouis/DocuElevate/pull/2121),
+  [`b41731b`](https://github.com/christianlouis/DocuElevate/commit/b41731b80b679c6298384da90b2f06d0a8eb3fee))
+
+
 ## v0.278.52 (2026-12-30)
 
 ### Features
