@@ -1,0 +1,11 @@
+/* The mark of an electronically signed document in lists, and who signed it on its page. In both interfaces. */
+.signature-mark { display: inline-flex; flex: none; align-items: center; color: var(--ink, #1f2937); }
+.signature-mark[data-level="changed"] { color: var(--danger, #b91c1c); }
+.signatures { margin: 12px 0; padding: 4px 14px; border-radius: 12px; background: var(--pale, #f3f4f6); color: var(--ink, #1f2937); font-size: 16px; }
+.signatures summary { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.signatures summary strong, .signatures summary strong + span { display: block; overflow-wrap: anywhere; }
+.signatures summary strong + span { font-size: 14px; }
+.signatures p { margin: 4px 0; font-size: 15px; overflow-wrap: anywhere; }
+.signatures .signer { padding: 10px 0; border-top: 1px solid var(--line, #d1d5db); }
+.signatures .aside { padding-bottom: 8px; font-size: 14px; }
+.signatures button { min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

@@ -39,4 +39,5 @@ def document_list_labels(record: Any) -> dict[str, Any]:
         "sender": _clean(meta.get("absender")) or _clean(meta.get("correspondent")),
         "tags": _tags(meta.get("tags")),
         "summary": _clean(meta.get("summary")),
+        "signature": getattr(record, "signature_level", None),
     }

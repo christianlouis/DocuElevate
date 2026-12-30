@@ -1,0 +1,23 @@
+{# Who signed a document electronically and of what level each signature is, in both interfaces. Needs `signatures`,
+   `signature_icon` and, for a new check, `can_edit`. #}
+{% if signatures %}
+<details class="signatures" data-level="{{ signatures.level }}">
+  <summary><span class="signature-mark" data-level="{{ signatures.level }}">{{ signature_icon }}</span><span><strong>{{ _("signatures.level_" ~ signatures.level) }}</strong>
+    {%- if signatures.signers %}<span>{{ signatures.signers | map(attribute="name") | select | unique | join(", ") }}</span>{% endif %}</span></summary>
+  {% for one in signatures.signers %}
+  <div class="signer">
+    <p><strong>{{ one.name or _("signed.nameless") }}</strong>{% if one.organisation and one.organisation != one.name %} · {{ one.organisation }}{% endif %}</p>
+    {% if signatures.signers | length > 1 %}<p><b>{{ _("signatures.level_" ~ one.level) }}</b></p>{% endif %}
+    <p>{{ _("signatures.note_" ~ one.note) if one.note and one.note != "added" else _("signatures.text_" ~ one.level) }}</p>
+    {% if one.note == "added" %}<p>{{ _("signatures.note_added") }}</p>{% endif %}
+    {% if one.time %}<p>{{ _("signed.time_stamp" if one.stamped else "signed.time_own", time=format_datetime_l10n(one.time)) }}</p>{% endif %}
+    <p>{{ _("signatures.issuer", name=one.issuer or _("signed.nameless")) }}</p>
+  </div>
+  {% else %}
+  <p>{{ _("signatures.unreadable") }}</p>
+  {% endfor %}
+  <p class="aside">{{ _("signed.not_revoked") }} {{ _("signatures.unchanged_file") }}</p>
+  {% if can_edit and signatures.signers | selectattr("level", "equalto", "unclear") | rejectattr("note") | list %}<button type="button" data-check-signatures="{{ file.id }}" data-done="{{ _('signatures.checking') }}" data-failed="{{ _('turn_pages.failed') }}">{{ _("signed.check_again") }}</button>
+  <p role="status" hidden></p>{% endif %}
+</details>
+{% endif %}

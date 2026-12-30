@@ -18,6 +18,7 @@ def test_labels_use_recognised_data() -> None:
         "sender": "Hotel X",
         "tags": ["Hotel"],
         "summary": None,
+        "signature": None,
     }
 
 

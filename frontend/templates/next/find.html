@@ -1,7 +1,8 @@
 {# Search page of the new interface (#1757). It works without its script, which only searches while somebody types. #}
 {% extends "next/_layout.html" %}
 {% block title %}{{ _("next.find.title") }}{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/next/find.css?v={{ version | urlencode }}">{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/find.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">{% endblock %}
 {% block content %}
 <div class="page slim find">
   <h1>{{ _("next.find.title") }}</h1>
@@ -50,6 +51,7 @@
       <a class="row entry" href="/files/{{ row.file_id }}">
         <span class="paper tiny" data-picture-of="{{ row.file_id }}"></span>
         {{ ui.info(row.title, row.sender) }}
+        {% if row.signature %}<span class="signature-mark" data-level="{{ row.signature }}" title="{{ _('signatures.level_' ~ row.signature) }}">{{ ui.icon("sign", 20) }}<span class="sr-only">{{ _("signatures.level_" ~ row.signature) }}</span></span>{% endif %}
         <span class="trail">
           {% if row.waiting %}<span class="tag">{{ _("next.stack.nobody") }}</span>
           {% elif row.people | length > 1 %}<span class="holders" title="{{ row.people | map(attribute='name') | join(', ') }}">

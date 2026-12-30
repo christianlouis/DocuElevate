@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.32 (2026-12-30)
+
+### Features
+
+- Show who signed a document and how much the signature is worth
+  ([#2093](https://github.com/christianlouis/DocuElevate/pull/2093),
+  [`69570f6`](https://github.com/christianlouis/DocuElevate/commit/69570f6c2897af9b7cbedadc9c4293a9146a0cbc))
+
+
 ## v0.278.31 (2026-12-29)
 
 ### Features
