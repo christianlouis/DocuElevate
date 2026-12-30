@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.44 (2026-12-30)
+
+### Features
+
+- Keep tax receipts apart by person and by property
+  ([#2110](https://github.com/christianlouis/DocuElevate/pull/2110),
+  [`b1ed9ea`](https://github.com/christianlouis/DocuElevate/commit/b1ed9eaa41b4c1e108722cee57723fc0bc7838d2))
+
+
 ## v0.278.43 (2026-12-30)
 
 ### Features
