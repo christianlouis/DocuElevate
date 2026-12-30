@@ -22,7 +22,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import DocumentFact, FileRecord, RecipientProfile, TaxItem, UserProfile
+from app.models import DocumentFact, FileRecord, RecipientProfile, TaxItem, TaxPerson, UserProfile
 from app.utils.tax_categories import default_purpose
 
 INCOME = "business_income"
@@ -60,21 +60,28 @@ def is_person(text: object, names: Iterable[str]) -> bool:
     return any(first in found and last & found for first, last in parts)
 
 
+def _texts(raw: Any) -> list[str]:
+    try:
+        values = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [str(value) for value in values] if isinstance(values, list) else []
+
+
 def names_of(db: Session, user_id: str | None) -> list[str]:
     """Every name we know for a person: the profile's and the ones of their recipient profiles."""
     if not user_id:
         return []
+    if user_id.startswith("taxperson:"):  # somebody without an account, see app.utils.tax_places
+        person = db.get(TaxPerson, int(user_id.removeprefix("taxperson:") or 0))
+        return [str(person.name), *_texts(person.names)] if person else []
     names = [str(row[0] or "") for row in db.query(UserProfile.display_name).filter(UserProfile.user_id == user_id)]
     profiles = db.query(RecipientProfile.names, RecipientProfile.aliases).filter(
         RecipientProfile.user_id == user_id, RecipientProfile.kind == "person"
     )
     for row in profiles:
         for raw in row:
-            try:
-                values = json.loads(raw or "[]")
-            except (TypeError, ValueError):
-                continue
-            names += [str(value) for value in values] if isinstance(values, list) else []
+            names += _texts(raw)
     return [name for name in dict.fromkeys(names) if name.strip()]
 
 

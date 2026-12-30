@@ -112,6 +112,7 @@ celery.conf.task_routes = {
     "app.tasks.regular_mail.find_missing_mail": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_export.build_tax_export": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_review.review_tax_suggestions": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.tax_review.sort_tax_suggestions": {"queue": LONG_JOB_QUEUE},
     "app.tasks.trash_purge.purge_trash": {"queue": LONG_JOB_QUEUE},
     # Quick, but like projects and the trash it needs the vector index, whose settings the worker for
     # upload_maintenance often does not have.

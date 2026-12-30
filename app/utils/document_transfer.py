@@ -44,6 +44,7 @@ from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconci
 from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.processing_logs import delete_password_logs
 from app.utils.storage_link_end import end_soon
+from app.utils.tax_places import PERSON_PREFIX, PROPERTY_PREFIX
 
 logger = logging.getLogger(__name__)
 
@@ -153,9 +154,13 @@ def transfer(
             db.query(TaxItem).filter(TaxItem.file_id == record.id, TaxItem.owner_id == old_owner).update(
                 {TaxItem.owner_id: target_id}, synchronize_session=False
             )
-            db.query(TaxItem).filter(TaxItem.file_id == record.id, TaxItem.person_owner_id == old_owner).update(
-                {TaxItem.person_owner_id: target_id}, synchronize_session=False
-            )
+            # People without an account and properties are the old owner's settings.
+            db.query(TaxItem).filter(
+                TaxItem.file_id == record.id,
+                (TaxItem.person_owner_id == old_owner)
+                | TaxItem.person_owner_id.startswith(PERSON_PREFIX)
+                | TaxItem.person_owner_id.startswith(PROPERTY_PREFIX),
+            ).update({TaxItem.person_owner_id: target_id}, synchronize_session=False)
         follow_owner(db, record)  # out of the old owner's matter, into one of the new owner
         result.moved_ids.append(int(record.id))
 

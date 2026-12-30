@@ -329,9 +329,11 @@ def update_context_profile(
     has_business: bool | None = None,
     business_profit_method: Literal["euer", "balance", "none"] | None = None,
     objects: Annotated[
-        list[dict[str, str]] | None,
+        list[dict[str, Any]] | None,
         Field(
-            max_length=20, description="Properties with name, address and kind (rental or own_use); replaces the list"
+            max_length=20,
+            description="Properties with name, address and kind (rental, own_use, or association for a whole building "
+            "that belongs to several owners); replaces the list, so keep id and tax_person_id of the ones you read",
         ),
     ] = None,
     notes_for_agents: Annotated[str | None, Field(max_length=2000, description="Replaces the notes")] = None,

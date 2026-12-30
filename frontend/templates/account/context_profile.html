@@ -47,6 +47,20 @@
         </select>
       </div>
     {% endcall %}
+    {% call ui.card(_("context_profile.tax_people")) %}
+      <p class="mb-3 text-sm text-gray-600">{{ _("context_profile.tax_people_help") }}</p>
+      <template x-for="(person, i) in profile.tax_people" :key="i">
+        <div class="mb-3 grid gap-2 sm:grid-cols-3">
+          <input type="text" maxlength="120" x-model="person.name" :aria-label="labels.person" :placeholder="labels.person"
+                 class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+          <input type="text" maxlength="1000" x-model="person.written" :aria-label="labels.written" :placeholder="labels.written"
+                 class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+          <button type="button" class="justify-self-start text-sm text-red-700 underline" @click="profile.tax_people.splice(i, 1)">{{ _("context_profile.remove") }}</button>
+        </div>
+      </template>
+      <button type="button" class="text-sm font-semibold text-blue-700 underline"
+              @click="profile.tax_people.push({name: '', written: ''})">{{ _("context_profile.add_person") }}</button>
+    {% endcall %}
     {% call ui.card(_("context_profile.objects")) %}
       <p class="mb-3 text-sm text-gray-600">{{ _("context_profile.objects_help") }}</p>
       <template x-for="(obj, i) in profile.objects" :key="i">
@@ -60,13 +74,23 @@
                     class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
               <option value="rental">{{ _("context_profile.kind_rental") }}</option>
               <option value="own_use">{{ _("context_profile.kind_own_use") }}</option>
+              <option value="association">{{ _("context_profile.kind_association") }}</option>
             </select>
             <button type="button" class="text-sm text-red-700 underline" @click="profile.objects.splice(i, 1)">{{ _("context_profile.remove") }}</button>
           </div>
+          <label class="text-sm text-gray-700 sm:col-span-3" x-show="savedPeople().length && obj.kind !== 'association'">
+            {{ _("context_profile.object_return") }}
+            <select x-model="obj.owner" class="ml-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+              <option value="">{{ _("context_profile.object_return_me") }}</option>
+              <template x-for="person in savedPeople()" :key="person.id">
+                <option :value="String(person.id)" :selected="String(person.id) === obj.owner" x-text="person.name"></option>
+              </template>
+            </select>
+          </label>
         </div>
       </template>
       <button type="button" class="text-sm font-semibold text-blue-700 underline"
-              @click="profile.objects.push({name: '', address: '', kind: 'rental'})">{{ _("context_profile.add_object") }}</button>
+              @click="profile.objects.push({name: '', address: '', kind: 'rental', owner: ''})">{{ _("context_profile.add_object") }}</button>
       <div class="mt-4" x-data="{ props: [], year: new Date().getFullYear() - 1 }"
            x-init="fetch('/api/properties', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { properties: [] }).then(d => { props = d.properties || []; })">
         <p class="text-sm text-gray-700" x-show="props.length">{{ _("property_year.open_hint") }}</p>
@@ -92,7 +116,7 @@ function contextProfile() {
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   return {
     profile: { calendar_configured: false, employer: '', employer_reimburses: [], has_business: false,
-               business_profit_method: '', objects: [], notes_for_agents: '' },
+               business_profit_method: '', objects: [], tax_people: [], notes_for_agents: '' },
     ics: '', removeIcs: false, busy: false, status: '', error: '',
     reimburseKinds: ['travel', 'overnight', 'meals'],
     labels: {{ {
@@ -102,6 +126,8 @@ function contextProfile() {
       "name": _("context_profile.object_name"),
       "address": _("context_profile.object_address"),
       "kind": _("context_profile.object_kind"),
+      "person": _("context_profile.person_name"),
+      "written": _("context_profile.person_written"),
     } | tojson }},
     async call(method, body) {
       const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
@@ -119,7 +145,12 @@ function contextProfile() {
       this.profile.employer = data.employer || '';
       this.profile.business_profit_method = data.business_profit_method || '';
       this.profile.notes_for_agents = data.notes_for_agents || '';
+      this.profile.objects = (data.objects || []).map(o => ({ ...o, owner: o.tax_person_id ? String(o.tax_person_id) : '' }));
+      this.profile.tax_people = (data.tax_people || []).map(p => ({ ...p, written: (p.names || []).join('; ') }));
       this.ics = ''; this.removeIcs = false;
+    },
+    savedPeople() {
+      return this.profile.tax_people.filter(p => p.id);
     },
     async load() {
       try {
@@ -136,7 +167,13 @@ function contextProfile() {
         employer_reimburses: p.employer_reimburses,
         has_business: !!p.has_business,
         business_profit_method: p.has_business ? (p.business_profit_method || null) : null,
-        objects: p.objects.filter(o => (o.name || '').trim()),
+        tax_people: p.tax_people.filter(one => (one.name || '').trim()).map(one => ({
+          id: one.id || null, name: one.name, names: (one.written || '').split(';').map(n => n.trim()).filter(Boolean),
+        })),
+        objects: p.objects.filter(o => (o.name || '').trim()).map(o => ({
+          id: o.id || null, name: o.name, address: o.address || '', kind: o.kind,
+          tax_person_id: o.kind !== 'association' && this.savedPeople().some(one => String(one.id) === o.owner) ? Number(o.owner) : null,
+        })),
         notes_for_agents: p.notes_for_agents || null,
       };
       if (this.ics.trim()) body.calendar_ics_url = this.ics.trim();
