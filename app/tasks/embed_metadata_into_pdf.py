@@ -7,7 +7,6 @@ import re
 import shutil
 import tempfile
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pypdf
@@ -20,7 +19,7 @@ from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.finalize_document_storage import finalize_document_storage
 from app.tasks.retry_config import BaseTaskWithRetry
-from app.utils import archive_pdf, arrival_stamp, get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
+from app.utils import archive_pdf, get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
@@ -32,7 +31,6 @@ from app.utils.text_repair import (
     public_metadata,
     retain_repair_history,
 )
-from app.utils.times import as_utc
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -44,7 +42,7 @@ logger = logging.getLogger(__name__)
 # used (see line 70: tempfile.NamedTemporaryFile)
 TMP_SUBDIR = "tmp"
 PROCESSED_SUBDIR = "processed"
-#: Seconds a new document waits for its turn at the time stamping service.
+#: Seconds a document that is processed, new or changed, waits for its turn at the time stamping service.
 ARCHIVE_STAMP_WAIT = 30
 
 
@@ -226,12 +224,8 @@ def _signed_source(file_id: int | None) -> str | None:
 
 def _make_archive_copy(path: str, file_id: int | None, task_id: str | None) -> None:
     """Turn the copy that gets filed into PDF/A with a time stamp. When that fails, it is filed as it is."""
-    with SessionLocal() as db:
-        arrived = db.query(FileRecord.created_at).filter(FileRecord.id == file_id).scalar() if file_id else None
-    # A new document waits for its turn at the service. Old ones that are processed again in bulk must not queue up.
-    recent = arrived is not None and as_utc(arrived) > datetime.now(UTC) - arrival_stamp.LOOKBACK
     log_task_progress(task_id, "archive_pdf", "in_progress", "Making a PDF/A copy", file_id=file_id)
-    done, note = archive_pdf.archive_in_place(Path(path), wait=ARCHIVE_STAMP_WAIT if recent else 0)
+    done, note = archive_pdf.archive_in_place(Path(path), wait=ARCHIVE_STAMP_WAIT)
     log_task_progress(task_id, "archive_pdf", "success" if done else "skipped", note, file_id=file_id)
 
 

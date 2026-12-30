@@ -2517,8 +2517,9 @@ What the stamp proves, what it does not prove, and how others check it is explai
 | **Variable** | **Description** | **Default** |
 |---|---|---|
 | `ARRIVAL_STAMP_ENABLED` | Give new originals a time stamp. | `false` |
+| `ARRIVAL_STAMP_ARCHIVE_ENABLED` | Also stamp the originals from before the switch. | `false` |
 | `ARRIVAL_STAMP_URL` | Address of the time stamping service (RFC 3161, SHA-256, no sign-in). | `http://timestamp.sectigo.com/qualified` |
-| `ARRIVAL_STAMP_PER_RUN` | Time stamps per run, 1 to 50. A run starts every 20 seconds. | `1` |
+| `ARRIVAL_STAMP_PER_RUN` | Time stamps per run, 1 to 50. A run starts every 5 seconds. | `1` |
 
 - Only the SHA-256 checksum of the file is sent. The service sees the address of your server and the time, not the
   document, its name or its owner. It appears on the page "Data processors" while the switch is on.
@@ -2528,7 +2529,12 @@ What the stamp proves, what it does not prove, and how others check it is explai
 - DocuElevate looks up in the trusted lists of the EU whether the service is qualified and shows the result. The default
   service is operated by Sectigo (Europe) SL in Spain and was listed as qualified on 2026-12-29. It is free, needs no
   account and asks for 15 seconds between two requests, which allows about 4,000 documents a day.
-- Switching it on also stamps the documents of the last two days. Older ones are left alone.
+- Everything new skips the queue. New and replaced originals alternate with the filed copies of documents that are being
+  processed or were changed ([PDF/A](#file-documents-as-pdfa)).
+- Switching it on also stamps the documents of the last two days. Older ones are left alone, unless
+  `ARRIVAL_STAMP_ARCHIVE_ENABLED` is on. Then they get every turn that nothing new needs, newest first, up to about 4,000
+  a day. Their stamps prove that they are unchanged since the day of the stamp, not since they arrived. Documents in the
+  trash are left out. This needs Redis.
 - After an outage of up to two days the waiting documents are caught up, newest first. The time in the stamp is always
   the time of the stamp, never the time of arrival. If a document waits for more than six hours, the worker logs an error.
 - The worker with the queue `upload_maintenance` needs `WORKDIR` and access to the service and to the lists

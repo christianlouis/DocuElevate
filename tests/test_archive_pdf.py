@@ -25,7 +25,7 @@ from app.tasks import embed_metadata_into_pdf as embed
 from app.utils import archive_pdf, arrival_stamp
 from app.utils.pdf_delivery import shrink_pdf
 from app.utils.signed_pdf import is_signed
-from tests.test_arrival_stamp import NOW, Authority
+from tests.test_arrival_stamp import NOW, Authority, Turns
 from tests.test_arrival_stamp import authority as authority  # noqa: PLC0414 - a fixture
 
 FONT = Path(__file__).parents[1] / "app/data/letter/fonts/Inter-Regular.ttf"
@@ -51,7 +51,7 @@ def _reader(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def stamps(monkeypatch: pytest.MonkeyPatch, authority: Authority) -> Authority:
-    monkeypatch.setattr(arrival_stamp, "_take_turn", lambda _wait: None)
+    monkeypatch.setattr(arrival_stamp, "_take_turn", lambda _wait, _lane: None)
     monkeypatch.setattr(arrival_stamp.requests, "post", authority.post)
     monkeypatch.setattr(settings, "arrival_stamp_enabled", True)
     authority.mode = "good"
@@ -324,14 +324,12 @@ def test_split_parts_carry_no_broken_stamp(tmp_path: Path, stamps: Authority) ->
 
 
 def test_requests_keep_their_distance(monkeypatch: pytest.MonkeyPatch) -> None:
-    taken = iter([True, False, False, True])
-    client = SimpleNamespace(set=lambda *_args, **options: next(taken) if options["px"] == 15000 else None)
-    monkeypatch.setattr(arrival_stamp.redis.Redis, "from_url", lambda *_args, **_options: client)
-    monkeypatch.setattr(arrival_stamp.time, "sleep", lambda _seconds: None)
-    arrival_stamp._take_turn(0)
+    turns = Turns(monkeypatch)
+    arrival_stamp._take_turn(0, arrival_stamp.COPY)
     with pytest.raises(arrival_stamp.NotYet):
-        arrival_stamp._take_turn(0)
-    arrival_stamp._take_turn(60)
+        arrival_stamp._take_turn(0, arrival_stamp.COPY)
+    monkeypatch.setattr(arrival_stamp.time, "sleep", lambda _seconds: turns.pass_time())
+    arrival_stamp._take_turn(60, arrival_stamp.COPY)
 
 
 @pytest.mark.parametrize("enabled", [True, False])
