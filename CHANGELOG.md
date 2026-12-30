@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.63 (2026-12-30)
+
+### Bug Fixes
+
+- Keep the bills of two properties apart when looking for contracts
+  ([#2133](https://github.com/christianlouis/DocuElevate/pull/2133),
+  [`05dc03f`](https://github.com/christianlouis/DocuElevate/commit/05dc03f570cf2bc33df71ec92801148ec31d1a01))
+
+
 ## v0.278.62 (2026-12-30)
 
 ### Bug Fixes
