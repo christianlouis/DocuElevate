@@ -178,10 +178,13 @@ def _with_places(db: Session, letters: list[Letter], properties: Properties) -> 
     """Say of each letter which property's address it names. Reads the text here; it is not sent to the AI."""
     if not properties.names or not letters:
         return letters
-    rows = db.query(FileRecord.id, FileRecord.ocr_text).filter(FileRecord.id.in_([one.id for one in letters]))
-    texts = {int(file_id): text for file_id, text in rows}
-    result = []
-    for letter in letters:
+    result: list[Letter] = []
+    texts: dict[int, str] = {}
+    for index, letter in enumerate(letters):
+        if index % 50 == 0:  # some senders wrote hundreds of letters: never hold all the texts at once
+            ids = [one.id for one in letters[index : index + 50]]
+            rows = db.query(FileRecord.id, FileRecord.ocr_text).filter(FileRecord.id.in_(ids))
+            texts = {int(file_id): text for file_id, text in rows}
         known = {"correspondent": letter.sender, "empfaenger": letter.recipient, "reference_number": letter.reference}
         doc = document_text(SimpleNamespace(document_title=letter.title), known, text=texts.get(letter.id) or "")
         named = [key for key, marks in properties.marks.items() if any(mark_matches(mark, doc) for mark in marks)]
@@ -495,9 +498,10 @@ def _ask(
     """Do one call; None when the answer is unusable."""
     shown = []
     for group in groups:
-        allowed = [one for one in condense(group) if ai_enabled_for_file(one.id, db)]
+        # The places come first: the same yearly bill for two properties must not look like one series.
+        allowed = [one for one in condense(_with_places(db, group, properties)) if ai_enabled_for_file(one.id, db)]
         if allowed:
-            shown.append(_with_places(db, allowed, properties))
+            shown.append(allowed)
     if not shown:
         return []
     first = db.get(FileRecord, shown[0][0].id)
