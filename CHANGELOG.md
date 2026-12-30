@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.46 (2026-12-30)
+
+### Features
+
+- Let a member of the Tribe read all your letters
+  ([#2114](https://github.com/christianlouis/DocuElevate/pull/2114),
+  [`7c90d70`](https://github.com/christianlouis/DocuElevate/commit/7c90d7004451360704fd8b0e649eff8e0db8a523))
+
+
 ## v0.278.45 (2026-12-30)
 
 ### Bug Fixes
