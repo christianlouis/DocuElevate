@@ -52,6 +52,7 @@ from app.tasks.check_credentials import check_credentials
 from app.tasks.classify_document import classify_document_task  # noqa: F401
 from app.tasks.clean_scan_pages import clean_scan_pages  # noqa: F401
 from app.tasks.compute_embedding import backfill_missing_embeddings, compute_document_embedding  # noqa: F401
+from app.tasks.contract_reviews import check_contracts, review_contracts  # noqa: F401
 from app.tasks.convert_to_pdf import convert_to_pdf  # noqa: F401
 from app.tasks.convert_to_pdfa import convert_to_pdfa  # noqa: F401
 from app.tasks.corpus_conversion import convert_corpus_document  # noqa: F401
@@ -279,6 +280,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.matters.tend_matters",
         "schedule": crontab(minute="5", hour="4"),
         "options": {"expires": 3600},
+    },
+    # Ends contracts whose last day has passed; asks the AI only with CONTRACT_REVIEW_AI_ENABLED
+    "check-contracts": {
+        "task": "app.tasks.contract_reviews.check_contracts",
+        "schedule": crontab(minute="40", hour="4"),
+        "options": {"expires": 7200},
     },
     # Regular mail that did not arrive (#1947): before the daily mail, which names each new hint once
     "find-missing-mail": {

@@ -667,11 +667,27 @@ those documents stay as they are.
 
 ### Contracts
 
-**Contracts** (`/contracts`, linked from the deadlines list) shows insurance, phone, energy, subscriptions and rent
-as one row each: provider, price per period, since, renews on and cancel by, with the newest letter. A contract,
-policy or price notice with a contract number appears as a suggestion; confirm it, correct the values, merge two
-rows that are the same contract, or mark it ended. The top shows what your active contracts cost per month and the
-next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+**Contracts** (`/contracts`, linked from the deadlines list) shows loans, insurance, phone, energy, subscriptions and rent
+as one row each: what it is, provider, price per period, why it still runs, and the newest letter. **By property** puts
+the contracts of each of your properties together, such as the electricity of a rented flat; the others follow by kind.
+**By kind** sorts all of them by loans, insurance, energy and so on. The top shows what your active contracts cost per
+month and the next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+
+Your properties are your projects that have an address (**Account > Context for agents** or **Projects**). A letter that names such an address
+is sorted to it. Your home counts only when the contract is for the home itself, because most letters are sent there.
+You can choose another property under **Edit**.
+
+**Look for contracts** lets the AI read what DocuElevate knows about all your letters, sender by sender: title, date,
+number, amounts and description, not the text. It appears when your administrator switched on
+`CONTRACT_REVIEW_AI_ENABLED`. Contracts that a recent letter shows to be running are added as current, those with a
+confirmed end as ended, and unclear ones as a suggestion. After that DocuElevate looks at new letters every night. What you
+edited, ended or took off the list stays that way, unless a later letter says that the contract has ended.
+
+Without this search, a contract, policy or price notice with a contract number appears as a suggestion; confirm it, correct
+the values, merge two rows that are the same contract, or mark it ended.
+
+Did you cancel a contract yourself? Click **Cancelled** and enter the day and, if you know it, the last day. The contract
+stays on the list until then.
 
 Tickets, vouchers and gift cards do not start a contract. Older entries that look like one say so: click **Not a
 contract**, or take them all off the list at once. **Not contracts** shows what you took off, with **Put back**. When

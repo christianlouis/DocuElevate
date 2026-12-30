@@ -24,6 +24,20 @@
     </div>
   </div>
 
+  <div class="mb-6 rounded-xl bg-white p-4 text-sm shadow dark:bg-gray-800" x-show="loaded && (canReview || review)" x-cloak>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="min-w-0 flex-1 basis-60 text-gray-700 dark:text-gray-200" role="status" x-text="reviewText()"></p>
+      <template x-if="canReview && !reviewing()">
+        {{ ui.button(_("contracts.look"), variant="secondary", size="sm", icon="fas fa-magnifying-glass", attrs={"@click": "look()", ":disabled": "busy"}) }}
+      </template>
+    </div>
+    <p class="mt-2 text-xs text-gray-500" x-show="canReview && !reviewing()">{{ _("contracts.look_hint") }}</p>
+  </div>
+
+  <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.sort') }}" x-show="contracts.length" x-cloak>
+    {{ ui.button(_("contracts.by_property"), variant="secondary", size="sm", icon="fas fa-house", attrs={"@click": "grouping = 'property'", ":aria-pressed": "grouping === 'property'", ":class": "grouping === 'property' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "grouping = 'category'", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+  </div>
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
     {{ ui.button(_("contracts.filter_open"), size="sm", attrs={"@click": "show('open')", ":aria-pressed": "status === 'open'", ":class": "status === 'open' ? '' : 'opacity-70'"}) }}
     {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? '' : 'opacity-70'"}) }}
@@ -40,39 +54,35 @@
     {{ ui.empty_state(_("contracts.empty_title"), _("contracts.empty_hint"), icon="fas fa-file-signature", image="empty") }}
   </div>
 
-  <ul class="space-y-4">
-    <template x-for="contract in contracts" :key="contract.id">
+  <template x-for="group in groups()" :key="group.key">
+  <section class="mb-8">
+  <h2 class="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+    <span x-text="group.title"></span>
+    <span class="text-sm font-normal text-gray-500 dark:text-gray-400" x-show="group.monthly" x-text="perMonth(group.monthly)"></span>
+  </h2>
+  <ul class="space-y-3">
+    <template x-for="contract in group.contracts" :key="contract.id">
       <li class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="font-semibold text-gray-900 dark:text-gray-100">
-              <span x-text="contract.provider"></span>
+              <span x-text="contract.name || contract.provider"></span>
               <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900" x-show="contract.status === 'suggested'">{{ _("contracts.suggested") }}</span>
+              <span class="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-800" x-show="contract.status === 'active' && contract.cancelled_on">{{ _("contracts.cancelled_badge") }}</span>
             </p>
             <p class="text-sm text-gray-600 dark:text-gray-300">
-              <span x-text="contract.kind || ''"></span>
-              <span x-show="contract.reference" x-text="' · ' + contract.reference"></span>
+              <span x-text="aboutText(contract)"></span>
             </p>
+            <p class="mt-1 text-sm text-gray-700 dark:text-gray-200" x-show="contract.reason" x-text="contract.reason"></p>
+            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100" x-show="endText(contract)" x-text="endText(contract)"></p>
             <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.one_off">{{ _("contracts.one_off") }}</p>
             <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.same_as" x-text="sameText(contract)"></p>
             <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
               <div><dt class="text-gray-500">{{ _("contracts.price") }}</dt><dd x-text="priceText(contract)"></dd></div>
-              <div><dt class="text-gray-500">{{ _("contracts.since") }}</dt><dd x-text="date(contract.start_date) || '–'"></dd></div>
-              <div><dt class="text-gray-500">{{ _("contracts.renews_on") }}</dt><dd x-text="date(contract.renews_on) || '–'"></dd></div>
-              <div><dt class="text-gray-500">{{ _("contracts.cancel_by") }}</dt><dd x-text="date(contract.cancel_by) || '–'"></dd></div>
+              <div x-show="contract.start_date"><dt class="text-gray-500">{{ _("contracts.since") }}</dt><dd x-text="date(contract.start_date) || '–'"></dd></div>
+              <div x-show="contract.renews_on && !contract.cancelled_on"><dt class="text-gray-500">{{ _("contracts.renews_on") }}</dt><dd x-text="date(contract.renews_on) || '–'"></dd></div>
+              <div x-show="contract.cancel_by"><dt class="text-gray-500">{{ _("contracts.cancel_by") }}</dt><dd x-text="date(contract.cancel_by) || '–'"></dd></div>
             </dl>
-            <label class="mt-3 block text-sm" x-show="contract.status === 'active' || contract.status === 'suggested'">
-              <span class="text-gray-500">{{ _("contracts.payment_kind") }}</span>
-              <select class="ml-1 rounded border border-gray-300 px-2 py-1 text-gray-900" :disabled="busy"
-                      :aria-describedby="'payment-hint-' + contract.id"
-                      @change="save(contract, {payment_kind: $event.target.value || null})">
-                <option value="" :selected="!contract.payment_kind">{{ _("contracts.payment_unknown") }}</option>
-                {% for kind in ("standing_order", "transfer", "direct_debit") %}
-                <option value="{{ kind }}" :selected="contract.payment_kind === '{{ kind }}'">{{ _("payment_change." ~ kind) }}</option>
-                {% endfor %}
-              </select>
-              <span class="mt-1 block text-xs text-gray-500" :id="'payment-hint-' + contract.id">{{ _("contracts.payment_hint") }}</span>
-            </label>
             <p class="mt-2 text-xs text-gray-500" x-show="contract.price_history.length">
               <template x-for="(old, index) in contract.price_history" :key="index">
                 <span x-text="historyText(old)"></span>
@@ -107,13 +117,46 @@
             </template>
             {% endif %}
             {{ ui.button(_("upcoming.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "startEdit(contract)", ":disabled": "busy"}) }}
-            <template x-if="contract.status === 'suggested' || contract.status === 'active'">
+            <template x-if="contract.status === 'active' && !contract.cancelled_on">
+              {{ ui.button(_("contracts.cancelled"), variant="secondary", size="sm", icon="fas fa-ban", attrs={"@click": "startCancel(contract)", ":disabled": "busy"}) }}
+            </template>
+            <template x-if="contract.status === 'active' && editing === contract.id">
+              {{ ui.button(_("contracts.dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "save(contract, {status: 'dismissed'})", ":disabled": "busy"}) }}
+            </template>
+            <template x-if="contract.status === 'ended'">
+              {{ ui.button(_("contracts.runs_again"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'active', ended_on: null, cancelled_on: null})", ":disabled": "busy"}) }}
+            </template>
+            <template x-if="(contract.status === 'suggested' || contract.status === 'active') && editing === contract.id">
               {{ ui.button(_("contracts.end"), variant="secondary", size="sm", icon="fas fa-flag-checkered", attrs={"@click": "save(contract, {status: 'ended'})", ":disabled": "busy"}) }}
             </template>
           </div>
         </div>
 
+        <form class="mt-4 grid gap-3 sm:grid-cols-3" x-show="cancelling === contract.id" x-cloak @submit.prevent="saveCancel(contract)">
+          <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.cancelled_on") }}</span>
+            <input type="date" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.cancelled_on"></label>
+          <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.ended_on") }}</span>
+            <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.ended_on"></label>
+          <div class="flex items-end gap-2">
+            {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
+            {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "cancelling = null"}) }}
+          </div>
+          <p class="text-xs text-gray-500 sm:col-span-3">{{ _("contracts.cancelled_hint") }}</p>
+        </form>
+
         <form class="mt-4 grid gap-3 sm:grid-cols-3" x-show="editing === contract.id" x-cloak @submit.prevent="saveEdit(contract)">
+          <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.name") }}</span>
+            <input type="text" maxlength="120" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.name"></label>
+          <label class="block text-sm" x-show="properties.length"><span class="text-gray-700">{{ _("contracts.property") }}</span>
+            <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.project_id">
+              <option value="">{{ _("contracts.no_property") }}</option>
+              <template x-for="one in properties" :key="one.id"><option :value="String(one.id)" x-text="one.name"></option></template>
+            </select></label>
+          <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.category") }}</span>
+            <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.category">
+              <option value="">–</option>
+              <template x-for="key in order" :key="key"><option :value="key" x-text="categories[key]"></option></template>
+            </select></label>
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.provider") }}</span>
             <input type="text" maxlength="200" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.provider"></label>
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.price") }}</span>
@@ -129,13 +172,27 @@
             <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.renews_on"></label>
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.cancel_by") }}</span>
             <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.cancel_by"></label>
+          <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.ended_on") }}</span>
+            <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.ended_on"></label>
           <label class="block text-sm sm:col-span-2"><span class="text-gray-700">{{ _("contracts.merge_with") }}</span>
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.merge">
               <option value="">–</option>
-              <template x-for="other in contracts.filter((c) => c.id !== contract.id)" :key="other.id">
-                <option :value="other.id" x-text="other.provider + (other.reference ? ' · ' + other.reference : '')"></option>
+              <template x-for="other in (editing === contract.id ? contracts.filter((c) => c.id !== contract.id) : [])" :key="other.id">
+                <option :value="other.id" x-text="(other.name ? other.name + ' · ' : '') + other.provider + (other.reference ? ' · ' + other.reference : '')"></option>
               </template>
             </select></label>
+          <label class="block text-sm sm:col-span-3" x-show="contract.status === 'active' || contract.status === 'suggested'">
+            <span class="text-gray-500">{{ _("contracts.payment_kind") }}</span>
+            <select class="ml-1 rounded border border-gray-300 px-2 py-1 text-gray-900" :disabled="busy"
+                    :aria-describedby="'payment-hint-' + contract.id"
+                    @change="save(contract, {payment_kind: $event.target.value || null})">
+              <option value="" :selected="!contract.payment_kind">{{ _("contracts.payment_unknown") }}</option>
+              {% for kind in ("standing_order", "transfer", "direct_debit") %}
+              <option value="{{ kind }}" :selected="contract.payment_kind === '{{ kind }}'">{{ _("payment_change." ~ kind) }}</option>
+              {% endfor %}
+            </select>
+            <span class="mt-1 block text-xs text-gray-500" :id="'payment-hint-' + contract.id">{{ _("contracts.payment_hint") }}</span>
+          </label>
           <div class="flex items-end gap-2">
             {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
             {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "editing = null"}) }}
@@ -144,12 +201,26 @@
       </li>
     </template>
   </ul>
+  </section>
+  </template>
 </div>
 
 <script>
 function contractsPage(locale) {
   const i18n = {{ {
     "periods": {"month": _("contracts.period_month"), "quarter": _("contracts.period_quarter"), "half_year": _("contracts.period_half_year"), "year": _("contracts.period_year")},
+    "categories": {
+      "loan": _("contracts.category_loan"), "home": _("contracts.category_home"), "energy": _("contracts.category_energy"),
+      "insurance": _("contracts.category_insurance"), "telecom": _("contracts.category_telecom"),
+      "savings": _("contracts.category_savings"), "membership": _("contracts.category_membership"),
+      "subscription": _("contracts.category_subscription"), "service": _("contracts.category_service"),
+      "other": _("contracts.category_other"),
+    },
+    "order": ["loan", "home", "energy", "insurance", "telecom", "savings", "membership", "subscription", "service", "other"],
+    "unsorted": _("contracts.unsorted"), "perMonth": _("contracts.per_month"), "holder": _("contracts.holder"),
+    "endsOn": _("contracts.ends_on_text"), "endedOn": _("contracts.ended_on_text"), "cancelledOn": _("contracts.cancelled_text"),
+    "notYet": _("contracts.look_first"), "running": _("contracts.look_running"), "waiting": _("contracts.look_waiting"),
+    "looked": _("contracts.look_done"), "lookFailed": _("contracts.look_failed"),
     "until": _("contracts.price_until"),
     "sameAs": _("contracts.same_as"),
     "oneOffs": _("contracts.one_offs"),
@@ -157,7 +228,8 @@ function contractsPage(locale) {
   } | tojson }};
   return {
     locale, status: 'open', contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
-    busy: false, editing: null, form: {}, periods: i18n.periods,
+    busy: false, editing: null, cancelling: null, form: {}, periods: i18n.periods,
+    categories: i18n.categories, order: i18n.order, properties: [], grouping: 'property', canReview: false, review: null, timer: null,
 
     date(value) {
       if (!value) return '';
@@ -172,6 +244,48 @@ function contractsPage(locale) {
     priceText(c) {
       if (c.price_cents === null) return '–';
       return this.money(c.price_cents, c.currency) + (c.period ? ' / ' + (this.periods[c.period] || c.period) : '');
+    },
+    perMonth(cents) { return String(i18n.perMonth).replace('{amount}', () => this.money(cents, 'EUR')); },
+    aboutText(c) {
+      const parts = c.name ? [c.provider, c.reference] : [c.kind, c.reference];
+      if (c.holder) parts.push(String(i18n.holder).replace('{name}', () => c.holder));
+      return parts.filter(Boolean).join(' · ');
+    },
+    endText(c) {
+      const parts = [];
+      if (c.cancelled_on) parts.push(String(i18n.cancelledOn).replace('{date}', () => this.date(c.cancelled_on)));
+      if (c.ended_on) parts.push(String(c.status === 'ended' ? i18n.endedOn : i18n.endsOn).replace('{date}', () => this.date(c.ended_on)));
+      return parts.join(' ');
+    },
+    groups() {
+      // By property: first the properties, then everything else by kind.
+      const found = new Map();
+      const add = (key, title, c) => {
+        if (!found.has(key)) found.set(key, { key, title, contracts: [], monthly: 0 });
+        const group = found.get(key);
+        group.contracts.push(c);
+        if (c.status === 'active' && (c.currency || 'EUR') === 'EUR') group.monthly += c.monthly_cents || 0;
+      };
+      const order = i18n.order.concat('');
+      const sorted = [...this.contracts].sort((a, b) => order.indexOf(a.category || '') - order.indexOf(b.category || ''));
+      if (this.grouping === 'property') {
+        for (const one of this.properties) sorted.filter((c) => c.project_id === one.id).forEach((c) => add('p' + one.id, one.name, c));
+      }
+      const known = new Set(this.grouping === 'property' ? this.properties.map((one) => one.id) : []);
+      sorted.filter((c) => !known.has(c.project_id)).forEach((c) => add(c.category || 'none', i18n.categories[c.category] || i18n.unsorted, c));
+      return [...found.values()];
+    },
+    reviewing() { return !!this.review && this.review.state === 'running'; },
+    reviewText() {
+      if (!this.review) return i18n.notYet;
+      if (this.reviewing()) {
+        if (!this.review.calls) return i18n.waiting;
+        return String(i18n.running).replace('{percent}', Math.round(100 * this.review.calls_done / this.review.calls));
+      }
+      return this.review.state === 'failed' ? i18n.lookFailed : String(i18n.looked).replace('{date}', () => this.date(String(this.review.at || '').slice(0, 10)));
+    },
+    async look() {
+      if (await this.request('/api/contracts/review', 'POST', {})) await this.load();
     },
     historyText(old) {
       return String(i18n.until).replace('{price}', this.money(old.price_cents, old.currency)).replace('{date}', this.date(old.valid_until) || '?') + ' ';
@@ -196,14 +310,40 @@ function contractsPage(locale) {
         this.contracts = data.contracts;
         this.monthlyTotal = data.monthly_total_cents;
         this.nextCancel = data.next_cancel;
+        this.properties = data.properties;
+        this.canReview = data.can_review;
+        this.review = data.review;
+        clearTimeout(this.timer);
+        // The list fills while the letters are looked at; an open form is left alone.
+        if (this.reviewing()) this.timer = setTimeout(() => this.refresh(), 15000);
       } catch { this.error = true; }
       this.loaded = true;
     },
-    show(status) { this.status = status; this.editing = null; this.load(); },
+    refresh() {
+      if (this.editing === null && this.cancelling === null) { this.load(); return; }
+      this.timer = setTimeout(() => this.refresh(), 15000);
+    },
+    show(status) { this.status = status; this.editing = null; this.cancelling = null; this.load(); },
+
+    startCancel(c) {
+      const now = new Date();
+      const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      this.editing = null;
+      this.cancelling = c.id;
+      this.form = { cancelled_on: day, ended_on: c.ended_on || (c.renews_on && c.renews_on > day ? c.renews_on : '') };
+    },
+    async saveCancel(c) {
+      const body = { cancelled_on: this.form.cancelled_on, ended_on: this.form.ended_on || null };
+      if (!(await this.request('/api/contracts/' + encodeURIComponent(c.id), 'PATCH', body))) return;
+      this.cancelling = null;
+      await this.load();
+    },
 
     startEdit(c) {
       this.editing = c.id;
+      this.cancelling = null;
       this.form = {
+        name: c.name || '', category: c.category || '', project_id: c.project_id ? String(c.project_id) : '', ended_on: c.ended_on || '',
         provider: c.provider, price: c.price_cents === null ? '' : (c.price_cents / 100).toFixed(2), period: c.period || '',
         start_date: c.start_date || '', renews_on: c.renews_on || '', cancel_by: c.cancel_by || '', merge: '',
       };
@@ -246,16 +386,26 @@ function contractsPage(locale) {
     async saveEdit(c) {
       const body = {
         provider: this.form.provider.trim(), period: this.form.period || null, start_date: this.form.start_date || null,
-        renews_on: this.form.renews_on || null, cancel_by: this.form.cancel_by || null,
+        renews_on: this.form.renews_on || null, cancel_by: this.form.cancel_by || null, ended_on: this.form.ended_on || null,
       };
+      // Only what changed: what a person sets here is never changed by the search again.
+      const before = {
+        provider: c.provider, period: c.period, start_date: c.start_date, renews_on: c.renews_on, cancel_by: c.cancel_by, ended_on: c.ended_on,
+      };
+      for (const key of Object.keys(before)) if ((body[key] || null) === (before[key] || null)) delete body[key];
+      if (this.form.name.trim() !== (c.name || '')) body.name = this.form.name.trim() || null;
+      if (this.form.category !== (c.category || '')) body.category = this.form.category || null;
+      if (this.form.project_id !== (c.project_id ? String(c.project_id) : '')) body.project_id = this.form.project_id ? Number(this.form.project_id) : null;
       const text = String(this.form.price).trim().replace(',', '.');
       if (text) {
         const value = Math.round(parseFloat(text) * 100);
         if (!Number.isFinite(value) || value < 0) { this.error = true; return; }
-        body.price_cents = value;
-        body.currency = c.currency || 'EUR';
+        if (value !== c.price_cents) {
+          body.price_cents = value;
+          body.currency = c.currency || 'EUR';
+        }
       }
-      if (!(await this.request('/api/contracts/' + encodeURIComponent(c.id), 'PATCH', body))) return;
+      if (Object.keys(body).length && !(await this.request('/api/contracts/' + encodeURIComponent(c.id), 'PATCH', body))) return;
       if (this.form.merge) {
         if (!(await this.request('/api/contracts/' + encodeURIComponent(c.id) + '/merge', 'POST', { other_id: Number(this.form.merge) }))) return;
       }

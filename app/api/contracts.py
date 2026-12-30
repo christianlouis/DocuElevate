@@ -15,7 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_login
 from app.database import get_db
-from app.models import Contract, ContractDocument, ContractPrice, FileRecord
+from app.models import Contract, ContractDocument, ContractPrice, ContractReview, FileRecord
+from app.services import contract_reviews
+from app.tasks.contract_reviews import review_contracts
+from app.utils.contract_review import CATEGORIES
 from app.utils.contracts import (
     OPEN_STATUSES,
     PERIOD_MONTHS,
@@ -46,6 +49,10 @@ class ContractBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     provider: str | None = Field(default=None, min_length=1, max_length=200)
+    name: str | None = Field(default=None, max_length=120)
+    category: str | None = None
+    #: One of the caller's properties, or null for none.
+    project_id: int | None = None
     kind: str | None = Field(default=None, max_length=40)
     reference: str | None = Field(default=None, max_length=200)
     price_cents: int | None = Field(default=None, ge=0, le=10**10)
@@ -55,6 +62,8 @@ class ContractBody(BaseModel):
     start_date: dt.date | None = None
     renews_on: dt.date | None = None
     cancel_by: dt.date | None = None
+    cancelled_on: dt.date | None = None
+    ended_on: dt.date | None = None
     status: str | None = None
 
 
@@ -92,6 +101,20 @@ def _get(db: Session, request: Request, contract_id: int) -> Contract:
     return contract
 
 
+def _review_state(review: ContractReview | None) -> dict[str, Any] | None:
+    if review is None:
+        return None
+    running = contract_reviews.is_running(review)
+    return {
+        # A run that made no progress for a long time was lost.
+        "state": "failed" if review.state == contract_reviews.RUNNING_NOW and not running else review.state,
+        "calls": review.calls,
+        "calls_done": review.calls_done,
+        "calls_failed": review.calls_failed,
+        "at": review.updated_at.isoformat() if review.updated_at else None,
+    }
+
+
 @router.get("/contracts")
 @require_login
 def list_contracts(request: Request, db: DbSession, status: str = "open") -> dict[str, Any]:
@@ -112,14 +135,38 @@ def list_contracts(request: Request, db: DbSession, status: str = "open") -> dic
         # Only a hint: nothing is merged or dismissed without a click (#1903).
         same_as = {"id": twin.id, "provider": twin.provider, "reference": twin.reference} if twin else None
         rows.append({**contract_to_dict(db, contract), "same_as": same_as})
+    owner_id = get_current_owner_id(request)
     return {
         "contracts": rows,
+        "properties": [{"id": p.id, "name": p.name} for p in contract_reviews.properties_of(db, owner_id)],
+        "can_review": contract_reviews.available(db, owner_id),
+        "review": _review_state(contract_reviews.latest(db, owner_id)),
         "monthly_total_cents": monthly_total(contracts),
         "next_cancel": [
             {"id": c.id, "provider": c.provider, "cancel_by": c.cancel_by.isoformat() if c.cancel_by else None}
             for c in next_cancel_dates(contracts, dt.date.today())
         ],
     }
+
+
+@router.post("/contracts/review", status_code=202)
+@require_login
+def look_for_contracts(request: Request, db: DbSession) -> dict[str, Any]:
+    """Let the AI look for contracts in all of the caller's letters. ``409`` while it does so already."""
+    owner_id = get_current_owner_id(request)
+    if not contract_reviews.available(db, owner_id):
+        raise HTTPException(status_code=403, detail="The search for contracts is switched off")
+    review = contract_reviews.start(db, owner_id)
+    if review is None:
+        raise HTTPException(status_code=409, detail="The search for contracts is running")
+    try:
+        review_contracts.delay(int(review.id))
+    except Exception as exc:
+        logger.warning("Could not queue contract review %s (%s)", review.id, type(exc).__name__)
+        review.state = contract_reviews.FAILED
+        db.commit()
+        raise HTTPException(status_code=503, detail="The search for contracts could not be started") from exc
+    return {"review": _review_state(review)}
 
 
 @router.post("/contracts/dismiss")
@@ -134,6 +181,7 @@ def dismiss_contracts(request: Request, body: DismissBody, db: DbSession) -> dic
     for contract in contracts:
         if contract.status == "suggested":
             contract.status = "dismissed"
+            contract.decided_at = dt.datetime.now(dt.timezone.utc)
             dismissed += 1
     db.commit()
     return {"dismissed": dismissed}
@@ -151,6 +199,12 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         raise HTTPException(status_code=422, detail="Unknown period")
     if data.get("payment_kind") is not None and data["payment_kind"] not in KINDS:
         raise HTTPException(status_code=422, detail="Unknown payment kind")
+    if data.get("category") is not None and data["category"] not in CATEGORIES:
+        raise HTTPException(status_code=422, detail="Unknown category")
+    if data.get("project_id") is not None:
+        mine = {p.id for p in contract_reviews.properties_of(db, contract.owner_id)}
+        if data["project_id"] not in mine:
+            raise HTTPException(status_code=422, detail="Unknown property")
     if "price_cents" in data and contract.price_cents is not None and data["price_cents"] != contract.price_cents:
         db.add(
             ContractPrice(
@@ -165,7 +219,12 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         data["currency"] = data["currency"].upper()
     for key, value in data.items():
         setattr(contract, key, value)
-    if set(data) - {"status", "payment_kind"}:
+    if "status" in data:
+        # Put back on the list as a suggestion means: not decided.
+        contract.decided_at = None if data["status"] == "suggested" else dt.datetime.now(dt.timezone.utc)
+    if data.get("project_id") is None and "project_id" in data:
+        contract.source = "user"  # otherwise the next look at the letters would fill it again
+    if set(data) - {"status", "payment_kind", "project_id", "cancelled_on", "ended_on"}:
         contract.source = "user"
     ensure_cancel_fact(db, contract)
     db.commit()

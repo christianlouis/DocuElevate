@@ -17,14 +17,26 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import Contract, ContractDocument, ContractPrice, DocumentFact, FileRecord, LetterDraft
+from app.config import settings
+from app.models import (
+    Contract,
+    ContractDocument,
+    ContractPrice,
+    ContractReview,
+    DocumentFact,
+    FileRecord,
+    LetterDraft,
+)
 
 logger = logging.getLogger(__name__)
 
 #: Months per billing period, for the monthly total.
 PERIOD_MONTHS = {"month": 1, "quarter": 3, "half_year": 6, "year": 12}
 #: ``dismissed``: a person said this is no contract. The row stays, so that its number is not suggested again.
-STATUSES = ("suggested", "active", "ended", "dismissed")
+#: ``replaced``: a suggestion that the look at all letters of the sender did not confirm.
+STATUSES = ("suggested", "active", "ended", "dismissed", "replaced")
+#: Contracts that are none: other parts of the app leave them out.
+HIDDEN_STATUSES = ("dismissed", "replaced")
 OPEN_STATUSES = ("suggested", "active")
 #: Words in ``document_type`` that mark a contract, a policy or a price notice.
 _CONTRACT_TYPE_RE = re.compile(r"vertrag|contract|police|policy|versicherungsschein|preis|price|tarif", re.IGNORECASE)
@@ -33,6 +45,12 @@ _CONTRACT_TYPE_RE = re.compile(r"vertrag|contract|police|policy|versicherungssch
 _ONE_OFF_RE = re.compile(
     r"ticket|fahrkarte|fahrschein|flugschein|eintrittskarte|bordkarte|boarding\s?pass"
     r"|gutsche|voucher|gift\s?card|geschenkkarte",
+    re.IGNORECASE,
+)
+#: Kinds of documents that carry a number of their own: an invoice, an offer or an application is no contract yet.
+_SINGLE_RE = re.compile(
+    r"rechnung|invoice|quittung|receipt|\bbill\b|angebot|\boffer\b|\bquote|antrag|application"
+    r"|geschäftsbedingungen|terms (and|&) conditions|\bagb\b",
     re.IGNORECASE,
 )
 #: Words that make it a contract all the same, such as a "Deutschlandticket-Abonnement".
@@ -66,11 +84,12 @@ def is_one_off(document_type: str | None) -> bool:
 
 def is_contract_document(metadata: dict[str, Any], facts: list[DocumentFact]) -> bool:
     """Return whether a document is a contract, a policy or a price notice."""
-    if is_one_off(metadata.get("document_type")):
+    kind = str(metadata.get("document_type") or "")
+    if is_one_off(kind) or _SINGLE_RE.search(kind):
         return False
     if str(metadata.get("kommunikationsart") or "").strip().lower() == "vertrag":
         return True
-    if _CONTRACT_TYPE_RE.search(str(metadata.get("document_type") or "")):
+    if _CONTRACT_TYPE_RE.search(kind):
         return True
     return any(fact.kind in ("contract_end", "cancel_by", "price_change") for fact in facts)
 
@@ -200,6 +219,36 @@ def _merged_contract(db: Session, contracts: Any, record: FileRecord, ref_key: s
     return None
 
 
+def known_numbers(contract: Contract) -> set[str]:
+    """Return all numbers of a contract, normalised."""
+    try:
+        more = json.loads(contract.numbers or "[]")
+    except ValueError:
+        more = []
+    keys = {reference_key(str(one)) for one in more} if isinstance(more, list) else set()
+    return (keys | {str(contract.reference_key or "")}) - {""}
+
+
+def _by_number(contracts: list[Contract], reference: str, ref_key: str) -> list[Contract]:
+    """Return the contracts with this number, those with exactly this one first choice."""
+    exact = [one for one in contracts if one.reference_key == ref_key]
+    if exact:
+        return exact
+    parts = {ref_key, *(reference_key(part) for part in re.split(r"[,;|]", reference))} - {""}
+    return [one for one in contracts if parts & known_numbers(one)]
+
+
+def _found_by_review(db: Session, owner_id: str | None) -> bool:
+    """Are this person's contracts found by the AI, which looks at new letters every night?"""
+    if not settings.contract_review_ai_enabled:
+        return False
+    mine = ContractReview.owner_id.is_(None) if owner_id is None else ContractReview.owner_id == owner_id
+    return (
+        db.query(ContractReview.id).filter(mine, ContractReview.state == "done", ContractReview.max_file_id > 0).first()
+        is not None
+    )
+
+
 def attach_document(db: Session, record: FileRecord, metadata: dict[str, Any]) -> Contract | None:
     """Join *record* to its contract or suggest a new one; return the contract or ``None``.
 
@@ -213,11 +262,15 @@ def attach_document(db: Session, record: FileRecord, metadata: dict[str, Any]) -
     prov_key = provider_key(provider)
     owner_filter = Contract.owner_id.is_(None) if record.owner_id is None else Contract.owner_id == record.owner_id
     contracts = db.query(Contract).filter(owner_filter, Contract.provider_key == prov_key)
-    contract = contracts.filter(Contract.reference_key == ref_key).order_by(Contract.id).first()
+    shown = contracts.filter(Contract.status != "replaced").order_by(Contract.id).all()
+    same = _by_number(shown, str(metadata.get("reference_number") or ""), ref_key)
+    if len(same) > 1:
+        return None  # a customer number for several contracts: the letter alone does not say which one
+    contract = same[0] if same else None
     if contract is None:
         contract = _merged_contract(db, contracts, record, ref_key)
     if contract is None:
-        if not is_contract_document(metadata, facts):
+        if not is_contract_document(metadata, facts) or _found_by_review(db, record.owner_id):
             return None
         contract = Contract(
             owner_id=record.owner_id,
@@ -275,6 +328,8 @@ def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
     db.query(LetterDraft).filter(LetterDraft.contract_id == other.id).update(
         {LetterDraft.contract_id: keep.id}, synchronize_session=False
     )
+    numbers = sorted((known_numbers(keep) | known_numbers(other)) - {keep.reference_key or other.reference_key})
+    keep.numbers = json.dumps(numbers) if numbers else keep.numbers
     for field in (
         "price_cents",
         "currency",
@@ -285,6 +340,12 @@ def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
         "cancel_by",
         "reference",
         "kind",
+        "name",
+        "category",
+        "holder",
+        "project_id",
+        "ended_on",
+        "cancelled_on",
     ):
         if getattr(keep, field) is None and getattr(other, field) is not None:
             setattr(keep, field, getattr(other, field))
@@ -357,6 +418,13 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
     return {
         "id": contract.id,
         "provider": contract.provider,
+        "name": contract.name,
+        "category": contract.category,
+        "holder": contract.holder,
+        "project_id": contract.project_id,
+        "reason": contract.reason,
+        "ended_on": contract.ended_on.isoformat() if contract.ended_on else None,
+        "cancelled_on": contract.cancelled_on.isoformat() if contract.cancelled_on else None,
         "kind": contract.kind,
         "reference": contract.reference,
         "price_cents": contract.price_cents,

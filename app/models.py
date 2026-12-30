@@ -1563,7 +1563,8 @@ class Contract(Base):
     """A running contract of one provider and one contract or customer number (#1531).
 
     Suggested when a contract, policy or price notice arrives; ``status`` is ``suggested``, ``active``,
-    ``ended`` or ``dismissed`` (a person said it is no contract). ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
+    ``ended``, ``dismissed`` (a person said it is no contract) or ``replaced`` (an earlier suggestion that the
+    look at all letters of the sender did not confirm). ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
     contract with the same provider and the same reference, never across providers. ``period`` is ``month``,
     ``quarter``, ``half_year`` or ``year``.
     """
@@ -1587,6 +1588,47 @@ class Contract(Base):
     cancel_by = Column(Date, nullable=True)
     status = Column(String(12), nullable=False, default="suggested", server_default="suggested", index=True)
     source = Column(String(4), nullable=False, default="ai", server_default="ai")
+    #: What it is in a few words, and one of the categories of :mod:`app.utils.contract_review`.
+    name = Column(String(120), nullable=True)
+    category = Column(String(12), nullable=True)
+    #: Who has the contract, as the letters write it.
+    holder = Column(String(200), nullable=True)
+    #: JSON list of further numbers of the same contract.
+    numbers = Column(Text, nullable=True)
+    #: The property it is for.
+    project_id = Column(
+        Integer, ForeignKey("projects.id", name="fk_contracts_project", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ended_on = Column(Date, nullable=True)
+    #: The day it was cancelled, by a letter or in the person's own words; it runs on until ``ended_on``.
+    cancelled_on = Column(Date, nullable=True)
+    #: One sentence of the AI: why it runs or ended.
+    reason = Column(String(300), nullable=True)
+    #: When the AI last looked at all letters of this sender, and when the person last set the status.
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ContractReview(Base):
+    """One look of the AI at the letters of a person to find their contracts.
+
+    ``todo`` is a JSON list of the calls still to do: for each the ids of one letter per group of senders.
+    ``max_file_id`` is the newest letter that was included; the nightly look starts after it.
+    """
+
+    __tablename__ = "contract_reviews"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    state = Column(String(8), nullable=False)  # running, done, failed
+    todo = Column(Text, nullable=True)
+    calls = Column(Integer, nullable=False, default=0, server_default="0")
+    calls_done = Column(Integer, nullable=False, default=0, server_default="0")
+    calls_failed = Column(Integer, nullable=False, default=0, server_default="0")
+    found = Column(Integer, nullable=False, default=0, server_default="0")
+    max_file_id = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

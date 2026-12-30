@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Contract, ContractDocument, DocumentFact, FileRecord, Project, ProjectDocument
 from app.utils.agent_sidecar import SIDECAR_TYPES, _cell, _line, _yaml, index_root
-from app.utils.contracts import contract_to_dict
+from app.utils.contracts import HIDDEN_STATUSES, contract_to_dict
 from app.utils.destination_rules import blocking_rule
 from app.utils.filename_utils import sanitize_filename
 from app.utils.folder_template import FOLDER_KEYS
@@ -361,7 +361,7 @@ def _contract_note(
 
 def contract_notes(db: Session, owner_id: str, cfg: dict[str, Any], locale: str | None) -> list[Note]:
     """One note per contract of the owner, suggested contracts included (the header says so)."""
-    query = db.query(Contract).filter(Contract.status != "dismissed")
+    query = db.query(Contract).filter(Contract.status.notin_(HIDDEN_STATUSES))
     if settings.multi_user_enabled:
         query = query.filter(Contract.owner_id == owner_id)
     contracts = query.order_by(Contract.id).all()
