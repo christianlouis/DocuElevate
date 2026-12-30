@@ -17,6 +17,7 @@ from app.models import (
     FileShare,
     Project,
     ProjectDocument,
+    RecipientProfile,
     TaxItem,
     TaxPerson,
     Tribe,
@@ -294,6 +295,30 @@ class TestAddress:
         transfer(db_session, [record], actor_id="jan", tribe=tribe, target_id="tom", visibility="private")
         db_session.commit()
         assert db_session.query(AssignmentHit).count() == 0
+
+
+class TestWithoutARule:
+    """The explanation also names what else brought a letter to a member."""
+
+    @pytest.mark.parametrize(
+        ("text", "sheet", "cause", "values"),
+        [
+            ("Tom Muster\nLindenallee 12\n20000 Hamburg\n\nYour bill", None, "address", ["Tom Muster"]),
+            ("Tom Muster\nLindenallee 12\n20000 Hamburg\n\nYour bill", "sheet-1", "sheet", []),
+            ("Your bill", None, "hand", []),
+        ],
+    )
+    def test_names_the_cause(self, client, db_session, home, text, sheet, cause, values):
+        names = {"tribe_id": "muster", "kind": "person", "label": "Tom", "names": json.dumps(["Tom Muster"])}
+        db_session.add(RecipientProfile(user_id="tom", **names))
+        record = letter(db_session, ocr_text=text)
+        entry = {"tribe_id": "muster", "reason": ar.REASON_ADDRESSEE, "sheet_id": sheet}
+        db_session.add(DocumentRecipient(file_id=record.id, user_id="tom", **entry))
+        db_session.commit()
+        with signed_in(client, "jan"):
+            answer = client.get(f"/api/files/{record.id}/assignment").json()
+        assert answer["rules"] == []
+        assert answer["others"] == [{"cause": cause, "target": "Tom Muster", "values": values}]
 
 
 class TestLearning:
