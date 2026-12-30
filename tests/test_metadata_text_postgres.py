@@ -22,7 +22,9 @@ def pg():
     """A session with a temporary ``files`` table, gone when the connection closes."""
     engine = create_engine(URL, poolclass=StaticPool)
     with engine.connect() as connection:
-        connection.exec_driver_sql("CREATE TEMP TABLE files (id integer PRIMARY KEY, ai_metadata text, deleted_at timestamptz)")
+        connection.exec_driver_sql(
+            "CREATE TEMP TABLE files (id integer PRIMARY KEY, ai_metadata text, deleted_at timestamptz)"
+        )
         with Session(bind=connection) as session:
             yield session
     engine.dispose()
