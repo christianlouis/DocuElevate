@@ -9,6 +9,7 @@ from app.utils.document_summary import (
     TEXT_EXCERPT_LENGTH,
     build_document_summary,
     build_text_excerpt,
+    destination_brand,
     label_destinations,
 )
 
@@ -117,6 +118,26 @@ class TestLabelDestinations:
         )
         assert [d["label"] for d in result] == ["Paperless-ngx", "Migration google_drive", "Foo Bar"]
         assert result[1]["kind"] == "google_drive"
+        assert [d["brand"] for d in result] == ["paperless", "google_drive", "foo_bar"]
+
+    @pytest.mark.parametrize(
+        ("kind", "config", "brand"),
+        [
+            ("dropbox", '{"folder": "/Post"}', "dropbox"),
+            ("s3", '{"bucket": "post"}', "amazon_s3"),
+            ("s3", '{"endpoint_url": "https://s3.eu-central-1.amazonaws.com"}', "amazon_s3"),
+            ("s3", '{"endpoint_url": "https://fsn1.your-objectstorage.com"}', "hetzner"),
+            ("s3", '{"endpoint_url": "https://your-objectstorage.com.example.org"}', "s3"),
+            ("s3", '{"endpoint_url": "http://[broken"}', "s3"),
+            ("s3", None, "s3"),
+            ("sftp", '{"host": "u1.your-storagebox.de"}', "hetzner"),
+            ("sftp", '{"host": "nas.local"}', "sftp"),
+            ("webdav", "no json", "webdav"),
+            (None, None, None),
+        ],
+    )
+    def test_brand_is_the_service_behind_the_protocol(self, kind, config, brand):
+        assert destination_brand(kind, config) == brand
 
     def test_does_not_reveal_other_owners_integration_name(self, db_session):
         other = self._integration(db_session, "mallory", "Secret name")
