@@ -651,6 +651,7 @@ Per-user IMAP integrations are stored in the `user_integrations` table with `int
 - `use_ssl` — whether to use SSL/TLS (default: `true`)
 - `delete_after_process` — whether to delete emails from the mailbox after processing (default: `false`)
 - `gmail_apply_labels` — whether to apply Gmail-specific labels and stars to processed emails (default: `true`). When enabled, processed emails are starred and tagged with an "Ingested" label. Only applies to Gmail hosts.
+- `keep_mails` — whether to [keep the whole mail](howto/EmailIngestion.md#keep-whole-mails) of every document as well (default: `false`)
 
 Credentials are encrypted at rest using Fernet encryption.
 

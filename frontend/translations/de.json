@@ -7479,6 +7479,8 @@
   "tribe_history.cannot_changed": "Das wurde seitdem noch einmal geändert, oder eine der im Eintrag genannten Personen ist nicht mehr im Tribe. Mach zuerst die neuere Änderung rückgängig oder ändere es von Hand.",
   "mailbox_collect.waiting": "Wartet auf deine Auswahl",
   "mailbox_collect.since": "Anhänge seit {date}",
+  "mailbox_collect.keep_mails": "Auch die ganze Mail aufheben",
+  "mailbox_collect.keep_mails_hint": "Bringt eine neue Mail ein Dokument mit, hebt DocuElevate die komplette Mail auf. So siehst du später, wer das Dokument wann geschickt hat. Gespeichert wird auch der Text, bei privaten Mails ebenso. Nur du kannst die Mail öffnen. Mit ihrem letzten Dokument wird auch die Mail gelöscht.",
   "mailbox_collect.ai_off": "Ohne KI",
   "mailbox_collect.ai_label": "KI darf Dokumente aus diesem Postfach lesen",
   "mailbox_collect.all_types": "Alle Dateitypen, die DocuElevate lesen kann",

@@ -320,6 +320,10 @@
                 {{ _("integrations.gmail_labels") }}
               </label>
               <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+                <input type="checkbox" x-model="form.config.keep_mails" aria-describedby="imap-keep-mails-hint" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                {{ _("mailbox_collect.keep_mails") }}
+              </label>
+              <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
                 <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                 {{ _("integrations.show_password") }}
               </label>
@@ -328,6 +332,7 @@
               <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
               {{ _("integrations.gmail_hint") }}
             </p>
+            <p id="imap-keep-mails-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("mailbox_collect.keep_mails_hint") }}</p>
           </div>
         </template>
 
@@ -1722,7 +1727,7 @@ function integrationsDashboard() {
       this.testResult = null;
       // Set sensible defaults
       if (this.form.integration_type === 'IMAP') {
-        this.form.config = { host: '', port: 993, username: '', use_ssl: true, delete_after_process: false, gmail_apply_labels: true };
+        this.form.config = { host: '', port: 993, username: '', use_ssl: true, delete_after_process: false, gmail_apply_labels: true, keep_mails: false };
         this.form.credentials = { password: '' };
       } else if (this.form.integration_type === 'S3') {
         this.form.config = { bucket: '', region: 'us-east-1', folder_prefix: DEFAULT_STORAGE_PATH.replace(/^\//, '') + '/', endpoint_url: '' };

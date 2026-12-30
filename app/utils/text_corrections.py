@@ -273,6 +273,50 @@ def _find(page: TextPage, lines: list[Line], correction: Correction, text: str) 
     return min(near, key=lambda index: _distance(places[index], correction.box)) if near else None
 
 
+def _find_words(page: TextPage, lines: list[Line], correction: Correction, text: str) -> list[tuple[int, int]] | None:
+    """Return line and place of the words that read *text* where the correction was made.
+
+    Once a page was written again, readers may break its lines elsewhere, and the next run brings the first lines
+    back. So the words may be a part of one line, or stand in several pieces of one row.
+    """
+    wanted = text.split()
+    if not wanted:
+        return None
+    left, top, right, bottom = correction.box
+    slack = (bottom - top) / 4
+    row = []
+    for index, line in enumerate(lines):
+        for place, word in enumerate(line):
+            box = page.box((word,))
+            across, down = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            if left - _NEAR <= across <= right + _NEAR and top - slack <= down <= bottom + slack:
+                row.append((index, place))
+    row.sort(key=lambda at: lines[at[0]][at[1]].left)
+    found = []
+    for chain in ([(index, place) for place in range(len(line))] for index, line in enumerate(lines)):
+        found.extend(chain[at : at + len(wanted)] for at in range(len(chain) - len(wanted) + 1))
+    found.extend(row[at : at + len(wanted)] for at in range(len(row) - len(wanted) + 1))
+    best = None
+    for run in found:
+        words = tuple(lines[index][place] for index, place in run)
+        if [word.text for word in words] == wanted:
+            away = _distance(page.box(words), correction.box)
+            if away <= _NEAR and (best is None or away < best[0]):
+                best = (away, run)
+    return best[1] if best else None
+
+
+def _replace_words(lines: list[Line], run: list[tuple[int, int]], text: str) -> None:
+    """Put *text* in the place of the words at *run*, which end up in the line of the first of them."""
+    first, start = run[0]
+    new = replace_text(tuple(lines[index][place] for index, place in run), text)
+    before = sum(1 for place in range(start) if (first, place) not in run)
+    gone = set(run)
+    for index in {index for index, _ in run}:
+        lines[index] = tuple(word for place, word in enumerate(lines[index]) if (index, place) not in gone)
+    lines[first] = (*lines[first][:before], *new, *lines[first][before:])
+
+
 def correct_page(page: TextPage, corrections: list[Correction]) -> tuple[TextPage, list[Correction], list[Correction]]:
     """Return *page* with the corrections, those that were made, and those whose line is not there."""
     lines = list(page.lines)
@@ -282,7 +326,13 @@ def correct_page(page: TextPage, corrections: list[Correction]) -> tuple[TextPag
         if index is not None:
             lines[index] = replace_text(lines[index], correction.new)
             made.append(correction)
-        elif not correction.new or _find(page, lines, correction, correction.new) is None:
+        elif run := _find_words(page, lines, correction, correction.old):
+            _replace_words(lines, run, correction.new)
+            made.append(correction)
+        elif not correction.new or (
+            _find(page, lines, correction, correction.new) is None
+            and _find_words(page, lines, correction, correction.new) is None
+        ):
             lost.append(correction)
     return replace(page, lines=tuple(line for line in lines if line)), made, lost
 

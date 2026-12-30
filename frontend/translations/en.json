@@ -7514,6 +7514,8 @@
   "tribe_history.cannot_changed": "This has been changed again since then, or someone it names has left the Tribe. Undo the newer change first or change it by hand.",
   "mailbox_collect.waiting": "Waiting for your choice",
   "mailbox_collect.since": "Attachments since {date}",
+  "mailbox_collect.keep_mails": "Keep the whole mail too",
+  "mailbox_collect.keep_mails_hint": "If a new mail brings a document, DocuElevate keeps the complete mail as proof of who sent it and when. That includes its text, also of private mails. Only you can open it. It is deleted together with its last document.",
   "mailbox_collect.ai_off": "Without AI",
   "mailbox_collect.ai_label": "AI may read documents from this mailbox",
   "mailbox_collect.all_types": "All file types DocuElevate can read",
