@@ -26,6 +26,7 @@ from email.utils import getaddresses, parseaddr
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import exists, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -44,6 +45,8 @@ ALLOW, ONCE, REJECT = "allow", "once", "reject"
 DECISIONS = (ALLOW, ONCE, REJECT)
 
 MAX_HELD = 200  # per address; beyond that strangers cannot fill the disk
+#: Provider of a mail that DocuElevate collected from a mailbox and kept because its owner wants that (#2118).
+COLLECTED = "mailbox"
 KEEP_DAYS = 30  # originals of mails that never became a document
 MAX_ATTEMPTS = 5
 STALE_AFTER = timedelta(minutes=15)
@@ -508,6 +511,31 @@ def link_file(db: Session, mail_id: Any, file_id: int) -> None:
         db.add(InboundMailFile(mail_id=mail_id, file_id=file_id))
 
 
+def keep_collected(db: Session, owner_id: str, raw: bytes) -> int:
+    """Store a mail collected from a mailbox of *owner_id* and return its id (#2118). Commits.
+
+    The content is the key, not the Message-ID: a sender chooses that one, and a repeated one must not make a
+    document name a mail it did not come with.
+    """
+    key = hashlib.sha256(raw).hexdigest()
+    known = db.query(InboundMail).filter_by(owner_id=owner_id, provider=COLLECTED, message_key=key).first()
+    if known is not None and raw_file(known) is not None:
+        return int(known.id)
+    message = message_from_bytes(raw)
+    path = _store(raw)
+    try:
+        mail = known or InboundMail(owner_id=owner_id, provider=COLLECTED, message_key=key, state=DONE)
+        mail.sender, mail.subject = sender_of(message), _decoded(message, "Subject")[:255]
+        mail.raw_path, mail.size = str(path), len(raw)
+        db.add(mail)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        path.unlink(missing_ok=True)
+        raise
+    return int(mail.id)
+
+
 def _forget_shop_mails(db: Session, before: datetime) -> None:
     """Delete the lines of old mails to addresses for shops that brought no document (#1634). The caller commits."""
     shops = db.query(InboundAddress.id).filter(InboundAddress.kind == mail_copies.SHOPS)
@@ -537,8 +565,9 @@ def sweep(db: Session) -> dict[str, Any]:
     old = (
         db.query(InboundMail)
         .filter(
-            InboundMail.state.in_((HELD, REJECTED, NO_DOCUMENTS, FAILED)),
+            or_(InboundMail.state.in_((HELD, REJECTED, NO_DOCUMENTS, FAILED)), InboundMail.provider == COLLECTED),
             InboundMail.raw_path.isnot(None),
+            ~exists().where(InboundMailFile.mail_id == InboundMail.id),
             InboundMail.received_at < now - timedelta(days=KEEP_DAYS),
         )
         .limit(500)
@@ -546,10 +575,11 @@ def sweep(db: Session) -> dict[str, Any]:
     )
     paths = []
     for mail in old:
-        if db.query(InboundMailFile.id).filter_by(mail_id=mail.id).first():
-            continue
         if path := raw_file(mail):
             paths.append(path)
+        if mail.provider == COLLECTED:
+            db.delete(mail)
+            continue
         mail.raw_path = None
         if mail.state in {HELD, FAILED}:
             mail.state = EXPIRED
@@ -580,13 +610,14 @@ def mail_of_document(db: Session, file_id: int, user_id: str | None) -> InboundM
 
     The original holds the letter itself and every attachment. Being allowed to see one document is not enough:
     the person has to own all documents that came out of the mail. When one of them was deleted for good, nobody can
-    tell any more whose it was, so only the person who received the mail may read it.
+    tell any more whose it was, so only the person who received the mail may read it. The same goes for a mail from
+    somebody's own mailbox, whoever owns the documents by now.
     """
     link = db.query(InboundMailFile).filter_by(file_id=file_id).order_by(InboundMailFile.id).first()
     mail = db.get(InboundMail, link.mail_id) if link else None
     if mail is None or raw_file(mail) is None:
         return None
-    if mail.document_deleted and mail.owner_id != user_id:
+    if (mail.document_deleted or mail.provider == COLLECTED) and mail.owner_id != user_id:
         return None
     siblings = [int(row.file_id) for row in db.query(InboundMailFile.file_id).filter_by(mail_id=mail.id)]
     return mail if all(_owns(db, sibling, user_id) for sibling in siblings) else None
@@ -618,6 +649,7 @@ def discard_mails(db: Session, address: InboundAddress) -> list[Path]:
 def drop_originals_of_files(db: Session, file_ids: list[int], *, keep_for_others: bool = False) -> list[Path]:
     """Forget the originals of mails whose documents are deleted for good: they hold the same content.
 
+    Nothing at all stays of a mail that was collected from a mailbox (#2118).
     With *keep_for_others* a mail stays as proof while another document that came with it exists (#2083).
     The caller commits and then deletes the returned files.
     """
@@ -641,7 +673,14 @@ def drop_originals_of_files(db: Session, file_ids: list[int], *, keep_for_others
     for mail in mails:
         mail.raw_path = None
     db.query(MailStamp).filter(MailStamp.mail_id.in_([mail.id for mail in mails])).delete(synchronize_session=False)
-    db.query(InboundMailFile).filter(InboundMailFile.file_id.in_(file_ids)).delete(synchronize_session=False)
+    collected = [mail.id for mail in mails if mail.provider == COLLECTED]
+    db.query(InboundMailFile).filter(
+        or_(InboundMailFile.file_id.in_(file_ids), InboundMailFile.mail_id.in_(collected))
+    ).delete(synchronize_session=False)
+    for mail in mails:
+        if mail.id in collected:
+            db.delete(mail)
+    db.flush()
     return paths
 
 

@@ -119,6 +119,7 @@ class ImapAccountCreate(BaseModel):
     use_ssl: bool = Field(default=True, description="Use SSL/TLS connection")
     delete_after_process: bool = Field(default=False, description="Delete emails from mailbox after processing")
     is_active: bool = Field(default=True, description="Whether to poll this mailbox")
+    keep_mails: bool = Field(default=False, description="Also keep the whole mail a document came with")
     profile_id: int | None = Field(
         default=None,
         description=(
@@ -139,6 +140,7 @@ class ImapAccountUpdate(BaseModel):
     use_ssl: bool | None = None
     delete_after_process: bool | None = None
     is_active: bool | None = None
+    keep_mails: bool | None = Field(default=None, description="Also keep the whole mail a document came with")
     ai_processing: bool | None = Field(
         default=None, description="Whether AI may read documents of this mailbox (mailboxes with sign-in only)"
     )
@@ -198,6 +200,7 @@ def _to_response(acct: UserImapAccount) -> dict[str, Any]:
         "profile_id": acct.profile_id,
         "collect_since": acct.collect_since.isoformat() if acct.collect_since else None,
         "ai_processing": bool(acct.ai_processing),
+        "keep_mails": bool(acct.keep_mails),
         "needs_choice": _needs_choice(acct),
         "last_checked_at": acct.last_checked_at.isoformat() if acct.last_checked_at else None,
         "last_error": acct.last_error,
@@ -255,6 +258,7 @@ def create_imap_account(
         use_ssl=body.use_ssl,
         delete_after_process=body.delete_after_process,
         is_active=body.is_active,
+        keep_mails=body.keep_mails,
         profile_id=body.profile_id,
     )
     try:
@@ -330,6 +334,8 @@ def update_imap_account(
         acct.password = encrypt_value(body.password)
     if body.use_ssl is not None:
         acct.use_ssl = body.use_ssl
+    if body.keep_mails is not None:
+        acct.keep_mails = body.keep_mails
     if body.delete_after_process is not None:
         acct.delete_after_process = body.delete_after_process
     if body.is_active and _needs_choice(acct):
