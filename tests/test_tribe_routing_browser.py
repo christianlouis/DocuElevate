@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, RecipientProfile, UserIntegration
+from app.models import FileRecord, RecipientProfile, TribeSettings, UserIntegration
 from tests.browser import launch_browser
 from tests.test_tribe_routing import LETTER, TRIBE, _destination, _file, act_as, tribe  # noqa: F401 - fixtures
 
@@ -102,3 +102,20 @@ def test_member_takes_the_consent_back(open_page, client, tribe: Session, act_as
         app.dependency_overrides.pop(_get_owner_id, None)
     tribe.expire_all()
     assert json.loads(tribe.get(UserIntegration, destination.id).config)["tribe_deliveries"] is False
+
+
+@pytest.mark.integration
+def test_admin_stops_copies_for_the_owner(open_page, tribe: Session, act_as):  # noqa: F811
+    act_as("christian")
+    page = open_page(f"/tribe/{TRIBE}")
+    box = page.locator("#file-owner-copies")
+    page.locator("#members li").first.wait_for()
+    assert box.is_checked()  # on unless the Tribe decides otherwise
+    box.uncheck()
+    with page.expect_response(lambda r: r.request.method == "PUT") as saved:
+        page.locator("#delivery button[type=submit]").click()
+    assert saved.value.json()["file_owner_copies"] is False
+    tribe.expire_all()
+    assert tribe.get(TribeSettings, TRIBE).file_owner_copies is False
+    page = open_page(f"/tribe/{TRIBE}")
+    page.wait_for_function("document.querySelector('#file-owner-copies').checked === false")
