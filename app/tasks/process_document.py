@@ -46,7 +46,7 @@ from app.utils import (
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
 from app.utils.i18n import translate
-from app.utils.page_turns import apply_turns, stored_turns
+from app.utils.page_turns import PageEdits, apply_edits, stored_edits
 from app.utils.pdf_repair import decode_base64_pdf, repair_pdf
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
@@ -648,15 +648,15 @@ def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     return {**scope, **inherited}
 
 
-def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> bool:
-    """Turn the working copy the way a person chose. A PDF that cannot be turned is processed as it is.
+def _edit_pages(task_id: str, file_id: int, pdf_path: str, edits: PageEdits) -> bool:
+    """Make the pages of the working copy stand as a person chose. When that fails, it is processed as it is.
 
     Returns ``True`` when a useless text layer was removed.
     """
     try:
-        dropped = apply_turns(pdf_path, turns)
+        dropped = apply_edits(pdf_path, edits)
     except Exception as exc:
-        logger.warning("[%s] Could not turn the pages of file %s (%s)", task_id, file_id, type(exc).__name__)
+        logger.warning("[%s] Could not change the pages of file %s (%s)", task_id, file_id, type(exc).__name__)
         log_task_progress(task_id, "turn_pages", "skipped", translate("turn_pages.log_skipped"), file_id=file_id)
         return False
     log_task_progress(
@@ -665,7 +665,7 @@ def _turn_pages(task_id: str, file_id: int, pdf_path: str, turns: list[int]) -> 
         "success",
         translate("turn_pages.log_done"),
         file_id=file_id,
-        detail=json.dumps({"turns": turns}),
+        detail=json.dumps({"turns": edits.turns} if edits.only_turned else edits.to_data()),
     )
     return dropped
 
@@ -822,7 +822,7 @@ def process_document(
     # Acquire DB session in the task
     # Profile OCR overrides resolved inside DB session.
     ocr_language: str | None = None
-    page_turns: list[int] | None = None
+    page_edits: PageEdits | None = None
     with SessionLocal() as db:
         source_integration_id = _trusted_source_integration_id(db, task_id, owner_id, source_integration_id)
         # When file_id is provided, we are reprocessing an existing file.
@@ -842,14 +842,14 @@ def process_document(
                 file_id=file_id,
             )
             new_record = existing_record
-            page_turns = stored_turns(new_record)
+            page_edits = stored_edits(new_record)
             # A normal rerun gets a fresh working copy of the proven repaired PDF.
             # Explicit OCR, index-only work and replacement inputs keep their own source.
             if not index_only and not force_cloud_ocr and original_local_file == new_record.original_file_path:
                 repaired = completed_repair_source(new_record, db)
                 if repaired:
                     original_local_file = repaired
-                    page_turns = None  # the repaired copy was made from pages that are turned already
+                    page_edits = None  # the repaired copy was made from pages that stand as chosen already
                     mime_type = "application/pdf"
         elif (earlier := _record_of_earlier_attempt(db, self.request)) is not None:
             if earlier.is_duplicate:
@@ -1198,10 +1198,11 @@ def process_document(
 
     if is_pdf:  # everything else comes back here as a PDF
         book_document(file_id, count_pages(new_local_path))
-        if page_turns is not None:
+        if page_edits is not None:
             # Text a scanner read from pages lying on their side is of no use.
-            force_cloud_ocr = force_cloud_ocr or detect_pdf_text_source(new_local_path) == TextSource.OCR_PREVIOUS
-            force_cloud_ocr = _turn_pages(task_id, file_id, new_local_path, page_turns) or force_cloud_ocr
+            if page_edits.only_turned or any(page.turn or page.mirror for page in page_edits.pages):
+                force_cloud_ocr = force_cloud_ocr or detect_pdf_text_source(new_local_path) == TextSource.OCR_PREVIOUS
+            force_cloud_ocr = _edit_pages(task_id, file_id, new_local_path, page_edits) or force_cloud_ocr
 
     quality = quality_kwargs(self, quality_level)
 

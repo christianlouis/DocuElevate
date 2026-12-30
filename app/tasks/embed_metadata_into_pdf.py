@@ -29,7 +29,7 @@ from app.utils import (
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
-from app.utils.page_turns import stored_turns
+from app.utils.page_turns import stored_edits
 from app.utils.signed_pdf import add_page, is_signed, signed_file
 from app.utils.text_repair import (
     _source_version,
@@ -162,16 +162,16 @@ def _put_in_place(finished: str, final_path: str, file_id: int | None) -> None:
 
 
 def _own_processed_path(final_dir: str, suggested_filename: str, file_id: int | None) -> str | None:
-    """Return the present processed path of a document with turned pages when its name stays the same.
+    """Return the present processed path of a document with pages changed by hand when its name stays the same.
 
-    The turned version then replaces the old one, here and in every storage that keeps one file per name. With a new
+    The new version then replaces the old one, here and in every storage that keeps one file per name. With a new
     counter in the name both would lie next to each other.
     """
     if file_id is None:
         return None
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).first()
-        if stored_turns(record) is None or not record.processed_file_path:
+        if stored_edits(record) is None or not record.processed_file_path:
             return None
         directory, name = os.path.split(record.processed_file_path)
         if os.path.realpath(directory) != os.path.realpath(final_dir) or not os.path.isfile(record.processed_file_path):

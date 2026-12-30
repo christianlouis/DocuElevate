@@ -40,7 +40,7 @@ from app.tasks import split_on_ingest
 from app.tasks.process_document import process_document
 from app.utils import document_versions as versions
 from app.utils import pdf_unlock, signed_restore, system_reset, text_layer_backfill, trash
-from app.utils.page_turns import apply_turns
+from app.utils.page_turns import PageEdits, apply_edits
 from tests.next_pages import make_letter, make_tribe, signed_in
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,7 +95,7 @@ def _file_it(db: Session, root: Path, file_id: int, name: str = "Rechnung") -> P
     record = db.get(FileRecord, file_id)
     working = Path(shutil.copy(record.original_file_path, root / "tmp" / f"{file_id}.pdf"))
     if record.page_turns:
-        apply_turns(str(working), json.loads(record.page_turns))
+        apply_edits(str(working), PageEdits.turned(json.loads(record.page_turns)))
     db.add(ProcessingLog(file_id=file_id, step_name="copy_file", status="success"))
     db.commit()
     with patch.object(embed.finalize_document_storage, "delay") as finalize:

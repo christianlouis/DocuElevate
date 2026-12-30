@@ -1,4 +1,4 @@
-"""Pick the file whose pages go into a new document: the received one, turned the way a person chose (#2086).
+"""Pick the file whose pages go into a new document: the received one, with its pages as a person chose (#2086).
 
 A letter cut from a stack, or a document merged from single pages, is processed from the start again. So it is made
 from the file that came in and not from the finished copy, which was already straightened, cropped and rewritten.
@@ -15,7 +15,7 @@ from typing import Any
 import pikepdf
 
 from app.models import FileRecord
-from app.utils.page_turns import apply_turns, stored_turns
+from app.utils.page_turns import PageEdits, apply_edits, stored_edits
 from app.utils.pdf_security import open_pdf_reader
 
 logger = logging.getLogger(__name__)
@@ -33,11 +33,11 @@ def page_total(path: str | None) -> int | None:
         return None
 
 
-def file_to_cut(record: FileRecord, shown: str | None, page_count: int | None) -> tuple[str, list[int] | None] | None:
-    """Return the file to take the pages from and the angles to turn them by, or None without a usable file.
+def file_to_cut(record: FileRecord, shown: str | None, page_count: int | None) -> tuple[str, PageEdits | None] | None:
+    """Return the file to take the pages from and how they have to stand, or None without a usable file.
 
     The received file comes first, but only when it has the pages the person saw. A photo or an Office file has
-    none, so there the PDF made from it is used, whose pages are turned already.
+    none, so there the PDF made from it is used, whose pages stand as chosen already.
 
     Args:
         shown: The PDF the page pictures came from.
@@ -46,30 +46,32 @@ def file_to_cut(record: FileRecord, shown: str | None, page_count: int | None) -
     received = str(record.original_file_path) if record.original_file_path else None
     if page_count is None:
         return None
-    if received and page_total(received) == page_count:
-        turns = stored_turns(record)
-        if turns is None or len(turns) == page_count:
-            return received, turns if turns and any(turns) else None
+    if received and (total := page_total(received)) is not None:
+        edits = stored_edits(record)
+        if edits is None or edits == PageEdits.turned([0] * page_count):
+            edits = None
+        if page_count == (len(edits.pages) if edits else total) and (edits is None or edits.total == total):
+            return received, edits
     if shown and page_total(shown) == page_count:
         return shown, None
     return None
 
 
-def turned_copy(source: str, turns: list[int], target: str, groups: Iterable[Iterable[int]]) -> str:
-    """Write *source* with its pages turned to *target*. The received file is only read.
+def edited_copy(source: str, edits: PageEdits, target: str, groups: Iterable[Iterable[int]]) -> str:
+    """Write *source* with its pages as chosen to *target*. The received file is only read.
 
     *groups* are the pages (0-based) that end up in the same new document.
 
     Raises:
-        ValueError: The pages cannot be turned.
+        ValueError: The pages cannot be changed.
     """
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(source, target)
     try:
-        apply_turns(target, turns, groups)
+        apply_edits(target, edits, groups)
     except pikepdf.PdfError as exc:
         os.unlink(target)
-        raise ValueError("the pages cannot be turned") from exc
+        raise ValueError("the pages cannot be changed") from exc
     return target
 
 
@@ -92,7 +94,14 @@ def text_on_some_pages(path: str) -> bool:
     return False
 
 
-def with_turns(facts: dict[str, Any], turns: list[int] | None) -> dict[str, Any]:
-    """Add the angle of every page in ``facts["pages"]``, when one of them was turned."""
-    angles = [turns[page - 1] for page in facts["pages"]] if turns else []
-    return facts | {"turns": angles} if any(angles) else facts
+def with_edits(facts: dict[str, Any], edits: PageEdits | None) -> dict[str, Any]:
+    """Name the pages in ``facts["pages"]`` by their number in the received file, and what was done to each.
+
+    A page that was only turned gets its angle, any other change is written out.
+    """
+    if edits is None:
+        return facts
+    chosen = [edits.pages[place - 1] for place in facts["pages"]]
+    facts = facts | {"pages": [page.page for page in chosen]}
+    changes = [page.to_data() if page.mirror or page.crop else page.turn for page in chosen]
+    return facts | {"turns": changes} if any(changes) else facts

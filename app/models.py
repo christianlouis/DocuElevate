@@ -507,10 +507,11 @@ class FileRecord(Base):
     processed_pdfa_path = Column(String, nullable=True)  # PDF/A copy of the processed file
     scan_archive_path = Column(String, nullable=True)  # Validated PDF/A-2u scan, never sent to destinations
 
-    # Clockwise angle per page a person chose, relative to the original, as a JSON list (app.utils.page_turns).
+    # How the pages must stand, relative to the original: a JSON list of clockwise angles, or an object when a person
+    # did more than turning them (app.utils.page_turns).
     # NULL = nobody turned a page, the automatic orientation decides.
     page_turns = Column(Text, nullable=True)
-    # Who chose these angles; the version made from them names this person.
+    # Who chose this; the version made from them names this person.
     page_turns_by = Column(String(255), nullable=True)
 
     # Level of the weakest electronic signature and what is known about each (app.services.document_signatures).

@@ -34,7 +34,7 @@ from app.models import (
     ProcessingLog,
 )
 from app.utils.file_operations import hash_file
-from app.utils.page_turns import stored_turns
+from app.utils.page_turns import PageEdits, stored_edits
 from app.utils.split_edit import load_data, written_letters
 from app.utils.user_scope import has_file_role
 
@@ -185,13 +185,13 @@ def keep_present(db: Session, record: FileRecord, *, copy: bool = True, turned: 
 
     Args:
         copy: Copy the file when the storage has no hard links; otherwise this raises OSError.
-        turned: The present file already has the angles in ``page_turns``, not only the one that comes next.
+        turned: The present file already has the changes in ``page_turns``, not only the one that comes next.
     """
     keep_received(db, record)
     present = stored_file(record.processed_file_path)
     if present is not None:
-        turns = stored_turns(record) if turned else None
-        chosen = [{"step": "turn", "angles": turns, "by": PERSON}] if turns is not None else []
+        edits = stored_edits(record) if turned else None
+        chosen = [_chosen_step(edits)] if edits is not None else []
         add(db, record, present, [UNRECORDED, *chosen], copy=copy)
 
 
@@ -280,13 +280,21 @@ def _machine_steps(db: Session, file_id: int) -> list[dict[str, Any]]:
     return steps
 
 
-def chosen_turns(rows: list[DocumentVersion], number: int | None) -> list[int] | None:
-    """The angles a person chose for the pages of version *number*, also when they came with an earlier version."""
+def _chosen_step(edits: PageEdits) -> dict[str, Any]:
+    """What a person did to the pages. The angles alone keep the shape they had before there were other changes."""
+    data = edits.to_data()
+    return (
+        {"step": "turn", "angles": data, "by": PERSON} if edits.only_turned else {**data, "step": "pages", "by": PERSON}
+    )
+
+
+def chosen_edits(rows: list[DocumentVersion], number: int | None) -> PageEdits | None:
+    """How a person chose the pages of version *number* to stand, also when that came with an earlier version."""
     by_number = {int(row.number): row for row in rows}
     while number is not None and (row := by_number.get(number)) is not None:
         for step in json.loads(str(row.steps)):
-            if step.get("step") == "turn" and step.get("by") == PERSON:
-                return step.get("angles")
+            if step.get("step") in ("turn", "pages") and step.get("by") == PERSON:
+                return PageEdits.from_data(step["angles"] if step["step"] == "turn" else step)
         # A version is only ever made from an earlier one, so this ends.
         number = int(row.made_from) if row.made_from is not None and row.made_from < number else None
     return None
@@ -295,13 +303,13 @@ def chosen_turns(rows: list[DocumentVersion], number: int | None) -> list[int] |
 def add_processed(db: Session, record: FileRecord, path: str | Path) -> DocumentVersion | None:
     """Add the file that a processing run has just published. The caller commits."""
     steps = _machine_steps(db, int(record.id))
-    turns = stored_turns(record)
+    edits = stored_edits(record)
     edited = False
-    if turns is not None:
-        steps.insert(0, {"step": "turn", "angles": turns, "by": PERSON})
+    if edits is not None:
+        steps.insert(0, _chosen_step(edits))
         known = versions_of(db, int(record.id))
         # Otherwise this is a later run, which only repeats what the person chose.
-        edited = not known or chosen_turns(known, int(known[-1].number)) != turns
+        edited = not known or chosen_edits(known, int(known[-1].number)) != edits
     return add(db, record, path, steps, edited=edited, made_by=record.page_turns_by if edited else None)
 
 

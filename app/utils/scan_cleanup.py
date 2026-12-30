@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Container
 from pathlib import Path
 from typing import Any
 
@@ -97,13 +98,14 @@ def clean_scan(
     language: str,
     embedded_pages: list[str] | None = None,
     auto_rotate: bool = True,
+    keep_borders: Container[int] = (),
 ) -> dict[str, Any]:
     """Clean image-only pages atomically. Page indices are zero-based, like Azure's.
 
     Pass an empty embedded_pages list for Tesseract with searchable output.
     It receives the recognized text separately from the safe log fields.
     Otherwise recognition remains disabled.
-    Without auto_rotate the pages are only straightened and cropped.
+    Without auto_rotate the pages are only straightened and cropped, and those in keep_borders are not cropped.
     Failures raise ScanCleanupSkipped and leave both paths untouched.
     """
     started = time.monotonic()
@@ -150,7 +152,9 @@ def clean_scan(
                     rotated = run_scan_ocrmypdf(
                         str(source), str(candidate), language=language, scan_pages=scans, timeout=timeout, **options
                     )
-                cropped = _crop_scans(candidate, scans, pages, deadline)
+                cropped = _crop_scans(
+                    candidate, [index for index in scans if index not in keep_borders], pages, deadline
+                )
             elif source != target:
                 shutil.copyfile(source, candidate)
             remaining_time(deadline)

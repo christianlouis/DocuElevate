@@ -13,7 +13,7 @@ from app.models import DocumentSource, DocumentSplitProposal, FileProcessingStep
 from app.services import document_history as history
 from app.utils import delivered_copies, text_layer_backfill
 from app.utils import document_versions as versions
-from app.utils.page_turns import apply_turns
+from app.utils.page_turns import PageEdits, apply_edits
 from tests.browser import launch_browser
 from tests.live_app import live_app
 from tests.next_pages import make_letter, make_tribe, signed_in
@@ -56,12 +56,12 @@ def letter(client, db_session: Session, tmp_path: Path, monkeypatch) -> int:
     record.filehash = versions.hash_file(original)
     versions.keep_received(db_session, record)
     scan(filed, sheet(), sheet())
-    apply_turns(str(filed), [180, 0])
+    apply_edits(str(filed), PageEdits.turned([180, 0]))
     straight = {"step": "straighten", "by": versions.MACHINE}
     versions.add(db_session, record, filed, [straight])
     second = filed.with_name("new.pdf")
     scan(second, sheet(), sheet())
-    apply_turns(str(second), [0, 90])
+    apply_edits(str(second), PageEdits.turned([0, 90]))
     record.page_turns, record.page_turns_by = "[0, 90]", "ben"
     versions.add_processed(db_session, record, second)
     os.replace(second, filed)
@@ -98,7 +98,7 @@ def test_going_back_adds_a_version_and_removes_none(client, db_session, letter):
     record = _record(db_session, letter)
     assert json.loads(record.page_turns) == [0, 90] and record.page_turns_by == "anna"
     rows = versions.versions_of(db_session, letter)
-    assert versions.chosen_turns(rows, 4) == [0, 90] and versions.chosen_turns(rows, 3) is None
+    assert versions.chosen_edits(rows, 4).turns == [0, 90] and versions.chosen_edits(rows, 3) is None
 
 
 def test_a_later_run_does_not_count_as_a_new_edit(client, db_session, letter, tmp_path):
@@ -119,10 +119,10 @@ def test_an_older_file_keeps_its_angles_when_it_is_turned_again(client, db_sessi
     db_session.commit()
     with signed_in(client, "anna"), patch("app.api.files.process_document.delay") as queue:
         queue.return_value.id = "task"
-        with patch("app.api.page_turns.turns_after", return_value=[90, 90]):
+        with patch("app.api.page_turns.edits_after", return_value=PageEdits.turned([90, 90])):
             assert client.post(f"/api/files/{letter}/page-turns", json={"turns": {"1": 90}}).status_code == 202
     assert json.loads(_record(db_session, letter).page_turns) == [90, 90]
-    assert versions.chosen_turns(versions.versions_of(db_session, letter), 1) == [0, 90]
+    assert versions.chosen_edits(versions.versions_of(db_session, letter), 1).turns == [0, 90]
 
 
 def test_readers_see_it_but_cannot_go_back(client, db_session, letter):

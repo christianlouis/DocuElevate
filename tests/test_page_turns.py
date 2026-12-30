@@ -15,7 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, FileShare
 from app.tasks.process_document import process_document
-from app.utils.page_turns import PageTurnError, apply_turns, stored_turns, turns_after
+from app.utils.page_turns import PageEdits, PageTurnError, apply_edits, edits_after, stored_edits
 from app.utils.scan_cleanup import clean_scan
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
@@ -37,6 +37,19 @@ def sheet(turned: int = 0, blank: bool = False) -> Image.Image:
 def scan(path: Path, *pages: Image.Image) -> str:
     pages[0].save(path, save_all=True, append_images=pages[1:], resolution=50)
     return str(path)
+
+
+def apply_turns(path: str, turns: list[int], groups=()) -> bool:
+    return apply_edits(path, PageEdits.turned(turns), groups)
+
+
+def turns_after(source: str, shown: str, clicks: dict[int, int], stored: list[int] | None) -> list[int]:
+    return edits_after(source, shown, clicks, None if stored is None else PageEdits.turned(stored)).turns
+
+
+def stored_turns(record) -> list[int] | None:
+    edits = stored_edits(record)
+    return edits and edits.turns
 
 
 def rotations(path: str | Path) -> list[int]:
@@ -245,7 +258,7 @@ def test_split_by_hand_turns_the_pages_of_the_received_file(tmp_path):
     record = FileRecord(original_file_path=original, processed_file_path=shown)
     assert _manual_source(record, 1) == (original, None)
     record.page_turns = "[270]"
-    assert _manual_source(record, 1) == (original, [270])
+    assert _manual_source(record, 1) == (original, PageEdits.turned([270]))
     # Without a received file that has these pages, the shown copy is used. It is turned already.
     record.page_turns = "[270, 0]"
     assert _manual_source(record, 1) == (shown, None)
@@ -297,7 +310,7 @@ def test_turning_queues_a_full_run(client, db_session, people):
     file_id, queue = people
     url = f"/api/files/{file_id}/page-turns"
     with signed_in(client, "anna"):
-        assert client.get(url).json() == {"file_id": file_id, "pages": 2}
+        assert client.get(url).json()["pages"] == 2
         answer = client.post(url, json={"turns": {"1": 270}})
     assert answer.status_code == 202
     assert answer.json() == {"status": "queued", "file_id": file_id, "task_id": "task-1"}
@@ -382,7 +395,9 @@ def test_dialog_on_every_document_page(browser, client, people, place):
     def answer(route):
         request = route.request
         target = request.url.split("app.test", 1)[-1]
-        if f"/api/files/{file_id}" not in target or not target.split("?")[0].endswith(("thumbnail", "page-turns")):
+        if f"/api/files/{file_id}" not in target or not target.split("?")[0].endswith(
+            ("picture", "thumbnail", "page-turns")
+        ):
             return False
         options = {"json": request.post_data_json} if request.method == "POST" else {}
         result = client.request(request.method, target, **options)
@@ -393,7 +408,7 @@ def test_dialog_on_every_document_page(browser, client, people, place):
         html = client.get(path).text
         page = open_page(browser, html, answer, path)
         page.locator("[data-turn-pages]").click()
-        dialog = page.get_by_role("dialog", name="Turn pages")
+        dialog = page.get_by_role("dialog", name="Edit pages")
         first = dialog.get_by_role("button", name="Page 1: turn to the left")
         first.click()
         save = dialog.get_by_role("button", name="Save and process again")
