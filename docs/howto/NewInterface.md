@@ -106,6 +106,12 @@ Tap your name and choose **Tax**. The page asks about one letter at a time: does
 **Sorted** you can change every letter later. **Prepare the handover** makes one folder for your tax adviser. Nothing is
 sent.
 
+**It learns from your answers.** After an answer the page offers the other open letters of the same kind from the same
+sender: untick what does not fit and answer them together, or go on one by one. When you gave the same answer twice for a
+sender, later letters like that are suggested the same way, and the page says why. You still confirm each suggestion.
+If your administrator switched on `TAX_REVIEW_AI_ENABLED`, the AI also looks at the remaining letters again after every
+ten answers and gives its reason when it changes a suggestion.
+
 ## See what did not work
 
 When a letter could not be read or filed, the start page says so. The list tells you why and what helps: enter a

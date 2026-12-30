@@ -35,6 +35,7 @@ from app.services.payment_matching import overview
 from app.utils.features import feature_enabled
 from app.utils.financial_accounts import statement_source
 from app.utils.paperless_fields import document_date
+from app.utils.tax_learning import settle
 from app.utils.upcoming import _correspondent
 
 logger = logging.getLogger(__name__)
@@ -280,10 +281,11 @@ def confirm_group(db: Session, owner_query: Query, month: str, purpose: str, can
         if not can_edit(record):
             continue
         for item in items:
-            if item.status != "suggested" or (item.purpose or "private") != purpose:
+            if item.status != "suggested" or item.advice_out or (item.purpose or "private") != purpose:
                 continue
             item.status = "confirmed"
             item.source = "user"
+            settle(item)
             changed += 1
             files.add(int(record.id))
     db.commit()

@@ -1157,6 +1157,13 @@ class Settings(BaseSettings):
             "Up to three small calls per question; the person still decides."
         ),
     )
+    tax_review_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "After every ten answers about tax entries, let the AI look at the open suggestions of that year again, "
+            "with the answers as examples. One small call per 25 open letters; the person still decides."
+        ),
+    )
     reply_ai_enabled: bool = Field(
         default=False,
         description=(

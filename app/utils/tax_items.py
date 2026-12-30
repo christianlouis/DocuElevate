@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, TaxItem
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, default_purpose, normalize_category
+from app.utils.tax_learning import advise_new
 
 logger = logging.getLogger(__name__)
 
@@ -103,13 +104,15 @@ def replace_ai_items(
     category = certain or suggestion["category"]
     status = "confirmed" if certain else "suggested"
     known: set[tuple[Any, ...]] = {
-        (i.tax_year, i.category, i.person_owner_id) for i in db.query(TaxItem).filter_by(file_id=record.id)
+        (i.tax_year, category_said, i.person_owner_id)
+        for i in db.query(TaxItem).filter_by(file_id=record.id)
+        for category_said in (i.category, i.first_category)  # an answer to the model's first group stands as well
     }
-    added = 0
+    added: list[TaxItem] = []
     for person in persons_for(db, record):
         if (suggestion["tax_year"], category, person) in known:
             continue
-        db.add(
+        added.append(
             TaxItem(
                 file_id=record.id,
                 owner_id=record.owner_id,
@@ -125,9 +128,11 @@ def replace_ai_items(
                 status=status,
             )
         )
-        added += 1
+    advise_new(db, added, metadata)  # what the person said about earlier letters of this kind
+    added = [i for i in added if (i.tax_year, i.category, i.person_owner_id) not in known]
+    db.add_all(added)
     db.commit()
-    return added
+    return len(added)
 
 
 def item_to_dict(item: TaxItem) -> dict[str, Any]:
@@ -148,4 +153,7 @@ def item_to_dict(item: TaxItem) -> dict[str, Any]:
         "share_percent": 100 if item.share_percent is None else item.share_percent,
         "reason": item.reason,
         "travel_kind": item.travel_kind,
+        "advice": item.advice,
+        "advice_out": bool(item.advice_out),
+        "advice_reason": item.advice_reason,
     }

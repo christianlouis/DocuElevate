@@ -16,9 +16,12 @@ from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
 from app.utils.tax_items import STATUSES, item_to_dict
+from app.utils.tax_learning import set_group, settle
+from app.utils.tax_review import after_answers
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 router = APIRouter(tags=["tax"])
+MAX_ANSWERS = 500
 DbSession = Annotated[Session, Depends(get_db)]
 
 
@@ -97,6 +100,10 @@ def _apply(item: TaxItem, body: TaxItemBody) -> None:
         data.pop("tax_year", None)
     if data.get("category") is None:
         data.pop("category", None)
+    if "category" in data:
+        set_group(item, data.pop("category"))
+    if data.get("status", "suggested") != "suggested" or item.source != "ai":
+        settle(item)
     for key, value in data.items():
         setattr(item, key, value)
     if item.category != "travel":
@@ -194,7 +201,61 @@ def change_item(request: Request, item_id: int, body: TaxItemBody, db: Session) 
     _refresh_property_years(db, int(item.file_id), before)
     if item.status == "confirmed" and not was_confirmed:
         queue_after_confirm(db, int(item.file_id))  # receipt inbox by mail (#1649)
+    after_answers(db, [item])
     return item_to_dict(item)
+
+
+class Answer(BaseModel):
+    """The group an entry belongs to, or no group for a letter that stays out of the tax return."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    category: str | None = Field(max_length=32)
+
+
+class AnswersBody(BaseModel):
+    """Answers to several open suggestions."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answers: list[Answer] = Field(min_length=1, max_length=MAX_ANSWERS)
+
+
+@router.post("/tax-items/answers")
+@require_login
+def answer_items(request: Request, body: AnswersBody, db: DbSession) -> dict[str, list[int]]:
+    """Confirm or reject several suggestions at once, each with the group the person saw.
+
+    Entries that were answered or replaced meanwhile are left alone; ``answered`` names the ones that were stored.
+    """
+    get_current_owner_id(request)  # recognises a token also where sign-in is switched off
+    if _by_token(request):
+        raise HTTPException(status_code=403, detail="Only the user can confirm a tax item")
+    wanted = {one.id: one.category for one in body.answers}
+    for category in wanted.values():
+        if category is not None and normalize_category(category) is None:
+            raise HTTPException(status_code=422, detail="Unknown category")
+    items: list[TaxItem] = []
+    before: dict[int, set[tuple[str, int]]] = {}
+    for item in db.query(TaxItem).filter(TaxItem.id.in_(wanted)).order_by(TaxItem.id).all():
+        _file(request, db, int(item.file_id), FILE_SHARE_ROLE_EDITOR)
+        if item.status == "suggested":
+            before.setdefault(int(item.file_id), property_memberships(db, int(item.file_id)))
+            items.append(item)
+    for item in items:
+        category = wanted[int(item.id)]
+        _apply(item, TaxItemBody(status="confirmed", category=category) if category else TaxItemBody(status="rejected"))
+        item.source = "user"
+    db.commit()
+    confirmed = {int(item.file_id) for item in items if item.status == "confirmed"}
+    for file_id, memberships in before.items():
+        queue_sidecar_refresh(file_id, db)
+        _refresh_property_years(db, file_id, memberships)
+        if file_id in confirmed:
+            queue_after_confirm(db, file_id)  # receipt inbox by mail (#1649)
+    after_answers(db, items)
+    return {"answered": [int(item.id) for item in items]}
 
 
 @router.delete("/tax-items/{item_id}", status_code=204)

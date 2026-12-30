@@ -5,7 +5,7 @@
   'use strict';
 
   const { ui } = window;
-  const { year, person, questions, categories, text } = JSON.parse(document.getElementById('tax-data').textContent);
+  const { year, person, questions, categories, text, reviewing } = JSON.parse(document.getElementById('tax-data').textContent);
   const by = (id) => document.getElementById(id);
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
 
@@ -19,6 +19,7 @@
     } catch {
       return; // the numbers are a little old, everything else works
     }
+    learn(JSON.parse(fresh.getElementById('tax-data').textContent));
     const open = new Set([...document.querySelectorAll('[data-group][open]')].map((one) => one.dataset.group));
     document.querySelectorAll('[data-fresh]').forEach((part) => {
       const next = fresh.querySelector(`[data-fresh="${part.dataset.fresh}"]`);
@@ -31,6 +32,39 @@
       (next.querySelector(`[data-group="${group}"] summary`) || next.querySelector('summary') || by('tax').querySelector('h1')).focus();
     });
   }
+
+  // ── Learning from the answers ──
+  // The server looks at the open suggestions again after every answer, and with AI after every ten.
+  let resting = false; // between two blocks no question is on the screen
+  let watching = false;
+
+  /** Take over the newest suggestions. The question on the screen does not change under the person's hands. */
+  function learn(fresh) {
+    const newest = new Map(fresh.questions.map((one) => [one.id, one]));
+    questions.forEach((one, index) => {
+      if (index || resting) Object.assign(one, newest.get(one.id));
+    });
+    if (fresh.reviewing) watchReview();
+  }
+
+  /** Say that the AI is looking at the other letters, and take over what it found. */
+  async function watchReview() {
+    if (watching) return;
+    watching = true;
+    by('reviewing').textContent = text.reviewing;
+    const query = new URLSearchParams({ year, person });
+    try {
+      for (let wait = 2000, turns = 0; turns < 40; turns += 1, wait = Math.min(wait * 1.3, 10000)) {
+        await new Promise((resolve) => { setTimeout(resolve, wait); });
+        if (!(await ui.api(`/api/tax-folder/review?${query}`)).running) break;
+      }
+    } catch { /* the suggestions stay as they are */ }
+    by('reviewing').textContent = '';
+    watching = false;
+    refresh();
+  }
+
+  document.addEventListener('round:end', () => { resting = true; });
 
   /** Put an entry into a group, or out of the tax return when `category` is empty. */
   function settle(item, category, before, redo) {
@@ -58,7 +92,13 @@
     by('check-letter').href = `/files/${encodeURIComponent(question.file)}`;
     by('check-title').textContent = question.title;
     by('check-about').textContent = question.about;
-    by('check-question').textContent = fill(text.question, { category: categories[question.category] });
+    resting = false;
+    by('check').querySelector('.check').hidden = false;
+    by('alike').hidden = true;
+    by('check-question').textContent = question.out ? text.questionOut
+      : fill(text.question, { category: categories[question.category] });
+    by('check-why').textContent = question.why;
+    by('check-why').hidden = !question.why;
     const left = questions.length - 1;
     by('check-left').textContent = left ? fill(left === 1 ? text.leftOne : text.leftMany, { count: left }) : '';
     by('check-all').hidden = !left;
@@ -69,12 +109,86 @@
   function answer(question, category) {
     settle(question, category, () => {
       questions.splice(questions.indexOf(question), 1);
-      draw(true);
+      if (!offer(question, category)) draw(true);
     }, () => {
       questions.unshift(question);
       draw(true);
     });
   }
+
+  // ── The same answer for letters of one kind from one sender ──
+  const declined = new Set();
+  let offered = null;
+
+  /** Ask once whether the other letters like this one get the same answer. */
+  function offer(question, category) {
+    const key = `${question.similar} ${category}`;
+    // "No" was said to one group, so it is only offered for letters that are suggested for the same one.
+    const alike = questions.filter((one) => question.similar && one.similar === question.similar
+      && (category || one.category === question.category)).slice(0, 20);
+    if (!alike.length || declined.has(key)) return false;
+    offered = { alike, category, key };
+    const values = { count: alike.length, sender: question.sender, category: categories[category] };
+    by('alike-title').textContent = fill(alike.length === 1 ? text.alikeOne : text.alikeMany, values);
+    by('alike-question').textContent = fill(category ? text.alikeIn : text.alikeOut, values);
+    by('alike-list').replaceChildren(...alike.map((one) => {
+      const line = document.createElement('li');
+      const label = document.createElement('label');
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true, value: one.id });
+      const info = Object.assign(document.createElement('span'), { className: 'info' });
+      info.append(Object.assign(document.createElement('strong'), { textContent: one.title }),
+        Object.assign(document.createElement('span'), { textContent: one.about }));
+      label.append(box, info);
+      // In a new tab, because this answer is still open.
+      const link = Object.assign(document.createElement('a'), {
+        href: `/files/${encodeURIComponent(one.file)}`, target: '_blank', rel: 'noopener', textContent: text.look,
+      });
+      link.setAttribute('aria-label', fill(text.lookLabel, { title: one.title }));
+      line.append(label, link);
+      return line;
+    }));
+    countAlike();
+    by('check').hidden = false;
+    by('check').querySelector('.check').hidden = true;
+    by('alike').hidden = false;
+    by('alike-title').focus();
+    return true;
+  }
+
+  const ticked = () => [...by('alike-list').querySelectorAll('input:checked')].map((box) => Number(box.value));
+
+  function countAlike() {
+    const count = ticked().length;
+    by('alike-yes').disabled = !count;
+    by('alike-yes').textContent = fill(count === 1 ? text.alikeYesOne : text.alikeYesMany, { count });
+  }
+
+  by('alike').addEventListener('change', countAlike);
+  by('alike').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const { alike, category, key } = offered;
+    const ids = new Set(ticked());
+    const chosen = alike.filter((one) => ids.has(one.id));
+    if (chosen.length < alike.length) declined.add(key);
+    ui.later(fill(chosen.length === 1 ? text.saidAlikeOne : text.saidAlikeMany, { count: chosen.length }), {
+      path: '/api/tax-items/answers',
+      body: { answers: chosen.map((one) => ({ id: one.id, category: category || null })) },
+      done: refresh,
+      back: (error) => {
+        if (error?.status === 404) return true; // one of the letters is gone
+        questions.unshift(...chosen);
+        draw(true);
+        if (error) ui.notice(document.body.dataset.error);
+        return false;
+      },
+    });
+    chosen.forEach((one) => questions.splice(questions.indexOf(one), 1));
+    draw(true);
+  });
+  by('alike-no').addEventListener('click', () => {
+    declined.add(offered.key);
+    draw(true);
+  });
 
   // ── Another group ──
   let choosing = null;
@@ -168,8 +282,10 @@
     if (!button) return;
     if ('answer' in button.dataset) {
       const [question] = questions;
-      if (button.dataset.answer === 'other') choose(question, (category) => answer(question, category));
-      else answer(question, button.dataset.answer === 'yes' ? question.category : '');
+      const { answer: said } = button.dataset;
+      // "No" to "leave it out?" means that it belongs somewhere, so the person says where.
+      if (said === 'other' || (question.out && said === 'no')) choose(question, (category) => answer(question, category));
+      else answer(question, said === 'yes' && !question.out ? question.category : '');
     } else if ('change' in button.dataset) {
       change(button);
     } else if (button.closest('#where-list')) {
@@ -181,7 +297,8 @@
     } else if (button.id === 'all-yes') {
       button.disabled = true;
       try {
-        await ui.api('/api/tax-folder/bulk-confirm', { method: 'POST', body: { year, person } });
+        const answers = questions.slice(0, 500).map((one) => ({ id: one.id, category: one.out ? null : one.category }));
+        await ui.api('/api/tax-items/answers', { method: 'POST', body: { answers } });
         location.reload();
       } catch {
         by('all').close();
@@ -192,4 +309,5 @@
   });
 
   draw(false);
+  if (reviewing) watchReview();
 })();
