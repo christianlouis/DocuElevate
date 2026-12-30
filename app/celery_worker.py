@@ -417,11 +417,11 @@ celery.conf.beat_schedule = {
         "schedule": 60.0,
         "options": {"expires": 55},
     },
-    # Time stamps for new originals. Free services ask for some seconds between two requests, so one run asks once.
+    # Time stamps for originals. Runs often, so that a new file gets the next free turn at the service.
     "stamp-new-originals": {
         "task": "app.tasks.arrival_stamp.stamp_new_originals",
-        "schedule": 20.0,
-        "options": {"expires": 18},
+        "schedule": 5.0,
+        "options": {"expires": 4},
     },
     # ── Database backup tasks ──────────────────────────────────────────────
     # Hourly backup (kept for 4 days). It makes a daily or weekly backup up that was cut off.

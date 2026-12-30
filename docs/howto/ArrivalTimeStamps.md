@@ -24,6 +24,9 @@ For a **qualified** time stamp, European law presumes that the date and time are
 - **What happened before DocuElevate stored it.** A photo, an office file or the text of a mail is turned into a PDF on
   arrival. For these, the PDF is the stored original that gets the stamp, not the file you sent.
 
+- **Anything about the time before the stamp.** The operator can also have older documents stamped. Such a stamp says that
+  the file is unchanged since that day, not since it arrived.
+
 If the operator has not stored a stamp for a document, for example because it is older than the switch, the page shows
 nothing about it.
 

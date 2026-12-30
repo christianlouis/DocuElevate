@@ -3,6 +3,7 @@
 import io
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,6 +11,9 @@ from unittest.mock import patch
 import pikepdf
 import pypdfium2
 import pytest
+from fontTools import agl
+from fontTools.misc import eexec
+from fontTools.misc.psCharStrings import T1CharString
 from fpdf import FPDF
 from fpdf.enums import TextMode
 from pikepdf import pdfa
@@ -21,7 +25,7 @@ from app.tasks import embed_metadata_into_pdf as embed
 from app.utils import archive_pdf, arrival_stamp
 from app.utils.pdf_delivery import shrink_pdf
 from app.utils.signed_pdf import is_signed
-from tests.test_arrival_stamp import NOW, Authority
+from tests.test_arrival_stamp import NOW, Authority, Turns
 from tests.test_arrival_stamp import authority as authority  # noqa: PLC0414 - a fixture
 
 FONT = Path(__file__).parents[1] / "app/data/letter/fonts/Inter-Regular.ttf"
@@ -47,7 +51,7 @@ def _reader(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def stamps(monkeypatch: pytest.MonkeyPatch, authority: Authority) -> Authority:
-    monkeypatch.setattr(arrival_stamp, "_take_turn", lambda _wait: None)
+    monkeypatch.setattr(arrival_stamp, "_take_turn", lambda _wait, _lane: None)
     monkeypatch.setattr(arrival_stamp.requests, "post", authority.post)
     monkeypatch.setattr(settings, "arrival_stamp_enabled", True)
     authority.mode = "good"
@@ -107,6 +111,117 @@ def test_a_missing_font_is_embedded_and_the_text_stays(tmp_path: Path, scan: boo
     archive_pdf.make_archive_pdf(source, target)
     assert _is_pdfa(target)
     assert _copied(target) == TEXT
+
+
+@pytest.mark.skipif(not archive_pdf._FONT_FOLDER.is_dir(), reason="needs the free standard fonts")
+def test_a_standard_font_is_embedded_without_ghostscript(tmp_path: Path) -> None:
+    source, target = _letter(tmp_path / "in.pdf", embedded=False), tmp_path / "out.pdf"
+    assert archive_pdf._add_formal_parts(source, target)
+    archive_pdf._compare(source, target, time.monotonic() + 60)
+
+
+def _tiny_type1(path: Path) -> None:
+    """Write a Type 1 font that knows the WinAnsi letters as plain boxes, for machines without the free fonts."""
+    outline = T1CharString(program=[0, 556, "hsbw", 100, "hmoveto", 300, "hlineto", 500, "vlineto", -300, "hlineto"])
+    outline.program += ["closepath", "endchar"]
+    outline.compile()
+    code = eexec.encrypt(b"\0\0\0\0" + outline.bytecode, 4330)[0]
+    names = [".notdef", *sorted({agl.UV2AGL[ord(c)] for c in bytes(range(32, 127)).decode()} | {"odieresis"})]
+    glyphs = b"".join(b"/%s %d RD %s ND\n" % (name.encode(), len(code), code) for name in names)
+    private = (
+        b"dup /Private 8 dict dup begin\n/RD {string currentfile exch readstring pop} executeonly def\n"
+        b"/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n/BlueValues [] def\n"
+        b"/password 5839 def\n/Subrs 1 array\ndup 0 %d RD %s NP\nND\n2 index /CharStrings %d dict dup begin\n%send\nend\n"
+        b"readonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n"
+    ) % (len(code), code, len(names), glyphs)
+    head = (
+        b"%!PS-AdobeFont-1.0: Tiny 1.0\n9 dict begin\n/FontInfo 1 dict dup begin\n/ItalicAngle 0 def\nend readonly def\n"
+        b"/FontName /Tiny def\n/PaintType 0 def\n/FontType 1 def\n/FontBBox {0 0 600 600} readonly def\n"
+        b"/FontMatrix [0.001 0 0 0.001 0 0] readonly def\n/Encoding StandardEncoding def\ncurrentdict end\n"
+        b"currentfile eexec\n"
+    )
+    tail = (b"0" * 64 + b"\n") * 8 + b"cleartomark\n"
+    path.write_bytes(head + eexec.encrypt(b"\0\0\0\0" + private, 55665)[0] + tail)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_only_a_standard_font_with_a_free_twin_is_embedded(
+    tmp_path: Path, known: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(archive_pdf, "_FONT_FOLDER", tmp_path)
+    if known:
+        _tiny_type1(tmp_path / "NimbusSans-Regular.t1")
+    target = tmp_path / "out.pdf"
+    assert archive_pdf._add_formal_parts(_letter(tmp_path / "in.pdf", embedded=False), target) is known
+    if known:
+        assert _is_pdfa(target)
+        with pikepdf.open(target) as pdf:
+            (font,) = pdf.pages[0].Resources.Font.values()
+            assert list(font.Widths)[:3] == [556, 556, 556]
+            file = font.FontDescriptor.FontFile
+            assert file.Length1 + file.Length2 + file.Length3 == len(file.read_bytes())
+
+
+def test_entries_without_meaning_do_not_stop_the_light_way(tmp_path: Path) -> None:
+    source, target = _letter(tmp_path / "in.pdf"), tmp_path / "out.pdf"
+    with pikepdf.open(source, allow_overwriting_input=True) as pdf:
+        page = pdf.pages[0].obj
+        page.Trans, page.PieceInfo = pikepdf.Dictionary(S=pikepdf.Name.Fade), pikepdf.Dictionary()
+        page["/AAPL:PPK"] = True
+        for item in pdf.objects:
+            if isinstance(item, pikepdf.Dictionary) and item.get("/Type") == "/FontDescriptor":
+                item.CIDSet = pdf.make_stream(b"\xff")
+        pdf.save(source)
+    assert archive_pdf._add_formal_parts(source, target)
+    assert _is_pdfa(target)
+    archive_pdf._compare(source, target, time.monotonic() + 60)
+
+
+def test_another_order_counts_only_when_both_readers_see_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path, copy = _letter(tmp_path / "a.pdf"), _letter(tmp_path / "b.pdf")
+    texts = {path: [["Betrag", "12,50"]], copy: [["12,50", "Betrag"]]}
+    monkeypatch.setattr(archive_pdf, "_poppler_text", lambda file, _deadline: texts[file])
+    archive_pdf._compare(path, copy, time.monotonic() + 60)
+    texts[copy] = [["Betrag", "12", ",50"]]
+    with pytest.raises(archive_pdf.ArchiveError, match="words or spaces"):
+        archive_pdf._compare(path, copy, time.monotonic() + 60)
+
+
+def _with_pattern(path: Path) -> Path:
+    """Fill a box with a pattern: allowed in PDF/A, but pikepdf cannot judge it."""
+    with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+        pattern = pikepdf.Stream(pdf, b"0 0 10 10 re f")
+        for key, value in {"Type": "/Pattern", "PatternType": 1, "PaintType": 1, "TilingType": 1}.items():
+            pattern[f"/{key}"] = pikepdf.Name(value) if isinstance(value, str) else value
+        pattern.BBox, pattern.XStep, pattern.YStep, pattern.Resources = [0, 0, 10, 10], 10, 10, pikepdf.Dictionary()
+        page = pdf.pages[0]
+        page.Resources.Pattern = pikepdf.Dictionary(P=pdf.make_indirect(pattern))
+        page.contents_add(b"q /Pattern cs /P scn 50 50 100 100 re f Q")
+        pdf.save(path)
+    return path
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_only_a_violation_refuses_what_ghostscript_wrote(
+    tmp_path: Path, broken: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written = tmp_path / "written.pdf"
+    assert archive_pdf._add_formal_parts(_letter(tmp_path / "in.pdf"), written)
+    _with_pattern(_letter(written, embedded=False) if broken else written)
+    monkeypatch.setattr(archive_pdf.shutil, "which", lambda _name: "ocrmypdf")
+    monkeypatch.setattr(
+        archive_pdf.subprocess,
+        "run",
+        lambda command, **_options: SimpleNamespace(returncode=0, copied=shutil.copy(written, command[-1])),
+    )
+    target = tmp_path / "out.pdf"
+    if broken:
+        with pytest.raises(archive_pdf.ArchiveError, match="not valid PDF/A"):
+            archive_pdf._rebuild(written, target, time.monotonic() + 60)
+        assert not target.exists()
+    else:
+        archive_pdf._rebuild(written, target, time.monotonic() + 60)
+        assert target.read_bytes() == written.read_bytes()
 
 
 @pytest.mark.parametrize("change", ["spaces", "word", "look", "page"])
@@ -209,14 +324,12 @@ def test_split_parts_carry_no_broken_stamp(tmp_path: Path, stamps: Authority) ->
 
 
 def test_requests_keep_their_distance(monkeypatch: pytest.MonkeyPatch) -> None:
-    taken = iter([True, False, False, True])
-    client = SimpleNamespace(set=lambda *_args, **options: next(taken) if options["px"] == 15000 else None)
-    monkeypatch.setattr(arrival_stamp.redis.Redis, "from_url", lambda *_args, **_options: client)
-    monkeypatch.setattr(arrival_stamp.time, "sleep", lambda _seconds: None)
-    arrival_stamp._take_turn(0)
+    turns = Turns(monkeypatch)
+    arrival_stamp._take_turn(0, arrival_stamp.COPY)
     with pytest.raises(arrival_stamp.NotYet):
-        arrival_stamp._take_turn(0)
-    arrival_stamp._take_turn(60)
+        arrival_stamp._take_turn(0, arrival_stamp.COPY)
+    monkeypatch.setattr(arrival_stamp.time, "sleep", lambda _seconds: turns.pass_time())
+    arrival_stamp._take_turn(60, arrival_stamp.COPY)
 
 
 @pytest.mark.parametrize("enabled", [True, False])
@@ -257,8 +370,11 @@ def test_the_filed_copy_is_the_archive_copy(
 
 
 @pytest.mark.skipif(shutil.which("verapdf") is None, reason="needs veraPDF")
-def test_verapdf_agrees(tmp_path: Path, stamps: Authority) -> None:
+@pytest.mark.parametrize("rebuilt", [False, pytest.param(True, marks=needs_ghostscript)])
+def test_verapdf_agrees(tmp_path: Path, stamps: Authority, rebuilt: bool) -> None:
     path = _letter(tmp_path / "letter.pdf", scan=True)
-    archive_pdf.archive_in_place(path, wait=0)
+    if rebuilt:
+        _with_pattern(path)
+    assert archive_pdf.archive_in_place(path, wait=0)[0]
     command = ["verapdf", "--format", "text", "--flavour", "2b", str(path)]
     assert subprocess.run(command, capture_output=True, check=False).stdout.startswith(b"PASS")  # noqa: S603, S607
