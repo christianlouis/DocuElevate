@@ -68,6 +68,7 @@ _PART_OF = {
     "embed_text_layer": "process_with_ocr",
     "compare_ocr_quality": "process_with_ocr",
     "rotate_pdf_pages": "process_with_ocr",
+    "correct_text": "extract_metadata_with_gpt",
     "repair_text": "extract_metadata_with_gpt",
     "metadata_input_sampling": "extract_metadata_with_gpt",
     "call_ai_provider": "extract_metadata_with_gpt",

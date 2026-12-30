@@ -31,6 +31,7 @@ from app.utils.file_metadata import document_title, preserve_edits, stored_metad
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_turns import stored_edits
 from app.utils.signed_pdf import add_page, is_signed, signed_file
+from app.utils.text_corrections import stored_corrections
 from app.utils.text_repair import (
     _source_version,
     bind_repaired_output,
@@ -162,7 +163,7 @@ def _put_in_place(finished: str, final_path: str, file_id: int | None) -> None:
 
 
 def _own_processed_path(final_dir: str, suggested_filename: str, file_id: int | None) -> str | None:
-    """Return the present processed path of a document with pages changed by hand when its name stays the same.
+    """Return the present processed path of a document that a person changed when its name stays the same.
 
     The new version then replaces the old one, here and in every storage that keeps one file per name. With a new
     counter in the name both would lie next to each other.
@@ -171,7 +172,8 @@ def _own_processed_path(final_dir: str, suggested_filename: str, file_id: int | 
         return None
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).first()
-        if stored_edits(record) is None or not record.processed_file_path:
+        changed = stored_edits(record) is not None or stored_corrections(record)
+        if not changed or not record.processed_file_path:
             return None
         directory, name = os.path.split(record.processed_file_path)
         if os.path.realpath(directory) != os.path.realpath(final_dir) or not os.path.isfile(record.processed_file_path):

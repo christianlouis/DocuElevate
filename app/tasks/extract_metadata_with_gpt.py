@@ -10,6 +10,7 @@ from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
 from app.services.address_book import read_letter_safely
 from app.services.matters import attach as attach_matter
+from app.tasks.correct_text import apply_stored
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import business_receipts, known_names, log_task_progress
@@ -406,6 +407,7 @@ def extract_metadata_with_gpt(
     input_name = os.path.basename(filename)
     if allow_text_repair:
         filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
+    cleaned_text = apply_stored(filename, cleaned_text, file_id, task_id)
     # Some PDFs contain halves of character pairs. They cannot be sent to any AI or stored as they are.
     cleaned_text = cleaned_text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
     # A disposable repair filename must never become the name used for delivery.

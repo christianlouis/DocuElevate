@@ -8,6 +8,7 @@
     {% if signatures %}<link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">{% endif %}
     {% if can_delete %}<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">{% endif %}
     {% if can_edit or history %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}
+    {% if can_edit %}<link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">{% endif %}
     {% if history %}<link rel="stylesheet" href="/static/versions.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
@@ -82,7 +83,8 @@
       {% include "components/document_history.html" %}
       <div class="actions">
         <a class="outline" href="/api/files/{{ file.id }}/download?version={{ 'processed' if file.processed_file_path else 'original' }}">{{ _("next.letter.download") }}</a>
-        {% if can_edit and file.processed_file_path %}<button type="button" class="textbtn" data-turn-pages>{{ _("turn_pages.button") }}</button>{% endif %}
+        {% if can_edit and file.processed_file_path %}<button type="button" class="textbtn" data-turn-pages>{{ _("turn_pages.button") }}</button>
+        <button type="button" class="textbtn" data-correct-text>{{ _("correct_text.button") }}</button>{% endif %}
         {% if can_reply %}<a class="textbtn" href="/files/{{ file.id }}/reply">{{ _("reply.write") }}</a>{% endif %}
         {% if can_send %}<a class="textbtn" href="/files/{{ file.id }}/send">{{ _("send.button") }}</a>{% endif %}
         {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
@@ -113,6 +115,7 @@
 {% if can_delete %}{% call ui.dialog("delete-dialog", _("delete_document.title")) %}{% include "components/delete_choice.html" %}{% endcall %}{% endif %}
 {% if can_edit %}
 {% include "components/turn_pages.html" %}
+{% include "components/correct_text.html" %}
 {% call ui.dialog("edit", "") %}
 <form id="edit-form" novalidate>
   <input id="edit-value" name="value" maxlength="300" autocomplete="off" aria-labelledby="edit-title" aria-describedby="edit-hint">
@@ -207,6 +210,7 @@
     {% endif %}{% if can_split %}<script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_delete %}<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if history %}<script src="/static/js/versions.js?v={{ version | urlencode }}" defer></script>
     {% endif %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}

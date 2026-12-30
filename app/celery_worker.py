@@ -54,6 +54,7 @@ from app.tasks.compute_embedding import backfill_missing_embeddings, compute_doc
 from app.tasks.convert_to_pdf import convert_to_pdf  # noqa: F401
 from app.tasks.convert_to_pdfa import convert_to_pdfa  # noqa: F401
 from app.tasks.corpus_conversion import convert_corpus_document  # noqa: F401
+from app.tasks.correct_text import refresh_search_of, write_corrected_text  # noqa: F401
 from app.tasks.demo_cleanup import expire_demo_accounts_task, wipe_demo_task  # noqa: F401
 from app.tasks.dispatch_uploads import (  # noqa: F401
     dispatch_upload_item,

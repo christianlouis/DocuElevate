@@ -21,6 +21,7 @@ from app.utils.i18n import translate
 from app.utils.page_turns import PageEdits
 from app.utils.signed_pdf import is_signed
 from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
+from app.utils.text_corrections import correct_text, stored_corrections, to_json, undone
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import has_file_role
@@ -107,6 +108,9 @@ def _step_text(step: dict[str, Any], locale: str) -> str | None:
         return translate("versions.step_turn_none" if "angles" in step else "versions.step_turn_some", locale)
     if name == "pages":
         return _pages_text(PageEdits.from_data(step), locale)
+    if name == "text" and step.get("by") == versions.PERSON:
+        # The words themselves stay out of the list: it is also shown where the text is not.
+        return translate("versions.step_corrected", locale, count=len(step.get("lines") or []))
     if name == "restore":
         return translate("versions.step_restore", locale, version=version_name(int(step["version"]), locale))
     return translate(f"versions.step_{name}", locale) if name in _PLAIN_STEPS else None
@@ -380,5 +384,14 @@ def use_again(db: Session, record: FileRecord, number: int, user_id: str | None)
     # The next processing run starts from the original again and has to change the pages the same way.
     record.page_turns = json.dumps(edits.to_data()) if edits is not None else None  # type: ignore[assignment]
     record.page_turns_by = user_id if edits is not None else None  # type: ignore[assignment]
+    before, wanted = stored_corrections(record), versions.chosen_corrections(rows, number)
+    if before or wanted:
+        had = [one.plain for one in before if not one.lost and one.present is None]
+        back = [undone(one) for one in had if one not in wanted]
+        record.ocr_text = correct_text(  # type: ignore[assignment]
+            str(record.ocr_text or ""), [*back, *(one for one in wanted if one not in had)]
+        )
+        record.text_corrections = to_json(wanted)  # type: ignore[assignment]
+        record.text_corrections_by = user_id if wanted else None  # type: ignore[assignment]
     step = {"step": "restore", "version": number, "by": versions.PERSON}
     copies.put_processed(db, int(record.id), present, kept.read_bytes(), step, made_by=user_id, made_from=number)

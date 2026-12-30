@@ -101,6 +101,8 @@ celery.conf.task_routes = {
     "app.tasks.box_sign_in.renew_box_sign_ins": {"queue": LONG_JOB_QUEUE},
     "app.tasks.demo_cleanup.wipe_demo": {"queue": LONG_JOB_QUEUE},
     "app.tasks.emergency_folder.advance_emergency_folders": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.correct_text.write_corrected_text": {"queue": "document_processor"},
+    "app.tasks.correct_text.refresh_search_of": {"queue": LONG_JOB_QUEUE},
     "app.tasks.signed_letters.check_signed_letter": {"queue": LONG_JOB_QUEUE},
     "app.tasks.signed_letters.read_signatures": {"queue": LONG_JOB_QUEUE},
     "app.tasks.signed_letters.replace_signed_copy": {"queue": settings.celery_upload_queue},
