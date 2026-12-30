@@ -55,7 +55,7 @@
     {{ ui.empty_state(_("contracts.empty_title"), _("contracts.empty_hint"), icon="fas fa-file-signature", image="empty") }}
   </div>
 
-  <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="unclearHere()" x-text="unclearText()" x-cloak></p>
+  <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="unclearHere()" x-cloak>{{ _("contracts.unclear_hint") }}</p>
   <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="loaded && contracts.length && !shown().length" x-cloak>{{ _("contracts.none_here") }}</p>
 
   <template x-for="group in groups()" :key="group.key">
@@ -227,7 +227,7 @@ function contractsPage(locale) {
     "looked": _("contracts.look_done"), "lookFailed": _("contracts.look_failed"),
     "until": _("contracts.price_until"),
     "sameAs": _("contracts.same_as"),
-    "oneOffs": _("contracts.one_offs"), "unclear": _("contracts.unclear_hint"),
+    "oneOffs": _("contracts.one_offs"),
     "cancelled": _("reply.cancellation_written"),
   } | tojson }};
   return {
@@ -264,7 +264,6 @@ function contractsPage(locale) {
     // Running contracts and those whose letters leave it open are two lists.
     shown() { return this.status === 'open' ? this.contracts.filter((c) => c.status === this.view) : this.contracts; },
     unclearHere() { return this.status === 'open' && this.view === 'suggested' && this.shown().length > 0; },
-    unclearText() { return String(i18n.unclear).replace('{count}', this.shown().length); },
     groups() {
       // By property: first the properties, then everything else by kind.
       const found = new Map();

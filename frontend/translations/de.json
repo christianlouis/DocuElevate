@@ -4761,7 +4761,7 @@
   "contracts.filter": "Verträge zeigen",
   "contracts.filter_open": "Laufend",
   "contracts.filter_unclear": "Unklar",
-  "contracts.unclear_hint": "{count} ohne klare Antwort: Aus den Briefen geht nicht hervor, ob diese Verträge noch laufen. Bestätige die laufenden und beende die anderen.",
+  "contracts.unclear_hint": "Aus den Briefen geht nicht hervor, ob diese Verträge noch laufen. Du musst hier nichts tun: Ein neuer Brief kann es klären, oder du entscheidest es selbst.",
   "contracts.none_here": "Hier ist nichts.",
   "contracts.filter_ended": "Beendet",
   "contracts.empty_title": "Noch keine Verträge",
