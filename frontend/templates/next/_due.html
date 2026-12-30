@@ -1,0 +1,54 @@
+{# What the list and the calendar of "What is coming up" share. Import with:
+   {% import "next/_due.html" as rows with context %} #}
+{% import "next/_ui.html" as ui with context %}
+
+{# The switch between both views; ``now`` is "list" or "calendar". #}
+{% macro views(now) -%}
+<nav class="chips" aria-label="{{ _("next.upcoming.view") }}">
+  <a href="/upcoming"{% if now == "list" %} aria-current="page"{% endif %}>{{ _("next.upcoming.view_list") }}</a>
+  <a href="/upcoming?view=calendar"{% if now == "calendar" %} aria-current="page"{% endif %}>{{ _("next.upcoming.view_calendar") }}</a>
+</nav>
+{%- endmacro %}
+
+{# One task with its buttons; upcoming.js does what they say. #}
+{% macro line(one) -%}
+<li class="line" data-fact="{{ one.id }}" data-label="{{ one.label }}">
+  <a class="info" href="/files/{{ one.document.id }}"><strong>{{ one.label }}</strong>
+    <span>{{ [format_date_l10n(one.day) if one.day else "", one.document.correspondent or one.document.title, _("upcoming.paid_on", date=format_date_l10n(one.paid)) if one.paid else ""] | select | join(" · ") }}</span></a>
+  {% if one.also_in %}
+  <details class="also"><summary>{{ _("next.upcoming.in_letters", count=one.also_in | length + 1) }}</summary>
+    <a href="/files/{{ one.document.id }}">{{ one.document.title }}</a>
+    {% for letter in one.also_in %}<a href="/files/{{ letter.id }}">{{ letter.title }}</a>{% endfor %}
+  </details>
+  {% endif %}
+  {% if one.amount %}<b class="sum">{{ one.amount }}</b>{% endif %}
+  <span class="acts">
+    {% if done %}
+    <button type="button" class="outline" data-status="open" aria-label="{{ _('next.upcoming.reopen') }}: {{ one.label }}">{{ _("next.upcoming.reopen") }}</button>
+    {% else %}
+    {% if one.can_pay %}<button type="button" class="textbtn" data-pay aria-label="{{ _('next.upcoming.pay') }}: {{ one.label }}">{{ _("next.upcoming.pay") }}</button>{% endif %}
+    {% set word = _("next.upcoming.paid") if one.kind == "payment_due" else _("next.upcoming.done") %}
+    <button type="button" class="outline" data-status="done" aria-label="{{ word }}: {{ one.label }}">{{ ui.icon("check", 18) }}{{ word }}</button>
+    <button type="button" class="round" data-status="dismissed" title="{{ _('next.upcoming.drop') }}" aria-label="{{ _('next.upcoming.drop_label', label=one.label) }}">{{ ui.icon("close", 19) }}</button>
+    {% endif %}
+  </span>
+</li>
+{%- endmacro %}
+
+{# The code and the values for the banking app. #}
+{% macro pay_dialog() -%}
+{% call ui.dialog("pay", _("payment.title")) %}
+<div data-default="{{ _('payment.unavailable_default') }}" data-not_eur="{{ _('payment.unavailable_not_eur') }}" data-invalid_iban="{{ _('payment.unavailable_invalid_iban') }}" id="pay-body">
+  <p>{{ _("payment.check_warning") }}</p>
+  <img id="pay-code" alt="{{ _('payment.qr_alt') }}" width="220" height="220" hidden>
+  <p id="pay-why" hidden></p>
+  <dl class="values">
+    {% for key in ("payee", "iban", "amount", "reference") %}
+    <div data-value="{{ key }}" hidden><dt>{{ _("payment." ~ key) }}</dt><dd></dd>
+      <button type="button" class="textbtn" data-copy data-done="{{ _('next.tax.copied') }}" aria-label="{{ _('payment.copy') }}: {{ _('payment.' ~ key) }}">{{ _("payment.copy") }}</button></div>
+    {% endfor %}
+  </dl>
+  <button type="button" class="primary" id="pay-done">{{ ui.icon("check") }}{{ _("next.upcoming.paid_question") }}</button>
+</div>
+{% endcall %}
+{%- endmacro %}

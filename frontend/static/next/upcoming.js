@@ -31,6 +31,55 @@
     return now;
   }
 
+  // ── The calendar: a day shows its tasks below the month ──
+  const month = page.querySelector('.month');
+
+  /** Show the tasks of one day, or that none of them is open any more. */
+  function pick(day) {
+    month.querySelectorAll('button.day').forEach((one) => one.setAttribute('aria-pressed', one.dataset.day === day));
+    page.querySelectorAll('[data-tasks]').forEach((one) => {
+      one.hidden = one.dataset.tasks !== day || !one.querySelector('li:not([hidden])');
+    });
+    document.getElementById('nothing').hidden = Boolean(page.querySelector('[data-tasks]:not([hidden])'));
+    const address = new URL(window.location.href); // so that the way back from a letter leads to this day
+    address.searchParams.set('month', month.dataset.month);
+    address.searchParams.set('day', day);
+    window.history.replaceState(window.history.state, '', address);
+  }
+
+  /** Bring the day of `line` up to date in the month: three tasks by name, or two and how many more. */
+  function drawDay(line) {
+    const { tasks } = line.closest('[data-tasks]').dataset;
+    const cell = month.querySelector(`[data-day="${tasks}"]`);
+    const open = new Set([...line.parentElement.querySelectorAll(':scope > li:not([hidden])')].map((one) => one.dataset.fact));
+    const entries = [...cell.querySelectorAll('[data-entry]')].filter((one) => open.has(one.dataset.entry));
+    const named = entries.length > 3 ? 2 : 3;
+    cell.querySelectorAll('[data-entry]').forEach((one) => {
+      const place = entries.indexOf(one);
+      one.hidden = place < 0 || place >= named;
+    });
+    const more = cell.querySelector('[data-more]');
+    more.hidden = entries.length <= named;
+    more.textContent = `+${entries.length - named}`;
+    const howMany = cell.querySelector('[data-howmany]');
+    howMany.hidden = !entries.length;
+    howMany.textContent = entries.length;
+    howMany.classList.toggle('late', entries.some((one) => one.classList.contains('late')));
+  }
+
+  if (month) {
+    const { lang } = document.documentElement;
+    month.querySelectorAll('[data-weekday]').forEach((head) => {
+      const day = new Date(`${head.dataset.weekday}T12:00:00`);
+      head.textContent = day.toLocaleDateString(lang, { weekday: 'short' });
+      head.abbr = day.toLocaleDateString(lang, { weekday: 'long' });
+    });
+    month.addEventListener('click', (event) => {
+      const day = event.target.closest('button.day');
+      if (day) pick(day.dataset.day);
+    });
+  }
+
   function settle(line, status) {
     const group = line.closest('section');
     const shown = [...page.querySelectorAll('li[data-fact]')].filter((one) => one.checkVisibility());
@@ -46,6 +95,10 @@
         gone[visible ? 'delete' : 'add'](line);
         block.add(visible ? -1 : 1);
         drawBlock();
+      }
+      if (month) {
+        drawDay(line);
+        if (visible) pick(group.dataset.tasks); // taken back while another day was open
       }
       document.getElementById('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
     };

@@ -15,10 +15,22 @@ router = APIRouter(dependencies=[Depends(require_feature("tax_and_deadlines"))])
 @router.get("/upcoming", include_in_schema=False)
 @require_login
 def upcoming_page(
-    request: Request, status: str = "open", offset: int = Query(default=0, ge=0), db: Session = Depends(get_db)
+    request: Request,
+    status: str = "open",
+    offset: int = Query(default=0, ge=0),
+    view: str = "list",
+    month: str = "",
+    day: str = "",
+    db: Session = Depends(get_db),
 ) -> Response:
-    """Render the list; in the classic interface a shell whose list comes from ``GET /api/facts``."""
-    page = next_tax.upcoming_page(request, db, status == "done", offset)
+    """Render the list, or one month as a calendar (``view=calendar``, with ``month=2027-01`` or ``day=2027-01-15``).
+
+    The classic interface has only the list: a shell whose rows come from ``GET /api/facts``.
+    """
+    if view == "calendar" and status != "done":
+        page = next_tax.calendar_page(request, db, month, day)
+    else:
+        page = next_tax.upcoming_page(request, db, status == "done", offset)
     if page is not None:
         return page
     return templates.TemplateResponse("upcoming.html", {"request": request})
