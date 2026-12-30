@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.48 (2026-12-30)
+
+### Features
+
+- Let assistants write letters over MCP and send them by post
+  ([#2115](https://github.com/christianlouis/DocuElevate/pull/2115),
+  [`d04c848`](https://github.com/christianlouis/DocuElevate/commit/d04c8485dcfdfa51df86d3a2f0719c237689967e))
+
+
 ## v0.278.47 (2026-12-30)
 
 ### Features
