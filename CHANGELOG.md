@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.59 (2026-12-30)
+
+### Features
+
+- Find running contracts in all letters of a sender and sort them by property
+  ([#2127](https://github.com/christianlouis/DocuElevate/pull/2127),
+  [`88dd51a`](https://github.com/christianlouis/DocuElevate/commit/88dd51aae68867b16fcdb29c887ce6aa3ba6f4a0))
+
+
 ## v0.278.58 (2026-12-30)
 
 ### Features
