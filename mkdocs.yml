@@ -59,6 +59,7 @@ nav:
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Turn Pages of a Scan: howto/TurnPages.md
+      - Original and Versions: howto/DocumentVersions.md
       - Electronically Signed PDFs: howto/SignedPdfs.md
       - Carve-out (copies per person): howto/CarveOut.md
       - Choose What Goes to a Destination: howto/DestinationRules.md

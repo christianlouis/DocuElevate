@@ -170,6 +170,8 @@ The table `document_versions` has one row per version, and `processed_file_path`
 | `program`, `made_by`, `reason`, `created_at` | The version of DocuElevate, the person, their reason, and the time. |
 
 - A run whose result has the same bytes as the newest version adds no row.
+- Using an earlier version again also adds a row: an `edited` version whose `made_from` is the version that was chosen.
+  People see and use versions on the page of the document, see [Original and versions](howto/DocumentVersions.md).
 - Rows are only added. The code refuses to change or delete a single row. They go when the document is deleted for good.
   Only the name of the person can change: deleting an account clears it in the documents of others, and moving the first
   admin account to a real account carries it along.

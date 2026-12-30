@@ -156,7 +156,7 @@ def _put_in_place(finished: str, final_path: str, file_id: int | None) -> None:
         with SessionLocal() as db:
             record = db.query(FileRecord).filter_by(id=file_id).first()
             if record is not None:
-                document_versions.keep_present(db, record)
+                document_versions.keep_present(db, record, turned=False)
                 db.commit()
     with tempfile.TemporaryDirectory(dir=os.path.dirname(final_path), prefix=".publish-") as folder:
         staged = os.path.join(folder, os.path.basename(final_path))

@@ -62,7 +62,7 @@ def folder_of(file_id: int) -> Path:
     return Path(settings.workdir).resolve() / FOLDER / str(int(file_id))
 
 
-def _stored(name: str | None) -> Path | None:
+def stored_file(name: str | None) -> Path | None:
     """Return a regular file inside the working folder, or None."""
     if not name:
         return None
@@ -158,7 +158,7 @@ def keep_received(db: Session, record: FileRecord) -> None:
     """Write number 0 once: the file as it came in. The caller commits."""
     from app.utils.pdf_unlock import UNLOCKED_SUFFIX
 
-    original = _stored(record.original_file_path)
+    original = stored_file(record.original_file_path)
     if original is None:
         return
     known = _locked_versions(db, record)
@@ -177,15 +177,21 @@ def keep_received(db: Session, record: FileRecord) -> None:
     _add_row(db, record, 0, original, digest, steps, kind=RECEIVED, name=name)
 
 
-def keep_present(db: Session, record: FileRecord, *, copy: bool = True) -> None:
+def keep_present(db: Session, record: FileRecord, *, copy: bool = True, turned: bool = True) -> None:
     """Make sure that the files as they are now have their rows. Call it before one of them is replaced.
 
     This is how a document from before the table gets its first rows. The caller commits.
+
+    Args:
+        copy: Copy the file when the storage has no hard links; otherwise this raises OSError.
+        turned: The present file already has the angles in ``page_turns``, not only the one that comes next.
     """
     keep_received(db, record)
-    present = _stored(record.processed_file_path)
+    present = stored_file(record.processed_file_path)
     if present is not None:
-        add(db, record, present, [UNRECORDED], copy=copy)
+        turns = stored_turns(record) if turned else None
+        chosen = [{"step": "turn", "angles": turns, "by": PERSON}] if turns is not None else []
+        add(db, record, present, [UNRECORDED, *chosen], copy=copy)
 
 
 def add(
@@ -198,6 +204,7 @@ def add(
     made_by: str | None = None,
     reason: str | None = None,
     from_latest: bool = False,
+    made_from: int | None = None,
     in_place: bool = False,
     copy: bool = True,
 ) -> DocumentVersion | None:
@@ -206,6 +213,7 @@ def add(
     Args:
         edited: A person asked for the change, *made_by* if it is known who.
         from_latest: It was made from the version before it, not from the original.
+        made_from: Number of the version it was made from, when it is neither of these two.
         in_place: *source* already has a name that nothing writes to again.
         copy: Copy the file when the storage has no hard links; otherwise this raises OSError.
     """
@@ -215,8 +223,7 @@ def add(
     if known and known[-1].sha256 == digest:
         return None
     number = (int(known[-1].number) if known else 0) + 1
-    made_from = None
-    if known:
+    if known and made_from is None:
         original = next((int(row.number) for row in known if row.path and row.path == record.original_file_path), 0)
         made_from = int(known[-1].number) if from_latest else original
     kept = path if in_place else _keep_file(path, int(record.id), number, digest, copy=copy)
@@ -272,10 +279,15 @@ def _machine_steps(db: Session, file_id: int) -> list[dict[str, Any]]:
     return steps
 
 
-def _chosen_turns(steps: str | None) -> list[int] | None:
-    for step in json.loads(steps or "[]"):
-        if step.get("step") == "turn" and step.get("by") == PERSON:
-            return step.get("angles")
+def chosen_turns(rows: list[DocumentVersion], number: int | None) -> list[int] | None:
+    """The angles a person chose for the pages of version *number*, also when they came with an earlier version."""
+    by_number = {int(row.number): row for row in rows}
+    while number is not None and (row := by_number.get(number)) is not None:
+        for step in json.loads(str(row.steps)):
+            if step.get("step") == "turn" and step.get("by") == PERSON:
+                return step.get("angles")
+        # A version is only ever made from an earlier one, so this ends.
+        number = int(row.made_from) if row.made_from is not None and row.made_from < number else None
     return None
 
 
@@ -286,9 +298,9 @@ def add_processed(db: Session, record: FileRecord, path: str | Path) -> Document
     edited = False
     if turns is not None:
         steps.insert(0, {"step": "turn", "angles": turns, "by": PERSON})
-        latest = versions_of(db, int(record.id))[-1:]
+        known = versions_of(db, int(record.id))
         # Otherwise this is a later run, which only repeats what the person chose.
-        edited = not latest or _chosen_turns(latest[0].steps) != turns
+        edited = not known or chosen_turns(known, int(known[-1].number)) != turns
     return add(db, record, path, steps, edited=edited, made_by=record.page_turns_by if edited else None)
 
 
@@ -425,11 +437,11 @@ def record_older(db: Session, owner_id: str, *, limit: int, apply: bool) -> dict
     for record in without_versions(db, owner_id):
         if result["documents"] >= limit:
             break
-        if _stored(record.original_file_path) is None and _stored(record.processed_file_path) is None:
+        if stored_file(record.original_file_path) is None and stored_file(record.processed_file_path) is None:
             result["without_original"] += 1
             continue
         result["documents"] += 1
-        result["without_original"] += _stored(record.original_file_path) is None
+        result["without_original"] += stored_file(record.original_file_path) is None
         if not apply:
             continue
         try:
