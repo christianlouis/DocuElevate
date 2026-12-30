@@ -112,3 +112,18 @@ input::placeholder { color: var(--muted); opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The short tour (next/_tour.html). The dialog covers the window; the shadow of the spot darkens everything else. */
+body:has(.tour[open]) { overflow: hidden; }
+.tour { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; }
+.tour::backdrop { background: none; }
+.tourspot { position: fixed; border-radius: calc(16px * var(--round, 1)); outline: 3px solid var(--yellow); box-shadow: 0 0 0 200vmax #0b24478c; }
+.tourcard { position: fixed; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 20px 24px 22px; overflow: auto; border-radius: calc(22px * var(--round, 1)); background: var(--surface); box-shadow: 0 12px 52px #0e285536; }
+.tourcard h2 { margin: 2px 0 8px; font-size: 23px; }
+.tourcard h2:focus { outline: none; }
+.tourcard p { font-size: 17px; }
+.tourcard .tourcount { font-size: 14px; }
+.tourcard .link { display: inline-flex; align-items: center; min-height: 44px; }
+.tourbuttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.tourbuttons [data-close] { margin-right: auto; }
+.tourbuttons :is(.primary, .outline) { min-height: 46px; padding: 6px 18px; }

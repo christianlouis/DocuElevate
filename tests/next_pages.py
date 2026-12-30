@@ -53,7 +53,9 @@ def make_letter(db: Session, owner: str | None, title: str, tribe_id: str | None
 
 
 @contextmanager
-def signed_in(client: TestClient, user_id: str, language: str = "en", interface: str = "next", **user):
+def signed_in(
+    client: TestClient, user_id: str, language: str = "en", interface: str = "next", tour_done: bool = True, **user
+):
     """Sign *user_id* in with the new interface chosen; the setting must allow it."""
     session = {
         "user": {"sub": user_id, **user},
@@ -62,6 +64,7 @@ def signed_in(client: TestClient, user_id: str, language: str = "en", interface:
         "ui_design": "",
         "ui_color_scheme": user.pop("scheme", ""),
         "ui_upload_diagnostics": False,
+        "ui_tour_done": tour_done,
     }
     data = base64.b64encode(json.dumps(session).encode())
     client.cookies.clear()  # the app may have answered with a session of its own since the last sign-in

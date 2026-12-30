@@ -1,0 +1,19 @@
+{# The short tour (app/utils/tour.py): one card per step, next to the part of the header it is about.
+   It opens by itself while `tour_waiting()` says so, and with ?tour=1. #}
+{% import "next/_ui.html" as ui with context %}
+{% set steps = ["post", "find", "add", "tribe", "account"] %}
+<dialog id="tour" class="tour" aria-labelledby="tour-title" aria-describedby="tour-text"{% if request.query_params.get("tour") == "1" or tour_waiting() %} data-start{% endif %}>
+  <div class="tourspot" aria-hidden="true"></div>
+  <div class="tourcard">
+    <p class="tourcount" data-count="{{ _('tour.count') }}"></p>
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <p id="tour-text"></p>
+    <p data-only="account"><a class="link" href="/integrations">{{ _("tour.connect") }}</a></p>
+    <div class="tourbuttons">
+      <button type="button" class="textbtn" data-close>{{ _("tour.skip") }}</button>
+      <button type="button" class="outline" data-tour-step="-1">{{ _("tour.back") }}</button>
+      <button type="button" class="primary" data-tour-step="1" data-next="{{ _('tour.next') }}" data-done="{{ _('tour.done') }}"></button>
+    </div>
+  </div>
+  {% for step in steps %}<template data-tour-text="{{ step }}" data-title="{{ _('tour.' ~ step ~ '_title') }}" data-text="{{ _('tour.' ~ step ~ '_text') }}"></template>{% endfor %}
+</dialog>
