@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.65 (2026-12-30)
+
+### Bug Fixes
+
+- List contracts that may have ended apart from the running ones
+  ([#2135](https://github.com/christianlouis/DocuElevate/pull/2135),
+  [`a6ee546`](https://github.com/christianlouis/DocuElevate/commit/a6ee5462e44b6e27abb3ff59e275343aa9a15e25))
+
+### Features
+
+- A short tour shows invited people around
+  ([#2132](https://github.com/christianlouis/DocuElevate/pull/2132),
+  [`bd0d458`](https://github.com/christianlouis/DocuElevate/commit/bd0d4584be7958535ae06348e1a82fab720d9677))
+
+
 ## v0.278.64 (2026-12-30)
 
 ### Features
