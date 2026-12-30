@@ -54,6 +54,10 @@ SCOPE_PROFILE_READ = "profile:read"
 SCOPE_PROFILE_WRITE = "profile:write"
 #: Date, amount and payee of business payments that lack a receipt (#1805).
 SCOPE_PAYMENTS = "payments:read"
+#: Write letters as drafts and ask the user to send them.
+SCOPE_LETTERS = "letters:write"
+#: Send letters by post without asking the user first. Costs money.
+SCOPE_LETTERS_SEND = "letters:send"
 #: Internal, never granted or advertised: see ``McpOAuthGrant.reads_unclassified``.
 SCOPE_UNCLASSIFIED = "internal:read_unclassified"
 #: Everything an assistant can ask for. There is no scope that changes anything.
@@ -63,6 +67,8 @@ EXTRAS = {
     "tasks": (SCOPE_TASKS,),
     "profile": (SCOPE_PROFILE_READ, SCOPE_PROFILE_WRITE),
     "payments": (SCOPE_PAYMENTS,),
+    "letters": (SCOPE_LETTERS,),
+    "letters_send": (SCOPE_LETTERS_SEND,),
 }
 SUPPORTED_SCOPES = (
     SCOPE_READ,

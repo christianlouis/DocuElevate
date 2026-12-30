@@ -19,6 +19,7 @@ from app.services import (
     letter_fonts,
     letter_looks,
     letter_proxy,
+    letter_requests,
     letter_senders,
     letter_texts,
     matters,
@@ -121,6 +122,7 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
     return {
         "draft": draft,
         "content": content,
+        "wish": letter_requests.wish_of(draft),
         "gaps": service.gaps_of(db, draft, content),
         "enclosures": content.get("enclosures") or [],
         "lost_enclosures": letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or []),

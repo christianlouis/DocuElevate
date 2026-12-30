@@ -101,7 +101,9 @@ def consent_decision(
     value: Annotated[str, Form(alias="request", max_length=8000)],
     decision: Annotated[Literal["allow", "deny"], Form()],
     access: Annotated[Literal["overview", "full", "sensitive"] | None, Form()] = None,
-    extra: Annotated[list[Literal["ask", "tasks", "profile", "payments"]] | None, Form()] = None,
+    extra: Annotated[
+        list[Literal["ask", "tasks", "profile", "payments", "letters", "letters_send"]] | None, Form()
+    ] = None,
     db: Session = Depends(get_db),
 ) -> Response:
     """Store the decision and send the browser back to the assistant."""

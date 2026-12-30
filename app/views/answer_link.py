@@ -15,6 +15,7 @@ from app.middleware.rate_limit import require_answer_link_rate_limit
 from app.models import AttentionAnswerLink, AttentionItem, DocumentFact, FileRecord, UserProfile
 from app.utils import answer_links, calendar_answers, notification_plan
 from app.utils.attention_items import (
+    KIND_LETTER,
     KIND_SPLIT,
     OPEN_WEB,
     AttentionError,
@@ -78,7 +79,7 @@ def _question_page(
     locale = _locale(request, db, str(link.owner_id))
     follow_account(request, db, str(link.owner_id))
     record = db.get(FileRecord, item.file_id) if item.file_id else None
-    hidden = is_sensitive(record)
+    hidden = is_sensitive(record) or item.kind == KIND_LETTER
     question, options = describe(db, item, locale, hide_title=hidden)
     card = card_details(db, item, record, locale)
     allowed = {option["key"] for option in answer_links.answers_by_link(item)} - card.futile

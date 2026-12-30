@@ -29,6 +29,7 @@
     <div class="own-pages" id="reply-paper" data-fresh>{% include "next/_own_letter.html" %}</div>
     <section class="facts" id="reply-facts" data-fresh>
       <h1>{{ name }}</h1>
+      {% if wish %}<p class="state" role="status"><strong>{{ _("reply.by_assistant", name=content.assistant) }}</strong> {{ _("reply.by_assistant_" ~ (wish.registered or "plain")) }}</p>{% endif %}
       {% if filed_already %}
       {% if sent_letters %}{% include "next/_sent_letters.html" %}{% else %}<p class="state" role="status">{{ _("reply.is_filed") }}</p>{% endif %}
       {% if filed %}
@@ -78,8 +79,9 @@
       <p class="danger" id="reply-wrong" role="alert"></p>
       {% if address_check %}{{ google.hint() }}<span hidden data-recipient="{{ content.recipient | tojson | forceescape }}"></span>{{ google.panel() }}{% endif %}
       <div class="actions">
-        {% if can_write %}<button type="button" class="{{ 'outline' if content.by_ai else 'primary' }}" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
-        <button type="button" class="{{ 'outline' if can_write and not content.by_ai else 'primary' }}" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
+        {% if can_write %}<button type="button" class="{{ 'outline' if content.by_ai or wish else 'primary' }}" data-open="write">{{ _("reply.ai_again") if content.by_ai else _("reply.ai_write") }}</button>{% endif %}
+        {% if wish %}<button type="button" class="primary" data-file-draft="send"{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file_send") }}</button>{% endif %}
+        <button type="button" class="{{ 'outline' if wish or (can_write and not content.by_ai) else 'primary' }}" data-file-draft{% if gaps %} disabled aria-describedby="reply-gaps"{% endif %}>{{ _("reply.file") }}</button>
         <button type="button" class="textbtn" data-open="text">{{ _("reply.change_text") }}</button>
         <button type="button" class="textbtn danger" data-open="discard">{{ _("reply.discard") }}</button>
       </div>

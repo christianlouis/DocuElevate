@@ -14,6 +14,7 @@
   <div class="split writing">
     <section class="facts">
       <h1>{{ _("reply.new_letter") }}</h1>
+      {% if wish %}<p class="state" role="status"><strong>{{ _("reply.by_assistant", name=content.assistant) }}</strong> {{ _("reply.by_assistant_" ~ (wish.registered or "plain")) }}</p>{% endif %}
       <form data-auto>
         <fieldset>
           <legend>{{ _("reply.to") }}</legend>

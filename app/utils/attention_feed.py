@@ -20,6 +20,7 @@ from app.utils.attention_items import (
     KIND_DELIVERY,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
+    KIND_LETTER,
     KIND_MAIL,
     KIND_MATTER,
     KIND_REVIEW,
@@ -43,7 +44,7 @@ from app.utils.question_levels import LEVELS
 #: Kinds whose answers are always the same, so that the app can put them on the notification itself.
 CATEGORY_KINDS = frozenset({KIND_REVIEW, KIND_SPLIT, KIND_DELIVERY, KIND_FACT_DUE})
 #: Kinds that no other count of the work-list summary contains.
-UNCOUNTED_KINDS = frozenset({KIND_SPLIT, KIND_ASSIGN, KIND_FACT_DUE, KIND_EMERGENCY, KIND_MATTER})
+UNCOUNTED_KINDS = frozenset({KIND_SPLIT, KIND_ASSIGN, KIND_FACT_DUE, KIND_EMERGENCY, KIND_MATTER, KIND_LETTER})
 
 
 def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str, Any]:
