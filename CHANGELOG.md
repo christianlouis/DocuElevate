@@ -10,6 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.60 (2026-12-30)
+
+### Bug Fixes
+
+- Pages load fast again and a slow query no longer stops the whole server
+  ([#2129](https://github.com/christianlouis/DocuElevate/pull/2129),
+  [`96e83ff`](https://github.com/christianlouis/DocuElevate/commit/96e83ff0d23d589a6719dddbce1b472837487376))
+
+### Documentation
+
+- Refresh the roadmap tables ([#2128](https://github.com/christianlouis/DocuElevate/pull/2128),
+  [`42d4257`](https://github.com/christianlouis/DocuElevate/commit/42d4257ce9029ce7779fea499fdebc487c8a8dd0))
+
+- **changelog**: Update changelog [skip ci]
+  ([`ab5216c`](https://github.com/christianlouis/DocuElevate/commit/ab5216c830d8dd3ac4c054794c950049c194c207))
+
+
 ## Unreleased
 
 ### Documentation
