@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.55 (2026-12-30)
+
+### Features
+
+- Keep the whole mail a document from a mailbox came with
+  ([#2125](https://github.com/christianlouis/DocuElevate/pull/2125),
+  [`65d1b2f`](https://github.com/christianlouis/DocuElevate/commit/65d1b2ff84047c9d938d8e5c16ad7d5cd0a1240c))
+
+
 ## v0.278.54 (2026-12-30)
 
 ### Features
