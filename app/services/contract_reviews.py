@@ -51,7 +51,7 @@ from app.utils.contract_review import (
     parse_answer,
     without_twins,
 )
-from app.utils.contracts import known_numbers, provider_key, reference_key
+from app.utils.contracts import MERGED, known_numbers, provider_key, reference_key, root_of
 from app.utils.paperless_fields import document_date
 from app.utils.projects import document_text, mark_matches, marks_of, names_address, projects_of
 from app.utils.protection import LEVEL_E
@@ -357,6 +357,12 @@ def _replace_other_guesses(db: Session, owner_id: str | None) -> None:
     db.commit()
 
 
+def _add_documents(db: Session, contract: Contract, letters: list[int]) -> None:
+    db.flush()
+    have = _documents(db, [int(contract.id)])[int(contract.id)]
+    db.add_all(ContractDocument(contract_id=contract.id, file_id=file_id) for file_id in sorted(set(letters) - have))
+
+
 def store(db: Session, owner_id: str | None, found: list[Found], letters: list[Letter], today: dt.date) -> int:
     """Write the contracts found in *letters*, all letters of some senders. Safe to repeat. Commits."""
     contracts = (
@@ -368,10 +374,17 @@ def store(db: Session, owner_id: str | None, found: list[Found], letters: list[L
     there = {int(file_id) for (file_id,) in db.query(FileRecord.id).filter(FileRecord.id.in_(ids))}
     found = [replace(one, letters=[i for i in one.letters if i in there]) for one in found]
     found = [one for one in found if one.letters]
-    matched = _match(found, contracts, documents)
+    matched = _match(found, [one for one in contracts if one.status != MERGED], documents)
+    # What a person merged is found apart again: its letters go to the contract they chose, and no new one starts.
+    left = [index for index in range(len(found)) if index not in matched]
+    merged = _match([found[i] for i in left], [one for one in contracts if one.status == MERGED], documents)
+    into = {left[position]: root_of(db, contract) for position, contract in merged.items()}
     now = dt.datetime.now(dt.timezone.utc)
     for index, one in enumerate(found):
         contract = matched.get(index)
+        if contract is None and index in into:
+            _add_documents(db, into[index], one.letters)
+            continue
         if contract is None:
             contract = Contract(
                 owner_id=owner_id,
@@ -389,8 +402,7 @@ def store(db: Session, owner_id: str | None, found: list[Found], letters: list[L
             _fill(db, contract, one, today)
         _set_state(db, contract, one)
         contract.reviewed_at = now
-        for file_id in sorted(set(one.letters) - documents.get(int(contract.id), set())):
-            db.add(ContractDocument(contract_id=contract.id, file_id=file_id))
+        _add_documents(db, contract, one.letters)
     kept = {int(contract.id) for contract in matched.values()}
     rest = [one for one in contracts if int(one.id) not in kept]
     _replace_guesses(db, rest, {one.id for one in letters}, documents)

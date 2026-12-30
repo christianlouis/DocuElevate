@@ -1564,7 +1564,7 @@ class Contract(Base):
 
     Suggested when a contract, policy or price notice arrives; ``status`` is ``suggested``, ``active``,
     ``ended``, ``dismissed`` (a person said it is no contract) or ``replaced`` (an earlier suggestion that the
-    look at all letters of the sender did not confirm). ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
+    look at all letters of the sender did not confirm) or ``merged`` (it went into ``merged_into_id``). ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
     contract with the same provider and the same reference, never across providers. ``period`` is ``month``,
     ``quarter``, ``half_year`` or ``year``.
     """
@@ -1607,6 +1607,16 @@ class Contract(Base):
     #: When the AI last looked at all letters of this sender, and when the person last set the status.
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     decided_at = Column(DateTime(timezone=True), nullable=True)
+    #: The contract a person merged this one into, and as JSON what to take back when they undo it.
+    merged_into_id = Column(
+        Integer,
+        ForeignKey("contracts.id", name="fk_contracts_merged_into", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    merge_undo = Column(Text, nullable=True)
+    #: Whose contract it is when the person chose that themselves, see :mod:`app.services.contract_people`.
+    person_key = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

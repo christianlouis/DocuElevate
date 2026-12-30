@@ -153,7 +153,16 @@ def test_api_confirm_edit_merge_and_cancel_fact(client: TestClient, db_session: 
     listing = client.get("/api/contracts").json()
 
     assert confirmed["status"] == "active" and confirmed["monthly_cents"] == 800 and confirmed["currency"] == "EUR"
-    assert len(merged["documents"]) == 2 and db_session.get(Contract, two.id) is None
+    assert len(merged["documents"]) == 2 and [one["id"] for one in merged["merged"]] == [two.id]
+    assert [one["id"] for one in listing["contracts"]] == [one.id]
+    db_session.refresh(two)
+    assert two.status == "merged" and two.merged_into_id == one.id
+    for call in (
+        client.patch(f"/api/contracts/{two.id}", json={"status": "active"}),
+        client.post(f"/api/contracts/{two.id}/merge", json={"other_id": one.id}),
+        client.post(f"/api/contracts/{one.id}/unmerge"),
+    ):
+        assert call.status_code == 404  # only the way back is left, and only for the merged one
     assert listing["monthly_total_cents"] == 800
     fact = db_session.query(DocumentFact).filter_by(kind="cancel_by").one()
     assert fact.due_date == dt.date(2027, 2, 1) and fact.source == "user"
@@ -239,7 +248,7 @@ def test_real_contracts_that_mention_a_ticket_or_voucher_stay(kind: str) -> None
     assert is_contract_document({"document_type": kind, "kommunikationsart": "Vertrag"}, [])
 
 
-def _row(id_: int, number: str, **values) -> Contract:
+def _row(id_: int, number: str | None, **values) -> Contract:
     fields = {"owner_id": "alice", "provider_key": "muster", "status": "suggested", "source": "ai", **values}
     return Contract(id=id_, reference_key=number, **fields)
 
@@ -276,13 +285,70 @@ def test_listing_only_hints_and_a_merge_keeps_both_numbers(client: TestClient, d
 
     rows = {c["id"]: c for c in client.get("/api/contracts").json()["contracts"]}
     assert len(rows) == 2 and rows[keep_id]["same_as"] is None
-    assert rows[other_id]["same_as"] == {"id": keep_id, "provider": "Muster Versicherung AG", "reference": "L 1234567"}
+    assert rows[other_id]["same_as"] == {
+        "id": keep_id,
+        "name": None,
+        "provider": "Muster Versicherung AG",
+        "reference": "L 1234567",
+    }
 
     assert client.post(f"/api/contracts/{keep_id}/merge", json={"other_id": other_id}).status_code == 200
     db_session.expire_all()
     later = attach_document(db_session, _doc(db_session, "later"), _meta("1234567"))
     db_session.commit()
-    assert later.id == keep_id and db_session.query(Contract).count() == 1
+    assert later.id == keep_id and db_session.query(Contract).filter(Contract.status != "merged").count() == 1
+
+
+@pytest.mark.unit
+def test_same_contract_finds_one_contract_under_two_providers() -> None:
+    club = {"category": "membership", "name": "Mitgliedschaft Seeverein"}
+    twins = [
+        [_row(1, None, **club, price_cents=800), _row(2, None, **club, provider_key="other", price_cents=800)],
+        [_row(1, None, **club), _row(2, "77123", **club, provider_key="musterev")],
+        [_row(1, "77123", **club), _row(2, "77123", category="membership", name="Seeverein", provider_key="other")],
+    ]
+    assert all(list(same_contract(rows)) == [2] for rows in twins)
+
+    power = {"category": "energy", "name": "Strom Seeweg"}
+    apart = [
+        [_row(1, None, **club), _row(2, None, **club, provider_key="other")],  # only the name
+        [_row(1, "77123", **club, price_cents=800), _row(2, "77124", **club, price_cents=800)],
+        [_row(1, "77123", **power), _row(2, "77123", category="energy", name="Wasser Hof")],  # a customer number
+        [_row(1, "77123", **power, project_id=1), _row(2, "77123", **power, project_id=2)],
+        [_row(1, "77123", **power), _row(2, "77123", category="service", name="Strom Seeweg")],
+    ]
+    assert all(same_contract(rows) == {} for rows in apart)
+
+
+@pytest.mark.integration
+def test_a_merge_can_be_undone(client: TestClient, db_session: Session, as_user) -> None:
+    keep = attach_document(db_session, _doc(db_session, "p1"), _meta("A-1"))
+    other = attach_document(db_session, _doc(db_session, "p2"), _meta("A-2"))
+    other.status, other.price_cents, other.period, other.start_date = "active", 900, "month", dt.date(2024, 1, 1)
+    db_session.add(ContractPrice(contract_id=other.id, price_cents=800, currency="EUR", period="month"))
+    db_session.commit()
+    ids = (keep.id, other.id)
+    as_user("alice")
+
+    def listing() -> dict:
+        return {c["id"]: c for c in client.get("/api/contracts").json()["contracts"]}
+
+    before = listing()
+
+    merged = client.post(f"/api/contracts/{ids[0]}/merge", json={"other_id": ids[1]}).json()
+    assert (merged["status"], merged["price_cents"], merged["start_date"]) == ("active", 900, "2024-01-01")
+    assert len(merged["price_history"]) == 1 and len(merged["documents"]) == 2
+    # What a person changes after the merge stays when they undo it.
+    assert client.patch(f"/api/contracts/{ids[0]}", json={"start_date": "2025-05-05"}).status_code == 200
+
+    as_user("bob")
+    assert client.post(f"/api/contracts/{ids[1]}/unmerge").status_code == 404
+    as_user("alice")
+    assert client.post(f"/api/contracts/{ids[1]}/unmerge").status_code == 200
+    after = listing()
+    assert after[ids[1]] == before[ids[1]]
+    assert after[ids[0]] == before[ids[0]] | {"start_date": "2025-05-05"}
+    assert client.post(f"/api/contracts/{ids[1]}/unmerge").status_code == 404
 
 
 @pytest.mark.integration

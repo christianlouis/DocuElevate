@@ -16,19 +16,20 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, ContractDocument, ContractPrice, ContractReview, FileRecord
-from app.services import contract_reviews
+from app.services import contract_people, contract_reviews
 from app.tasks.contract_reviews import review_contracts
 from app.utils.contract_review import CATEGORIES
 from app.utils.contracts import (
+    MERGED,
     OPEN_STATUSES,
     PERIOD_MONTHS,
     STATUSES,
     contract_to_dict,
     ensure_cancel_fact,
     merge_contracts,
-    monthly_total,
     next_cancel_dates,
     same_contract,
+    unmerge_contract,
 )
 from app.utils.payment_kind import KINDS
 from app.utils.protection import LEVEL_E
@@ -53,6 +54,8 @@ class ContractBody(BaseModel):
     category: str | None = None
     #: One of the caller's properties, or null for none.
     project_id: int | None = None
+    #: One of ``persons`` in the list, or null to go by the holder in the letters.
+    person_key: str | None = Field(default=None, max_length=255)
     kind: str | None = Field(default=None, max_length=40)
     reference: str | None = Field(default=None, max_length=200)
     price_cents: int | None = Field(default=None, ge=0, le=10**10)
@@ -95,7 +98,7 @@ def _own(db: Session, request: Request):
 
 
 def _get(db: Session, request: Request, contract_id: int) -> Contract:
-    contract = _own(db, request).filter(Contract.id == contract_id).first()
+    contract = _own(db, request).filter(Contract.id == contract_id, Contract.status != MERGED).first()
     if contract is None:
         raise HTTPException(status_code=404, detail="Contract not found")
     return contract
@@ -125,23 +128,37 @@ def list_contracts(request: Request, db: DbSession, status: str = "open") -> dic
     elif status in STATUSES:
         shown = [c for c in contracts if c.status == status]
     elif status == "all":
-        shown = contracts
+        shown = [c for c in contracts if c.status != MERGED]
     else:
         raise HTTPException(status_code=422, detail="Unknown status")
     twins = same_contract(contracts)
+    owner_id = get_current_owner_id(request)
+    people = contract_people.people_for(db, owner_id)
     rows = []
     for contract in shown:
         twin = twins.get(contract.id)
         # Only a hint: nothing is merged or dismissed without a click (#1903).
-        same_as = {"id": twin.id, "provider": twin.provider, "reference": twin.reference} if twin else None
-        rows.append({**contract_to_dict(db, contract), "same_as": same_as})
-    owner_id = get_current_owner_id(request)
+        same_as = (
+            {"id": twin.id, "name": twin.name, "provider": twin.provider, "reference": twin.reference} if twin else None
+        )
+        keys = contract_people.person_of(contract, people)
+        rows.append(
+            {
+                **contract_to_dict(db, contract),
+                "same_as": same_as,
+                "person": contract_people.group_key(keys),
+                "person_key": contract.person_key,
+                "income": keys == (contract_people.INCOME,),
+            }
+        )
     return {
         "contracts": rows,
         "properties": [{"id": p.id, "name": p.name} for p in contract_reviews.properties_of(db, owner_id)],
         "can_review": contract_reviews.available(db, owner_id),
         "review": _review_state(contract_reviews.latest(db, owner_id)),
-        "monthly_total_cents": monthly_total(contracts),
+        "persons": [{"key": one.key, "name": one.name} for one in people.everybody],
+        "by_person": contract_people.groups_of([c for c in contracts if c.status != MERGED], people),
+        "monthly_total_cents": contract_people.monthly_costs(contracts, people),
         "next_cancel": [
             {"id": c.id, "provider": c.provider, "cancel_by": c.cancel_by.isoformat() if c.cancel_by else None}
             for c in next_cancel_dates(contracts, dt.date.today())
@@ -205,6 +222,10 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         mine = {p.id for p in contract_reviews.properties_of(db, contract.owner_id)}
         if data["project_id"] not in mine:
             raise HTTPException(status_code=422, detail="Unknown property")
+    if data.get("person_key") is not None:
+        people = contract_people.people_for(db, contract.owner_id)
+        if data["person_key"] not in {one.key for one in people.everybody}:
+            raise HTTPException(status_code=422, detail="Unknown person")
     if "price_cents" in data and contract.price_cents is not None and data["price_cents"] != contract.price_cents:
         db.add(
             ContractPrice(
@@ -224,7 +245,7 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         contract.decided_at = None if data["status"] == "suggested" else dt.datetime.now(dt.timezone.utc)
     if data.get("project_id") is None and "project_id" in data:
         contract.source = "user"  # otherwise the next look at the letters would fill it again
-    if set(data) - {"status", "payment_kind", "project_id", "cancelled_on", "ended_on"}:
+    if set(data) - {"status", "payment_kind", "project_id", "person_key", "cancelled_on", "ended_on"}:
         contract.source = "user"
     ensure_cancel_fact(db, contract)
     db.commit()
@@ -235,7 +256,10 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
 @router.post("/contracts/{contract_id}/merge")
 @require_login
 def merge_contract(request: Request, contract_id: int, body: MergeBody, db: DbSession) -> dict[str, Any]:
-    """Merge another of the caller's contracts into this one, for example after a new contract number."""
+    """Merge another of the caller's contracts into this one, for example after a new contract number.
+
+    The other one stays stored and hidden, so that ``/unmerge`` can take it back.
+    """
     keep = _get(db, request, contract_id)
     other = _get(db, request, body.other_id)
     if keep.id == other.id:
@@ -243,3 +267,15 @@ def merge_contract(request: Request, contract_id: int, body: MergeBody, db: DbSe
     merge_contracts(db, keep, other)
     db.commit()
     return contract_to_dict(db, keep)
+
+
+@router.post("/contracts/{contract_id}/unmerge")
+@require_login
+def unmerge(request: Request, contract_id: int, db: DbSession) -> dict[str, Any]:
+    """Take a merge back. *contract_id* is the contract that went into another one."""
+    contract = _own(db, request).filter(Contract.id == contract_id, Contract.status == MERGED).first()
+    if contract is None:
+        raise HTTPException(status_code=404, detail="Contract not found")
+    unmerge_contract(db, contract)
+    db.commit()
+    return contract_to_dict(db, contract)

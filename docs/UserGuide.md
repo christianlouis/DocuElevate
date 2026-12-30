@@ -672,8 +672,15 @@ those documents stay as they are.
 **Contracts** (`/contracts`, linked from the deadlines list) shows loans, insurance, phone, energy, subscriptions and rent
 as one row each: what it is, provider, price per period, why it still runs, and the newest letter. **By property** puts
 the contracts of each of your properties together, such as the electricity of a rented flat; the others follow by kind.
-**By kind** sorts all of them by loans, insurance, energy and so on. The top shows what your active contracts cost per
+**By kind** sorts all of them by loans, insurance, energy and so on. **By person** shows the contracts of each person; see below. The top shows what your active contracts cost per
 month and the next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+
+When your Tribe has more people or you do somebody else's tax return, the page also shows **what each person pays per
+month**; click a name to see the contracts. The name of the holder in the letters says whose contract it is, compared
+with the people of your Tribes and those under **Account > Context for agents**. Contracts for the building of an owners'
+association belong to the association, while your own monthly share is yours. What two people have together is a group of its
+own, so nothing counts twice. Rent you receive stands under **Income** and is no cost, and prices in other currencies are not
+added up. If a contract is with the wrong person, choose the right one under **Edit**.
 
 Your properties are your projects that have an address (**Account > Context for agents** or **Projects**). A letter that names such an address
 is sorted to it, and so is a contract whose holder is named after it, as with "WEG Gartenweg 5". Your home counts only when the contract is for the home itself, because most letters are sent there.
@@ -693,10 +700,12 @@ Did you cancel a contract yourself? Click **Cancelled** and enter the day and, i
 stays on the list until then.
 
 Tickets, vouchers and gift cards do not start a contract. Older entries that look like one say so: click **Not a
-contract**, or take them all off the list at once. **Not contracts** shows what you took off, with **Put back**. When
-one provider wrote the same number with and without letters in front (`L 1234567` and `1234567`), the row offers
-**Merge**. Nothing is merged or taken off without your click. After a merge, later letters with either number go to the
-merged contract.
+contract**, or take them all off the list at once. **Not contracts** shows what you took off, with **Put back**.
+
+Is a contract on the list twice? Click **Merge** on the entry you want to keep and choose the other one; the most similar
+ones come first, and you can search the rest. The letters of both are together then, and later letters with either number
+go there too. **Undo** next to "Merged with" takes them apart again at any time. When two entries are probably the same contract, for
+example because they have the same number, the row says so. Nothing is merged without your click.
 
 Under **How you pay** you can say whether a contract is paid by standing order, transfer or direct debit. DocuElevate
 then [reminds you to change the standing order](howto/StandingOrders.md) when a letter announces a new amount.
