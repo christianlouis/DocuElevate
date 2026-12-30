@@ -23,6 +23,7 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
         "other",
         "business_expense",  # Betriebsausgaben (#1581)
         "travel",  # Reisekosten, with travel_kind (#1581)
+        "business_income",  # Betriebseinnahmen: invoices the person wrote
     )
 }
 
@@ -31,6 +32,7 @@ PURPOSES = ("private", "employee", "business", "rental")
 # What a category is for when nothing else is said.  Travel, tax office and "other" can be several things.
 _DEFAULT_PURPOSES = {
     "business_expense": "business",
+    "business_income": "business",
     "wage_statement": "employee",
     "work_expenses": "employee",
     "rental": "rental",
@@ -102,6 +104,7 @@ FOLDER_NAMES_DE = {
     "other": "Sonstiges",
     "business_expense": "Betriebsausgaben",
     "travel": "Reisekosten",
+    "business_income": "Betriebseinnahmen",
 }
 
 PURPOSE_NAMES_DE = {"private": "privat", "employee": "Arbeitnehmer", "business": "Gewerbe", "rental": "Vermietung"}

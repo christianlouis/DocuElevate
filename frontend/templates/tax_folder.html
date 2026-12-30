@@ -15,13 +15,14 @@
   "childcare": _("tax.category.childcare"), "capital_income": _("tax.category.capital_income"),
   "rental": _("tax.category.rental"), "tax_office": _("tax.category.tax_office"), "other": _("tax.category.other"),
   "business_expense": _("tax.category.business_expense"), "travel": _("tax.category.travel"),
+  "business_income": _("tax.category.business_income"),
   "purpose_private": _("tax.purpose.private"), "purpose_employee": _("tax.purpose.employee"),
   "purpose_business": _("tax.purpose.business"), "purpose_rental": _("tax.purpose.rental"),
   "travel_lodging": _("tax.travel_kind.lodging"), "travel_transport": _("tax.travel_kind.transport"),
   "travel_meals_allowance": _("tax.travel_kind.meals_allowance"), "from_agent": _("tax.from_agent"),
   "datevCount": _("tax_folder.datev_count"),
   "datevProblems": {"no_date": _("tax_folder.datev_no_date"), "no_amount": _("tax_folder.datev_no_amount"),
-                    "no_file": _("tax_folder.datev_no_file")}
+                    "no_file": _("tax_folder.datev_no_file"), "own_invoice": _("tax_folder.datev_own_invoice")}
 } %}
 <div class="mx-auto max-w-5xl px-4 py-6" x-data="taxFolder({{ year }}, {{ (current_locale | default('en')) | tojson | forceescape }}, {{ labels | tojson | forceescape }})">
   {{ ui.page_header(_("tax_folder.title"), subtitle=_("tax_folder.intro"), icon="fas fa-folder-open") }}

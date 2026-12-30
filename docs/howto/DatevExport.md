@@ -25,7 +25,8 @@ DocuElevate turns them into PDFs on intake, so they travel either way.
    tax folder). Only **confirmed** entries with this purpose are exported; private receipts never are.
 3. Under *For DATEV* pick the whole year or one month (by document date) and click *Check what goes in*. The dry run
    shows how many receipts and which total go in, and which receipts are left out until fixed (no date, no amount,
-   file missing).
+   file missing). Invoices you wrote yourself (*Business income*) are always left out, because the ZIP only holds
+   incoming invoices; hand them over with the package for the tax adviser.
 4. Click *Create DATEV ZIP* and download `DATEV-Belege-2026-11.zip`. The ZIP is kept for 24 hours; you can also
    create a download link for your adviser.
 
