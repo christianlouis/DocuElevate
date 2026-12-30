@@ -13,6 +13,7 @@ from app.views.answer_link import router as answer_link_router
 from app.views.api_tokens import router as api_tokens_router
 from app.views.app_login import router as app_login_router  # App sign-in with a mailed code (#1595)
 from app.views.ask_archive import router as ask_archive_router
+from app.views.assignment_rules import router as assignment_rules_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
@@ -132,6 +133,7 @@ router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /accoun
 router.include_router(emergency_folder_router)  # /account/emergency-folder (#1543)
 router.include_router(emergency_access_router)  # /emergency/<token>
 router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
+router.include_router(assignment_rules_router)  # /account/rules
 router.include_router(context_profile_router)  # /account/context (#1579)
 router.include_router(projects_router)  # /projects (#1564)
 router.include_router(financial_accounts_router)  # /account/financial-accounts (#1629)

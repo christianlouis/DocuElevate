@@ -1164,6 +1164,14 @@ class Settings(BaseSettings):
             "with the answers as examples. One small call per 25 open letters; the person still decides."
         ),
     )
+    assignment_rules_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI turn a sentence about whom letters concern into a rule, after a click. One small call per click "
+            "at the default quality level; the person checks the rule before it is stored, and letters are compared "
+            "with it without AI."
+        ),
+    )
     reply_ai_enabled: bool = Field(
         default=False,
         description=(

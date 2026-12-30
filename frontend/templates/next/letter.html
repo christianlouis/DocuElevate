@@ -68,6 +68,9 @@
         {% elif matter.can_place %}
         <button type="button" class="field" data-open="letters"><span>{{ _("next.matters.of_letter") }}</span><b class="blank">{{ _("next.matters.choose") }}</b>{{ ui.icon("join", 16) }}</button>
         {% endif %}
+        {% if about is not none %}
+        <a class="field" href="/account/rules?letter={{ file.id }}"><span>{{ _("next.letter.about") }}</span><b{% if not about %} class="blank"{% endif %}>{{ about | join(", ") or _("next.letter.about_none") }}</b>{{ ui.icon("right", 16) }}</a>
+        {% endif %}
         {% if copies.takers %}
         <button type="button" class="field" data-field="copy">
           <span>{{ _("next.letter.copied") }}</span><b{% if not copies.having %} class="blank"{% endif %}>{% for one in copies.having %}{{ ui.person(one) }} {% else %}{{ _("next.letter.pass_on") }}{% endfor %}</b>

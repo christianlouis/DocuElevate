@@ -244,6 +244,20 @@ def find(places: Places, doc: DocumentText, category: str) -> Found:
     return Found(person)
 
 
+def by_rules(places: Places, found: Found, keys: list[str], category: str) -> Found:
+    """Let the person's own rules and answers about a letter (*keys*) speak before the marks of the properties."""
+    from app.utils.assignment_rules import ME, tax_target
+
+    person, property_id = tax_target(keys)
+    place = next((p for p in places.places if p.id == property_id), None)
+    if place is not None:
+        found = Found(place.person, place if _counts_for(place, category) else None)
+    if person == ME or person in places.people:
+        whose = None if person == ME else person
+        found = Found(whose, found.place if found.place and found.place.person == whose else None)
+    return found
+
+
 def _counts_for(place: Place, category: str) -> bool:
     if place.kind == "own_use":
         return category == "household_services"
@@ -277,9 +291,12 @@ def place_new(
     places = places_of(db, record.owner_id) if mine else Places()
     if not places:
         return
+    from app.utils.assignment_rules import targets_now
+
     doc = document_text(record, metadata, text)
+    keys = targets_now(db, str(record.owner_id), [int(record.id)]).get(int(record.id), [])
     for item in mine:
-        _put(item, find(places, doc, str(item.category)))
+        _put(item, by_rules(places, find(places, doc, str(item.category)), keys, str(item.category)))
 
 
 def sort_again(db: Session, owner_id: str) -> list[int]:
@@ -288,8 +305,10 @@ def sort_again(db: Session, owner_id: str) -> list[int]:
     Entries that were confirmed because the kind of document leaves no doubt only change to another person.
     """
     from app.tasks.agent_sidecar import queue_sidecar_refresh
+    from app.utils.assignment_rules import targets_now
 
     places = places_of(db, owner_id)
+    ruled = targets_now(db, owner_id)
     rows = (
         db.query(TaxItem, FileRecord)
         .join(FileRecord, TaxItem.file_id == FileRecord.id)
@@ -312,6 +331,7 @@ def sort_again(db: Session, owner_id: str) -> list[int]:
         ours = item.category == "rental" and item.project_label
         category = "household_services" if ours else str(item.category)
         found = find(places, document_text(record, details_of(record.ai_metadata)), category)
+        found = by_rules(places, found, ruled.get(int(record.id), []), category)
         if item.status == "suggested":
             _put(item, found)
         else:

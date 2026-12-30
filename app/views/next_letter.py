@@ -17,6 +17,7 @@ from app.services.matters import direction_of
 from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.arrival_stamp import stamp_of
+from app.utils.assignment_rules import targets_now, targets_of
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
 from app.utils.features import feature_enabled, sending_enabled
@@ -140,6 +141,15 @@ def _copies(
     }
 
 
+def _about(db: Session, owner_id: str | None, record: FileRecord) -> list[str] | None:
+    """Return whom or what the letter is about, or ``None`` for somebody whose letters can only be about themselves."""
+    if not owner_id or record.owner_id != owner_id:
+        return None
+    names = {one.key: one.name for one in targets_of(db, owner_id)}
+    keys = targets_now(db, owner_id, [int(record.id)]).get(int(record.id), [])
+    return [names[key] for key in keys if key in names] if len(names) > 1 else None
+
+
 def _instant(value: str) -> datetime:
     parsed = datetime.fromisoformat(value)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
@@ -213,6 +223,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "can_send_letter": role == "owner" and bool(record.processed_file_path),
         "persons": addressed or [one for one in (owner,) if one],
         "can_bring_back": role == "owner" and any(user_id != record.owner_id for user_id in for_ids),
+        "about": _about(db, owner_id, record) if role == "owner" else None,
         "copies": _copies(db, record, people, role == "owner", addressed),
         "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],
         "place": _place(db, request, record, status["destinations"], can_edit),

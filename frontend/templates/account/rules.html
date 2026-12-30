@@ -1,0 +1,270 @@
+{# Rules in the person's own words. With ?letter=… the page starts with why that letter was assigned. #}
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.rules") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+{% set small = "min-h-10 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50" %}
+{% set link = "min-h-10 text-sm font-semibold text-blue-700 underline disabled:opacity-50" %}
+{% macro condition(list, remove) %}
+<div class="flex flex-wrap items-center gap-2">
+  <select x-model="one.kind" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" aria-label="{{ _('rules.kind') }}" @change="changed(draft)">
+    {% for kind in ("recipient", "sender", "address", "number", "text") %}<option value="{{ kind }}">{{ _("rules.kind_" ~ kind) }}</option>{% endfor %}
+  </select>
+  <input type="text" x-model="one.value" maxlength="200" autocomplete="off" class="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" aria-label="{{ _('rules.value') }}" @input="changed(draft)">
+  <button type="button" class="{{ small }}" :aria-label="labels.remove + ': ' + one.value" @click="{{ remove }}; changed(draft)"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+</div>
+{% endmacro %}
+<div class="max-w-3xl space-y-6" x-data="assignmentRules()">
+  {{ ui.page_header(_("account.nav.rules"), subtitle=_("rules.intro"), icon="fas fa-signs-post") }}
+  <p role="status" x-cloak x-show="status" x-text="status" class="text-sm text-gray-700"></p>
+  <p role="alert" x-cloak x-show="error" x-text="error" class="break-words text-sm text-red-700"></p>
+
+  {% if state.letter %}
+  {% call ui.card(_("rules.why_title")) %}
+  <div class="space-y-4" id="why">
+    <p class="break-words text-sm font-medium text-gray-900"><a class="text-blue-700 underline" href="/files/{{ state.letter.id }}">{{ state.letter.title }}</a></p>
+    <ul class="divide-y divide-gray-200">
+      <template x-for="one in letter.rules" :key="one.rule_id">
+        <li class="flex flex-wrap items-start justify-between gap-3 py-3" :data-state="one.state">
+          <div class="min-w-0 flex-1 space-y-1">
+            <p class="break-words text-sm font-medium text-gray-900" x-text="ruleLine(one)"></p>
+            <p class="break-words text-sm text-gray-700" x-show="one.reasons.length" x-text="because(one)"></p>
+            <p class="text-sm text-gray-600" x-text="labels['state_' + one.state]"></p>
+          </div>
+          <button type="button" class="{{ small }}" x-show="one.state === 'applied' || one.state === 'wrong'" :disabled="busy"
+                  @click="judge(one)" x-text="one.state === 'wrong' ? labels.right_after_all : labels.wrong"></button>
+        </li>
+      </template>
+      <template x-for="(one, at) in letter.others" :key="'o' + at">
+        <li class="py-3 text-sm text-gray-700">
+          <p class="break-words" x-text="otherCause(one)"></p>
+          <a class="text-blue-700 underline" x-show="one.cause === 'project_mark'" href="/projects">{{ _("rules.change_marks") }}</a>
+        </li>
+      </template>
+    </ul>
+    <p class="text-sm text-gray-700" x-show="!letter.rules.length && !letter.others.length">{{ _("rules.why_none") }}</p>
+
+    <div>
+      <label for="letter-about" class="mb-1 block text-sm font-medium text-gray-700">{{ _("rules.about_whom") }}</label>
+      <select id="letter-about" class="{{ field }}" :disabled="busy" @change="say($event.target.value)">
+        <option value="?" :selected="letter.answer === null" x-text="aboutByRules()"></option>
+        <option value="" :selected="letter.answer === ''">{{ _("rules.about_nobody") }}</option>
+        <template x-for="target in targets" :key="target.key"><option :value="target.key" :selected="letter.answer === target.key" x-text="targetName(target)"></option></template>
+      </select>
+      <p class="mt-1 text-sm text-gray-600">{{ _("rules.about_hint") }}</p>
+    </div>
+
+    <div x-cloak x-show="proposals().length" class="space-y-3 border-t border-gray-200 pt-4" id="proposals">
+      <h3 class="text-sm font-semibold text-gray-900">{{ _("rules.learn_title") }}</h3>
+      <p class="text-sm text-gray-700">{{ _("rules.learn_text") }}</p>
+      <ul class="space-y-3">
+        <template x-for="(one, at) in proposals()" :key="one.why + one.rule_id + one.value">
+          <li class="space-y-3 rounded-lg border border-gray-200 p-3">
+            <div class="min-w-0 space-y-1">
+              <p class="break-words text-sm font-medium text-gray-900" x-text="fill(labels['why_' + one.why], { value: one.value, target: nameOf(one.target) })"></p>
+              <p class="text-sm text-gray-600" x-text="effect(one, at)"></p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <button type="button" class="{{ small }}" :disabled="busy" @click="take(one)">{{ _("rules.take") }}</button>
+              <button type="button" class="{{ link }}" :disabled="busy" @click="open(one)">{{ _("rules.look") }}</button>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </div>
+    <form x-cloak x-show="ai && wrongRules().length" class="space-y-2 border-t border-gray-200 pt-4" @submit.prevent="understand(true)">
+      <label for="own-words" class="block text-sm font-medium text-gray-700">{{ _("rules.own_words") }}</label>
+      <select x-show="wrongRules().length > 1" x-model="correcting" class="{{ field }}" aria-label="{{ _('rules.which') }}">
+        <template x-for="one in wrongRules()" :key="one.rule_id"><option :value="one.rule_id" x-text="ruleLine(one)"></option></template>
+      </select>
+      <textarea id="own-words" rows="2" maxlength="{{ max_sentence }}" x-model="correction" class="{{ field }}" placeholder="{{ _('rules.own_words_example') }}"></textarea>
+      <button type="submit" class="{{ small }}" :disabled="busy || correction.trim().length < 3">{{ _("rules.understand") }}</button>
+    </form>
+  </div>
+  {% endcall %}
+  {% endif %}
+
+  {% call ui.card(_("rules.new_title")) %}
+  <form class="space-y-3" @submit.prevent="understand(false)">
+    {% if state.ai %}
+    <label for="rule-text" class="block text-sm text-gray-700">{{ _("rules.new_text") }}</label>
+    <textarea id="rule-text" rows="3" maxlength="{{ max_sentence }}" x-model="text" class="{{ field }}" placeholder="{{ _('rules.example') }}"></textarea>
+    <div class="flex flex-wrap items-center gap-3">
+      {{ ui.button(_("rules.understand"), icon="fas fa-wand-magic-sparkles", type="submit", attrs={":disabled": "busy || text.trim().length < 3"}) }}
+      <button type="button" class="{{ link }}" @click="blank()">{{ _("rules.by_hand") }}</button>
+    </div>
+    <p class="text-sm text-gray-600">{{ _("rules.ai_hint") }}</p>
+    {% else %}
+    <p class="text-sm text-gray-700">{{ _("rules.no_ai") }}</p>
+    {{ ui.button(_("rules.by_hand"), icon="fas fa-plus", attrs={"@click": "blank()"}) }}
+    {% endif %}
+    <p role="status" x-cloak x-show="left" class="break-words text-sm text-gray-700" x-text="fill(labels.left, { value: left })"></p>
+  </form>
+  {% endcall %}
+
+  <div class="space-y-6" id="drafts" tabindex="-1">
+    <template x-for="draft in drafts" :key="draft.key">
+      <form class="space-y-4 rounded-lg border border-blue-200 bg-white p-4" @submit.prevent="save(draft)" :aria-label="labels.understood">
+        <div>
+          <h2 class="text-base font-semibold text-gray-900" x-text="draft.rule_id ? labels.changing : labels.understood"></h2>
+          <p class="break-words text-sm text-gray-600" x-show="draft.sentence" x-text="'„' + draft.sentence + '“'"></p>
+        </div>
+        <fieldset class="space-y-3">
+          <legend class="text-sm font-semibold text-gray-900">{{ _("rules.when") }}</legend>
+          <template x-for="(group, g) in draft.any" :key="g">
+            <div class="space-y-2">
+              <p class="text-sm text-gray-600" x-show="g > 0">{{ _("rules.or") }}</p>
+              <template x-for="(one, c) in group" :key="c">
+                <div class="space-y-2">
+                  <p class="pl-4 text-sm text-gray-600" x-show="c > 0">{{ _("rules.and") }}</p>
+                  {{ condition("group", "drop(draft, g, c)") }}
+                </div>
+              </template>
+              <button type="button" class="{{ link }}" @click="group.push({ kind: 'sender', value: '' })">{{ _("rules.add_and") }}</button>
+            </div>
+          </template>
+          <button type="button" class="{{ small }}" @click="draft.any.push([{ kind: 'recipient', value: '' }])">{{ _("rules.add_or") }}</button>
+        </fieldset>
+        <fieldset class="space-y-2">
+          <legend class="text-sm font-semibold text-gray-900">{{ _("rules.except") }}</legend>
+          <template x-for="(one, c) in draft.except" :key="c">{{ condition("draft.except", "draft.except.splice(c, 1)") }}</template>
+          <button type="button" class="{{ link }}" @click="draft.except.push({ kind: 'sender', value: '' })">{{ _("rules.add_except") }}</button>
+        </fieldset>
+        <div class="space-y-2">
+          <label class="block text-sm font-semibold text-gray-900">{{ _("rules.then") }}
+            <select x-model="draft.target" required class="mt-1 font-normal {{ field }}" @change="retarget(draft)">
+              <option value="" disabled>{{ _("rules.choose") }}</option>
+              <template x-for="target in targets" :key="target.key"><option :value="target.key" :selected="draft.target === target.key" x-text="targetName(target)"></option></template>
+            </select></label>
+          <p class="text-sm text-gray-700" x-show="draft.wanted && !draft.target" x-text="fill(labels.wanted, { value: draft.wanted })"></p>
+          <a class="text-sm text-blue-700 underline" href="/account/context">{{ _("rules.add_target") }}</a>
+        </div>
+        <fieldset class="space-y-2" x-show="isMember(draft.target)">
+          <legend class="text-sm font-semibold text-gray-900">{{ _("rules.what") }}</legend>
+          <label class="flex items-start gap-2 text-sm text-gray-800"><input type="radio" value="about" x-model="draft.action" :name="'action' + draft.key" class="mt-1"><span>{{ _("rules.action_about") }}</span></label>
+          <label class="flex items-start gap-2 text-sm text-gray-800"><input type="radio" value="address" x-model="draft.action" :name="'action' + draft.key" class="mt-1"><span>{{ _("rules.action_address") }}</span></label>
+          <label class="flex items-start gap-2 pl-6 text-sm text-gray-800" x-show="draft.action === 'address'"><input type="checkbox" x-model="draft.existing" class="mt-1"><span>{{ _("rules.existing") }}</span></label>
+        </fieldset>
+        <div class="rounded-lg bg-gray-50 p-3 text-sm text-gray-700" x-show="draft.preview" role="status">
+          <p x-text="previewLine(draft)"></p>
+          <ul class="mt-1 list-disc pl-5">
+            <template x-for="one in (draft.preview ? draft.preview.examples : [])" :key="one.id">
+              <li class="break-words"><a class="text-blue-700 underline" target="_blank" rel="noopener" :href="'/files/' + one.id" x-text="lineOf(one)"></a></li>
+            </template>
+          </ul>
+        </div>
+        <p role="alert" class="break-words text-sm text-red-700" x-show="draft.error" x-text="draft.error"></p>
+        <div class="flex flex-wrap gap-3">
+          {{ ui.button(_("rules.save"), type="submit", attrs={":disabled": "busy || !ready(draft)"}) }}
+          <button type="button" class="{{ link }}" @click="close(draft)">{{ _("rules.discard") }}</button>
+        </div>
+      </form>
+    </template>
+  </div>
+
+  {% call ui.card(_("rules.list_title")) %}
+  <p class="text-sm text-gray-600" x-show="!rules.length">{{ _("rules.none") }}</p>
+  <ul class="divide-y divide-gray-200" id="rules">
+    <template x-for="rule in rules" :key="rule.id">
+      <li class="space-y-2 py-3">
+        <p class="break-words text-sm font-medium text-gray-900" :class="rule.enabled ? '' : 'opacity-60'" x-text="describe(rule)"></p>
+        <p class="break-words text-sm text-gray-600" x-show="rule.sentence" x-text="'„' + rule.sentence + '“'"></p>
+        <p class="text-sm text-gray-600" x-text="counts(rule)"></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="{{ small }}" @click="edit(rule)">{{ _("rules.edit") }}</button>
+          <button type="button" class="{{ small }}" :disabled="busy" @click="toggle(rule)" x-text="rule.enabled ? labels.off : labels.on"></button>
+          <button type="button" class="{{ small }}" :aria-expanded="rule.shown ? 'true' : 'false'" @click="letters(rule)">{{ _("rules.show_letters") }}</button>
+          <button type="button" class="{{ small }}" :disabled="busy" @click="remove(rule)">{{ _("rules.delete") }}</button>
+        </div>
+        <ul class="list-disc pl-5 text-sm text-gray-700" x-show="rule.shown">
+          <template x-for="one in (rule.shown || [])" :key="one.id">
+            <li class="break-words"><a class="text-blue-700 underline" :href="'/account/rules?letter=' + one.id" x-text="lineOf(one)"></a> <span x-show="one.wrong" x-text="labels.was_wrong"></span></li>
+          </template>
+          <li x-show="rule.shown && !rule.shown.length">{{ _("rules.no_letters") }}</li>
+        </ul>
+      </li>
+    </template>
+  </ul>
+  {% endcall %}
+
+  {% call ui.card(_("rules.how_title")) %}
+  <ul class="list-disc space-y-1 pl-5 text-sm text-gray-700">
+    <li>{{ _("rules.how_precise") }}</li>
+    <li>{{ _("rules.how_answer") }}</li>
+    <li>{{ _("rules.how_about") }}</li>
+    <li>{{ _("rules.how_address") }}</li>
+  </ul>
+  {% endcall %}
+</div>
+<script type="application/json" id="rules-state">{{ state | tojson }}</script>
+<script type="application/json" id="rules-labels">{{ {
+  "and": _("rules.and"),
+  "because": _("rules.because"),
+  "best": _("rules.best"),
+  "by_rules": _("rules.by_rules"),
+  "by_rules_none": _("rules.by_rules_none"),
+  "cause_address": _("rules.cause_address"),
+  "cause_hand": _("rules.cause_hand"),
+  "cause_project_hand": _("rules.cause_project_hand"),
+  "cause_project_mark": _("rules.cause_project_mark"),
+  "cause_project_mark_plain": _("rules.cause_project_mark_plain"),
+  "cause_sheet": _("rules.cause_sheet"),
+  "changing": _("rules.changing"),
+  "confirm_delete": _("rules.confirm_delete"),
+  "count": _("rules.count"),
+  "count_wrong": _("rules.count_wrong"),
+  "deleted": _("rules.deleted"),
+  "effect_change": _("rules.effect_change"),
+  "effect_change_none": _("rules.effect_change_none"),
+  "effect_new": _("rules.effect_new"),
+  "effect_new_none": _("rules.effect_new_none"),
+  "failed": _("rules.failed"),
+  "gone": _("rules.gone"),
+  "is_off": _("rules.is_off"),
+  "learned": _("rules.learned"),
+  "left": _("rules.left"),
+  "line_about": _("rules.line_about"),
+  "line_address": _("rules.line_address"),
+  "line_except": _("rules.line_except"),
+  "marked": _("rules.marked"),
+  "off": _("rules.off"),
+  "on": _("rules.on"),
+  "or": _("rules.or"),
+  "preview": _("rules.preview"),
+  "preview_more": _("rules.preview_more"),
+  "remove": _("rules.remove"),
+  "right_after_all": _("rules.right_after_all"),
+  "said": _("rules.said"),
+  "saved": _("rules.saved"),
+  "says_address": _("rules.says_address"),
+  "says_number": _("rules.says_number"),
+  "says_recipient": _("rules.says_recipient"),
+  "says_sender": _("rules.says_sender"),
+  "says_text": _("rules.says_text"),
+  "solves": _("rules.solves"),
+  "state_answered": _("rules.state_answered"),
+  "state_applied": _("rules.state_applied"),
+  "state_not_given": _("rules.state_not_given"),
+  "state_outranked": _("rules.state_outranked"),
+  "state_wrong": _("rules.state_wrong"),
+  "target_me": _("rules.target_me"),
+  "target_member": _("rules.target_member"),
+  "target_person": _("rules.target_person"),
+  "target_property": _("rules.target_property"),
+  "understood": _("rules.understood"),
+  "unmarked": _("rules.unmarked"),
+  "wanted": _("rules.wanted"),
+  "was_wrong": _("rules.was_wrong"),
+  "why_drop": _("rules.why_drop"),
+  "why_except_recipient": _("rules.why_except_recipient"),
+  "why_except_sender": _("rules.why_except_sender"),
+  "why_new_number": _("rules.why_new_number"),
+  "why_new_recipient": _("rules.why_new_recipient"),
+  "why_new_sender": _("rules.why_new_sender"),
+  "why_only_recipient": _("rules.why_only_recipient"),
+  "wrong": _("rules.wrong"),
+} | tojson }}</script>
+<script src="/static/js/assignment-rules.js?v={{ version | urlencode }}"></script>
+{% endblock %}
