@@ -1,8 +1,7 @@
 """Tax suggestions follow the person's own answers: rules at once, the AI after every ten. Invented data only."""
 
 import json
-import re
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 
 import pytest
 
@@ -13,8 +12,7 @@ from app.tasks.tax_review import review_tax_suggestions
 from app.utils import tax_review
 from app.utils.tax_items import replace_ai_items
 from app.utils.tax_learning import similar_key
-from tests.next_pages import make_letter, make_tribe
-from tests.next_pages import signed_in as signed_in_page
+from tests.next_pages import make_letter, make_tribe, signed_in
 
 YEAR = 2025
 SHOP = {"correspondent": "Office Shop GmbH", "kommunikationsart": "Rechnung"}
@@ -23,7 +21,6 @@ SHOP = {"correspondent": "Office Shop GmbH", "kommunikationsart": "Rechnung"}
 @pytest.fixture(autouse=True)
 def people(db_session, monkeypatch):
     monkeypatch.setattr(settings, "multi_user_enabled", True)
-    monkeypatch.setattr(settings, "auth_enabled", True)
     for name in ("queue_sidecar_refresh", "queue_after_confirm", "queue_property_index"):
         monkeypatch.setattr(f"app.api.tax_items.{name}", lambda *args: None)
     monkeypatch.setattr("app.api.tax_folder.queue_after_confirm", lambda *args: None)
@@ -38,16 +35,6 @@ def started(monkeypatch) -> list[int]:
     monkeypatch.setattr(settings, "tax_review_ai_enabled", True)
     monkeypatch.setattr("app.tasks.tax_review.review_tax_suggestions.delay", runs.append)
     return runs
-
-
-@contextmanager
-def signed_in(client, user: str):
-    """Sign in and send the CSRF token of a page with every request, as the scripts of the pages do."""
-    with signed_in_page(client, user):
-        page = client.get(f"/tax/{YEAR}").text
-        client.headers["X-CSRF-Token"] = re.search(r'name="csrf-token" content="(\w+)"', page).group(1)
-        yield
-    del client.headers["X-CSRF-Token"]
 
 
 def _entry(db, category="business_expense", owner="anna", details=None, **fields) -> TaxItem:
