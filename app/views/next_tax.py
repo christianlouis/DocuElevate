@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord
+from app.services.contract_people import monthly_costs, people_for
 from app.services.payment_matching import overview
 from app.services.regular_mail import page_hints
-from app.utils.contracts import monthly_total
 from app.utils.i18n import detect_language, format_month
 from app.utils.money import shown_money
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
@@ -137,7 +137,7 @@ def _running_contracts(db: Session, owner_id: str | None, language: str) -> dict
     """Count the running contracts of *owner_id*, with their price per month."""
     owner = Contract.owner_id.is_(None) if owner_id is None else Contract.owner_id == owner_id
     contracts = db.query(Contract).filter(owner, Contract.status == "active").all()
-    total = monthly_total(contracts)
+    total = monthly_costs(contracts, people_for(db, owner_id))
     return {"count": len(contracts), "monthly": shown_money(total, "EUR", language) if total else ""}
 
 

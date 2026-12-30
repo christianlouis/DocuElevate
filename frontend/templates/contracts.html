@@ -12,6 +12,14 @@
     <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
       <p class="text-sm text-gray-500 dark:text-gray-400">{{ _("contracts.monthly_total") }}</p>
       <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100" x-text="money(monthlyTotal, 'EUR')"></p>
+      <ul class="mt-2 text-sm" aria-label="{{ _('contracts.costs_by_person') }}" x-show="costs().length > 1">
+        <template x-for="one in costs()" :key="one.key">
+          <li><button type="button" class="flex min-h-8 w-full items-baseline justify-between gap-3 text-left text-blue-600 hover:underline dark:text-blue-400" @click="showPerson(one.key)">
+            <span class="min-w-0 break-words" x-text="personName(one)"></span>
+            <span class="shrink-0 font-semibold text-gray-900 dark:text-gray-100" x-text="money(one.monthly_cents, 'EUR')"></span>
+          </button></li>
+        </template>
+      </ul>
     </div>
     <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
       <p class="text-sm text-gray-500 dark:text-gray-400">{{ _("contracts.next_cancel") }}</p>
@@ -35,8 +43,11 @@
   </div>
 
   <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.sort') }}" x-show="contracts.length" x-cloak>
-    {{ ui.button(_("contracts.by_property"), variant="secondary", size="sm", icon="fas fa-house", attrs={"@click": "grouping = 'property'", ":aria-pressed": "grouping === 'property'", ":class": "grouping === 'property' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
-    {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "grouping = 'category'", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    <template x-if="persons.length > 1">
+      {{ ui.button(_("contracts.by_person"), variant="secondary", size="sm", icon="fas fa-user", attrs={"@click": "sortBy('person')", ":aria-pressed": "grouping === 'person'", ":class": "grouping === 'person' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    </template>
+    {{ ui.button(_("contracts.by_property"), variant="secondary", size="sm", icon="fas fa-house", attrs={"@click": "sortBy('property')", ":aria-pressed": "grouping === 'property'", ":class": "grouping === 'property' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
+    {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "sortBy('category')", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
   <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
     {{ ui.button(_("contracts.filter_open"), variant="secondary", size="sm", attrs={"@click": "show('open', 'active')", ":aria-pressed": "status === 'open' && view === 'active'", ":class": "status === 'open' && view === 'active' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
@@ -59,11 +70,12 @@
   <p class="mb-4 text-sm text-gray-600 dark:text-gray-300" x-show="loaded && contracts.length && !shown().length" x-cloak>{{ _("contracts.none_here") }}</p>
 
   <template x-for="group in groups()" :key="group.key">
-  <section class="mb-8">
+  <section class="mb-8 scroll-mt-20" :id="'group-' + group.key">
   <h2 class="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
     <span x-text="group.title"></span>
     <span class="text-sm font-normal text-gray-500 dark:text-gray-400" x-show="group.monthly" x-text="perMonth(group.monthly)"></span>
   </h2>
+  <p class="-mt-2 mb-3 text-sm text-gray-600 dark:text-gray-300" x-show="group.key === 'income'">{{ _("contracts.income_hint") }}</p>
   <ul class="space-y-3">
     <template x-for="contract in group.contracts" :key="contract.id">
       <li class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
@@ -81,6 +93,12 @@
             <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100" x-show="endText(contract)" x-text="endText(contract)"></p>
             <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.one_off">{{ _("contracts.one_off") }}</p>
             <p class="mt-2 text-sm text-amber-900 dark:text-amber-200" x-show="contract.same_as" x-text="sameText(contract)"></p>
+            <template x-for="part in contract.merged" :key="part.id">
+              <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                <span x-text="mergedText(part)"></span>
+                <button type="button" class="ml-1 min-h-8 text-blue-600 hover:underline dark:text-blue-400" :disabled="busy" @click="unmerge(part)">{{ _("contracts.unmerge") }}</button>
+              </p>
+            </template>
             <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
               <div><dt class="text-gray-500">{{ _("contracts.price") }}</dt><dd x-text="priceText(contract)"></dd></div>
               <div x-show="contract.start_date"><dt class="text-gray-500">{{ _("contracts.since") }}</dt><dd x-text="date(contract.start_date) || '–'"></dd></div>
@@ -109,8 +127,8 @@
             <template x-if="contract.status === 'suggested'">
               {{ ui.button(_("contracts.dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss([contract.id])", ":disabled": "busy"}) }}
             </template>
-            <template x-if="contract.same_as">
-              {{ ui.button(_("contracts.merge"), variant="secondary", size="sm", icon="fas fa-code-merge", attrs={"@click": "mergeInto(contract)", ":disabled": "busy"}) }}
+            <template x-if="contract.status !== 'dismissed'">
+              {{ ui.button(_("contracts.merge"), variant="secondary", size="sm", icon="fas fa-code-merge", attrs={"@click": "startMerge(contract)", ":aria-expanded": "merging === contract.id", ":disabled": "busy"}) }}
             </template>
             <template x-if="contract.status === 'dismissed'">
               {{ ui.button(_("contracts.put_back"), variant="secondary", size="sm", icon="fas fa-rotate-left", attrs={"@click": "save(contract, {status: 'suggested'})", ":disabled": "busy"}) }}
@@ -136,6 +154,25 @@
           </div>
         </div>
 
+        <template x-if="merging === contract.id">
+          <div class="mt-4 rounded-lg border border-gray-300 p-3 text-sm dark:border-gray-600" role="group" :aria-label="mergeTitle(contract)">
+            <p class="font-semibold text-gray-900 dark:text-gray-100" x-text="mergeTitle(contract)"></p>
+            <p class="mt-1 text-gray-600 dark:text-gray-300">{{ _("contracts.merge_hint") }}</p>
+            <label class="mt-3 block"><span class="text-gray-700 dark:text-gray-200">{{ _("contracts.merge_search") }}</span>
+              <input type="search" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1 text-gray-900" x-model="search"></label>
+            <ul class="mt-2 divide-y divide-gray-200 dark:divide-gray-700">
+              <template x-for="other in candidates(contract)" :key="other.id">
+                <li><button type="button" class="block w-full px-1 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-700" :disabled="busy" @click="merge(contract, other)">
+                  <span class="block font-semibold text-gray-900 dark:text-gray-100" x-text="other.name || other.provider"></span>
+                  <span class="block break-words text-gray-600 dark:text-gray-300" x-text="candidateText(other)"></span>
+                </button></li>
+              </template>
+            </ul>
+            <p class="mt-2 text-gray-600 dark:text-gray-300" x-show="!candidates(contract).length">{{ _("contracts.merge_none") }}</p>
+            <div class="mt-3">{{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "merging = null"}) }}</div>
+          </div>
+        </template>
+
         <form class="mt-4 grid gap-3 sm:grid-cols-3" x-show="cancelling === contract.id" x-cloak @submit.prevent="saveCancel(contract)">
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.cancelled_on") }}</span>
             <input type="date" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.cancelled_on"></label>
@@ -155,6 +192,11 @@
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.project_id">
               <option value="">{{ _("contracts.no_property") }}</option>
               <template x-for="one in properties" :key="one.id"><option :value="String(one.id)" x-text="one.name"></option></template>
+            </select></label>
+          <label class="block text-sm" x-show="persons.length > 1"><span class="text-gray-700">{{ _("contracts.person") }}</span>
+            <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.person_key">
+              <option value="">{{ _("contracts.person_auto") }}</option>
+              <template x-for="one in persons" :key="one.key"><option :value="one.key" x-text="one.name" :selected="form.person_key === one.key"></option></template>
             </select></label>
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.category") }}</span>
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.category">
@@ -178,13 +220,6 @@
             <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.cancel_by"></label>
           <label class="block text-sm"><span class="text-gray-700">{{ _("contracts.ended_on") }}</span>
             <input type="date" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.ended_on"></label>
-          <label class="block text-sm sm:col-span-2"><span class="text-gray-700">{{ _("contracts.merge_with") }}</span>
-            <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.merge">
-              <option value="">–</option>
-              <template x-for="other in (editing === contract.id ? contracts.filter((c) => c.id !== contract.id) : [])" :key="other.id">
-                <option :value="other.id" x-text="(other.name ? other.name + ' · ' : '') + other.provider + (other.reference ? ' · ' + other.reference : '')"></option>
-              </template>
-            </select></label>
           <label class="block text-sm sm:col-span-3" x-show="contract.status === 'active' || contract.status === 'suggested'">
             <span class="text-gray-500">{{ _("contracts.payment_kind") }}</span>
             <select class="ml-1 rounded border border-gray-300 px-2 py-1 text-gray-900" :disabled="busy"
@@ -207,6 +242,15 @@
   </ul>
   </section>
   </template>
+
+  <div class="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="status">
+    <template x-if="mergedNow">
+      <p class="pointer-events-auto flex flex-wrap items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
+        <span>{{ _("contracts.merge_done") }}</span>
+        <button type="button" class="min-h-8 font-semibold underline" :disabled="busy" @click="unmerge(mergedNow)">{{ _("contracts.unmerge") }}</button>
+      </p>
+    </template>
+  </div>
 </div>
 
 <script>
@@ -226,14 +270,15 @@ function contractsPage(locale) {
     "notYet": _("contracts.look_first"), "running": _("contracts.look_running"), "waiting": _("contracts.look_waiting"),
     "looked": _("contracts.look_done"), "lookFailed": _("contracts.look_failed"),
     "until": _("contracts.price_until"),
-    "sameAs": _("contracts.same_as"),
+    "sameAs": _("contracts.probably_same"), "mergeInto": _("contracts.merge_into"), "mergedFrom": _("contracts.merged_from"),
+    "nobody": _("contracts.person_unknown"), "income": _("contracts.income"),
     "oneOffs": _("contracts.one_offs"),
     "cancelled": _("reply.cancellation_written"),
   } | tojson }};
   return {
     locale, status: 'open', view: null, contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
     busy: false, editing: null, cancelling: null, form: {}, periods: i18n.periods,
-    categories: i18n.categories, order: i18n.order, properties: [], grouping: 'property', canReview: false, review: null, timer: null,
+    categories: i18n.categories, order: i18n.order, properties: [], persons: [], byPerson: [], grouping: 'property', merging: null, search: '', mergedNow: null, canReview: false, review: null, timer: null,
 
     date(value) {
       if (!value) return '';
@@ -264,6 +309,18 @@ function contractsPage(locale) {
     // Running contracts and those whose letters leave it open are two lists.
     shown() { return this.status === 'open' ? this.contracts.filter((c) => c.status === this.view) : this.contracts; },
     unclearHere() { return this.status === 'open' && this.view === 'suggested' && this.shown().length > 0; },
+    personName(one) { return one.income ? i18n.income : one.name || i18n.nobody; },
+    // What each person pays per month; rent that comes in is no cost.
+    costs() { return this.persons.length > 1 ? this.byPerson.filter((one) => one.monthly_cents && !one.income) : []; },
+    sortBy(grouping) {
+      this.grouping = grouping;
+      try { localStorage.setItem('contracts-sort', grouping); } catch { /* the choice lasts until the page is closed */ }
+    },
+    async showPerson(key) {
+      this.sortBy('person');
+      if (this.status !== 'open' || this.view !== 'active') await this.show('open', 'active');
+      this.$nextTick(() => document.getElementById('group-' + (key || 'nobody'))?.scrollIntoView({ block: 'start' }));
+    },
     groups() {
       // By property: first the properties, then everything else by kind.
       const found = new Map();
@@ -271,10 +328,14 @@ function contractsPage(locale) {
         if (!found.has(key)) found.set(key, { key, title, contracts: [], monthly: 0 });
         const group = found.get(key);
         group.contracts.push(c);
-        if (c.status === 'active' && (c.currency || 'EUR') === 'EUR') group.monthly += c.monthly_cents || 0;
+        if (c.status === 'active' && (key === 'income' || !c.income) && (c.currency || 'EUR') === 'EUR') group.monthly += c.monthly_cents || 0;
       };
       const order = i18n.order.concat('');
       const sorted = [...this.shown()].sort((a, b) => order.indexOf(a.category || '') - order.indexOf(b.category || ''));
+      if (this.grouping === 'person' && this.persons.length > 1) {
+        for (const one of this.byPerson) sorted.filter((c) => c.person === one.key).forEach((c) => add(one.key || 'nobody', this.personName(one), c));
+        return [...found.values()];
+      }
       if (this.grouping === 'property') {
         for (const one of this.properties) sorted.filter((c) => c.project_id === one.id).forEach((c) => add('p' + one.id, one.name, c));
       }
@@ -300,7 +361,7 @@ function contractsPage(locale) {
 
     sameText(c) {
       if (!c.same_as) return '';
-      return String(i18n.sameAs).replace('{contract}', () => c.same_as.provider + (c.same_as.reference ? ' · ' + c.same_as.reference : ''));
+      return String(i18n.sameAs).replace('{contract}', () => [c.same_as.name, c.same_as.provider].filter(Boolean).join(' · ') + (c.same_as.reference ? ' · ' + c.same_as.reference : ''));
     },
     cancellationText(c) {
       return c.cancellation ? String(i18n.cancelled).replace('{date}', () => this.date(c.cancellation.written_on)) : '';
@@ -319,6 +380,9 @@ function contractsPage(locale) {
         this.monthlyTotal = data.monthly_total_cents;
         this.nextCancel = data.next_cancel;
         this.properties = data.properties;
+        this.persons = data.persons;
+        this.byPerson = data.by_person;
+        try { this.grouping = localStorage.getItem('contracts-sort') || this.grouping; } catch { /* keep the order */ }
         this.canReview = data.can_review;
         this.review = data.review;
         clearTimeout(this.timer);
@@ -328,15 +392,16 @@ function contractsPage(locale) {
       this.loaded = true;
     },
     refresh() {
-      if (this.editing === null && this.cancelling === null) { this.load(); return; }
+      if (this.editing === null && this.cancelling === null && this.merging === null) { this.load(); return; }
       this.timer = setTimeout(() => this.refresh(), 15000);
     },
-    show(status, view) { this.status = status; if (view) this.view = view; this.editing = null; this.cancelling = null; this.load(); },
+    show(status, view) { this.status = status; if (view) this.view = view; this.editing = null; this.cancelling = null; this.merging = null; this.mergedNow = null; return this.load(); },
 
     startCancel(c) {
       const now = new Date();
       const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       this.editing = null;
+      this.merging = null;
       this.cancelling = c.id;
       this.form = { cancelled_on: day, ended_on: c.ended_on || (c.renews_on && c.renews_on > day ? c.renews_on : '') };
     },
@@ -350,10 +415,11 @@ function contractsPage(locale) {
     startEdit(c) {
       this.editing = c.id;
       this.cancelling = null;
+      this.merging = null;
       this.form = {
         name: c.name || '', category: c.category || '', project_id: c.project_id ? String(c.project_id) : '', ended_on: c.ended_on || '',
         provider: c.provider, price: c.price_cents === null ? '' : (c.price_cents / 100).toFixed(2), period: c.period || '',
-        start_date: c.start_date || '', renews_on: c.renews_on || '', cancel_by: c.cancel_by || '', merge: '',
+        start_date: c.start_date || '', renews_on: c.renews_on || '', cancel_by: c.cancel_by || '', person_key: c.person_key || '',
       };
     },
 
@@ -374,8 +440,45 @@ function contractsPage(locale) {
     async dismiss(ids) {
       if (await this.request('/api/contracts/dismiss', 'POST', { ids })) await this.load();
     },
-    async mergeInto(c) {
-      if (await this.request('/api/contracts/' + encodeURIComponent(c.same_as.id) + '/merge', 'POST', { other_id: c.id })) await this.load();
+    startMerge(c) {
+      this.merging = this.merging === c.id ? null : c.id;
+      this.search = '';
+      this.editing = null;
+      this.cancelling = null;
+    },
+    mergeTitle(c) { return String(i18n.mergeInto).replace('{contract}', () => c.name || c.provider); },
+    mergedText(part) { return String(i18n.mergedFrom).replace('{contract}', () => [part.name, part.provider !== part.name && part.provider, part.reference].filter(Boolean).join(' · ')); },
+    candidateText(c) {
+      const parts = [c.name ? c.provider : '', c.reference, c.price_cents === null ? '' : this.priceText(c), c.holder];
+      const place = this.properties.find((one) => one.id === c.project_id);
+      return parts.concat(place ? place.name : '').filter(Boolean).join(' · ');
+    },
+    // The likely ones first: a hint, then what the two have in common.
+    candidates(c) {
+      const words = (one) => new Set(((one.name || '') + ' ' + one.provider).toLowerCase().split(/[^\p{L}\d]+/u).filter((word) => word.length > 2));
+      const mine = words(c);
+      const score = (o) => {
+        const hinted = (c.same_as && c.same_as.id === o.id) || (o.same_as && o.same_as.id === c.id);
+        const shared = [...words(o)].filter((word) => mine.has(word)).length;
+        return (hinted ? 100 : 0) + shared * 3 + (c.reference && c.reference === o.reference ? 10 : 0) + (o.category === c.category ? 2 : 0)
+          + (c.price_cents !== null && c.price_cents === o.price_cents ? 4 : 0) + (c.project_id && c.project_id === o.project_id ? 1 : 0);
+      };
+      const others = this.contracts.filter((o) => o.id !== c.id).map((o) => [score(o), o]).sort((a, b) => b[0] - a[0]);
+      const wanted = this.search.trim().toLowerCase();
+      if (!wanted) return others.slice(0, 5).map((pair) => pair[1]);
+      return others.map((pair) => pair[1]).filter((o) => ((o.name || '') + ' ' + this.candidateText(o)).toLowerCase().includes(wanted)).slice(0, 20);
+    },
+    async merge(c, other) {
+      if (!(await this.request('/api/contracts/' + encodeURIComponent(c.id) + '/merge', 'POST', { other_id: other.id }))) return;
+      this.merging = null;
+      this.mergedNow = { id: other.id };
+      setTimeout(() => { if (this.mergedNow && this.mergedNow.id === other.id) this.mergedNow = null; }, 15000);
+      await this.load();
+    },
+    async unmerge(part) {
+      if (!(await this.request('/api/contracts/' + encodeURIComponent(part.id) + '/unmerge', 'POST', {}))) return;
+      this.mergedNow = null;
+      await this.load();
     },
 
     async cancelByLetter(c) {
@@ -404,6 +507,7 @@ function contractsPage(locale) {
       if (this.form.name.trim() !== (c.name || '')) body.name = this.form.name.trim() || null;
       if (this.form.category !== (c.category || '')) body.category = this.form.category || null;
       if (this.form.project_id !== (c.project_id ? String(c.project_id) : '')) body.project_id = this.form.project_id ? Number(this.form.project_id) : null;
+      if (this.form.person_key !== (c.person_key || '')) body.person_key = this.form.person_key || null;
       const text = String(this.form.price).trim().replace(',', '.');
       if (text) {
         const value = Math.round(parseFloat(text) * 100);
@@ -414,9 +518,6 @@ function contractsPage(locale) {
         }
       }
       if (Object.keys(body).length && !(await this.request('/api/contracts/' + encodeURIComponent(c.id), 'PATCH', body))) return;
-      if (this.form.merge) {
-        if (!(await this.request('/api/contracts/' + encodeURIComponent(c.id) + '/merge', 'POST', { other_id: Number(this.form.merge) }))) return;
-      }
       this.editing = null;
       await this.load();
     },

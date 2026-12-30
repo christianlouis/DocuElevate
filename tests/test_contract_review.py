@@ -209,6 +209,30 @@ def test_a_run_finds_a_loan_and_replaces_the_guesses_of_the_earlier_rule(db_sess
 
 
 @pytest.mark.integration
+def test_a_merged_contract_is_not_found_again(db_session: Session, monkeypatch) -> None:
+    files = [_file(db_session, _word(i), reference_number=f"4711-{i}") for i in range(2)]
+    loans = [
+        {"name": f"Kredit {_word(i)}", "state": "running", "numbers": [f"4711-{i}"], "letters": [file.id]}
+        for i, file in enumerate(files)
+    ]
+    _ai(monkeypatch, _answer(*loans))
+    _run(db_session)
+    keep, other = db_session.query(Contract).order_by(Contract.id).all()
+    merge_contracts(db_session, keep, other)
+    db_session.commit()
+
+    newer = _file(db_session, _word(5), reference_number="4711-1")
+    loans[1]["letters"].append(newer.id)
+    _ai(monkeypatch, _answer(*loans))
+    _run(db_session)
+
+    assert db_session.query(Contract).count() == 2 and other.status == "merged"
+    links = db_session.query(ContractDocument.file_id).filter_by(contract_id=keep.id)
+    assert {file_id for (file_id,) in links} == {files[0].id, files[1].id, newer.id}
+    assert keep.name == f"Kredit {_word(0)}"
+
+
+@pytest.mark.integration
 def test_what_a_person_decided_stays_until_a_later_letter_says_that_it_ended(db_session: Session, monkeypatch) -> None:
     first = _file(db_session, "Police", reference_number="4711-88")
     policy = {"name": "Hausrat", "category": "insurance", "state": "running", "numbers": ["4711-88"], "price": 100,
@@ -483,4 +507,4 @@ def test_property_and_cancellation_are_set_by_the_owner_only(client: TestClient,
 @pytest.mark.integration
 def test_the_page_offers_both_ways_to_sort(client: TestClient) -> None:
     page = html.unescape(client.get("/contracts").text)
-    assert "grouping = 'property'" in page and "grouping = 'category'" in page
+    assert "sortBy('property')" in page and "sortBy('category')" in page

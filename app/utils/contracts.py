@@ -3,13 +3,15 @@
 When a contract, policy or price notice is filed, :func:`attach_document` either joins it to the owner's contract
 with the same provider **and** the same reference number, or suggests a new contract. Matching never crosses
 providers and never guesses: a document without a reference number does not start a contract, nor does a ticket or
-voucher (#1903). Two spellings of one number are only reported (:func:`same_contract`); a person merges them. Dates
+voucher (#1903). Contracts that look alike are only reported (:func:`same_contract`); a person merges them, and can
+undo it: the other row stays, with the status ``merged``, and leads later letters to the contract it went into. Dates
 and prices come from the document's facts; an earlier price is kept in ``contract_prices``.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import logging
 import re
@@ -35,8 +37,10 @@ PERIOD_MONTHS = {"month": 1, "quarter": 3, "half_year": 6, "year": 12}
 #: ``dismissed``: a person said this is no contract. The row stays, so that its number is not suggested again.
 #: ``replaced``: a suggestion that the look at all letters of the sender did not confirm.
 STATUSES = ("suggested", "active", "ended", "dismissed", "replaced")
+#: A person merged this row into another one. Only :func:`merge_contracts` sets it.
+MERGED = "merged"
 #: Contracts that are none: other parts of the app leave them out.
-HIDDEN_STATUSES = ("dismissed", "replaced")
+HIDDEN_STATUSES = ("dismissed", "replaced", MERGED)
 OPEN_STATUSES = ("suggested", "active")
 #: Words in ``document_type`` that mark a contract, a policy or a price notice.
 _CONTRACT_TYPE_RE = re.compile(r"vertrag|contract|police|policy|versicherungsschein|preis|price|tarif", re.IGNORECASE)
@@ -175,26 +179,68 @@ def same_number(one: str | None, other: str | None) -> bool:
     return _LETTERS_RE.sub("", one) == other or _LETTERS_RE.sub("", other) == one
 
 
+def _fits(one: str | None, other: str | None) -> bool:
+    """Return whether one of two normalised provider names begins with the other."""
+    return bool(one and other) and (str(one).startswith(str(other)) or str(other).startswith(str(one)))
+
+
+def _long_words(name: str | None) -> set[str]:
+    return {word for word in re.findall(r"[^\W\d_]+", (name or "").lower()) if len(word) > 3}
+
+
+def _same_name(one: str | None, other: str | None) -> bool:
+    keys = provider_key(one), provider_key(other)
+    return min(map(len, keys)) > 7 and difflib.SequenceMatcher(None, *keys).ratio() >= 0.92
+
+
+def _looks_the_same(one: Contract, other: Contract) -> bool:
+    """Return whether two contracts of one owner are probably one, found twice.
+
+    A customer number or a price alone is not enough: one customer may have electricity and water, or two phones.
+    """
+    if one.project_id and other.project_id and one.project_id != other.project_id:
+        return False
+    if one.provider_key == other.provider_key and same_number(one.reference_key, other.reference_key):
+        return True
+    if not one.category or one.category != other.category:
+        return False
+    numbers, others = known_numbers(one), known_numbers(other)
+    if any(len(number) > 3 for number in numbers & others):
+        return bool(_long_words(one.name) & _long_words(other.name))
+    if (numbers and others) or not _same_name(one.name, other.name):
+        return False
+    same_price = one.price_cents is not None and (one.price_cents, one.period) == (other.price_cents, other.period)
+    return same_price or _fits(one.provider_key, other.provider_key)
+
+
 def same_contract(contracts: list[Contract]) -> dict[int, Contract]:
     """Map the id of each open contract that is probably listed twice to the contract it could be merged into.
 
-    Only contracts of one owner and one provider are compared. The one a person confirmed or edited is kept,
-    otherwise the older one.
+    Only contracts of one owner are compared. The one a person confirmed or edited is kept, otherwise the older one.
     """
-    groups: dict[tuple[str | None, str], list[Contract]] = {}
-    for contract in contracts:
-        if contract.status in OPEN_STATUSES and contract.reference_key:
-            groups.setdefault((contract.owner_id, contract.provider_key), []).append(contract)
     found: dict[int, Contract] = {}
-    for group in groups.values():
-        kept: list[Contract] = []
-        for contract in sorted(group, key=lambda c: (c.status != "active", c.source != "user", c.id)):
-            twin = next((k for k in kept if same_number(k.reference_key, contract.reference_key)), None)
-            if twin is None:
-                kept.append(contract)
-            else:
-                found[contract.id] = twin
+    kept: dict[str | None, list[Contract]] = {}
+    rows = [contract for contract in contracts if contract.status in OPEN_STATUSES]
+    for contract in sorted(rows, key=lambda c: (c.status != "active", c.source != "user", c.id)):
+        mine = kept.setdefault(contract.owner_id, [])
+        twin = next((one for one in mine if _looks_the_same(one, contract)), None)
+        if twin is None:
+            mine.append(contract)
+        else:
+            found[contract.id] = twin
     return found
+
+
+def root_of(db: Session, contract: Contract) -> Contract:
+    """Return the contract that *contract* was merged into, or itself."""
+    seen: set[int] = set()
+    while contract.status == MERGED and contract.merged_into_id and int(contract.id) not in seen:
+        seen.add(int(contract.id))
+        into = db.get(Contract, contract.merged_into_id)
+        if into is None:
+            break
+        contract = into
+    return contract
 
 
 def _merged_contract(db: Session, contracts: Any, record: FileRecord, ref_key: str) -> Contract | None:
@@ -264,11 +310,13 @@ def attach_document(db: Session, record: FileRecord, metadata: dict[str, Any]) -
     contracts = db.query(Contract).filter(owner_filter, Contract.provider_key == prov_key)
     shown = contracts.filter(Contract.status != "replaced").order_by(Contract.id).all()
     same = _by_number(shown, str(metadata.get("reference_number") or ""), ref_key)
+    same = list({int(one.id): one for one in (root_of(db, one) for one in same)}.values())
     if len(same) > 1:
         return None  # a customer number for several contracts: the letter alone does not say which one
     contract = same[0] if same else None
     if contract is None:
         contract = _merged_contract(db, contracts, record, ref_key)
+        contract = root_of(db, contract) if contract else None
     if contract is None:
         if not is_contract_document(metadata, facts) or _found_by_review(db, record.owner_id):
             return None
@@ -304,8 +352,9 @@ def monthly_cents(contract: Contract) -> float | None:
 
 
 def monthly_total(contracts: list[Contract]) -> int:
-    """Sum of the monthly prices of the active contracts, in cents, rounded."""
-    return round(sum(monthly_cents(c) or 0 for c in contracts if c.status == "active"))
+    """Sum of the monthly prices of the active contracts in euros, in cents, rounded. Other currencies are left out."""
+    active = [c for c in contracts if c.status == "active" and (c.currency or "EUR") == "EUR"]
+    return round(sum(monthly_cents(c) or 0 for c in active))
 
 
 def next_cancel_dates(contracts: list[Contract], today: dt.date, count: int = 3) -> list[Contract]:
@@ -314,42 +363,95 @@ def next_cancel_dates(contracts: list[Contract], today: dt.date, count: int = 3)
     return sorted(upcoming, key=lambda c: c.cancel_by or today)[:count]
 
 
+#: What the kept contract takes from the other one where it has nothing itself.
+_MERGE_FIELDS = (
+    "price_cents",
+    "currency",
+    "period",
+    "payment_kind",
+    "start_date",
+    "renews_on",
+    "cancel_by",
+    "reference",
+    "kind",
+    "name",
+    "category",
+    "holder",
+    "project_id",
+    "ended_on",
+    "cancelled_on",
+    "person_key",
+)
+
+
+def _plain(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, dt.date) else value
+
+
 def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
-    """Move the documents and price history of *other* into *keep* and delete *other*. The caller commits."""
-    have = {fid for (fid,) in db.query(ContractDocument.file_id).filter(ContractDocument.contract_id == keep.id)}
-    for link in db.query(ContractDocument).filter(ContractDocument.contract_id == other.id).all():
-        if link.file_id in have:
-            db.delete(link)
-        else:
-            link.contract_id = keep.id
-    db.query(ContractPrice).filter(ContractPrice.contract_id == other.id).update(
-        {ContractPrice.contract_id: keep.id}, synchronize_session=False
-    )
-    db.query(LetterDraft).filter(LetterDraft.contract_id == other.id).update(
-        {LetterDraft.contract_id: keep.id}, synchronize_session=False
-    )
+    """Put the documents, prices and drafts of *other* into *keep* and take *other* off the list.
+
+    *other* stays stored with the status ``merged`` and its own documents and numbers: later letters find their way
+    through it, and :func:`unmerge_contract` can take everything back. The caller commits.
+    """
+
+    def files_of(contract: Contract) -> set[int]:
+        rows = db.query(ContractDocument.file_id).filter(ContractDocument.contract_id == contract.id)
+        return {int(file_id) for (file_id,) in rows}
+
+    def move(model: Any) -> list[int]:
+        ids = [int(i) for (i,) in db.query(model.id).filter(model.contract_id == other.id)]
+        db.query(model).filter(model.id.in_(ids)).update({model.contract_id: keep.id}, synchronize_session=False)
+        return ids
+
+    files = sorted(files_of(other) - files_of(keep))
+    db.add_all(ContractDocument(contract_id=keep.id, file_id=file_id) for file_id in files)
+    undo: dict[str, Any] = {
+        "status": other.status,
+        "files": files,
+        "prices": move(ContractPrice),
+        "drafts": move(LetterDraft),
+        "numbers": sorted(known_numbers(other) - known_numbers(keep)),
+        "fields": {},
+    }
     numbers = sorted((known_numbers(keep) | known_numbers(other)) - {keep.reference_key or other.reference_key})
     keep.numbers = json.dumps(numbers) if numbers else keep.numbers
-    for field in (
-        "price_cents",
-        "currency",
-        "period",
-        "payment_kind",
-        "start_date",
-        "renews_on",
-        "cancel_by",
-        "reference",
-        "kind",
-        "name",
-        "category",
-        "holder",
-        "project_id",
-        "ended_on",
-        "cancelled_on",
-    ):
-        if getattr(keep, field) is None and getattr(other, field) is not None:
-            setattr(keep, field, getattr(other, field))
-    db.delete(other)
+    for name in _MERGE_FIELDS:
+        value = getattr(other, name)
+        if getattr(keep, name) is None and value is not None:
+            setattr(keep, name, value)
+            undo["fields"][name] = _plain(value)
+    if keep.status == "suggested" and other.status == "active":  # what runs does not become unclear by a merge
+        keep.status, keep.decided_at = "active", other.decided_at
+        undo["raised"] = True
+    other.status, other.merged_into_id = MERGED, keep.id
+    other.merge_undo = json.dumps(undo, ensure_ascii=False)
+
+
+def unmerge_contract(db: Session, other: Contract) -> None:
+    """Take a merge back: *other* is on the list again with what it had. The caller commits.
+
+    What *keep* got after the merge stays there, such as a value a person changed.
+    """
+    undo = json.loads(str(other.merge_undo or "{}"))
+    keep = db.get(Contract, other.merged_into_id) if other.merged_into_id else None
+    if keep is not None:
+        db.query(ContractDocument).filter(
+            ContractDocument.contract_id == keep.id, ContractDocument.file_id.in_(undo.get("files", []))
+        ).delete(synchronize_session=False)
+        for model, ids in ((ContractPrice, undo.get("prices", [])), (LetterDraft, undo.get("drafts", []))):
+            db.query(model).filter(model.id.in_(ids), model.contract_id == keep.id).update(
+                {model.contract_id: other.id}, synchronize_session=False
+            )
+        for name, value in undo.get("fields", {}).items():
+            if _plain(getattr(keep, name)) == value:
+                setattr(keep, name, None)
+        numbers = sorted(known_numbers(keep) - set(undo.get("numbers", [])) - {keep.reference_key})
+        keep.numbers = json.dumps(numbers) if numbers else None
+        if undo.get("raised") and keep.status == "active":
+            keep.status, keep.decided_at = "suggested", None
+    other.status = undo.get("status") or "suggested"
+    other.merged_into_id = other.merge_undo = None
 
 
 def ensure_cancel_fact(db: Session, contract: Contract) -> None:
@@ -408,6 +510,12 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         .all()
     )
     monthly = monthly_cents(contract)
+    merged = (
+        db.query(Contract.id, Contract.name, Contract.provider, Contract.reference)
+        .filter(Contract.merged_into_id == contract.id, Contract.status == MERGED)
+        .order_by(Contract.id)
+        .all()
+    )
     cancellation = (
         db.query(LetterDraft.filed_file_id, LetterDraft.filed_at)
         .join(FileRecord, FileRecord.id == LetterDraft.filed_file_id)
@@ -436,6 +544,7 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         "renews_on": contract.renews_on.isoformat() if contract.renews_on else None,
         "cancel_by": contract.cancel_by.isoformat() if contract.cancel_by else None,
         "status": contract.status,
+        "merged": [{"id": i, "name": n or p, "provider": p, "reference": r} for i, n, p, r in merged],
         "one_off": contract.status == "suggested" and is_one_off(contract.kind),
         "documents": [
             {"id": fid, "title": title or name or f"#{fid}", "created_at": created.isoformat() if created else None}
