@@ -6,6 +6,7 @@ version. On the page of a document, open **Original and changes** to see them al
 - The **original** is always the first entry, with the time it came in.
 - Below it stands every version: what was changed, when, and by whom. What DocuElevate did on its own is marked as such.
 - A letter from a stack names its pages in the scan. The link to the scan shows only for people who may open it.
+- A document that came with a mail names the mail, but only for people who may read all of it.
 - The page of the scan lists the letters made from it, and the pages that went into none of them. You see the title of a
   letter only when you may open it.
 - Letters from a stack and merged documents are made from the files that came in, not from the finished copies. When you

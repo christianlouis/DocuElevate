@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentSource, DocumentSplitProposal, DocumentVersion, FileRecord
+from app.services.inbound_mail import mail_of_document, stamp_of_mail
 from app.utils import document_versions as versions
 from app.utils import text_layer_backfill as copies
 from app.utils.arrival_stamp import stamp_of
@@ -213,9 +214,30 @@ def entries(
     return found
 
 
+def _mail(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
+    """The mail the document came with, only for who may read that mail."""
+    mail = mail_of_document(db, int(record.id), user_id)
+    if mail is None:
+        return []
+    subject = mail.subject or translate("versions.source_no_subject", locale)
+    stamp = stamp_of_mail(db, mail)
+    url = f"/api/files/{record.id}/mail"
+    return [
+        {
+            "text": translate("versions.source_mail", locale, subject=subject, sender=mail.sender),
+            "at": mail.received_at,
+            "url": url,
+            "stamped_at": stamp.stamped_at if stamp else None,
+            "turned": None,
+            "kind": "mail",
+            "proof_url": f"{url}?stamped=true" if stamp else None,
+        }
+    ]
+
+
 def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
     """Where the pages came from. Only who may open the source gets its title and a link."""
-    found: list[dict[str, Any]] = []
+    found = _mail(db, record, user_id, locale)
     rows = db.query(DocumentSource).filter_by(file_id=record.id).order_by(DocumentSource.position).all()
     kind = "scan" if record.split_parent_id is not None else "document"
     for row in rows:
@@ -237,6 +259,8 @@ def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -
                 "url": url,
                 "stamped_at": stamp.stamped_at if stamp else None,
                 "turned": page_words(turned, locale) if turned else None,
+                "kind": kind,
+                "proof_url": None,
             }
         )
     return found
