@@ -18,6 +18,7 @@ from app.models import DocumentRecipient, FileRecord, TaxItem
 from app.utils.own_invoices import INCOME, MISTAKEN, is_bill_of_others, names_of, wrote_invoice
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, default_purpose, normalize_category
 from app.utils.tax_learning import advise_new
+from app.utils.tax_places import place_new
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +90,15 @@ def persons_for(db: Session, record: FileRecord) -> list[str | None]:
 
 
 def replace_ai_items(
-    db: Session, record: FileRecord, suggestion: dict[str, Any] | None, metadata: dict[str, Any] | None = None
+    db: Session,
+    record: FileRecord,
+    suggestion: dict[str, Any] | None,
+    metadata: dict[str, Any] | None = None,
+    text: str | None = None,
 ) -> int:
     """Store the suggestion of a fresh extraction and return how many items were added.
+
+    *text* is the text of the letter when it is not stored on the record yet.
 
     Open ``ai`` suggestions are replaced.  Items a person created, confirmed or rejected stay as they are, and the
     model's version of them is not added again.
@@ -111,6 +118,7 @@ def replace_ai_items(
         for category_said in (i.category, i.first_category)  # an answer to the model's first group stands as well
     }
     added: list[TaxItem] = []
+    said: dict[int, str] = {}  # the group before our own rules, by id() of the entry
     for person in persons_for(db, record):
         category = certain or suggestion["category"]
         purpose = suggestion.get("purpose")
@@ -122,22 +130,25 @@ def replace_ai_items(
             category, purpose = INCOME, None
         if (suggestion["tax_year"], category, person) in known:
             continue
-        added.append(
-            TaxItem(
-                file_id=record.id,
-                owner_id=record.owner_id,
-                person_owner_id=person,
-                tax_year=suggestion["tax_year"],
-                category=category,
-                # The category usually says what it is for. It stays a suggestion until the person confirms it.
-                purpose=purpose or default_purpose(category),
-                amount_cents=suggestion["amount_cents"],
-                note=suggestion["note"],
-                confidence=suggestion["confidence"],
-                source="ai",
-                status=status,
-            )
+        item = TaxItem(
+            file_id=record.id,
+            owner_id=record.owner_id,
+            person_owner_id=person,
+            tax_year=suggestion["tax_year"],
+            category=category,
+            # The category usually says what it is for. It stays a suggestion until the person confirms it.
+            purpose=purpose or default_purpose(category),
+            amount_cents=suggestion["amount_cents"],
+            note=suggestion["note"],
+            confidence=suggestion["confidence"],
+            source="ai",
+            status=status,
         )
+        said[id(item)] = certain or suggestion["category"]
+        added.append(item)
+    place_new(db, record, added, metadata, text)  # whose return, and which property
+    # Only the person who gets a utility bill can deduct it.
+    added = [i for i in added if not is_bill_of_others(metadata, names_of(db, i.person_owner_id), said[id(i)])]
     advise_new(db, added, metadata)  # what the person said about earlier letters of this kind
     added = [i for i in added if (i.tax_year, i.category, i.person_owner_id) not in known]
     db.add_all(added)

@@ -1,9 +1,9 @@
 """Recipients of a document besides its owner (#1487, #1144).
 
 A recipient comes from a separator sheet printed for one or more people, or
-for the whole Tribe. For a normal document, recording one never changes the
-document's owner, Tribe or shares: it only adds the recipients' own
-destinations to the delivery. A document of a Tribe source (the Tribe inbox)
+for the whole Tribe. A normal document is then addressed to them: it lies with
+them and is delivered to their own destinations, while its owner stays the
+owner and can still open it (:func:`app.utils.pass_on.address_to`). A document of a Tribe source (the Tribe inbox)
 is handed to the people on the sheet instead, see :mod:`app.utils.tribe_inbox`.
 """
 
@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership
-from app.utils.pass_on import REASON_ADDRESSEE
+from app.utils.pass_on import REASON_ADDRESSEE, address_to
 from app.utils.protection import LEVEL_E
 from app.utils.user_scope import has_file_role
 
@@ -74,7 +74,9 @@ def add_sheet_recipient(db: Session, file_id: int, sheet_id: str | None, scan_ow
 
     A document waiting in the inbox of the sheet's Tribe is handed to them (the
     first person owns it, or the whole Tribe sees it). Any other document keeps
-    its owner and only gains recipients. Idempotent. The caller commits.
+    its owner and lies with the people on the sheet, like a letter the owner
+    addressed on the split page. Nobody gets access to a private document, it
+    only gains recipients of a copy. Idempotent. The caller commits.
     """
     from app.utils.tribe_inbox import AUDIENCE_TRIBE, add_recipient, assign
 
@@ -100,6 +102,9 @@ def add_sheet_recipient(db: Session, file_id: int, sheet_id: str | None, scan_ow
     if record.assignment_pending and record.tribe_id == sheet.tribe_id:
         audience = AUDIENCE_TRIBE if sheet.audience == AUDIENCE_TRIBE else "person"
         assign(db, record, audience=audience, people=people, reason=REASON_SEPARATOR_SHEET, sheet_id=sheet.id)
+        return people[0]
+    if not record.is_private:
+        address_to(db, record, people, sheet)
         return people[0]
     for person in people:
         if person != record.owner_id:
@@ -130,8 +135,9 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
         if row.user_id == record.owner_id or not _is_member(db, row.tribe_id, row.user_id):
             continue
         # A carve-out copy (#1145) was confirmed by the owner, who runs the carve-out on their own documents.
-        # The same goes for the person a letter is addressed to, which the owner confirmed on the split page.
-        if row.reason in ("carveout", REASON_ADDRESSEE):
+        # The same goes for the person a letter is addressed to, which the owner confirmed on the split page. With a
+        # separator sheet it depends on who printed the sheet, see below.
+        if row.reason == "carveout" or (row.reason == REASON_ADDRESSEE and not row.sheet_id):
             recipients.append(str(row.user_id))
             continue
         if record.is_private and not (is_tribe_intake(record) and row.tribe_id == record.tribe_id):

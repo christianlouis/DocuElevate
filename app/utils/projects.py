@@ -28,7 +28,7 @@ from typing import Any
 
 from sqlalchemy.orm import Query, Session
 
-from app.models import Contract, FileRecord, Project, ProjectDocument, ProjectIdentifier
+from app.models import Contract, FileRecord, Project, ProjectDocument, ProjectIdentifier, TaxItem
 from app.utils import default_tree
 from app.utils.contracts import provider_key, reference_key
 from app.utils.protection import metadata_of
@@ -36,9 +36,9 @@ from app.utils.recipient_classifier import _fold, _name_pattern
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("rental", "own_use", "other")
+KINDS = ("rental", "own_use", "association", "other")
 #: Projects of these kinds are the properties of the context profile (#1579).
-PROPERTY_KINDS = ("rental", "own_use")
+PROPERTY_KINDS = ("rental", "own_use", "association")
 STATUSES = ("suggested", "active", "archived", "dismissed")
 MARK_KINDS = ("address", "name", "person", "sender", "number")
 #: Marks that are enough for a suggestion on their own. Two of the others together are enough, too.
@@ -67,6 +67,8 @@ _STREET_RE = re.compile(
     rf"|\b(?P<number_en>\d{{1,5}})[ \t]+(?P<street_en>[A-Z][\w\-]+(?: [A-Z][\w\-]+)?"
     r" (?:Street|St\.|Road|Rd\.|Avenue|Ave\.|Lane|Drive))"
 )
+#: An address that is only a place name and a number, as in villages without street names: "Oberdorf 95a".
+_PLACE_RE = re.compile(rf"(?P<place>[{_UPPER}][\w\-]{{2,}}(?: [\w\-]{{2,}}){{0,3}} \d{{1,4}} ?[a-zA-Z]?)(?:,.*)?")
 _GREETING_RE = re.compile(r"sehr geehrte|guten (?:tag|morgen|abend)|hallo|liebe|moin|dear|hello|hi\b")
 _UNKNOWN = {"", "unknown", "unbekannt", "none", "null", "n/a"}
 
@@ -95,9 +97,15 @@ def street_of(text: str | None) -> str | None:
     return found.group(0) if found else None
 
 
+def _address_part(address: str | None) -> str | None:
+    """Return street and number of something that was entered as an address, also without a word like "street"."""
+    found = _PLACE_RE.fullmatch(" ".join(str(address or "").split()))
+    return street_of(address) or (found.group("place") if found else None)
+
+
 def address_key(address: str | None) -> str:
     """Normalise street and house number for comparing; empty when there is no house number."""
-    street = street_of(address)
+    street = _address_part(address)
     if street is None:
         return ""
     return re.sub(r"[^0-9a-z]", "", "".join(_normal_lines(street)))[:200]
@@ -105,7 +113,7 @@ def address_key(address: str | None) -> str:
 
 @lru_cache(maxsize=2048)
 def _address_pattern(address: str) -> re.Pattern[str] | None:
-    street = street_of(address)
+    street = _address_part(address)
     words = re.findall(r"[0-9]+|[a-z]+", " ".join(_normal_lines(street or "")))
     if not words:
         return None
@@ -217,7 +225,7 @@ def _is_about(doc: DocumentText, start: int, pattern: re.Pattern[str]) -> bool:
     return not any(re.search(rf"\b{re.escape(w)}\b", block) for w in names)
 
 
-def _mark_matches(mark: Any, doc: DocumentText) -> bool:
+def mark_matches(mark: Any, doc: DocumentText) -> bool:
     kind, value, key = str(mark.kind), str(mark.value), str(mark.value_key)
     if kind == "address":
         pattern = _address_pattern(value)
@@ -238,6 +246,12 @@ class Match:
     automatic: bool
 
 
+def names_address(mark: Any, *texts: str) -> bool:
+    """Does an address mark occur anywhere in *texts*, also as the address of the recipient?"""
+    pattern = _address_pattern(str(mark.value)) if mark.kind == "address" else None
+    return pattern is not None and any(pattern.search("\n".join(_normal_lines(text))) for text in texts)
+
+
 def is_trusted(mark: Any) -> bool:
     """Return whether the person's decisions allow this mark to assign documents by itself."""
     if mark.kind == "sender":
@@ -247,7 +261,7 @@ def is_trusted(mark: Any) -> bool:
 
 def match(project: Project, marks: Iterable[Any], doc: DocumentText) -> Match | None:
     """Compare a document with the marks of one project; None when it does not belong there."""
-    hits = [m for m in marks if _mark_matches(m, doc)]
+    hits = [m for m in marks if mark_matches(m, doc)]
     reasons = [{"kind": str(m.kind), "value": str(m.value)} for m in hits]
     if doc.filing and doc.filing.casefold() == " ".join(str(project.name).split()).casefold():
         reasons.append({"kind": "filing", "value": doc.filing})
@@ -305,7 +319,7 @@ def set_address(db: Session, project: Project, address: str | None) -> None:
     old = address_key(project.address)
     project.address = " ".join(str(address or "").split())[:300] or None
     db.flush()
-    new = address_key(project.address) or address_key(project.name)
+    new = address_key(project.address) or address_key(street_of(project.name))
     if old and old != new:
         db.query(ProjectIdentifier).filter(
             ProjectIdentifier.project_id == project.id,
@@ -313,7 +327,7 @@ def set_address(db: Session, project: Project, address: str | None) -> None:
             ProjectIdentifier.value_key == old,
         ).delete()
     if new:
-        add_mark(db, project, "address", street_of(project.address) or street_of(project.name) or "")
+        add_mark(db, project, "address", _address_part(project.address) or street_of(project.name) or "")
 
 
 def create_project(
@@ -335,30 +349,56 @@ def create_project(
     return project
 
 
-def property_objects(db: Session, owner_id: str) -> list[dict[str, str]]:
-    """The person's properties as the context profile shows them: name, address and kind."""
+def property_objects(db: Session, owner_id: str) -> list[dict[str, Any]]:
+    """The person's properties as the context profile shows them: id, name, address, kind and whose return."""
     rows = (
         db.query(Project)
         .filter(Project.owner_id == owner_id, Project.status == "active", Project.kind.in_(PROPERTY_KINDS))
         .order_by(Project.id)
         .all()
     )
-    return [{"name": str(p.name), "address": str(p.address or ""), "kind": str(p.kind)} for p in rows]
+    return [
+        {
+            "id": int(p.id),
+            "name": str(p.name),
+            "address": str(p.address or ""),
+            "kind": str(p.kind),
+            "tax_person_id": p.tax_person_id,
+        }
+        for p in rows
+    ]
 
 
-def replace_property_objects(db: Session, owner_id: str, items: list[dict[str, str]]) -> None:
-    """Take over the list of properties from the context profile. What is no longer listed is archived."""
+def rename_project(db: Session, project: Project, name: str) -> None:
+    """Rename a project; tax entries name their property, so they follow. The caller commits."""
+    old = str(project.name)
+    project.name = name
+    if old != name and project.kind in PROPERTY_KINDS:
+        db.query(TaxItem).filter(TaxItem.owner_id == project.owner_id, TaxItem.project_label == old).update(
+            {TaxItem.project_label: name}, synchronize_session=False
+        )
+
+
+def replace_property_objects(db: Session, owner_id: str, items: list[dict[str, Any]]) -> None:
+    """Take over the list of properties from the context profile. What is no longer listed is archived.
+
+    A property is recognised by its id, so it can be renamed, or else by its name.
+    """
     rows = db.query(Project).filter(Project.owner_id == owner_id, Project.status.in_(("active", "archived"))).all()
     # An active project wins over an archived one of the same name.
     by_name = {str(p.name).casefold(): p for p in sorted(rows, key=lambda p: p.status == "active")}
+    by_id = {int(p.id): p for p in rows if p.kind in PROPERTY_KINDS}
     kept: set[int] = set()
     for item in items:
-        project = by_name.get(item["name"].casefold())
+        project = by_id.get(item.get("id") or 0) or by_name.get(item["name"].casefold())
         if project is None:
             project = create_project(db, owner_id, item["name"], kind=item["kind"], address=item["address"])
         else:
-            project.name, project.kind, project.status = item["name"], item["kind"], "active"
+            rename_project(db, project, item["name"])
+            project.kind, project.status = item["kind"], "active"
             set_address(db, project, item["address"])
+        if "tax_person_id" in item:
+            project.tax_person_id = item["tax_person_id"]
         db.flush()
         kept.add(int(project.id))
     for project in rows:

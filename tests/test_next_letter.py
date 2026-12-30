@@ -126,6 +126,9 @@ class TestWhoSeesWhat:
         with signed_in(client, "anna"):
             html = client.get(f"/files/{file_id}").text
             assert fields(html)["Filed in"] == "Dropbox"
+            place = html.split('data-field="place"')[1].split("</button>")[0]
+            assert place.count('class="service"') == 1 and "#0061ff" in place  # the logo of Dropbox
+            assert place.count("Zm-14 0 3 3 5-6") == 1  # one tick, none for the failed copy
             assert "Could not be filed in: WebDAV." in html
         with signed_in(client, "ben"):
             assert "Dropbox" not in client.get(f"/files/{file_id}").text
@@ -350,12 +353,12 @@ class TestInTheBrowser:
         calls: list = []
         with signed_in(client, "anna"), patch("app.api.files._retry_pipeline_step", return_value={}) as refile:
             page = show(client, browser, file_id, calls)
-            assert value(page, "place") == "Schule · Dropbox"
+            assert value(page, "place") == "Schule\nDropbox"
             page.locator('[data-field="place"]').click()
             page.get_by_role("radio", name="Haus").check()
             page.get_by_role("button", name="Save").click()
             page.get_by_text("Saved.").wait_for()
-            assert value(page, "place") == "Haus · Dropbox"
+            assert value(page, "place") == "Haus\nDropbox"
             page.locator("#letter-facts [data-refile]").click()
             page.get_by_text("The letter is being filed again.").wait_for()
             assert not refile.called  # it can still be taken back
