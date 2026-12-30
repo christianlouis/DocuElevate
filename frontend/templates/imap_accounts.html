@@ -484,6 +484,13 @@
           <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("mailbox_collect.ai_label") }}</span>
         </label>
       </div>
+      <div>
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input type="checkbox" x-model="form.keep_mails" aria-describedby="acct-keep-mails-hint" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+          <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("mailbox_collect.keep_mails") }}</span>
+        </label>
+        <p id="acct-keep-mails-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("mailbox_collect.keep_mails_hint") }}</p>
+      </div>
 
       <!-- Attachment filter -->
       <div>
@@ -985,7 +992,7 @@ function imapAccountsApp() {
     // Account modal state
     modalOpen: false,
     editingAccount: null,
-    form: { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, profile_id: null },
+    form: { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, keep_mails: false, profile_id: null },
     showPassword: false,
     saving: false,
     testing: false,
@@ -1208,7 +1215,7 @@ function imapAccountsApp() {
 
     openCreateModal() {
       this.editingAccount = null;
-      this.form = { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, profile_id: null };
+      this.form = { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, keep_mails: false, profile_id: null };
       this.showPassword = false;
       this.testResult = null;
       this.formError = null;
@@ -1227,6 +1234,7 @@ function imapAccountsApp() {
         delete_after_process: acct.delete_after_process,
         is_active: acct.is_active,
         ai_processing: acct.ai_processing,
+        keep_mails: acct.keep_mails,
         profile_id: acct.profile_id || null,
       };
       this.showPassword = false;

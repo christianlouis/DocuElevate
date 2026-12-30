@@ -30,7 +30,7 @@ from app.database import SessionLocal
 from app.models import DocumentIntake, FileRecord
 from app.services.account_deletion import assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
-from app.services.inbound_mail import link_file
+from app.services.inbound_mail import keep_collected, link_file
 from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
 from app.utils.pdf_security import PERMANENT_PDF_ERRORS
@@ -354,6 +354,13 @@ def prepare_imap_attachment(
     if state != "completed":
         _dispatch_intake(intake_id)
     return intake_id
+
+
+def keep_mail(owner_id, raw):
+    """Keep the whole mail that is about to bring documents (#2118) and return its id."""
+    with SessionLocal() as db, _owner_lifecycle_lock(db, owner_id):
+        assert_account_active(db, owner_id)
+        return keep_collected(db, owner_id, raw)
 
 
 def _dispatch_intake(intake_id, *, broker_inventory=None):

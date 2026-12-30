@@ -121,6 +121,21 @@ the last 30 days on, a preview before anything is collected, and a careful choic
 
 ---
 
+### Keep Whole Mails
+
+DocuElevate normally keeps only the attachments of a mail. For each of your own mailboxes you can switch on **Keep the
+whole mail too** (edit the mailbox, or the IMAP source under *Integrations*). The switch is off at first.
+
+- It applies to mails that DocuElevate collects from then on, and only to those that bring a document.
+- The page of the document names the mail under **Original and changes**. You can download it there, and it gets a
+  [time stamp of its own](ArrivalTimeStamps.md#mails) if time stamps are switched on.
+- The whole mail is stored, with its text, also when it is private. Only you can open it, even when somebody else may see
+  the document.
+- It is deleted together with the last document that came with it.
+- It takes about a third more space than its attachments.
+
+The switch does not exist for the mailboxes the operator sets up with `IMAP1_*` and `IMAP2_*`.
+
 ## Setting Up Your Scanner/Device
 
 ### HP Printers – Scan to Email

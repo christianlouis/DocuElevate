@@ -413,6 +413,7 @@ def _pull_user_imap_accounts(*, deadline=None) -> None:
                         allowed_categories=category_keys(acct) or _resolve_categories_for_profile(acct.profile_id),
                         deadline=min(deadline, time.monotonic() + 45) if deadline else None,
                         rules=rules_for(acct),
+                        **({"keep_mails": True} if acct.keep_mails is True else {}),
                     )
                     if poll_ok is not True:
                         raise RuntimeError("IMAP poll did not complete successfully")
@@ -561,6 +562,7 @@ def _pull_user_integration_imap(*, deadline=None) -> None:
                         source_integration_id=integ.id,
                         gmail_apply_labels=gmail_labels,
                         allowed_categories=allowed_categories,
+                        **({"keep_mails": True} if cfg.get("keep_mails") is True else {}),
                         # Gmail All Mail can take several seconds to select and
                         # search even with bounded commands.  Give one owned
                         # integration enough time to reach its metadata/payload
@@ -908,6 +910,7 @@ def pull_inbox(
     allowed_categories=None,
     deadline=None,
     rules: MailRules | None = None,
+    keep_mails: bool = False,
 ):
     """
     Connects to the configured mailbox and fetches all messages incrementally,
@@ -926,6 +929,7 @@ def pull_inbox(
                   global ``settings.imap_attachment_filter`` mapping.
         rules: Set for a mailbox somebody connected by signing in (#1536): only mails since the
                   given day, a careful choice of attachments, and nothing in the mailbox is changed.
+        keep_mails: Also keep every whole mail that brings a document (#2118).
     """
     if rules is not None:
         delete_after_process = gmail_apply_labels = False
@@ -1343,6 +1347,7 @@ def pull_inbox(
                     ingestion_prefix=f"{owner_key}:{mailbox_key}:{uidvalidity}:{uid}",
                     background=uid not in tail_ordered,
                     **({"rules": rules} if rules else {}),
+                    **({"keep_raw": raw_email} if keep_mails else {}),
                 )
                 _ledger_finish(ledger_id, state="completed", message_id=msg_id)
             except SoftTimeLimitExceeded:
@@ -1415,6 +1420,7 @@ def fetch_attachments_and_enqueue(
     background: bool = False,
     inbound_mail_id: int | None = None,
     rules: MailRules | None = None,
+    keep_raw: bytes | None = None,
 ):
     """
     Extracts attachments from the email and processes only allowed file types.
@@ -1439,6 +1445,8 @@ def fetch_attachments_and_enqueue(
         effective_extensions: Pre-computed frozenset of allowed file extension strings.
         inbound_mail_id: The stored mail the documents belong to (#1557), for mails that came over HTTP.
         rules: Set for a mailbox somebody connected by signing in; leaves out logos, machine-made text and sent mail.
+        keep_raw: The mail as received, when its owner wants whole mails kept (#2118). Stored only if it brings a
+                  document; needs ``ingestion_prefix`` and an owner.
 
     Returns True if at least one allowed attachment was processed.
     """
@@ -1518,6 +1526,11 @@ def fetch_attachments_and_enqueue(
             pdf_part["payload"] = combined
             absorbed.add(xml_index)
             logger.info("Attached invoice XML %s to %s", xml_part["filename"], pdf_part["filename"])
+
+    if keep_raw and candidates and ingestion_prefix and owner_id:
+        from app.tasks.imap_intake import keep_mail
+
+        inbound_mail_id = keep_mail(owner_id, keep_raw)
 
     has_attachment = False
     for candidate in candidates:
