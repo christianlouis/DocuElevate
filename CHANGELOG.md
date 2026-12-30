@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.45 (2026-12-30)
+
+### Bug Fixes
+
+- Letters behind a separator sheet lie with the person on it and reach their storage
+  ([#2111](https://github.com/christianlouis/DocuElevate/pull/2111),
+  [`f814529`](https://github.com/christianlouis/DocuElevate/commit/f81452982e14686e472ddf76d3658afa90f95eb9))
+
+
 ## v0.278.44 (2026-12-30)
 
 ### Features
