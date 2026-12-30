@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.47 (2026-12-30)
+
+### Features
+
+- Show invited members how to add post of their own
+  ([#2112](https://github.com/christianlouis/DocuElevate/pull/2112),
+  [`02c4cb6`](https://github.com/christianlouis/DocuElevate/commit/02c4cb6bac2ed72f3a905a02215f1b1d7c6b73cb))
+
+
 ## v0.278.46 (2026-12-30)
 
 ### Features
