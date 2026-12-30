@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.41 (2026-12-30)
+
+### Bug Fixes
+
+- Make a broken signature stand out and tell it from an addition
+  ([#2103](https://github.com/christianlouis/DocuElevate/pull/2103),
+  [`1058933`](https://github.com/christianlouis/DocuElevate/commit/10589331a26f8db1c4c41282632a7ce4f9af24e1))
+
+
 ## v0.278.40 (2026-12-30)
 
 ### Features
