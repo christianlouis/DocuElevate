@@ -110,6 +110,9 @@ def correct_suggestions(db: Session, rows: list[tuple[TaxItem, FileRecord]], app
         found[int(record.id)] = record
         if apply:
             item.category, item.purpose, item.travel_kind = INCOME, default_purpose(INCOME), None
+            # What was learned about the wrong group no longer counts.
+            item.first_category = item.advice = item.advice_reason = None
+            item.advice_out = False
     if apply and found:
         ids = list(found)
         now = dt.datetime.now(dt.timezone.utc)

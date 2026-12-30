@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.financial_accounts import owned_account
 from app.auth import require_login
 from app.database import get_db
-from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, TaxItem
 from app.tasks.agent_sidecar import queue_sidecar_refresh
 from app.tasks.bank_statements import read_bank_statement
 from app.utils import receipt_session as rs
@@ -20,6 +20,7 @@ from app.utils.i18n import detect_language, translate
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import PURPOSES
+from app.utils.tax_review import after_answers
 from app.utils.user_scope import get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/receipt-months", tags=["Receipts"])
@@ -142,6 +143,12 @@ def confirm(request: Request, month: Month, body: GroupBody, db: DbSession) -> d
     for file_id in sorted(files):
         queue_sidecar_refresh(file_id, db)
         queue_after_confirm(db, file_id)  # receipt inbox by mail (#1649)
+    after_answers(
+        db,
+        db.query(TaxItem)
+        .filter(TaxItem.file_id.in_(files), TaxItem.status == "confirmed", TaxItem.source == "user")
+        .all(),
+    )
     return {"confirmed": changed}
 
 

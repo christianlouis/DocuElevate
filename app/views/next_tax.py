@@ -5,6 +5,7 @@ API. The template says it in words and lets the scripts ``tax.js`` and ``upcomin
 """
 
 import datetime as dt
+from collections import Counter
 from typing import Any
 
 from fastapi import Request
@@ -19,7 +20,8 @@ from app.utils.contracts import monthly_total
 from app.utils.i18n import detect_language
 from app.utils.money import shown_money
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
-from app.utils.tax_folder import folder_for, hints_for, person_key, persons_of, visible_rows, years_of
+from app.utils.tax_folder import HOUSEHOLD, folder_for, hints_for, person_key, persons_of, visible_rows, years_of
+from app.utils.tax_review import is_running
 from app.utils.tribe_people import readable_name, tribe_people
 from app.utils.upcoming import upcoming_list
 from app.utils.user_scope import get_current_owner_id, has_file_role
@@ -77,6 +79,10 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
         for group in folder["categories"]
     ]
     missing_receipts = len(overview(db, owner_id, year)["missing"]) if owner_id and person == person_key(me) else 0
+    # The kinds of letters with the most open ones come first: one answer can settle them together.
+    questions = [shown(item) for item in folder["to_check"] if editable[item["file_id"]]]
+    alike = Counter(item["similar"] for item in questions if item["similar"])
+    questions.sort(key=lambda item: (-alike[item["similar"]], item["similar"] if alike[item["similar"]] > 1 else ""))
     return {
         "year": year,
         "years": sorted({year, *years_of(rows)}, reverse=True),
@@ -85,7 +91,8 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
         "hints": hints_for(rows, year, person),
         "missing_receipts": missing_receipts,
         "ready": sum(group["count"] - group["open"] for group in groups),
-        "questions": [shown(item) for item in folder["to_check"] if editable[item["file_id"]]],
+        "questions": questions,
+        "reviewing": is_running(db, owner_id, None if person == HOUSEHOLD else person, year),
         "groups": groups,
         "categories": categories(),
     }
