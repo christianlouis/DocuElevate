@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership
+from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership, TribeSettings
 from app.utils.pass_on import REASON_ADDRESSEE, address_to
 from app.utils.protection import LEVEL_E
 from app.utils.user_scope import has_file_role
@@ -149,6 +149,28 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
         if admin not in recipients:
             recipients.append(admin)
     return recipients
+
+
+def owner_gets_copy(db: Session, file_id: int | None) -> bool:
+    """Return ``False`` when *file_id* is only for other people and their Tribe files such letters with them alone.
+
+    A letter that is also for its owner always goes to the owner's destinations. With several Tribes involved, one
+    that wants the copy is enough. Whether the others can take the letter at all is up to the caller.
+    """
+    if not file_id:
+        return True
+    owner_id = db.query(FileRecord.owner_id).filter(FileRecord.id == file_id).scalar()
+    current = set(delivery_recipients(db, file_id))
+    rows = db.query(DocumentRecipient).filter_by(file_id=file_id, reason=REASON_ADDRESSEE).all()
+    if any(row.user_id == owner_id for row in rows):
+        return True
+    tribes = {str(row.tribe_id) for row in rows if row.user_id in current}
+    if not tribes:
+        return True
+    switched_off = db.query(TribeSettings.tribe_id).filter(
+        TribeSettings.tribe_id.in_(tribes), TribeSettings.file_owner_copies.is_(False)
+    )
+    return switched_off.count() < len(tribes)
 
 
 def is_delivery_recipient(db: Session, file_id: int, user_id: str) -> bool:
