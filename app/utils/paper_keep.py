@@ -118,6 +118,14 @@ RULES: tuple[Rule, ...] = (
         in_title=False,
     ),
     Rule(
+        "accounts",
+        r"jahresabschluss|bilanz\b|lagebericht|\binventar\b|kassenbuch|hauptbuch|anlage(n)?verzeichnis|"
+        r"einnahmen-?\s?(überschuss|überschuß)|gewinnermittlung|annual accounts|balance sheet|general ledger|cash book",
+        "§ 147 AO",
+        f"{_LAW}/ao_1977/__147.html",
+        years=10,
+    ),
+    Rule(
         "business",
         r"(?!)",  # only by the tax entry
         "§ 147 AO",

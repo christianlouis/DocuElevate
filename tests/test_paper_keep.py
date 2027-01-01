@@ -62,6 +62,8 @@ def test_always_keep(kind, title, rule):
         ("Invoice", [("household_services", "private")], "tax", 2030),
         ("Invoice", [("business_expense", "business")], "business", 2034),
         ("Handwerkerrechnung", [], "craftsman", 2028),
+        # The books of a business have to be kept longer than its receipts.
+        ("Jahresabschluss", [("business_expense", "business")], "accounts", 2036),
     ],
 )
 def test_keep_until_the_end_of_a_year(kind, tax, rule, year):
