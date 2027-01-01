@@ -969,7 +969,7 @@
   "backup.stamps_due": "Müssen innerhalb eines Jahres erneuert werden: {count}.",
   "backup.stamps_on": "DocuElevate macht das einmal am Tag. Sinkt die Zahl nicht, prüfe das Protokoll des Workers.",
   "backup.stamps_off": "Schalte ARRIVAL_STAMP_RENEWAL_ENABLED ein, sonst belegen sie nach diesem Tag nichts mehr.",
-  "backup.stamps_lost": "Ohne Erneuerung abgelaufen: {count}. Sie lassen sich nicht mehr erneuern.",
+  "backup.stamps_lost": "Ohne Erneuerung abgelaufen: {count}. Erneuern geht jetzt nicht mehr.",
   "billing.go_to_dashboard": "Zum Dashboard gehen",
   "billing.manage_subscription": "Abonnement verwalten",
   "billing.success_heading": "Du bist startklar!",
