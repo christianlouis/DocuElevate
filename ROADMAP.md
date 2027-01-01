@@ -143,8 +143,10 @@ is.
 | #1955 | Find five test households and learn where they get stuck | Verbreiten | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
-| #1949 | Put a number on paper originals that are kept | Vollständig | medium |
+| #1760 | Roll out the new interface step by step and compare it with the classic one | Neue Oberfläche | medium |
 | #1950 | Advise whether a paper original should be kept | Vollständig | medium |
+| #1989 | Mount the work directory in the Helm chart's maintenance worker | Selbstbetrieb | medium |
+| #2170 | Uploaded files stay in the work directory after their document is deleted for good | Aktenablage | medium |
 | #1953 | Decide whether and for whom refunds are tracked | Geld zurück | low |
 <!-- /generated:waiting -->
 
@@ -215,23 +217,18 @@ Epic: #1934. Open: only the epic.
 
 ### Vollständig
 
-Epic: #1946. Open: 2 blocked, 2 needs decision.
+Epic: #1946. Open: 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1948 | Bring everything that is missing into one list | blocked | medium |
-| #1951 | Fetch missing documents from customer portals with the browser extension | blocked | medium |
-| #1949 | Put a number on paper originals that are kept | needs decision | medium |
 | #1950 | Advise whether a paper original should be kept | needs decision | medium |
 
 ### Antworten
 
-Epic: #1941. Open: 2 ready, 1 needs decision.
+Epic: #1941. Open: 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1944 | Collect the documents a letter asks for and attach them to the reply | ready | medium |
-| #1945 | File a sent letter and its proof in the matter | ready | medium |
 | #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
 
 ### Briefe schreiben
@@ -240,13 +237,11 @@ Epic: #2070. Open: only the epic.
 
 ### Aktenablage
 
-Epic: #2080. Open: 1 ready, 2 needs concept.
+Epic: #2080. Open: 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #2107 | Stamp photos, Office files and mails as they were sent | ready | medium |
-| #2108 | Renew time stamps before their certificates run out | needs concept | low |
-| #2155 | Recognise duplicates without text and in Tribe post | needs concept | low |
+| #2170 | Uploaded files stay in the work directory after their document is deleted for good | needs decision | medium |
 
 ### Geld zurück
 
@@ -268,14 +263,12 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 3 ready, 1 blocked.
+Open: 1 ready, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1989 | Mount the work directory in the Helm chart's maintenance worker | ready | medium |
-| #2109 | Make the watch folder capacity test independent of test order | ready | medium |
-| #2021 | Make each scheduled database dump only once | ready | low |
-| #2047 | Find out why browser tests in CI stall by chance | blocked | medium |
+| #2047 | Find out why browser tests in CI stall by chance | ready | medium |
+| #1989 | Mount the work directory in the Helm chart's maintenance worker | needs decision | medium |
 
 ### Kontext für Agenten
 
@@ -291,22 +284,19 @@ Epic: #1624. Open: only the epic.
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 2 in progress, 1 ready.
+Epic: #1603. Open: 1 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1593 | Give a login to a Tribe member who exists only as a profile | in progress | high |
 | #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | in progress | medium |
-| #2113 | Keep a member's own documents when they are removed from a Tribe | ready | medium |
 
 ### Mobile
 
-Epic: #1492. Open: 1 in progress, 1 ready, 2 needs decision.
+Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | in progress | medium |
-| #2154 | Show both versions of a duplicate side by side in the iPhone app | ready | medium |
 | #1498 | App: crash and error reporting | needs decision | high |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | needs decision | medium |
 
@@ -320,13 +310,12 @@ Epic: #1532. Open: 1 blocked.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 1 in progress, 1 ready, 1 blocked.
+Epic: #1761. Open: 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
-| #2010 | Translate the pages that still contain fixed English text | ready | medium |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
+| #1760 | Roll out the new interface step by step and compare it with the classic one | needs decision | medium |
 
 ### SaaS
 
