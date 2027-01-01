@@ -1,20 +1,19 @@
 {% extends "admin/_layout.html" %}
-{% block title %}Settings Audit Log - DocuElevate{% endblock %}
+{% block title %}{{ _("settings_log.title") }} – {{ brand.name }}{% endblock %}
 
 {% block admin_content %}
 <div x-data="auditLogApp()">
   <!-- Header -->
   <div class="mb-8 flex justify-between items-start">
     <div>
-      <h1 class="text-3xl font-bold mb-2">Settings Audit Log</h1>
+      <h1 class="text-3xl font-bold mb-2">{{ _("settings_log.title") }}</h1>
       <p class="text-gray-600">
-        Chronological record of all configuration changes made via the settings UI.
-        Sensitive values are masked. Use the rollback button to revert any setting to a prior value.
+        {{ _("settings_log.intro") }}
       </p>
     </div>
     <a href="/settings"
        class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-      <i class="fas fa-cog mr-2" aria-hidden="true"></i> Back to Settings
+      <i class="fas fa-cog mr-2" aria-hidden="true"></i> {{ _("settings_log.back") }}
     </a>
   </div>
 
@@ -29,16 +28,16 @@
 
   {% if entries %}
   <div class="bg-white shadow rounded-lg overflow-hidden">
-    <table class="min-w-full divide-y divide-gray-200" aria-label="Settings audit log">
+    <table class="min-w-full divide-y divide-gray-200" aria-label="{{ _('settings_log.title') }}">
       <thead class="bg-gray-50">
         <tr>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">When</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Changed By</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Setting Key</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Old Value</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">New Value</th>
-          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rollback</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.when") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.who") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.key") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.action") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.old") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.new") }}</th>
+          <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("settings_log.revert") }}</th>
         </tr>
       </thead>
       <tbody class="bg-white divide-y divide-gray-200">
@@ -48,12 +47,12 @@
           <td class="px-4 py-3 text-sm text-gray-800 font-medium">{{ entry.changed_by }}</td>
           <td class="px-4 py-3 text-sm font-mono text-blue-700">{{ entry.key }}</td>
           <td class="px-4 py-3 text-sm">
-            {% if entry.action == 'delete' %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">delete</span>
-            {% elif entry.action == 'rollback' %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">rollback</span>
+            {% if entry.action == _('settings_log.action_delete') %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">{{ _("settings_log.action_delete") }}</span>
+            {% elif entry.action == _('settings_log.action_revert') %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">{{ _("settings_log.action_revert") }}</span>
             {% else %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">update</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">{{ _("settings_log.action_update") }}</span>
             {% endif %}
           </td>
           <td class="px-4 py-3 text-sm text-gray-600 font-mono max-w-xs truncate" title="{{ entry.old_value or '' }}">
@@ -67,7 +66,7 @@
             {% if entry.new_value %}
               {{ entry.new_value }}
             {% else %}
-              <span class="italic text-gray-400">— (deleted)</span>
+              <span class="italic text-gray-400">{{ _("settings_log.deleted") }}</span>
             {% endif %}
           </td>
           <td class="px-4 py-3 text-sm">
@@ -76,10 +75,10 @@
               @click="rollback('{{ entry.key }}', {{ entry.id }}, '{{ entry.old_value or '' }}')"
               :disabled="rollingBack === {{ entry.id }}"
               class="inline-flex items-center px-2 py-1 text-xs font-medium rounded border border-gray-300 text-gray-700 bg-white hover:bg-yellow-50 hover:border-yellow-400 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Revert '{{ entry.key }}' to the value in this log entry"
+              title="{{ _('settings_log.revert_title', key=entry.key) }}"
             >
-              <span x-show="rollingBack !== {{ entry.id }}"><i class="fas fa-undo mr-1" aria-hidden="true"></i>Rollback</span>
-              <span x-show="rollingBack === {{ entry.id }}">Working…</span>
+              <span x-show="rollingBack !== {{ entry.id }}"><i class="fas fa-undo mr-1" aria-hidden="true"></i>{{ _("settings_log.revert") }}</span>
+              <span x-show="rollingBack === {{ entry.id }}">{{ _("settings_log.working") }}</span>
             </button>
           </td>
         </tr>
@@ -90,8 +89,8 @@
   {% else %}
   <div class="bg-white shadow rounded-lg p-8 text-center text-gray-500">
     <i class="fas fa-history text-4xl mb-4 block text-gray-300" aria-hidden="true"></i>
-    <p class="text-lg">No configuration changes recorded yet.</p>
-    <p class="text-sm mt-2">Changes you make on the <a href="/settings" class="text-blue-600 hover:underline">Settings page</a> will appear here.</p>
+    <p class="text-lg">{{ _("settings_log.none") }}</p>
+    <p class="text-sm mt-2">{{ _("settings_log.none_text") }}</p>
   </div>
   {% endif %}
 </div>
@@ -122,8 +121,8 @@ function auditLogApp() {
     },
 
     async rollback(key, historyId, targetValue) {
-      const label = targetValue ? `'${targetValue}'` : '(deleted / ENV default)';
-      if (!confirm(`Revert '${key}' to ${label}?\n\nThis will write a new audit log entry.`)) {
+      const label = targetValue ? `“${targetValue}”` : {{ _("settings_log.default_value") | tojson }};
+      if (!confirm({{ _("settings_log.revert_ask") | tojson }}.replace('{key}', () => key).replace('{value}', () => label))) {
         return;
       }
 
@@ -139,14 +138,14 @@ function auditLogApp() {
         const result = await response.json();
 
         if (response.ok && result.success) {
-          this.showSuccessAlert('Rollback Successful', `Setting '${key}' has been reverted. Reloading…`);
+          this.showSuccessAlert({{ _("settings_log.revert_done") | tojson }}, {{ _("settings_log.revert_done_text") | tojson }}.replace('{key}', () => key));
           setTimeout(() => window.location.reload(), 1500);
         } else {
-          this.showErrorAlert('Rollback Failed', result.detail || 'Unknown error');
+          this.showErrorAlert({{ _("settings_log.revert_failed") | tojson }}, result.detail || {{ _("settings_log.unknown_error") | tojson }});
         }
       } catch (error) {
         console.error('Rollback error:', error);
-        this.showErrorAlert('Error', 'Failed to perform rollback. Please try again.');
+        this.showErrorAlert({{ _("common.error") | tojson }}, {{ _("common.unreachable") | tojson }});
       } finally {
         this.rollingBack = null;
       }

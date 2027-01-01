@@ -22,6 +22,10 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
 
 # Add a page here once its texts are translated.
 TRANSLATED_PAGES = [
+    "admin_scheduled_jobs.html",
+    "admin_stripe_wizard.html",
+    "audit_log.html",
+    "db_wizard.html",
     "dropbox.html",
     "file_annotations.html",
     "file_detail.html",
@@ -60,6 +64,9 @@ SAME_EVERYWHERE = {
     # Each language is named in its own words.
     *("English", "Deutsch", "Français", "Español", "Italiano", "Português", "Nederlands", "Polski", "Türkçe"),
     *("Svenska", "Dansk", "Norsk", "Suomi", "Čeština", "Română"),
+    # Databases and their settings, and the variables for Stripe.
+    *("SQLite", "PostgreSQL", "MySQL / MariaDB", "localhost", "docuelevate", "require"),
+    *("STRIPE_SECRET_KEY=", "STRIPE_PUBLISHABLE_KEY=", "STRIPE_WEBHOOK_SECRET="),
     "KB",
     "ID",
     "mystorageaccount",
@@ -294,3 +301,23 @@ def test_document_pages_in_german(client: TestClient, db_session: Session, tmp_p
         assert "Matched pre-processing" not in body
     missing = client.get("/files/999999/detail", headers={"Accept-Language": "de"}).text
     assert "Dokument nicht gefunden." in missing
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("address", "german"),
+    [
+        ("/database-wizard", "Art der Datenbank wählen"),
+        ("/admin/scheduled-jobs", "So funktioniert der Zeitplan"),
+        ("/admin/settings/audit-log", "Änderungen an den Einstellungen erscheinen hier."),
+        ("/admin/stripe-wizard", "Bis du es einträgst, lehnt DocuElevate alle Meldungen von Stripe ab."),
+    ],
+)
+def test_operator_page_in_german(client: TestClient, address: str, german: str) -> None:
+    """The pages for operators speak German too."""
+    admin = {"id": "admin", "email": "admin@example.com", "is_admin": True}
+    with patch("app.auth.get_current_user", return_value=admin):
+        page = client.get(address, headers={"Accept-Language": "de"}).text
+    assert german in page
+    assert "&lt;code" not in page
+    assert "&lt;strong" not in page
