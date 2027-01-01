@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.68 (2027-01-01)
+
+### Bug Fixes
+
+- Keep the currency of a contract and never guess its holder
+  ([#2148](https://github.com/christianlouis/DocuElevate/pull/2148),
+  [`bb081ce`](https://github.com/christianlouis/DocuElevate/commit/bb081ce3c5e179671cae277b1ed6c5013ac213ca))
+
+
 ## v0.278.67 (2026-12-30)
 
 ### Features
