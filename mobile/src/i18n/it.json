@@ -180,7 +180,8 @@
     "disabled": "La registrazione non è disponibile su questo server.",
     "smtp_unavailable": "La registrazione non è disponibile perché l'e-mail non è configurata.",
     "invite_code": "Codice d'invito",
-    "invite_code_hint": "Al momento ti serve un codice per creare un account. Inserisci quello che hai ricevuto."
+    "invite_code_hint": "Al momento ti serve un codice per creare un account. Inserisci quello che hai ricevuto.",
+    "closed": "Al momento i nuovi account su questo server sono solo su invito. Se hai ricevuto un invito, apri il link che contiene. Puoi anche usare il tuo server DocuElevate."
   },
   "onboarding": {
     "title": "Configura il tuo account",
@@ -491,5 +492,17 @@
     "crashed_text": "Ora vedi quella precedente. Alle tue lettere non è successo nulla.",
     "crashed_retry": "Riprova",
     "crashed_ok": "Resta con questa"
+  },
+  "ai_consent": {
+    "title": "L'IA può leggere i tuoi documenti?",
+    "what": "Per compilare al posto tuo titolo, mittente, data e importo, il tuo server invia il testo dei tuoi documenti a servizi di IA. Il testo può contenere informazioni personali.",
+    "who": "Questi servizi ricevono il testo:",
+    "without": "Senza IA puoi archiviare i tuoi documenti allo stesso modo. In questo caso inserisci tu titolo, mittente e data.",
+    "change": "Puoi cambiare questa scelta nel tuo profilo in qualsiasi momento.",
+    "allow": "Consenti l'IA",
+    "decline": "Usa senza IA",
+    "more": "Che cosa viene inviato esattamente",
+    "switch": "L'IA legge i miei documenti",
+    "switch_hint": "Invia il testo dei tuoi documenti a servizi di IA, così titolo, mittente e data vengono compilati al posto tuo."
   }
 }

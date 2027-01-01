@@ -180,7 +180,8 @@
     "disabled": "O registo não está disponível neste servidor.",
     "smtp_unavailable": "O registo não está disponível porque o envio de e-mails não está configurado no servidor.",
     "invite_code": "Código de convite",
-    "invite_code_hint": "De momento, é necessário um código para criar uma conta. Introduza o que recebeu."
+    "invite_code_hint": "De momento, é necessário um código para criar uma conta. Introduza o que recebeu.",
+    "closed": "De momento, as novas contas neste servidor são apenas por convite. Se foi convidado, abra a ligação do seu convite. Também pode usar o seu próprio servidor DocuElevate."
   },
   "onboarding": {
     "title": "Configurar a sua conta",
@@ -491,5 +492,17 @@
     "crashed_text": "Está agora a ver a interface anterior. As suas cartas não foram afetadas.",
     "crashed_retry": "Tentar novamente",
     "crashed_ok": "Manter esta interface"
+  },
+  "ai_consent": {
+    "title": "A IA pode ler os seus documentos?",
+    "what": "Para preencher por si o título, o remetente, a data e o valor, o seu servidor envia o texto dos seus documentos a serviços de IA. Esse texto pode conter informações pessoais.",
+    "who": "Estes serviços recebem o texto:",
+    "without": "Sem IA pode guardar os seus documentos da mesma forma. Nesse caso, introduz o título, o remetente e a data.",
+    "change": "Pode alterar esta escolha no seu perfil a qualquer momento.",
+    "allow": "Permitir a IA",
+    "decline": "Usar sem IA",
+    "more": "O que é enviado exatamente",
+    "switch": "A IA lê os meus documentos",
+    "switch_hint": "Envia o texto dos seus documentos a serviços de IA, para que o título, o remetente e a data sejam preenchidos por si."
   }
 }

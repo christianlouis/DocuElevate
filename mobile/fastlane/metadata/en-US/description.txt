@@ -1,0 +1,14 @@
+DocuElevate takes care of your paperwork. Scan letters with the camera or share PDFs and photos from any app, and DocuElevate does the rest.
+
+• Scan: multi-page documents with automatic edge detection, saved as one PDF.
+• Share: send from Mail, Files, Photos or your banking app straight to DocuElevate.
+• Text recognition and AI metadata: sender, date, document type and a short summary are detected automatically. The app asks you first whether AI may read your documents, and you can change your answer at any time.
+• Filing: documents go to your storage, for example Dropbox, OneDrive, Google Drive, Nextcloud or S3.
+• Together: everybody in your Tribe has their own compartment. If it is unclear who a letter is for, the app asks.
+• Overview: search all documents, see details, correct metadata.
+• Notifications when a document is processed or needs your review.
+
+IMPORTANT: you need an account
+Accounts on app.docuelevate.org are by invitation only at the moment. Without an invitation you can run DocuElevate on your own server (open source) and enter its address in the app. docuelevate.org has a guide.
+
+Terms of use: https://app.docuelevate.org/terms

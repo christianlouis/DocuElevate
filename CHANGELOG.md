@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.73 (2027-01-01)
+
+### Features
+
+- **mobile**: Ask before AI reads documents and prepare the App Store listing
+  ([#2158](https://github.com/christianlouis/DocuElevate/pull/2158),
+  [`f12d1ff`](https://github.com/christianlouis/DocuElevate/commit/f12d1fffb2a706d2781d3eea163ca4b6f982708e))
+
+
 ## v0.278.72 (2027-01-01)
 
 ### Bug Fixes

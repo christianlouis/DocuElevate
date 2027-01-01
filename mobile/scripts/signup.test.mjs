@@ -125,3 +125,10 @@ test("without that answer the screen is as before", async () => {
     assert.ok(!("invite_code" in app.sent[0]));
   }
 });
+
+test("closed sign-up explains the invitation instead of showing a dead form", async () => {
+  const app = await screen({ ...SERVER, local_signup: false });
+  assert.ok(app.text().includes("signup.closed"));
+  assert.equal(app.input("signup.email"), undefined);
+  assert.notEqual(app.input("login.server_url"), undefined);
+});
