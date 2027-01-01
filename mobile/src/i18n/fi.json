@@ -180,7 +180,8 @@
     "disabled": "Tälle palvelimelle ei voi rekisteröityä.",
     "smtp_unavailable": "Rekisteröityminen ei ole mahdollista, koska sähköpostin lähetystä ei ole määritetty palvelimella.",
     "invite_code": "Kutsukoodi",
-    "invite_code_hint": "Uuteen tiliin tarvitaan tällä hetkellä koodi. Anna saamasi koodi."
+    "invite_code_hint": "Uuteen tiliin tarvitaan tällä hetkellä koodi. Anna saamasi koodi.",
+    "closed": "Tälle palvelimelle voi tällä hetkellä luoda uuden tilin vain kutsulla. Jos sinut on kutsuttu, avaa kutsussa oleva linkki. Voit myös käyttää omaa DocuElevate-palvelinta."
   },
   "onboarding": {
     "title": "Ota tilisi käyttöön",
@@ -480,5 +481,17 @@
     "crashed_text": "Näet nyt aiemman käyttöliittymän. Kirjeillesi ei tapahtunut mitään.",
     "crashed_retry": "Yritä uudelleen",
     "crashed_ok": "Jatka tällä"
+  },
+  "ai_consent": {
+    "title": "Saako tekoäly lukea asiakirjasi?",
+    "what": "Jotta otsikko, lähettäjä, päivämäärä ja summa täytetään puolestasi, palvelimesi lähettää asiakirjojesi tekstin tekoälypalveluille. Teksti voi sisältää henkilötietoja.",
+    "who": "Nämä palvelut saavat tekstin:",
+    "without": "Ilman tekoälyä voit tallentaa asiakirjasi aivan samalla tavalla. Silloin kirjoitat otsikon, lähettäjän ja päivämäärän itse.",
+    "change": "Voit muuttaa tätä profiilissasi milloin tahansa.",
+    "allow": "Salli tekoäly",
+    "decline": "Käytä ilman tekoälyä",
+    "more": "Mitä tarkalleen lähetetään",
+    "switch": "Tekoäly lukee asiakirjani",
+    "switch_hint": "Lähettää asiakirjojesi tekstin tekoälypalveluille, jotta otsikko, lähettäjä ja päivämäärä täytetään puolestasi."
   }
 }
