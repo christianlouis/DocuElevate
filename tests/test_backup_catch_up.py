@@ -1,13 +1,15 @@
 """A daily or weekly backup that was cut off is made up by the next hourly run."""
 
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
 
+from app.config import settings
 from app.models import BackupRecord
 from app.tasks import backup_tasks
-from app.tasks.backup_tasks import _last_start, _missed_backup_type, create_backup
+from app.tasks.backup_tasks import _already_made, _last_start, _missed_backup_type, create_backup
 
 UTC = timezone.utc
 SATURDAY_6 = datetime(2026, 12, 26, 6, 0, tzinfo=UTC)
@@ -52,6 +54,8 @@ class TestLastStart:
         assert (daily.hour, daily.minute) == ({2}, {30})
         assert (weekly.hour, weekly.minute, weekly.day_of_week) == ({3}, {10}, {0})
         assert schedule["backup-hourly"]["kwargs"] == {"backup_type": "hourly", "catch_up": True}
+        assert schedule["backup-daily"]["kwargs"] == {"backup_type": "daily", "scheduled": True}
+        assert schedule["backup-weekly"]["kwargs"] == {"backup_type": "weekly", "scheduled": True}
 
 
 @pytest.mark.unit
@@ -105,3 +109,49 @@ class TestCreateBackup:
 
     def test_a_failed_check_does_not_stop_the_hourly_backup(self):
         assert self.run({"side_effect": RuntimeError("database")}, catch_up=True) == "hourly"
+
+
+@pytest.mark.unit
+class TestOnlyOnce:
+    """Redis can deliver a waiting task twice (#2021)."""
+
+    @pytest.fixture
+    def archives(self, record, tmp_path, monkeypatch):
+        """Make real dumps of a small SQLite database and return the folder they land in."""
+        database = tmp_path / "app.db"
+        with sqlite3.connect(database) as connection:
+            connection.execute("CREATE TABLE t (id INTEGER)")
+        folder = tmp_path / "backups"
+        monkeypatch.setattr(settings, "database_url", f"sqlite:///{database}")
+        monkeypatch.setattr(settings, "backup_dir", str(folder))
+        monkeypatch.setattr(settings, "backup_enabled", True)
+        monkeypatch.setattr(settings, "backup_remote_destination", None)
+        return folder
+
+    @pytest.mark.parametrize("backup_type", ["daily", "weekly"])
+    def test_the_same_task_twice_makes_one_dump(self, archives, backup_type):
+        first = create_backup(backup_type, scheduled=True)
+        second = create_backup(backup_type, scheduled=True)
+        assert (first["status"], second["status"]) == ("ok", "skipped")
+        assert len(list(archives.glob("backup_*"))) == 1
+
+    def test_by_hand_always_makes_one(self, archives):
+        assert [create_backup("daily")["status"] for _ in range(2)] == ["ok", "ok"]
+
+    def test_the_late_task_is_skipped_after_the_hourly_run_made_it_up(self, archives, record):
+        record("daily", datetime.now(UTC) - timedelta(days=5))
+        made_up = create_backup("hourly", catch_up=True)
+        assert made_up["filename"].startswith("backup_daily_")
+        assert create_backup("daily", scheduled=True)["status"] == "skipped"
+
+    def test_yesterdays_or_a_failed_dump_does_not_count(self, record):
+        record("daily", SATURDAY_6 - timedelta(days=1))
+        record("daily", SATURDAY_6 - timedelta(hours=1), "failed")
+        assert not _already_made("daily", SATURDAY_6)
+        record("daily", SATURDAY_6 - timedelta(hours=2))
+        assert _already_made("daily", SATURDAY_6)
+        assert not _already_made("daily", SATURDAY_6 + timedelta(days=1))
+
+    def test_a_failed_check_does_not_stop_the_dump(self, archives):
+        with patch.object(backup_tasks, "_already_made", side_effect=RuntimeError("database")):
+            assert create_backup("daily", scheduled=True)["status"] == "ok"
