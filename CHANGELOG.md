@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Chores
+
+- **deps-dev**: Update mypy requirement from >=2.4.0 to >=2.5.0
+  ([#2026](https://github.com/christianlouis/DocuElevate/pull/2026),
+  [`ae1216a`](https://github.com/christianlouis/DocuElevate/commit/ae1216a2428295e43be9c9d7b82a7fd7bb4bf596))
+
+
 ## v0.278.70 (2027-01-01)
 
 ### Features

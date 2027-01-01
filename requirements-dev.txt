@@ -5,7 +5,7 @@
 # Testing
 pytest>=9.2.0
 pytest-cov>=7.1.0
-pytest-asyncio>=1.4.0
+pytest-asyncio>=1.5.0
 pytest-mock>=3.12.0
 pytest-timeout>=2.4.0  # Per-test timeout enforcement to prevent CI hangs
 pytest-xdist>=3.6.0  # Parallel test runs (-n auto), used by CI
@@ -20,7 +20,7 @@ playwright>=1.55.0  # Browser tests of the new interface, with the Chrome that i
 
 # Code quality
 ruff>=0.16.1
-mypy>=2.4.0
+mypy>=2.5.0
 djlint==1.54.8  # keep local development and CI lockstep with the H043/H053 migration
 
 # Documentation (builds the embedded /help site via MkDocs Material)
