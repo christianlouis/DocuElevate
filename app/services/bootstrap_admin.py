@@ -68,6 +68,7 @@ OWNER_COLUMNS = frozenset(
         "principal_id",
         "published_by",
         "recipient_id",
+        "removed_by",
         "resolved_by",
         "reviewed_by",
         "run_by",
