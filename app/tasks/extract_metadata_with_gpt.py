@@ -2,6 +2,7 @@
 
 import logging
 import os
+from typing import Any
 
 # Import the shared Celery instance
 from app.celery_app import celery
@@ -9,6 +10,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
 from app.services.address_book import read_letter_safely
+from app.services.duplicate_check import hold_if_duplicate
 from app.services.matters import attach as attach_matter
 from app.tasks.correct_text import apply_stored
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
@@ -287,6 +289,43 @@ def _attach_matter(file_id: int | None, metadata: dict, text: str) -> None:
         logger.warning("Could not look for the matter of file %s (%s)", file_id, type(exc).__name__)
 
 
+def _wait_for_answer(task_id: str, file_id: int | None, letter: dict[str, Any]) -> bool:
+    """Whether the document is in the archive already, so that its owner is asked before it is filed."""
+    if not hold_if_duplicate(file_id, letter["text"], letter["metadata"], letter):
+        return False
+    log_task_progress(
+        task_id,
+        "extract_metadata_with_gpt",
+        "success",
+        "This document seems to be in the archive already; waiting for an answer before it is filed",
+        file_id=file_id,
+    )
+    return True
+
+
+def file_letter(
+    *,
+    file_id: int | None,
+    filename: str,
+    text: str,
+    metadata: dict[str, Any],
+    embed_options: dict[str, Any],
+    found: dict[str, Any] | None = None,
+) -> None:
+    """Store what follows from the details of a document and hand it to the next step.
+
+    *found* is what the AI read besides the metadata; without AI there is nothing to store.
+    """
+    if found is not None:
+        _store_facts(file_id, metadata, found.get("facts"))
+        _note_rules(file_id, metadata, text)  # before the tax entries, which follow the rules
+        _store_tax(file_id, metadata, found.get("tax"), text)
+        _store_protection_level(file_id, metadata, found.get("level"))
+        _assign_projects(file_id, metadata, text)
+        _attach_matter(file_id, metadata, text)
+    embed_metadata_into_pdf.delay(filename, text, metadata, file_id, **embed_options)
+
+
 def _describe_pictures(
     task_id: str, filename: str, file_id: int | None, own: dict | None, model: str
 ) -> tuple[ImageDescription | None, str | None]:
@@ -461,7 +500,10 @@ def extract_metadata_with_gpt(
         existing = _metadata_for_embedding(file_id, {})
         if existing is None:
             return {"skipped": True}
-        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id, **embed_options)
+        letter = {"filename": filename, "text": cleaned_text, "metadata": existing, "embed_options": embed_options}
+        if _wait_for_answer(task_id, file_id, letter):
+            return {"held": True}
+        file_letter(file_id=file_id, **letter)
         return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = (own or {}).get("model") or model_for(level)
@@ -617,17 +659,20 @@ def extract_metadata_with_gpt(
                 task_id, "extract_metadata_with_gpt", "skipped", "Document access or selection changed", file_id=file_id
             )
             return {"skipped": True}
-        _store_facts(file_id, metadata, raw_facts)
-        _note_rules(file_id, metadata, cleaned_text)  # before the tax entries, which follow the rules
-        _store_tax(file_id, metadata, raw_tax, cleaned_text)
-        _store_protection_level(file_id, metadata, raw_level)
-        _assign_projects(file_id, metadata, cleaned_text)
-        _attach_matter(file_id, metadata, cleaned_text)
+        letter = {
+            "filename": filename,
+            "text": cleaned_text,
+            "metadata": metadata,
+            "embed_options": embed_options,
+            "found": {"facts": raw_facts, "tax": raw_tax, "level": raw_level},
+        }
+        if _wait_for_answer(task_id, file_id, letter):
+            return {"held": True}
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id
         )
-        embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id, **embed_options)
+        file_letter(file_id=file_id, **letter)
 
         return {"s3_file": input_name, "metadata": metadata}
 

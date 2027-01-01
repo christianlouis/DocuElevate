@@ -131,6 +131,7 @@ def move_to_trash(db: Session, records: list[FileRecord], deleted_by: str | None
 
 def restore(db: Session, records: list[FileRecord]) -> list[int]:
     """Take *records* out of the trash.  Commits."""
+    from app.services.duplicate_check import after_restore
     from app.utils import trashed_copies
 
     for record in records:
@@ -141,6 +142,7 @@ def restore(db: Session, records: list[FileRecord]) -> list[int]:
     trashed_copies.queue(coming_back)
     _add_to_search(records)
     ids = [int(r.id) for r in records]
+    after_restore(db, ids)
     logger.info("Restored %d file(s) from the trash: %s", len(ids), ids)
     return ids
 

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, load_only
 
 from app.config import settings
 from app.models import DocumentFact, DocumentRecipient, FileRecord, FileShare
+from app.services.duplicate_check import is_held
 from app.utils.attention_items import KIND_EMERGENCY, KIND_MAIL, visible_items
 from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
@@ -88,7 +89,7 @@ def lies_with(people: list[Person]) -> ColumnElement[bool]:
         exists().where(FileShare.file_id == FileRecord.id, FileShare.shared_with_user_id.in_(ids)),
     )
     own = and_(FileRecord.owner_id.in_(ids), ~lies_elsewhere())
-    return and_(FileRecord.assignment_pending.is_(False), or_(own, received, passed_on))
+    return and_(FileRecord.assignment_pending.is_(False), ~is_held(), or_(own, received, passed_on))
 
 
 def _lies_with_several(people: list[Person], person: Person | None) -> ColumnElement[bool]:

@@ -2550,6 +2550,17 @@ What the stamp proves, what it does not prove, and how others check it is explai
 
 The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after processing. It does not check the answer.
 
+## Ask Before a Duplicate Is Filed
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `DUPLICATE_CHECK_ENABLED` | Ask before a document is filed whose content is in the archive already. | `false` |
+| `DUPLICATE_CHECK_PERCENT` | Ask from this certainty on, in percent (50 to 99). | `80` |
+
+The new document waits, unfiled and undelivered, until its owner answers. Turning the switch off stops new questions. What
+waits already keeps its question. After the switch is turned on, a task reads the existing archive in the background every
+15 minutes until it is through. It needs no AI. See [Documents you already have](howto/DuplicateDocuments.md).
+
 ## File Documents as PDF/A
 
 | **Variable** | **Description** | **Default** |

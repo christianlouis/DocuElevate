@@ -67,6 +67,7 @@ from app.tasks.document_bridge import deliver_document_bridge  # noqa: F401
 from app.tasks.document_merge import apply_document_merge  # noqa: F401
 from app.tasks.document_split import recalculate_split_proposal, scan_split_candidates  # noqa: F401
 from app.tasks.dropbox_corpus_import import run_dropbox_corpus_import  # noqa: F401
+from app.tasks.duplicate_check import file_held_document, tend_duplicates  # noqa: F401
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf  # noqa: F401
 from app.tasks.emergency_folder import advance_emergency_folders  # noqa: F401
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt  # noqa: F401
@@ -287,6 +288,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.contract_reviews.check_contracts",
         "schedule": crontab(minute="40", hour="4"),
         "options": {"expires": 7200},
+    },
+    # Questions about duplicates whose other document is gone; reads the archive only with DUPLICATE_CHECK_ENABLED
+    "tend-duplicates": {
+        "task": "app.tasks.duplicate_check.tend_duplicates",
+        "schedule": crontab(minute="*/15"),
+        "options": {"expires": 800},
     },
     # Regular mail that did not arrive (#1947): before the daily mail, which names each new hint once
     "find-missing-mail": {

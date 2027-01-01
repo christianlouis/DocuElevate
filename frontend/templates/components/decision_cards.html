@@ -26,6 +26,12 @@
     <progress id="decisions-bar" max="{{ size or 1 }}" value="{{ done }}" aria-labelledby="decisions-answered"></progress>
   </div>
 
+  {% if follow_all %}
+  <p class="decisions-all" id="decisions-all" data-text="{{ _('decision_cards.duplicate.all') }}" hidden>
+    <button type="button" class="decision-send"></button>
+    <span class="decision-note">{{ _("decision_cards.duplicate.all_note") }}</span>
+  </p>
+  {% endif %}
   {% for card in cards %}
   {% set id = "decision-" ~ card.id %}
   <article class="decision" data-kind="{{ card.kind }}" data-item="{{ card.id }}" aria-labelledby="{{ id }}">
@@ -39,9 +45,9 @@
           <h2 id="{{ id }}" tabindex="-1">{{ card.question }}</h2>
           {% if card.background %}<p class="decision-known">{{ card.background }}</p>{% endif %}
           {% if card.still_open_since %}<p class="decision-note">{{ _("decision_cards.back_again") }}</p>{% endif %}
-          {% if card.look and not card.letters %}<a class="decision-link" href="{{ card.look }}"{% if card.kind != "split" %} data-view="{{ card.file_id }}" data-view-title="{{ card.document or '' }}"{% endif %}>{{ _("decision_cards.look") }}</a>{% endif %}
+          {% if card.look and not card.letters and not card.versions %}<a class="decision-link" href="{{ card.look }}"{% if card.kind != "split" %} data-view="{{ card.file_id }}" data-view-title="{{ card.document or '' }}"{% endif %}>{{ _("decision_cards.look") }}</a>{% endif %}
         </div>
-        {% if card.thumbnail and card.look and not card.letters %}
+        {% if card.thumbnail and card.look and not card.letters and not card.versions %}
         <a class="decision-page" href="{{ card.look }}" data-view="{{ card.file_id }}" data-view-title="{{ card.document or '' }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
         {% endif %}
       </div>
@@ -60,6 +66,7 @@
         {% endfor %}
       </ul>
       {% endif %}
+      {% if card.versions %}{% include "components/duplicate_versions.html" %}{% endif %}
       {% for problem in card.problems %}
       <div class="decision-opinion">
         {% if card.problems|length > 1 and problem.place %}<p><strong>{{ problem.place }}</strong></p>{% endif %}

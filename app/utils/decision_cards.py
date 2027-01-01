@@ -39,6 +39,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_DUPLICATE,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_LETTER,
@@ -61,6 +62,7 @@ from app.utils.metadata_learning import normalise
 from app.utils.metadata_prompt import contains_date
 from app.utils.protection import clean_value, document_date, metadata_of
 from app.utils.split_edit import load_data, ranges_of
+from app.utils.trash import retention_days
 from app.utils.tribe_inbox import members
 from app.utils.tribe_people import Person, readable_name
 
@@ -696,6 +698,28 @@ def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale:
     return card
 
 
+def _duplicate(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
+    """A new document that is in the archive already. What is recommended follows from fixed rules, not from an AI."""
+    from app.services.duplicate_check import DROP_NEW, KEEP_BOTH, REPLACE_OLD, check_of, details_of, recommendation
+    from app.utils.duplicate_card import fact_lines, reason
+
+    days = retention_days()
+    card = CardDetails(
+        consequences={key: _say(f"duplicate.{key}", locale, days=days) for key in (DROP_NEW, REPLACE_OLD, KEEP_BOTH)}
+    )
+    check = check_of(db, item.file_id)
+    other = db.get(FileRecord, check.other_id or 0) if check is not None else None
+    if check is None or other is None or other.owner_id != item.owner_id:
+        return card
+    details = details_of(check)
+    card.background = _say("duplicate.there", locale, title=document_name(other))
+    card.lines = fact_lines(details, locale)
+    card.reason = reason(details, locale)
+    best = recommendation(check)
+    card.recommended = best if best in {option["key"] for option in options_of(item)} else None
+    return card
+
+
 def tax_consequence(decision: dict[str, Any], locale: str | None) -> str:
     """Say what an answer of an assistant's question does to the tax entry it is about."""
     if not decision.get("counts"):
@@ -742,6 +766,7 @@ _BUILDERS = {
     KIND_EMERGENCY: _emergency,
     KIND_MATTER: _matter,
     KIND_LETTER: _letter,
+    KIND_DUPLICATE: _duplicate,
 }
 
 

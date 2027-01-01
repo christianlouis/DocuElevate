@@ -9,6 +9,7 @@ from sqlalchemy import ColumnElement, and_, case, exists, func, literal
 from sqlalchemy.orm import Query, Session
 
 from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, FileShare, TribeMembership
+from app.services.duplicate_check import is_held
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.file_queries import metadata_text
 from app.utils.pass_on import REASON_ADDRESSEE
@@ -76,7 +77,7 @@ def letters(query: Query, request: Request) -> Query:
     """Limit a ``FileRecord`` query to letters the user may see, in the Tribe they chose to work in.
 
     Left out: duplicates, replaced versions and scans that were split into letters, unless the person keeps the whole
-    scan as well.
+    scan as well. So is a document that waits for an answer, because it may be a second copy.
     """
     only_its_letters = exists().where(
         DocumentSplitProposal.file_id == FileRecord.id,
@@ -86,6 +87,7 @@ def letters(query: Query, request: Request) -> Query:
     return apply_tribe_view(apply_owner_filter(query, request), request).filter(
         FileRecord.is_duplicate.is_(False),
         FileRecord.superseded_by_id.is_(None),
+        ~is_held(),
         ~only_its_letters,
     )
 
