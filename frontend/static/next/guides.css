@@ -35,3 +35,25 @@
   .tip { margin: 18px 14px 28px; padding: 18px; }
 }
 .tip-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+
+/* Price, utility statement, receipts, papers (#2147) */
+.quote { margin: 8px 0 0; padding: 4px 0 4px 16px; border-left: 3px solid var(--line); color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 20px; }
+.scroll { margin-top: 16px; overflow-x: auto; }
+.items { width: 100%; border-collapse: collapse; font-size: 16px; }
+.items th, .items td { padding: 10px 14px 10px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 450; }
+.items thead th { border-top: 0; color: var(--muted); font-size: 15px; }
+.items td, .items thead th + th { padding-right: 0; padding-left: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.items small { display: block; }
+.plain { margin: 8px 0 0; padding-left: 22px; }
+.plain li { margin: 8px 0; }
+.number strong { font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.found { margin-top: 14px; }
+.found dt { margin-top: 12px; font-weight: 620; }
+.found dd { margin: 0; }
+.guide h2 ~ p + p, .guide .quote + p, .guide .scroll + p { margin-top: 12px; }
+@media (max-width: 760px) {
+  .items { font-size: 15px; }
+  .items td, .items thead th + th { padding-left: 8px; }
+  .items th { padding-right: 4px; }
+}

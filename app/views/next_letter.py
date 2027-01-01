@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentFact, DocumentRecipient, FileRecord
+from app.services import price_increase, purchases, utility_statement
 from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
@@ -115,6 +116,19 @@ def _tasks(
         for fact in facts
         if fact.id not in replaced
     ]
+
+
+def _helps(db: Session, record: FileRecord) -> list[dict[str, str]]:
+    """Return the pages that help with exactly this kind of letter (#2147), for its owner."""
+    found = []
+    if feature_enabled("tax_and_deadlines"):
+        if price_increase.of_letter(db, record) is not None:
+            found.append({"path": f"/files/{record.id}/price", "key": "price"})
+        if utility_statement.is_statement(record):
+            found.append({"path": f"/files/{record.id}/statement", "key": "statement"})
+    if purchases.is_receipt(record):
+        found.append({"path": f"/purchases?file={record.id}", "key": "receipt"})
+    return found
 
 
 def _receivers(record: FileRecord, people: list[Person]) -> list[dict[str, Any]]:
@@ -254,6 +268,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "file": record,
         "fields": _fields(db, record, language),
         "tasks": _tasks(db, record, matter["current"], language, role == "owner"),
+        "helps": _helps(db, record) if role == "owner" else [],
         "can_edit": can_edit,
         "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
         "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,

@@ -1201,6 +1201,13 @@ class Settings(BaseSettings):
             "One call per click at the default quality level. Cancellations and objections never use AI."
         ),
     )
+    letter_details_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI read the terms of a contract or the items of a utility statement out of a letter, after a "
+            "click. At most three calls per click at the default quality level."
+        ),
+    )
     project_ai_enabled: bool = Field(
         default=False,
         description=(

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_login
 from app.database import get_db
 from app.models import UserProfile
+from app.utils.features import feature_enabled, require_feature
 from app.utils.letter_search import find_letters
 from app.utils.tribe_people import Person, tribe_people
 from app.utils.ui_interface import MODE_OFF, interface_mode
@@ -60,7 +61,7 @@ def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
 
     ``new_letters`` and ``new`` count letters by the date in them, ``added`` counts what else came in this week.
     ``lead`` is what to do first: the heading, the words on its button and the card (``key``) it opens. It is ``null``
-    when nothing is left. ``open_total`` also counts what is no question; it stays for apps that do not know ``lead``.
+    when nothing is left. ``upcoming`` says whether there are pages for dates and contracts. ``open_total`` also counts what is no question; it stays for apps that do not know ``lead``.
     """
     from app.views.next_start import start_context
 
@@ -83,6 +84,45 @@ def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
             for one in page["shelf"]
         ],
         "cards": [{"count": 0, **card} for card in page["cards"]],
+        "upcoming": feature_enabled("tax_and_deadlines"),
+    }
+
+
+@router.get("/upcoming", summary="What is coming up", dependencies=[Depends(require_feature("tax_and_deadlines"))])
+@require_login
+def upcoming(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, Any]:
+    """Return the open tasks of the web page "What is coming up", soonest first, at most the first page of them.
+
+    A task is changed with ``PATCH /api/own-dates/{own}`` when it has ``own``, else with ``PATCH /api/facts/{id}``.
+    """
+    from app.views.next_tax import upcoming_context
+
+    page = upcoming_context(request, db, done=False, offset=0)
+    return {
+        "contracts": page["contracts"],
+        "more": page["next_offset"] is not None,
+        "groups": [
+            {
+                "key": group["key"],
+                "items": [
+                    {
+                        "id": None if item.get("own") else item["id"],
+                        "own": item.get("own"),
+                        "label": item["label"],
+                        "day": item["due_date"],
+                        "amount": item["amount"],
+                        "payment": item["kind"] == "payment_due",
+                        "note": item["note"]
+                        if item.get("own")
+                        else item["document"]["correspondent"] or item["document"]["title"] or "",
+                        "file_id": None if item.get("own") else item["document"]["id"],
+                        "path": item.get("path"),
+                    }
+                    for item in group["items"]
+                ],
+            }
+            for group in page["groups"]
+        ],
     }
 
 

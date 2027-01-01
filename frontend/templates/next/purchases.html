@@ -1,0 +1,38 @@
+{# Something broke: the receipt, the two years, the letter to the shop (#2153). Works without its script but the letter. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("purchases.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings guide">
+  {% if one %}<a class="back" href="/files/{{ one.id }}">{{ ui.icon("left") }}{{ _("living.to_letter") }}</a>{% else %}<a class="back" href="/papers">{{ ui.icon("left") }}{{ _("papers.title") }}</a>{% endif %}
+  <h1>{{ _("purchases.title") }}</h1>
+  {% if not one %}
+  <p>{{ _("purchases.text") }}</p>
+  <form action="/purchases" role="search">
+    <label>{{ _("purchases.what") }}<input type="search" name="search" value="{{ search }}" maxlength="200" autocomplete="off" placeholder="{{ _('purchases.example') }}"></label>
+    <button type="submit" class="primary">{{ _("purchases.find") }}</button>
+  </form>
+  {% endif %}
+  {% if search and not found %}<p role="status">{{ _("purchases.none") }} <a class="link" href="/files?search={{ search | urlencode }}">{{ _("purchases.everywhere") }}</a></p>{% endif %}
+  <ul class="steps">
+    {% for it in found %}
+    <li class="line"><a class="info" href="/files/{{ it.file_id }}"><strong>{{ it.title }}</strong><span>{{ [it.shop, format_date_l10n(it.bought) if it.bought else "", it.amount] | select | join(" · ") }}</span>
+      <span>{% if not it.bought %}{{ _("purchases.no_date") }}{% elif it.liable_until < today %}{{ _("purchases.over", date=format_date_l10n(it.liable_until)) }}{% else %}{{ _("purchases.until", date=format_date_l10n(it.liable_until)) }}{% endif %}</span></a>
+      {% if it.mine %}<button type="button" class="outline" data-ready-reply="{{ it.file_id }}" data-kind="defect" aria-label="{{ _('purchases.write') }}: {{ it.title }}">{{ _("purchases.write") }}</button>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if found %}
+  <h2>{{ _("purchases.rights") }}</h2>
+  <ul class="plain">
+    <li>{{ _("purchases.right_1") }}</li>
+    <li>{{ _("purchases.right_2") }}</li>
+    <li>{{ _("purchases.right_3") }}</li>
+  </ul>
+  <p><a class="link" href="{{ law }}" target="_blank" rel="noopener noreferrer">{{ _("purchases.source") }}</a></p>
+  {% endif %}
+  <p class="danger" id="wrong" role="alert"></p>
+  <p class="small">{{ _("living.no_advice") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}
