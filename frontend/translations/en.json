@@ -737,7 +737,7 @@
   "settings_log.action_revert": "reverted",
   "settings_log.action_update": "changed",
   "settings_log.revert": "Revert",
-  "settings_log.revert_title": "Set {key} back to the value in this row",
+  "settings_log.revert_title": "Set {setting} back to the value in this row",
   "settings_log.working": "Reverting…",
   "settings_log.none": "No changes yet.",
   "settings_log.none_text": "Changes to the settings appear here.",

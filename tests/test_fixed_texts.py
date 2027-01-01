@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, ImapIngestionProfile, Pipeline, ProcessingLog, UserIntegration
+from app.models import FileRecord, ImapIngestionProfile, Pipeline, ProcessingLog, SettingsAuditLog, UserIntegration
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
 
@@ -301,6 +301,19 @@ def test_document_pages_in_german(client: TestClient, db_session: Session, tmp_p
         assert "Matched pre-processing" not in body
     missing = client.get("/files/999999/detail", headers={"Accept-Language": "de"}).text
     assert "Dokument nicht gefunden." in missing
+
+
+@pytest.mark.integration
+def test_settings_log_in_german(client: TestClient, db_session: Session) -> None:
+    """Every kind of row is shown, with the setting named in its button."""
+    for action in ("update", "delete", "rollback"):
+        db_session.add(SettingsAuditLog(key="site_name", old_value="A", changed_by="anna", action=action))
+    db_session.commit()
+    admin = {"id": "admin", "email": "admin@example.com", "is_admin": True}
+    with patch("app.auth.get_current_user", return_value=admin):
+        page = client.get("/admin/settings/audit-log", headers={"Accept-Language": "de"}).text
+    for text in ("geändert", "gelöscht", "zurückgesetzt", "site_name auf den Wert aus dieser Zeile zurücksetzen"):
+        assert text in page
 
 
 @pytest.mark.integration

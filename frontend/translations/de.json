@@ -737,7 +737,7 @@
   "settings_log.action_revert": "zurückgesetzt",
   "settings_log.action_update": "geändert",
   "settings_log.revert": "Zurücksetzen",
-  "settings_log.revert_title": "{key} auf den Wert aus dieser Zeile zurücksetzen",
+  "settings_log.revert_title": "{setting} auf den Wert aus dieser Zeile zurücksetzen",
   "settings_log.working": "Wird zurückgesetzt …",
   "settings_log.none": "Noch keine Änderungen.",
   "settings_log.none_text": "Änderungen an den Einstellungen erscheinen hier.",

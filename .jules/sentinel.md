@@ -1,3 +1,8 @@
+## 2027-01-01 - A stored setting became part of a button's script (#2156)
+**Vulnerability:** The settings log put the old value of a setting between quotes in an Alpine `@click`. HTML escaping is undone before Alpine reads the attribute, so a value with an apostrophe broke the button, and a crafted value ran as script for the next administrator who clicked it.
+**Learning:** `'{{ value }}'` inside `@click`, `x-data` or `onclick` is code, and HTML escaping does not protect code.
+**Prevention:** Write `{{ value | tojson | forceescape }}` without quotes of your own. `tests/test_page_buttons_browser.py` clicks the button with such a value.
+
 ## 2026-12-29 - Deleting an account left the files of its trashed documents (#2083)
 **Vulnerability:** The account deletion collected the files to remove with an ordinary query. Documents in the trash are hidden from those, so their rows went and their files stayed in `WORKDIR` with nobody knowing about them.
 **Learning:** A filter that hides rows everywhere also hides them from the code that has to remove everything.
