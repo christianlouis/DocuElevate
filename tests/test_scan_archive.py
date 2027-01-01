@@ -28,7 +28,7 @@ from app.utils import scan_archive, scan_archive_correction
 from app.utils.ai_consent import ai_blocked_scope, ai_owner_scope
 from app.utils.ocr_provider import OCRResult, TesseractOCRProvider
 from app.utils.scan_archive_writer import FONT, Page, Word, apply_corrections, page_text, parse_tsv, write_candidate
-from tests.pdf_text_modes import INVISIBLE, modes_of_strings
+from tests.pdf_operators import modes_of_shown_text
 
 TEXT = "Prüfung rnit Öl 42 €"
 CORRECTED = "Prüfung mit Öl 42 €"
@@ -71,7 +71,7 @@ def test_overlay_has_real_spaces_unicode_and_invisible_glyphs(tmp_path: Path) ->
     for result in pdf.pages:
         assert result.extract_text() == TEXT
         operators = result.get_contents().operations
-        assert modes_of_strings(operators) == [INVISIBLE] * 5
+        assert modes_of_shown_text(operators) == [3] * 5
         strings = [args[0].original_bytes for args, op in operators if op == b"Tj"]
         assert [part.count(b"\x00 ") for part in strings] == [1, 1, 1, 1, 0]
         font = result["/Resources"]["/Font"]["/F1"]

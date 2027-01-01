@@ -693,6 +693,10 @@ confirmed end as ended. Where the letters leave it open, the contract waits unde
 it. After that DocuElevate looks at new letters every night. What you
 edited, ended or took off the list stays that way, unless a later letter says that the contract has ended.
 
+Prices keep the currency of the letters. A phone, energy, insurance or home contract in another currency than most of your
+letters waits under **Unclear**, because it may belong to somebody with the same name. Whose contract it is comes only from
+the letters: when they name nobody, the contract has no holder until you enter one.
+
 Without this search, a contract, policy or price notice with a contract number appears under **Unclear**; confirm it, correct
 the values, merge two rows that are the same contract, or mark it ended.
 

@@ -383,6 +383,8 @@ def test_leaving_the_page_sends_what_was_chosen(visit, db_session):
     assert "Skipped" in page.locator(".decision-choice").inner_text()
     page.locator("#decisions-none a").click()
     page.wait_for_url(lambda url: CARDS not in url)
+    # The next page still asks for data, and the app answers with this same session.
+    page.wait_for_load_state("networkidle")
     db_session.expire_all()
     row = db_session.get(AttentionItem, item)
     assert row.state == "open" and row.snooze_until.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)

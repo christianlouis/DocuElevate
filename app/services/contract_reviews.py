@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
@@ -49,6 +50,7 @@ from app.utils.contract_review import (
     is_telling,
     pack,
     parse_answer,
+    usual_currency,
     without_twins,
 )
 from app.utils.contracts import MERGED, known_numbers, provider_key, reference_key, root_of
@@ -66,6 +68,8 @@ MONTHS = 42
 LOST_AFTER = dt.timedelta(minutes=45)
 #: Failed calls in a row after which the run gives up: the AI cannot be reached.
 MAX_FAILED = 3
+#: So many of the newest letters say which language the person reads.
+_LANGUAGE_SAMPLE = 200
 _ADVERTISING = ("werbung", "newsletter")
 _PARTIAL_DATE = re.compile(r"((?:19|20)\d\d)(-(?:0[1-9]|1[0-2]))?(?!\d)")
 _STATUS_OF = {RUNNING: "active", ENDED: "ended"}
@@ -84,13 +88,22 @@ def _text(value: Any) -> str:
 
 
 def _amounts(metadata: dict[str, Any]) -> tuple[str, ...]:
+    """The amounts of a letter as text. They are stored as cents, as numbers or as written, such as "₹649.00"."""
     amounts = metadata.get("monetary_amounts")
     found = []
     for one in amounts if isinstance(amounts, list) else []:
-        if isinstance(one, dict) and isinstance(one.get("amount_cents"), (int, float)):
-            found.append(
-                f"{_text(one.get('label'))} {one['amount_cents'] / 100:.2f} {_text(one.get('currency'))}".strip()
-            )
+        if isinstance(one, dict):
+            cents, amount = one.get("amount_cents"), one.get("amount")
+            if isinstance(cents, (int, float)):
+                amount = cents / 100
+            if isinstance(amount, (int, float)):
+                amount = f"{amount:.2f}"
+            if text := _text(amount):
+                found.append(f"{_text(one.get('label'))} {text} {_text(one.get('currency'))}".strip())
+        elif isinstance(one, (int, float)) and not isinstance(one, bool):
+            found.append(f"{one:.2f}")
+        elif isinstance(one, str) and any(char.isdigit() for char in one):
+            found.append(_text(one)[:60])
     return tuple(found[:8])
 
 
@@ -210,8 +223,10 @@ def _with_holders(found: list[Found], properties: Properties) -> list[Found]:
 def _language(db: Session, owner_id: str | None) -> str:
     chosen = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).scalar()
     if not chosen:
-        newest = _records(db, owner_id).order_by(FileRecord.id.desc()).first()
-        chosen = document_language(newest) if newest else None
+        # One English letter must not turn the names of all contracts into English.
+        newest = _records(db, owner_id).order_by(FileRecord.id.desc()).limit(_LANGUAGE_SAMPLE)
+        codes = Counter(code for one in newest if (code := document_language(one)) in LANGUAGE_NAMES)
+        chosen = codes.most_common(1)[0][0] if codes else None
     language = LANGUAGE_NAMES.get((chosen or "en").split("-")[0].lower(), "English")
     return language + ' (address the reader with "du", never "Sie")' if language == "German" else language
 
@@ -237,7 +252,12 @@ def _likeness(found: Found, contract: Contract, documents: set[int]) -> float:
         if contract.status == "dismissed" and not same_number:
             return 0.0
         return 2.0 * same_number + shared if same_number or shared else 0.0
-    if contract.project_id and found.property_id and contract.project_id != found.property_id:
+    # The same letters with the same price are the same contract, also when the AI names another property this time.
+    same_price = (
+        found.price_cents is not None and contract.price_cents == found.price_cents and contract.period == found.period
+    )
+    same_letters = same_price and set(found.letters) <= documents
+    if contract.project_id and found.property_id and contract.project_id != found.property_id and not same_letters:
         return 0.0
     if contract.category != found.category and not (same_number and shared):
         return 0.0
@@ -505,7 +525,13 @@ def _planned(review: ContractReview, planned: dict[str, Any]) -> None:
 
 
 def _ask(
-    db: Session, owner_id: str | None, groups: list[list[Letter]], properties: Properties, language: str, today: dt.date
+    db: Session,
+    owner_id: str | None,
+    groups: list[list[Letter]],
+    properties: Properties,
+    language: str,
+    today: dt.date,
+    home: str,
 ) -> list[Found] | None:
     """Do one call; None when the answer is unusable."""
     shown = []
@@ -521,10 +547,10 @@ def _ask(
         return []
     about = SimpleNamespace(id=first.id, owner_id=first.owner_id, tribe_id=first.tribe_id)
     db.rollback()  # no open transaction while the AI answers
-    messages = build_messages(shown, properties.names, language, today)
+    messages = build_messages(shown, properties.names, language, today, home)
     for _ in range(2):
         answer, _model = ask_model(about, messages, default_level(), several=True)
-        found = parse_answer(answer, shown, set(properties.names), today)
+        found = parse_answer(answer, shown, set(properties.names), today, home)
         if found is not None:
             return without_twins(found)
     return None
@@ -545,7 +571,9 @@ def run(db: Session, review_id: int, *, seconds: float = 420, today: dt.date | N
         db.commit()
     todo: list[list[int]] = json.loads(review.todo or "[]")
     group_of: dict[int, list[Letter]] = {}
-    for group in group_letters(load_letters(db, owner_id, day)):
+    letters = load_letters(db, owner_id, day)
+    home = usual_currency(letters)
+    for group in group_letters(letters):
         group_of.update(dict.fromkeys((one.id for one in group), group))
     properties, language = _properties(db, owner_id), _language(db, owner_id)
     failed_in_a_row = 0
@@ -553,7 +581,7 @@ def run(db: Session, review_id: int, *, seconds: float = 420, today: dt.date | N
         groups = list({id(group_of[one]): group_of[one] for one in todo[0] if one in group_of}.values())
         found: list[Found] | None = None
         try:
-            found = _ask(db, owner_id, groups, properties, language, day)
+            found = _ask(db, owner_id, groups, properties, language, day, home)
             if found is not None:
                 found = _with_holders(found, properties)
                 review.found += store(db, owner_id, found, [one for group in groups for one in group], day)

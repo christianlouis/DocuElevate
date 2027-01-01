@@ -64,6 +64,25 @@ _TELLING_RE = re.compile(
 )
 
 
+_SIGNS = (
+    ("RD$", "DOP"),
+    ("US$", "USD"),
+    ("€", "EUR"),
+    ("£", "GBP"),
+    ("₹", "INR"),
+    ("₱", "PHP"),
+    ("¥", "JPY"),
+    ("$", "USD"),
+)
+_CODES = (
+    "EUR|USD|GBP|CHF|INR|DOP|PHP|JPY|CNY|DKK|SEK|NOK|PLN|CZK|HUF|RON|TRY|CAD|AUD|NZD|MXN|BRL|ZAR|THB|SGD|HKD|AED|ILS"
+)
+_CODE_RE = re.compile(rf"\d\s?([A-Z]{{3}})$|\b({_CODES})\b")
+#: Contracts that are made where somebody lives; a subscription or a membership is often from another country.
+_LOCAL = ("energy", "telecom", "insurance", "home")
+_NAME_RE = re.compile(r"[^\W\d_]{3,}")
+
+
 @dataclass(frozen=True)
 class Letter:
     """What is known about one letter."""
@@ -262,6 +281,12 @@ change, a confirmation of the contract, a period paid beyond today. "unsure" whe
 end in the future is still running, with "ends_on". The end of a paid period is no end when the contract goes on: \
 the day after it is "renews_on". "cancelled_on" is the day of a letter that cancels the contract, also without an answer.
 - "numbers": the contract or policy number as written, without numbers of single invoices.
+- "holder": whose contract it is, as written in "to" or "about". null when no letter names a person there. Never \
+guess it from other letters.
+- "currency": the currency of the price as the letter states it, such as USD or CHF. Never turn another currency \
+into EUR.
+- Electricity, a telephone, insurance or rent from a country with another currency than {home} is "unsure", also when \
+the name fits: the letters may belong to somebody with the same name.
 - "price": what is paid regularly now, as a plain number such as 125.13, with "period" (month, quarter, half_year, \
 year). For a loan the instalment, not the sum of the loan. Take the amount that \
 applies today or from the next due day, from "amounts" or "about": the total to pay with tax, not a part of it. null \
@@ -277,7 +302,7 @@ one short sentence why it runs or ended, naming the kind of letter and its date,
 for a reader without expert knowledge.
 
 Answer with JSON only: {{"contracts": [{{"name": "", "sender": "", "category": "", "state": "", "numbers": [], \
-"holder": "", "price": null, "currency": "EUR", "period": null, "starts_on": null, "renews_on": null, \
+"holder": "", "price": null, "currency": null, "period": null, "starts_on": null, "renews_on": null, \
 "cancel_by": null, "ends_on": null, "cancelled_on": null, "property": null, "letters": [], "reason": ""}}]}}
 "category" is one of: {categories}. An empty list is a good answer for senders without a contract."""
 
@@ -302,7 +327,7 @@ def _line(letter: Letter) -> str:
 
 
 def build_messages(
-    groups: list[list[Letter]], properties: dict[int, str], language: str, today: dt.date
+    groups: list[list[Letter]], properties: dict[int, str], language: str, today: dt.date, home: str = "EUR"
 ) -> list[dict[str, str]]:
     """Return the chat messages of one call."""
     places = json.dumps({str(key): value for key, value in properties.items()}, ensure_ascii=False)
@@ -310,6 +335,7 @@ def build_messages(
         today=today.isoformat(),
         properties=places if properties else "none known, always null",
         language=language,
+        home=home,
         categories=", ".join(CATEGORIES),
     )
     lists = ["## Letters\n" + "\n".join(_line(letter) for letter in group) for group in groups]
@@ -344,6 +370,48 @@ def _cents(value: Any) -> int | None:
     return cents if 0 < cents <= 10**8 else None
 
 
+def currency_in(amount: str) -> str | None:
+    """The currency an amount is written in: ``"₹649.00"`` is INR; None when it only is a number."""
+    if match := _CODE_RE.search(amount):
+        return match.group(1) or match.group(2)
+    return next((code for sign, code in _SIGNS if sign in amount), None)
+
+
+def usual_currency(letters: Iterable[Letter]) -> str:
+    """The currency most letters of a person use."""
+    found = Counter(code for letter in letters for amount in letter.amounts if (code := currency_in(amount)))
+    return found.most_common(1)[0][0] if found else "EUR"
+
+
+def _currency(price: int | None, letters: list[Letter], said: str) -> str | None:
+    """The currency the letters state for this price, then the only one they use, then what the model said."""
+    amounts = [(amount, code) for one in letters for amount in one.amounts if (code := currency_in(amount))]
+    # The label in front may have a number of its own, so only the end is compared.
+    same = Counter(code for amount, code in amounts if price and _cents(_last_number(amount)) == price)
+    if same:
+        return same.most_common(1)[0][0]
+    used = {code for _, code in amounts}
+    if len(used) == 1:
+        return used.pop()
+    return said if len(said) == 3 and said.isascii() and said.isalpha() else None
+
+
+def _last_number(amount: str) -> str:
+    numbers = re.findall(r"\d[\d.,]*", amount)
+    return numbers[-1] if numbers else ""
+
+
+def _holder(value: Any, letters: list[Letter]) -> str | None:
+    """The holder, but only when the letters name them: a model likes to fill in the person it knows."""
+    holder = _text(value, 200)
+    words = {word.casefold() for word in _NAME_RE.findall(holder)}
+    written = " ".join(f"{one.recipient} {one.title} {one.summary}" for one in letters).casefold()
+    hits = sum(word in written for word in words)
+    # The name of an association has an address, and its first word is often shortened.
+    needed = 1 if any(char.isdigit() for char in holder) else len(words) // 2 + 1
+    return holder if words and hits >= needed else None
+
+
 def _months_between(earlier: dt.date, later: dt.date) -> int:
     return (later.year - earlier.year) * 12 + later.month - earlier.month
 
@@ -352,7 +420,9 @@ def _day_of(letter: Letter) -> dt.date | None:
     return _day((letter.date + "-01-01")[:10] if len(letter.date) == 4 else (letter.date + "-01")[:10])
 
 
-def _checked(one: dict[str, Any], by_id: dict[int, Letter], properties: Container[int], today: dt.date) -> Found | None:
+def _checked(
+    one: dict[str, Any], by_id: dict[int, Letter], properties: Container[int], today: dt.date, home: str
+) -> Found | None:
     ids = []
     for value in one.get("letters") if isinstance(one.get("letters"), list) else []:
         if str(value).isascii() and str(value).isdigit() and int(value) in by_id:
@@ -380,17 +450,21 @@ def _checked(one: dict[str, Any], by_id: dict[int, Letter], properties: Containe
     sender = _text(one.get("sender"), 200)
     if provider_key(sender) not in {provider_key(letter.sender) for letter in letters}:
         sender = Counter(letter.sender for letter in letters).most_common(1)[0][0]
-    currency = _text(one.get("currency"), 3).upper()
+    price = _cents(one.get("price"))
+    currency = _currency(price, letters, _text(one.get("currency"), 3).upper()) or home
+    category = one.get("category") if one.get("category") in CATEGORIES else "other"
+    if state == RUNNING and currency != home and category in _LOCAL:
+        state = UNSURE
     return Found(
         name=name,
         sender=sender,
-        category=one.get("category") if one.get("category") in CATEGORIES else "other",
+        category=str(category),
         state=str(state),
         letters=list(dict.fromkeys(i for letter in letters for i in (letter.series or (letter.id,)))),
         numbers=list(dict.fromkeys(numbers))[:10],
-        holder=_text(one.get("holder"), 200) or None,
-        price_cents=_cents(one.get("price")),
-        currency=currency if len(currency) == 3 and currency.isalpha() else "EUR",
+        holder=_holder(one.get("holder"), letters),
+        price_cents=price,
+        currency=currency,
         period=period,
         start_date=_day(one.get("starts_on")),
         renews_on=_day(one.get("renews_on")),
@@ -437,13 +511,13 @@ def _json(raw: str | None) -> dict[str, Any] | None:
 
 
 def parse_answer(
-    raw: str | None, groups: list[list[Letter]], properties: Container[int], today: dt.date
+    raw: str | None, groups: list[list[Letter]], properties: Container[int], today: dt.date, home: str = "EUR"
 ) -> list[Found] | None:
-    """Return the contracts of an answer, or None when it is unusable."""
+    """Return the contracts of an answer, or None when it is unusable. *home* is the person's usual currency."""
     data = _json(raw)
     rows = data.get("contracts") if data else None
     if not isinstance(rows, list):
         return None
     by_id = {letter.id: letter for group in groups for letter in group}
-    found = [_checked(one, by_id, properties, today) for one in rows if isinstance(one, dict)]
+    found = [_checked(one, by_id, properties, today, home) for one in rows if isinstance(one, dict)]
     return [one for one in found if one is not None]
