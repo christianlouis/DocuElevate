@@ -44,6 +44,7 @@ Choose the method that matches your hardware or workflow:
 | [Collect Everything About a House in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Keep the Letters of One Matter Together](howto/Matters.md) | See how an invoice and its reminders are linked by their number |
 | [Living on Your Own](howto/LivingOnYourOwn.md) | Work out the last day to cancel a contract, add your own dates, and prepare the first tax return |
+| [See What Is Missing](howto/MissingDocuments.md) | One list of missing statements, bills, tax documents and receipts, and where to fetch them |
 | [Notice Regular Mail That Does Not Arrive](howto/RegularMail.md) | Get one question when a letter that comes every month, quarter or year is missing |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Say Whom Letters Are About](howto/AssignmentRules.md) | Write rules in your own words, see why a letter was assigned, and correct the rule |

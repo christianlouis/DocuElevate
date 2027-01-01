@@ -333,7 +333,7 @@ async function sendUrl(url, filename) {
 }
 
 // ---------------------------------------------------------------------------
-// "Fetch statements": one account at a time (#1631)
+// "Fetch missing documents": one account or letter at a time (#1631, #1951)
 // ---------------------------------------------------------------------------
 
 // Set before the first await, so two downloads that finish together cannot both be taken.
@@ -357,7 +357,7 @@ async function statementServer() {
     };
 }
 
-/** Send the PDF at *url* as the statement of the open step. The step keeps the outcome for the popup. */
+/** Send the PDF at *url* as the document of the open step. The step keeps the outcome for the popup. */
 async function sendStepPdf(step, url, options) {
     if (stepBusy) return null;
     stepBusy = true;
@@ -648,6 +648,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 return sendPageAndNotify(message.tab);
             case 'LIST_STATEMENTS':
                 return Statements.loadStatements(await statementServer(), message.month);
+            case 'LIST_MISSING': {
+                // Older tokens may send files but not read the list, and older servers do not have it.
+                const wrong = { 403: 'missingNotAllowed', 404: 'missingNotThere' };
+                const server = await statementServer();
+                return Statements.loadMissing({
+                    ...server,
+                    error: async (response) => (wrong[response.status]
+                        ? new Error(chrome.i18n.getMessage(wrong[response.status])) : server.error(response)),
+                });
+            }
             case 'SEND_STATEMENT': {
                 const step = await openStep();
                 if (!step) throw new Error(chrome.i18n.getMessage('statementNoStep'));

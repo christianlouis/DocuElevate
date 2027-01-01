@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import AttentionItem, FileRecord, InboundAddress, IntegrationDirection, UserIntegration
 from app.services import tips
 from app.services.mail_copies import paused_query
+from app.services.missing_documents import known_count
 from app.services.payment_matching import open_suggestions
 from app.services.storage_copies import open_questions
 from app.services.trial_journey import trial_of
@@ -42,6 +43,7 @@ from app.utils.upcoming import DUE_NOW, due_now
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
 from app.views.decisions import CARDS_PATH
+from app.views.missing_documents import MISSING_PATH
 from app.views.next_ask import ASK_PATH
 from app.views.start_tasks import PAYMENTS_PATH, PLACES_PATH
 
@@ -225,6 +227,8 @@ def _open_work(
         if not mobile_app:  # apps in use have no text for this card
             add("mail_copies", copies_count, "/account/mail-address")
             add("storage_copy", open_questions(db, owner_id), PLACES_PATH)
+    if not mobile_app and feature_enabled("tax_and_deadlines"):
+        add("missing", known_count(owner_id), MISSING_PATH)
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
     language = detect_language(request)

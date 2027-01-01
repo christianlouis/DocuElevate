@@ -45,6 +45,7 @@ from app.views.login_steps import router as login_steps_router  # Second step an
 from app.views.matters import router as matters_router  # Matters (#1937)
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
+from app.views.missing_documents import router as missing_documents_router  # What did not arrive (#1948)
 from app.views.next_components import router as next_components_router  # Parts of the new interface (#1750)
 from app.views.notifications import router as notifications_router
 from app.views.onboarding import router as onboarding_router
@@ -145,6 +146,7 @@ router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(guides_router)  # /contracts/new, /tax/first; before /tax/{year}
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
+router.include_router(missing_documents_router)  # What is missing (/missing)
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(guided_setup_router)  # Guided setup (/setup/guided)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
