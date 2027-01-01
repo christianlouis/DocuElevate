@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.reply_drafts import author, own_contract
 from app.database import get_db
-from app.services import first_tax
+from app.services import contract_reading, first_tax
 from app.utils.contract_review import CATEGORIES
 from app.utils.contract_terms import USUAL, WITHDRAW_DAYS
 from app.utils.contracts import MERGED, PERIOD_MONTHS
@@ -46,7 +46,12 @@ def contract_terms(request: Request, contract_id: int, db: Session = Depends(get
     if contract.status == MERGED:
         raise HTTPException(status_code=404, detail="Contract not found")
     show_new_page(request)
-    return _page(request, db, "contract_terms.html", lambda: _contract_context(contract, str(contract.category or "")))
+
+    def build() -> dict[str, Any]:
+        can_read = bool(contract_reading.readable(db, contract))
+        return {**_contract_context(contract, str(contract.category or "")), "can_read": can_read}
+
+    return _page(request, db, "contract_terms.html", build)
 
 
 def _contract_context(contract: Any, category: str) -> dict[str, Any]:

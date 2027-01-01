@@ -207,16 +207,7 @@ Epic: #1930. Open: only the epic.
 
 ### Allein leben
 
-Epic: #2147. Open: 6 needs concept.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #2144 | Read minimum term and notice period from contract letters | needs concept | medium |
-| #2145 | Check the yearly statement of utility costs | needs concept | medium |
-| #2151 | Say what a price increase means and until when one can react | needs concept | medium |
-| #2152 | Keep the papers one needs again and again within reach | needs concept | medium |
-| #2146 | iPhone app: contracts and own dates as own screens | needs concept | low |
-| #2153 | Find the receipt when something breaks | needs concept | low |
+Epic: #2147. Open: only the epic.
 
 ### Vorgänge
 

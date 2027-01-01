@@ -1,0 +1,34 @@
+{# The papers everybody needs at some point, in one place (#2152). Only letters that are there already. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("papers.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+{% set there = groups | selectattr("letters") | list %}
+{% set gone = groups | rejectattr("letters") | list %}
+<div class="page slim settings guide">
+  <h1>{{ _("papers.title") }}</h1>
+  <p>{{ _("papers.text") if there else _("papers.empty") }}</p>
+  {% for group in there %}
+  <h2>{{ _("papers.kind_" ~ group.key) }}</h2>
+  {% if group.number %}
+  <details class="aside number"><summary>{{ _("papers.show_number") }}{{ ui.icon("right", 20) }}</summary>
+    <p><strong>{{ group.number }}</strong> <a class="link" href="/files/{{ group.number_file }}">{{ _("papers.number_from") }}</a></p></details>
+  {% endif %}
+  {% for letter in group.letters %}
+  {{ ui.row("/files/%d" % letter.id, "page", letter.document_title or letter.original_filename, format_date_l10n(day_of(letter))) }}
+  {% endfor %}
+  {% endfor %}
+  {% if gone %}
+  <details class="aside">
+    <summary>{{ _("papers.missing") }}{{ ui.icon("right", 20) }}</summary>
+    <p>{{ _("papers.missing_text") }}</p>
+    <ul class="steps">
+      {% for group in gone %}<li class="line"><span class="info"><strong>{{ _("papers.kind_" ~ group.key) }}</strong><span>{{ _("papers.get_" ~ group.key) }}</span></span><a class="textbtn" href="{{ upload_path }}" aria-label="{{ _('next.tax.add') }}: {{ _('papers.kind_' ~ group.key) }}">{{ _("next.tax.add") }}</a></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <div class="next-step">{{ ui.row("/purchases", "receipt", _("purchases.title"), _("purchases.nav_text")) }}
+  {% if emergency %}{{ ui.row("/account/emergency-folder", "shield", _("papers.emergency"), _("papers.emergency_text")) }}{% endif %}</div>
+</div>
+{% endblock %}
