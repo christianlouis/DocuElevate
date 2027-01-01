@@ -65,7 +65,8 @@ Tribe with an admin membership.
 
 `spec.tribes` reconciles shared Tribe membership by email. Removing a member
 from the manifest removes that membership from the named shared Tribe, but does
-not delete the user, personal Tribe or documents.
+not delete the user, personal Tribe or documents. The documents the person owns in
+that Tribe move to their personal space.
 
 ## Agent workflow
 
