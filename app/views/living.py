@@ -59,7 +59,7 @@ def price_page(request: Request, file_id: int, db: Session = Depends(get_db)) ->
             "today": dt.date.today(),
         }  # fmt: skip
 
-    return _page(request, db, "price_change.html", build, f"/files/{file_id}")
+    return _page(request, db, "price_change.html", build, "/files")
 
 
 @router.get("/files/{file_id}/statement", include_in_schema=False, dependencies=DATES)
@@ -94,7 +94,7 @@ def statement_page(request: Request, file_id: int, db: Session = Depends(get_db)
             "today": dt.date.today(),
         }
 
-    return _page(request, db, "statement.html", build, f"/files/{file_id}")
+    return _page(request, db, "statement.html", build, "/files")
 
 
 @router.get("/purchases", include_in_schema=False)
