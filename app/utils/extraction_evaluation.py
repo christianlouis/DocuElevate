@@ -436,7 +436,10 @@ def extract_for_case(
     raw_filename = metadata.get("filename") if isinstance(metadata.get("filename"), str) else None
     normalize_metadata(metadata, text)
     if deadline_rules:
-        metadata["facts"] = settle(metadata.get("facts"), metadata, text)
+        facts = settle(metadata.get("facts"), metadata, text)
+        if isinstance(facts, list):  # the answers are saved as JSON, and only dates are scored
+            facts = [{k: v for k, v in one.items() if k != "basis"} if isinstance(one, dict) else one for one in facts]
+        metadata["facts"] = facts
     return metadata, raw_filename
 
 

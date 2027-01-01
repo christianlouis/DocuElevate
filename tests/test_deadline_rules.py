@@ -177,6 +177,7 @@ def test_the_evaluation_compares_both_ways():
     assert seen == [("m?reasoning_effort=low", True), ("m", False)]
     assert by_rule["actual"]["facts"][0]["due_date"] == by_rule["expected"]["facts"][0]["due_date"] == "2026-08-27"
     assert before["expected"] == gold
+    json.dumps([by_rule, before])  # the answers are saved
 
 
 def _fact(db, file_id, due, basis):
