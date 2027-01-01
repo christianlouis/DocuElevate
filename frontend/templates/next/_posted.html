@@ -1,0 +1,38 @@
+{# What is known about a letter that went out (#1945): handed to the letter service, or posted by the person. "Sent" and
+   "delivered" are told apart everywhere. posted.js saves and deletes the notes of the person. #}
+{% import "next/_ui.html" as ui with context %}
+{% macro headline(one) -%}
+{{ _("letters.sent_on" if one.stage in ("sent", "delivered", "returned") else "letters.stage_" ~ one.stage, date=format_date_l10n(one.sent_at)) }}
+{%- endmacro %}
+{% macro note(one) -%}
+<span class="step" data-posted="{{ one.id }}">{{ _("posted.line", date=format_date_l10n(one.sent_on)) }} {{ _("letters.kind_" ~ one.way) if one.way in ("drop", "hand") else _("posted.way_" ~ one.way) }}.</span>
+<span>{{ _("letters.arrival_unknown") }}</span>
+{% if one.tracking_url %}<span><a href="{{ one.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ _("letters.track", code=one.tracking_code) }}</a></span>
+{% elif one.tracking_code %}<span>{{ _("posted.code_shown", code=one.tracking_code) }}</span>{% endif %}
+{% if one.receipt %}<span><a href="/files/{{ one.receipt.id }}">{{ _("posted.see", title=one.receipt.title) }}</a></span>{% endif %}
+<button type="button" class="textbtn" data-posted-remove="{{ one.id }}">{{ _("posted.remove") }}</button>
+{%- endmacro %}
+{% macro dialog(letters, today) -%}
+{% call ui.dialog("posted", _("posted.add")) %}
+<p>{{ _("posted.text") }}</p>
+<form id="posted-form">
+  <label{% if letters | length == 1 %} hidden{% endif %}>{{ _("posted.letter") }}<select name="letter">{% for one in letters %}<option value="{{ one.id }}">{{ one.title }}</option>{% endfor %}</select></label>
+  <label>{{ _("posted.day") }}<input type="date" name="sent_on" required max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
+  <label>{{ _("posted.way") }}<select name="way">
+    <option value="letter">{{ _("posted.way_letter") }}</option>
+    <option value="drop">{{ _("letters.kind_drop") }}</option>
+    <option value="hand">{{ _("letters.kind_hand") }}</option>
+    <option value="fax">{{ _("posted.way_fax") }}</option>
+    <option value="person">{{ _("posted.way_person") }}</option>
+  </select></label>
+  <label>{{ _("posted.code") }}<input name="tracking_code" maxlength="40" pattern="[A-Za-z0-9 ]*" autocomplete="off"></label>
+  <input type="hidden" name="receipt_id">
+  <p role="status" data-receipt-shown data-text="{{ _('posted.see') }}" hidden></p>
+  <details><summary>{{ _("posted.receipt") }}</summary>
+    <p class="hint">{{ _("posted.receipt_hint") }}</p>
+    {% with picker_event = "receiptpicked", matter = none %}{% include "next/_letter_picker.html" %}{% endwith %}
+  </details>
+  <button type="submit" class="primary">{{ _("common.save") }}</button>
+</form>
+{% endcall %}
+{%- endmacro %}

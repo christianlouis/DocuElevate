@@ -2,11 +2,12 @@
 
 import datetime as dt
 import json
+import os
 
 import pytest
 
 from app.config import settings
-from app.models import DocumentFact, FileRecord, Matter, MatterDocument
+from app.models import DocumentFact, FileRecord, Matter, MatterDocument, SentLetter
 from app.services import matters
 from tests.browser import launch_browser
 from tests.live_app import live_app
@@ -278,7 +279,7 @@ def test_letters_come_go_and_move(client, db_session, tribe, browser):
         page.get_by_role("button", name="Move: Beta").click()
         page.locator(f'#move [data-target="{other}"]').click()
         page.get_by_role("button", name="Add a letter").click()
-        page.locator("[data-pick-search]").fill("Gamma")
+        page.locator("#letters [data-pick-search]").fill("Gamma")
         page.locator(".picker").get_by_role("button", name="Gamma").click()
         page.locator("a.back").click()
         page.wait_for_url("**/matters")
@@ -344,3 +345,129 @@ def test_fits_and_can_be_hit(client, db_session, tribe, browser, width):
                     .map(([html]) => html)"""
             )
             assert small == []
+
+
+# ── What went out (#1945) ──
+
+
+def _sent(db, file_id: int, status: str = "sent", owner: str = "anna", **fields) -> None:
+    db.add(
+        SentLetter(
+            owner_id=owner,
+            file_id=file_id,
+            title="Objection",
+            provider="letterxpress",
+            reference=f"DE-{file_id}-{status}-{len(fields)}",
+            status=status,
+            is_test=False,
+            options=json.dumps({"recipient": {"name": "A", "street": "B 1", "zip": "12345", "city": "C"}}),
+            pages=1,
+            sha256="0" * 64,
+            created_at=dt.datetime.now(dt.UTC),
+            confirmed_at=dt.datetime.now(dt.UTC),
+            **fields,
+        )
+    )
+    db.commit()
+
+
+def _timeline(client, matter: int, **options) -> str:
+    html = _open(client, f"/matters/{matter}", **options)
+    return html[html.index('class="timeline"') : html.index("</ol>")]
+
+
+def test_a_sent_letter_is_on_the_timeline_and_not_called_delivered(client, db_session, tribe):
+    notice, objection = _letter(db_session, "The notice", 9), _letter(db_session, "The objection")
+    matter = _matter(db_session, "Tax 2025", notice, objection)
+    _sent(db_session, objection, tracking_code="RT123456789DE", tracking_status="In Zustellung")
+    shown = _timeline(client, matter)
+    assert "Sent on" in shown and "Whether it arrived is not known." in shown and "piececode=RT123456789DE" in shown
+    assert "delivered" not in shown
+    page = _open(client, f"/matters/{matter}")
+    assert "No answer yet" in page
+    assert f'value="{(TODAY + dt.timedelta(days=matters.WAIT_DAYS)).isoformat()}"' in page
+
+
+@pytest.mark.parametrize(
+    ("status", "fields", "says", "not_says"),
+    [
+        ("failed", {"error": "refused"}, "Not sent, tried on", "Sent on"),
+        ("accepted", {}, "not posted yet", "Sent on"),
+        ("held", {}, "not posted yet", "Sent on"),
+        ("unclear", {}, "Not known yet whether", "Sent on"),
+        ("sent", {"tracking_status": "Zugestellt am 2.1."}, "Registered letter delivered", "is not known"),
+        ("sent", {"tracking_status": "Rücksendung"}, "Registered letter comes back", "is not known"),
+    ],
+)
+def test_each_state_of_a_sent_letter_has_its_own_words(client, db_session, tribe, status, fields, says, not_says):
+    letter = _letter(db_session, "The objection")
+    matter = _matter(db_session, "Tax 2025", letter)
+    _sent(db_session, letter, status, **fields)
+    shown = _timeline(client, matter)
+    assert says in shown and not_says not in shown
+    if status == "failed":
+        assert "LetterXpress did not accept this." in shown
+        assert "No answer yet" not in _open(client, f"/matters/{matter}")
+
+
+def test_a_posting_noted_by_hand_shows_its_receipt(client, db_session, tribe):
+    letter, receipt = _letter(db_session, "The objection"), _letter(db_session, "Receipt of the post office")
+    matter = _matter(db_session, "Tax 2025", letter)
+    day = TODAY - dt.timedelta(days=2)
+    body = {"sent_on": day.isoformat(), "way": "drop", "tracking_code": "RT 1234 5678 9DE", "receipt_id": receipt}
+    with signed_in(client, "anna"):
+        saved = client.post(f"/api/files/{letter}/proofs", json=body)
+        assert saved.status_code == 201, saved.text
+        assert client.post(f"/api/files/{letter}/proofs", json=body).json()["id"] == saved.json()["id"]
+    shown = _timeline(client, matter)
+    assert "Posted by you on" in shown and f'href="/files/{receipt}"' in shown and "RT123456789DE" in shown
+    assert "Whether it arrived is not known." in shown and "From you" in shown
+    wait = (day + dt.timedelta(days=matters.WAIT_DAYS)).isoformat()
+    assert f'value="{wait}"' in _open(client, f"/matters/{matter}")
+    assert "Posted by you on" in _open(client, f"/files/{letter}")
+    # Others who see the letter do not see what its owner noted.
+    assert "Posted by you on" not in _open(client, f"/matters/{matter}", "ben")
+    with signed_in(client, "anna"):
+        assert client.delete(f"/api/letter-proofs/{saved.json()['id']}").status_code == 204
+    shown = _timeline(client, matter)
+    assert "Posted by you on" not in shown and "From you" not in shown
+
+
+def test_only_the_owner_notes_a_posting(client, db_session, tribe):
+    letter, hidden = _letter(db_session, "The objection"), _letter(db_session, "Private", private=True)
+    bens = _letter(db_session, "Of Ben", owner="ben", private=True)
+    body = {"sent_on": TODAY.isoformat()}
+    for user, file_id, status in (("ben", letter, 403), ("ben", hidden, 404), ("zoe", letter, 404)):
+        with signed_in(client, user):
+            assert client.post(f"/api/files/{file_id}/proofs", json=body).status_code == status
+    with signed_in(client, "anna"):
+        path = f"/api/files/{letter}/proofs"
+        assert client.post(path, json={**body, "receipt_id": bens}).status_code == 404
+        assert client.post(path, json={**body, "receipt_id": letter}).status_code == 422
+        tomorrow = (TODAY + dt.timedelta(days=1)).isoformat()
+        assert client.post(path, json={"sent_on": tomorrow}).status_code == 422
+        assert client.post(path, json={**body, "tracking_code": "<b>"}).status_code == 422
+        note = client.post(path, json=body).json()["id"]
+    with signed_in(client, "ben"):
+        assert client.delete(f"/api/letter-proofs/{note}").status_code == 404
+
+
+def test_a_posting_is_noted_in_the_browser(client, db_session, tribe, browser):
+    letter, _ = _letter(db_session, "The objection"), _letter(db_session, "Receipt")
+    matter = _matter(db_session, "Tax 2025", letter)
+    with signed_in(client, "anna"), live_app(client) as address:
+        page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
+        page.goto(f"{address}/matters/{matter}")
+        page.get_by_role("button", name="Note a posting").click()
+        form = page.locator("#posted-form")
+        form.locator("summary").click()
+        form.locator("[data-pick-search]").fill("Receipt")
+        form.locator("[data-pick-list] button", has_text="Receipt").click()
+        form.get_by_text("Receipt: Receipt").wait_for()
+        if os.environ.get("SHOT"):
+            page.screenshot(path=os.environ["SHOT"] + "f.png")
+        form.get_by_role("button", name="Save").click()
+        page.locator("[data-posted]").wait_for()
+        if os.environ.get("SHOT"):
+            page.screenshot(path=os.environ["SHOT"], full_page=True)
+        assert page.locator(".timeline a", has_text="Receipt: Receipt").count() == 1

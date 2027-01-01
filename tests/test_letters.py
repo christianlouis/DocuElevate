@@ -23,8 +23,8 @@ from pypdf import PdfReader, PdfWriter
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileRecord, LetterAccount, Matter, SentLetter
-from app.services import letter_pdf, letters, letterxpress
+from app.models import FileRecord, LetterAccount, LetterProof, Matter, MatterDocument, SentLetter
+from app.services import letter_pdf, letters, letterxpress, matters
 from app.services.letter_pdf import Address, LetterError
 from app.tasks.letters import refresh_letters
 from app.utils.encryption import decrypt_value
@@ -870,6 +870,35 @@ def test_a_test_letter_is_not_reported(
     assert told == [] and letters.sent_as(db_session, "alice", [record.id]) == {}
 
 
+def test_posting_puts_a_document_into_the_matter_of_its_number(
+    alice, db_session: Session, tmp_path: Path, service: Service
+) -> None:
+    _connect(alice)
+    text = "Rechnungsnummer: RE-2026-4711"
+    details = {"absender": "Muster GmbH", "empfaenger": "Alice", "date": "2026-12-20"}
+    earlier = _document(db_session, tmp_path, ocr_text=text, ai_metadata=json.dumps(details))
+    matters.attach(db_session, earlier)
+    own = {"absender": "Alice", "empfaenger": "Muster GmbH", "date": "2026-12-28"}
+    record = _document(db_session, tmp_path, ocr_text=text, ai_metadata=json.dumps(own))
+    db_session.commit()
+    letter = _prepare(alice, record)
+    assert matters.linked_matter(db_session, record.id) is None
+    alice.post(f"/api/letters/{letter['id']}/send")
+    db_session.expire_all()
+    matter = matters.linked_matter(db_session, record.id)
+    assert matter is not None and matter.id == matters.linked_matter(db_session, earlier.id).id
+    link = db_session.query(MatterDocument).filter_by(file_id=record.id).one()
+    assert link.direction == "out"
+    # It turns out that it never went out: it stays in the matter, but no longer as a letter of the person.
+    service.jobs.clear()
+    row = db_session.get(SentLetter, letter["id"])
+    row.status, row.provider_id, row.confirmed_at = "unclear", None, letters._now() - 2 * letters.UNCLEAR_FOR
+    db_session.commit()
+    letters.refresh_open(db_session)
+    db_session.expire_all()
+    assert row.status == "failed" and letters.stage(row) == "failed" and link.direction == "in"
+
+
 def _migration(name: str):
     path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -877,6 +906,21 @@ def _migration(name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_migration_of_the_proofs_up_and_down() -> None:
+    migration = _migration("215_letter_proofs")
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(sa.text("CREATE TABLE files (id INTEGER PRIMARY KEY)"))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+            migration.upgrade()  # a second run changes nothing
+            columns = {c["name"] for c in sa.inspect(connection).get_columns("letter_proofs")}
+            assert columns == {c.name for c in LetterProof.__table__.columns}
+            migration.downgrade()
+        assert sa.inspect(connection).get_table_names() == ["files"]
+    engine.dispose()
 
 
 def test_migration_up_and_down() -> None:

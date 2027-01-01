@@ -18,7 +18,8 @@ from typing import Any
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, LetterAccount, LetterDraft, SentLetter
+from app.models import FileRecord, LetterAccount, LetterDraft, LetterProof, SentLetter
+from app.services import matters
 from app.services.letter_pdf import MAX_SHEETS, Address, LetterError, build_letter, first_page_image, sheets
 from app.services.letterxpress import (
     CANCEL_MINUTES,
@@ -55,6 +56,8 @@ OPEN = ("unclear", "accepted", "held")
 TRACKING_URL = "https://www.deutschepost.de/de/s/sendungsverfolgung/verfolgen.html?piececode={code}"
 DELIVERED = "delivered"
 RETURNED = "returned"
+#: What is known about a letter, in the words of ``letters.stage_<name>``. "sent" never claims that it arrived.
+FAILED, UNCLEAR, HANDED_OVER, SENT = "failed", "unclear", "handed_over", "sent"
 
 
 def _now() -> datetime:
@@ -279,7 +282,7 @@ def _wrong_target(job: Job, choice: dict[str, Any]) -> str | None:
     return None
 
 
-def tracking_url(letter: SentLetter) -> str | None:
+def tracking_url(letter: SentLetter | LetterProof) -> str | None:
     """Return the page of the Deutsche Post about a registered letter, if its number looks like one."""
     code = re.sub(r"\s", "", str(letter.tracking_code or ""))
     return TRACKING_URL.format(code=code) if re.fullmatch(r"[A-Za-z0-9]{8,40}", code) else None
@@ -291,6 +294,30 @@ def arrival(letter: SentLetter) -> str | None:
     if text.startswith("zugestellt"):
         return DELIVERED
     return RETURNED if re.search(r"\bzurück(?!gestellt)|rücksendung", text) else None
+
+
+def stage(letter: SentLetter) -> str:
+    """Return what is known for sure: one of the names above, :data:`DELIVERED` or :data:`RETURNED`."""
+    if letter.status in ("failed", "cancelled"):
+        return FAILED
+    if letter.status in ("sending", "unclear"):
+        return UNCLEAR
+    if letter.status != "sent":
+        return HANDED_OVER
+    return arrival(letter) or SENT
+
+
+def _into_matter(db: Session, letter: SentLetter) -> None:
+    """Bring the matter of the document up to date. It is optional, so it never stops a letter."""
+    record = db.get(FileRecord, letter.file_id) if letter.file_id else None
+    if record is None or letter.is_test:
+        return
+    try:
+        matters.follow_sending(db, record)
+        db.commit()
+    except Exception as exc:  # noqa: BLE001 - the letter is on its way, whatever happens here
+        db.rollback()
+        logger.warning("Letter %s: its matter was not updated (%s)", letter.id, type(exc).__name__)
 
 
 def _tell(db: Session, letter: SentLetter, news: str) -> None:
@@ -365,12 +392,14 @@ def send(db: Session, owner_id: str, letter: SentLetter, record: FileRecord | No
         db.commit()
         if not isinstance(exc, AnswerLost):
             logger.exception("Letter %s: sending ended unexpectedly", letter.id)
+        _into_matter(db, letter)
         return
     _apply(letter, job)
     db.commit()
     wrong = _wrong_target(job, choice)
     if wrong:
         _stop_wrong_address(db, client, letter, wrong)
+    _into_matter(db, letter)
     logger.info("Letter %s handed over (%s, %s pages)", letter.id, letter.status, letter.pages)
 
 
@@ -414,6 +443,7 @@ def cancel(db: Session, owner_id: str, letter: SentLetter) -> None:
     _take_back(_client(account, live=not letter.is_test), letter)
     letter.checked_at = _now()
     db.commit()
+    _into_matter(db, letter)
 
 
 def _find(db: Session, client: LetterXpress, letter: SentLetter, choice: dict[str, Any]) -> Job | None:
@@ -431,7 +461,7 @@ def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
     """Ask the service for the state of one letter."""
     client = _client(account, live=not letter.is_test)
     choice = json.loads(str(letter.options))
-    before = arrival(letter)
+    before, was = arrival(letter), stage(letter)
     if letter.provider_id:
         number = str(letter.provider_id)
         job = client.get(number) if letter.delivery == PRINT else client.get_mail(number)
@@ -448,6 +478,8 @@ def refresh(db: Session, letter: SentLetter, account: LetterAccount) -> None:
         letter.checked_at = _now()
     news = arrival(letter)
     db.commit()
+    if stage(letter) != was:
+        _into_matter(db, letter)
     if news and news != before and not letter.is_test:
         _tell(db, letter, news)
 
@@ -518,6 +550,7 @@ def letter_view(letter: SentLetter) -> dict[str, Any]:
         "tracking_status": letter.tracking_status,
         "tracking_url": tracking_url(letter),
         "arrival": arrival(letter),
+        "stage": stage(letter),
         "registered": choice.get("registered", ""),
         "can_cancel": can_cancel(letter),
         "sent_at": _utc(letter.confirmed_at) if letter.confirmed_at else None,

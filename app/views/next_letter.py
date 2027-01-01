@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentFact, DocumentRecipient, FileRecord
+from app.services import letter_proofs
 from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
@@ -249,13 +250,15 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     scan = _scan(db, request, record)
     matter = matter_of_letter(db, request, record)
     language = detect_language(request)
+    out = direction_of(db, int(record.id)) == "out"
+    posted = letter_proofs.proofs_of(db, owner_id or "default", [int(record.id)]) if role == "owner" else {}
     return {
         "me": people[0],
         "file": record,
         "fields": _fields(db, record, language),
         "tasks": _tasks(db, record, matter["current"], language, role == "owner"),
         "can_edit": can_edit,
-        "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
+        "can_reply": role == "owner" and not out,
         "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,
         "trash_days": retention_days(),
         "can_send": role == "owner" and record.protection_level != LEVEL_E and sending_enabled(),
@@ -277,6 +280,9 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "sent_letters": sent_as(db, owner_id or "default", [int(record.id)]).get(int(record.id), [])
         if role == "owner"
         else [],
+        "posted_letters": posted.get(int(record.id), []),
+        "can_post": out and role == "owner",
+        "today": date.today(),
         "paid_on": paid.paid_on if paid else None,
         "arrival_stamp": stamp_of(db, record),
         "history": history_of(db, record, owner_id, language, can_edit=can_edit),

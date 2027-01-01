@@ -64,6 +64,7 @@ from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
 from app.api.letter_fonts import router as letter_fonts_router  # Own fonts for letters (#2060)
 from app.api.letter_looks import router as letter_looks_router  # Looks of own letters (#2072)
+from app.api.letter_proofs import router as letter_proofs_router  # Letters posted by hand (#1945)
 from app.api.letter_senders import router as letter_senders_router  # Senders of own letters (#2058)
 from app.api.letter_texts import router as letter_texts_router  # Own texts for letters (#2064)
 from app.api.letters import router as letters_router  # Printed letters
@@ -255,6 +256,7 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(letter_proofs_router)
 router.include_router(send_documents_router)
 router.include_router(addresses_router)
 router.include_router(signatures_router)

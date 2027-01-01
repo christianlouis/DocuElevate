@@ -2267,6 +2267,10 @@ A matter links the letters that belong together, such as an invoice and its remi
 | `GET /api/files/{id}/matter` | The `matter` of a letter, or a `hint` at a recent one of the same sender without a shared number |
 | `PUT /api/files/{id}/matter` | `{"matter_id": n}` moves the letter there, `{"with_file_id": n}` puts it together with another letter, `{}` takes it out. No rule changes this later |
 
+`POST /api/files/{id}/proofs` notes that the owner posted a letter without DocuElevate: `sent_on` (a date, not in the
+future), `way` (`letter`, `drop`, `hand`, `fax` or `person`), and optionally `tracking_code` and `receipt_id`, the
+document that shows it. `DELETE /api/letter-proofs/{id}` takes the note back; the receipt stays.
+
 `POST /api/files/{id}/matter/wait` with `{"until": "2027-01-15"}` waits for the reply to a letter; one without a matter
 starts its own. The owner is reminded once on the day after. The matter is then `open` and keeps `waiting_until` until a
 letter arrives or its state is changed.

@@ -18,6 +18,7 @@ from app.services import (
     letter_enclosures,
     letter_fonts,
     letter_looks,
+    letter_proofs,
     letter_proxy,
     letter_requests,
     letter_senders,
@@ -150,6 +151,9 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         # A new address for a new content, so that the browser does not show the picture it already has.
         "print_key": print_key,
         "sent_letters": sent_as(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), []) if filed else [],
+        "posted_letters": letter_proofs.proofs_of(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), [])
+        if filed
+        else [],
         "written_on": day_text(service.day_of(draft).isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},
         "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(
