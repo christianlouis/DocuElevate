@@ -12,11 +12,11 @@ Every entry has a key: ``mail:<hint>:<day>``, ``statement:<account>:<month>``, `
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from typing import Any
+from uuid import NAMESPACE_OID, uuid5
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Query, Session
@@ -201,7 +201,8 @@ def _mail(db: Session, owner_id: str | None) -> list[Entry]:
 
 
 def _name_key(name: str) -> str:
-    return hashlib.sha256(name.casefold().encode()).hexdigest()[:12]
+    """Return a short, stable id for a name, so that keys stay short. It protects nothing."""
+    return uuid5(NAMESPACE_OID, name.casefold()).hex[:12]
 
 
 def _tax_key(year: int, person: str, kind: str, name: str = "") -> str:
