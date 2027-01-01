@@ -1510,6 +1510,14 @@ class Settings(BaseSettings):
         ),
     )
 
+    arrival_stamp_renewal_enabled: bool = Field(
+        default=False,
+        description=(
+            "Renew time stamps one year before their certificates run out: one new stamp covers thousands of old ones. "
+            "Runs once a day. Default: False."
+        ),
+    )
+
     archive_pdf_enabled: bool = Field(
         default=False,
         description=(

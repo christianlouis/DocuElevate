@@ -288,7 +288,18 @@
     "open_document": "Open the document",
     "correct": "Correct the details",
     "per_storage": "Look at each storage",
-    "older_on_web": "Older ones that can wait (web page)"
+    "older_on_web": "Older ones that can wait (web page)",
+    "version_new": "New",
+    "version_old": "In the archive",
+    "version_better": "Better",
+    "version_quality": "Quality {score} of 100",
+    "version_added": "Added on {date}",
+    "version_page": "Page {page} of {pages}",
+    "version_no_page": "There is no such page here",
+    "version_back": "Previous page of both",
+    "version_next": "Next page of both",
+    "version_large": "{version}: show page {page} large",
+    "version_close": "Close"
   },
   "metadata": {
     "edit": "Edit",

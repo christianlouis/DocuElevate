@@ -780,7 +780,7 @@ def test_the_person_who_turns_a_page_is_remembered(client, db_session, tmp_path)
 def test_migration(tmp_path):
     """Set MIGRATION_TEST_URL to an empty PostgreSQL database to run the same check there."""
     migrations = []
-    for name in ("198_document_versions", "200_version_stamps", "204_source_turns"):
+    for name in ("198_document_versions", "200_version_stamps", "204_source_turns", "221_stamp_renewals"):
         path = ROOT / "migrations" / "versions" / f"{name}.py"
         spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
         migrations.append(importlib.util.module_from_spec(spec))

@@ -2524,6 +2524,7 @@ What the stamp proves, what it does not prove, and how others check it is explai
 |---|---|---|
 | `ARRIVAL_STAMP_ENABLED` | Give new originals a time stamp. | `false` |
 | `ARRIVAL_STAMP_ARCHIVE_ENABLED` | Also stamp the originals from before the switch. | `false` |
+| `ARRIVAL_STAMP_RENEWAL_ENABLED` | Renew time stamps one year before their certificates run out. | `false` |
 | `ARRIVAL_STAMP_URL` | Address of the time stamping service (RFC 3161, SHA-256, no sign-in). | `http://timestamp.sectigo.com/qualified` |
 | `ARRIVAL_STAMP_PER_RUN` | Time stamps per run, 1 to 50. A run starts every 5 seconds. | `1` |
 
@@ -2549,6 +2550,23 @@ What the stamp proves, what it does not prove, and how others check it is explai
   the time of the stamp, never the time of arrival. If a document waits for more than six hours, the worker logs an error.
 - The worker with the queue `upload_maintenance` needs `WORKDIR` and access to the service and to the lists
   (`ec.europa.eu` and the addresses named there).
+
+### Renewing time stamps
+
+The certificate behind a time stamp runs out after some years, for the default service in August 2034. A stamp that was
+not renewed before then proves nothing any more. The backup page (`/admin/backup`) shows the date of the first one.
+
+- From one year before, `ARRIVAL_STAMP_RENEWAL_ENABLED` renews the stamps once a day. One new stamp covers up to 20,000
+  old ones, so a whole archive needs one or two requests. The documents and the old stamps are not touched.
+- With the switch off, DocuElevate only counts. The backup page and the worker log warn one year ahead.
+- [`docuelevate renew-stamps`](CLIGuide.md#renew-stamps-renew-time-stamps-before-they-run-out) shows what is due and sends
+  nothing. With `--apply` it renews right away, also while the switch is off.
+- First, the lists of revoked certificates are fetched from the addresses in the certificates and kept (for the default
+  service `crl.sectigo.com`). If that fails, DocuElevate tries again every day, and renews without them only in the last
+  half year. Certificates that name only an OCSP address are renewed without such a list.
+- A new stamp has to last at least half a year longer than the old ones. Otherwise it is thrown away and the log says so.
+  Then the service has no newer certificate yet, or you need another `ARRIVAL_STAMP_URL`.
+- The worker with the queue `knowledge_research` does this. It needs access to the service and to the lists.
 
 The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after processing. It does not check the answer.
 

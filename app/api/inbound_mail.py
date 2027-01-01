@@ -482,7 +482,7 @@ def download_mail(
     headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
     if stamped:
         stamp = inbound_mail.stamp_of_mail(db, mail)
-        package = pack(path, f"mail-{file_id}.eml", str(stamp.sha256), bytes(stamp.token)) if stamp else None
+        package = pack(path, f"mail-{file_id}.eml", str(stamp.sha256), stamp) if stamp else None
         if package is None:
             raise HTTPException(status_code=404, detail="No time stamp that fits this mail")
         return FileResponse(

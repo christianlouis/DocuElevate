@@ -19,8 +19,10 @@ from app.utils.arrival_stamp import stamp_of
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
 from app.utils.page_turns import PageEdits
+from app.utils.sent_files import name_of
 from app.utils.signed_pdf import is_signed
 from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
+from app.utils.stamp_renewal import renewed_at
 from app.utils.text_corrections import correct_text, stored_corrections, to_json, undone
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
@@ -33,6 +35,7 @@ _PICTURES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
 #: Steps with a text of their own that needs nothing filled in.
 _PLAIN_STEPS = frozenset(
     {
+        "convert",
         "crop",
         "details",
         "import",
@@ -154,7 +157,13 @@ def _looks(media_type: str | None) -> str:
 
 def _proof(stamp: Any, label: str, url: str, locale: str) -> dict[str, Any]:
     issuer = translate(f"arrival_stamp.issuer_{stamp.issuer_state}", locale, name=stamp.authority)
-    return {"label": translate(f"versions.{label}", locale), "at": stamp.stamped_at, "issuer": issuer, "url": url}
+    return {
+        "label": translate(f"versions.{label}", locale),
+        "at": stamp.stamped_at,
+        "issuer": issuer,
+        "renewed_at": renewed_at(stamp),
+        "url": url,
+    }
 
 
 def _proofs(row: DocumentVersion, arrival: Any, stamps: dict[int, Any], locale: str) -> list[dict[str, Any]]:
@@ -266,6 +275,25 @@ def _mail(db: Session, record: FileRecord, user_id: str | None, locale: str) -> 
     ]
 
 
+def _sent(db: Session, record: FileRecord, locale: str) -> list[dict[str, Any]]:
+    """The photo, Office file or text that became the PDF, exactly as it was sent."""
+    if versions.stored_file(record.sent_file_path) is None:
+        return []
+    stamp = stamp_of(db, record, sent=True)
+    url = f"/api/files/{record.id}/download?version=sent"
+    return [
+        {
+            "text": translate("versions.source_sent", locale, name=name_of(record)),
+            "at": None,
+            "url": url,
+            "stamped_at": stamp.stamped_at if stamp else None,
+            **_source_changes([], [], locale),
+            "kind": "sent",
+            "proof_url": f"{url}-stamped" if stamp else None,
+        }
+    ]
+
+
 def _source_changes(numbers: list[int], changes: list[Any], locale: str) -> dict[str, str | None]:
     """Which pages of a source were turned, mirrored or cropped for the new document, in words."""
     found: dict[str, list[int]] = {"turned": [], "mirrored": [], "cropped": []}
@@ -279,7 +307,7 @@ def _source_changes(numbers: list[int], changes: list[Any], locale: str) -> dict
 
 def sources(db: Session, record: FileRecord, user_id: str | None, locale: str) -> list[dict[str, Any]]:
     """Where the pages came from. Only who may open the source gets its title and a link."""
-    found = _mail(db, record, user_id, locale)
+    found = [*_mail(db, record, user_id, locale), *_sent(db, record, locale)]
     rows = sources_of(db, int(record.id))
     kind = "scan" if record.split_parent_id is not None else "document"
     for row in rows:
@@ -368,7 +396,7 @@ def sources_of(db: Session, file_id: int) -> list[DocumentSource]:
 def proof_of(db: Session, record: FileRecord, user_id: str | None) -> dict[str, Any] | None:
     """What can be put into the package of *record*, or None when nothing of it has a time stamp."""
     file_id = int(record.id)
-    if stamp_of(db, record) is None and not stamps_of(db, file_id):
+    if not (stamp_of(db, record) or stamp_of(db, record, sent=True) or stamps_of(db, file_id)):
         return None
     visible = any(visible_source(db, one, user_id) for one in sources_of(db, file_id))
     kind = "scan" if record.split_parent_id is not None else "document"

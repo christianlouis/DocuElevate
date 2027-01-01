@@ -317,7 +317,7 @@ def test_backup_page_shows_the_state(env: SimpleNamespace) -> None:
     status = original_copy.copy_status(env.db)
     assert (status["copies"], status["bytes"], status["waiting"], status["overdue"]) == (1, 8, 1, True)
     source = Path(templates.env.loader.searchpath[0], "backup.html").read_text("utf-8")
-    block = source[source.index("  {% if original_copies.destination") : source.index("  <!-- Upload restore section")]
+    block = source[source.index("  {% if original_copies.destination") : source.index("  {% if stamps.stamps")]
     from app.utils.i18n import translate
 
     html = templates.env.from_string(block).render(original_copies=status, _=translate)

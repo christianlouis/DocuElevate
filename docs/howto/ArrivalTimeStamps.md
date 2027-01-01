@@ -22,15 +22,28 @@ For a **qualified** time stamp, European law presumes that the date and time are
   ([issue 1950](https://github.com/christianlouis/DocuElevate/issues/1950)).
 - **When the document arrived.** The time is that of the stamp. It lies shortly after the arrival, or later when the
   service could not be reached.
-- **What happened before DocuElevate stored it.** A photo, an office file or the text of a mail is turned into a PDF on
-  arrival. For these, the PDF is the stored original that gets the stamp, not the file you sent. A mail that is stored
-  as a whole has [a stamp of its own](#mails).
-
+- **What happened before DocuElevate stored it**, for example on the way through a mail program.
 - **Anything about the time before the stamp.** The operator can also have older documents stamped. Such a stamp says that
   the file is unchanged since that day, not since it arrived.
 
 If the operator has not stored a stamp for a document, for example because it is older than the switch, the page shows
 nothing about it.
+
+## Photos, Office files and texts
+
+DocuElevate turns a photo, an Office file, a text or an invoice in XML into a PDF. The file exactly as it was sent is kept
+as well and has a time stamp of its own. How you get it depends on the way it came:
+
+| The file came | Where it is under **Original and changes** |
+|---|---|
+| by upload, watch folder, scan app, WebDAV, SFTP or the intake API | The line "Made into a PDF from the file that was sent". The link gives you the file, **Download this file with time stamp** gives you both as one `.asics` file. The PDF has a second stamp |
+| with a mail, or in a bulk upload | It is the **original** itself |
+
+The proof package holds it in both cases. When the document is deleted for good, the sent file goes with it.
+
+- Files that were uploaded before January 2027 were kept as a PDF only. Nothing can bring the sent file back.
+- When a mail holds a PDF and the matching invoice in XML, DocuElevate puts the XML into the PDF, and that file is the
+  original. The mail as it came has both, if it is [kept](#mails).
 
 ## Signed PDFs
 
@@ -52,7 +65,7 @@ without DocuElevate can check:
 | In the package | What it is |
 |---|---|
 | `proof.pdf` | A page to read: what was changed and when, what the time stamps prove and what they do not |
-| `files/` | The file as received (`received.pdf`) and the present version (`version-2.pdf`) |
+| `files/` | The file as received (`received.pdf`) and the present version (`version-2.pdf`). For a photo or an Office file that became a PDF also the file as it was sent (`sent.jpg`) |
 | `stamps/` | The answers of the time stamping service. A changed version has a record (`version-2.json`) with a stamp on it |
 | `certificates.pem` | The certificates that came with the stamps |
 | `check.txt` | The commands to check every stamp, ready to copy |
@@ -108,4 +121,24 @@ stamped, if you [switch that on](EmailIngestion.md#keep-whole-mails).
 ## How long it holds
 
 The certificate of a time stamping service runs out after some years; for the default service that is in 2034. Before
-that, a stamp has to be renewed with a newer one. DocuElevate does not do this yet.
+that, a newer time stamp has to confirm the old one. The operator can have DocuElevate do this automatically
+([Configuration Guide](../ConfigurationGuide.md#renewing-time-stamps)). If that is not done in time, the old stamp proves
+nothing any more.
+
+The document page then also says when the stamp was renewed. The time of the first stamp stays the one that counts. What
+you download changes a little:
+
+- An `.asics` file holds `META-INF/evidencerecord.ers` instead of `META-INF/timestamp.tst`. This is an evidence record after
+  RFC 4998 with the first stamp and all later ones.
+- The proof package also holds `received.ers` (the same record), `received.renewed.tst` (the old stamp together with the
+  list of revoked certificates of its day) and `renewal-1.tst` (the newer stamp).
+
+One newer stamp covers many old ones. That is why `check.txt` then has a second part: a few lines calculate the way from
+the old stamp to the checksum in the newer one. They need `openssl` and `perl`, which Linux and macOS bring along. The
+numbers in between are checksums and say nothing about other documents.
+
+Two things are not renewed:
+
+- **The stamp inside a filed PDF/A copy.** That would change the file. The original with its stamp is what counts.
+- **The checksum method itself.** Should SHA-256 ever become weak, every file has to be read again and stamped with a
+  stronger method. Nothing suggests that today.

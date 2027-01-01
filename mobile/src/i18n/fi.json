@@ -288,7 +288,18 @@
     "open_document": "Avaa asiakirja",
     "correct": "Korjaa tiedot",
     "per_storage": "Tarkista jokainen tallennuspaikka",
-    "older_on_web": "Vanhemmat, joilla ei ole kiirettä (verkkosivu)"
+    "older_on_web": "Vanhemmat, joilla ei ole kiirettä (verkkosivu)",
+    "version_new": "Uusi",
+    "version_old": "Arkistossa",
+    "version_better": "Parempi",
+    "version_quality": "Laatu {score}/100",
+    "version_added": "Lisätty {date}",
+    "version_page": "Sivu {page}/{pages}",
+    "version_no_page": "Tätä sivua ei ole tässä",
+    "version_back": "Molempien edellinen sivu",
+    "version_next": "Molempien seuraava sivu",
+    "version_large": "{version}: näytä sivu {page} suurena",
+    "version_close": "Sulje"
   },
   "metadata": {
     "edit": "Muokkaa",
