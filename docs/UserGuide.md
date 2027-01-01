@@ -765,6 +765,8 @@ If you answer the question about a scan with **Split is right** (on a card, in t
 
 **Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.
 
+**Remove somebody from your Tribe.** A Tribe admin does this under **Manage Tribe**. The person keeps the documents they own: these move to their personal space, and the others no longer see them unless a document was shared with them by name. The question before it says how many documents that concerns. Post that still waits in the Tribe's inbox stays there. Removed by mistake? The operator can [move the documents back](CLIGuide.md#tribe-departures-who-was-removed-from-a-tribe).
+
 **First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up for the post that is scanned in the Tribe. The first button leads to their documents. **Add my own post** is for members who also get post somewhere else, for example at an address of their own: it leads to the [guided setup](howto/GuidedSetup.md), and its steps then wait on their start page. People who create their own account still get the full wizard.
 
 ![Welcome page for an invited member, in German](images/welcome-member.png)

@@ -458,6 +458,21 @@ Open `/login?message=Emergency+sign-in`, then sign in with the account id and th
 - The list shows accounts that signed in as admin before. An account with a complimentary plan appears there as well, so
   check the name before you confirm.
 
+### `tribe-departures` — Who was removed from a Tribe
+
+Somebody who is removed from a Tribe keeps the documents they own: these move to their personal space. This command
+runs on the server and lists every removal with the number of documents that went along. It can also move them back,
+for example after a removal by mistake.
+
+```bash
+docuelevate tribe-departures                    # the list, newest first
+docuelevate tribe-departures --undo 3           # dry run: how many documents would move back
+docuelevate tribe-departures --undo 3 --apply   # move them back into the Tribe
+```
+
+Invite the person again first and ask them: the other members then see the documents that are not private. Documents
+that the person has given to somebody else since then stay where they are.
+
 ### `restore-originals` — Fetch missing originals from their external copies
 
 Needs `ORIGINAL_COPY_DESTINATION` to have been on when the documents arrived. Run it on a host with the application's
