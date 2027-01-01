@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ImapIngestionProfile, UserImapAccount
 from app.utils.allowed_types import DEFAULT_CATEGORIES, FILE_TYPE_CATEGORIES
+from app.utils.i18n import detect_language, translate
 from app.utils.mail_oauth import google_configured, microsoft_configured
 from app.utils.subscription import get_tier, get_user_tier_id
 from app.utils.user_scope import get_current_owner_id
@@ -28,16 +29,21 @@ def _get_max_mailboxes(tier: dict) -> int | None:
     return max_mb
 
 
-def _serialize_profile(profile: ImapIngestionProfile) -> dict:
+# The migration seeds the built-in profiles with English names; the page shows them in the person's language.
+_BUILTIN_PROFILE_TEXTS = {"Documents Only": "imap_page.documents_only", "All Files": "imap_page.all_files"}
+
+
+def _serialize_profile(profile: ImapIngestionProfile, locale: str) -> dict:
     """Serialize a profile for JSON embedding in the template."""
+    text_key = _BUILTIN_PROFILE_TEXTS.get(profile.name) if profile.is_builtin else None
     try:
         categories = json.loads(profile.allowed_categories)
     except (ValueError, TypeError):
         categories = []
     return {
         "id": profile.id,
-        "name": profile.name,
-        "description": profile.description,
+        "name": translate(text_key, locale) if text_key else profile.name,
+        "description": translate(f"{text_key}_text", locale) if text_key else profile.description,
         "owner_id": profile.owner_id,
         "allowed_categories": categories,
         "is_builtin": profile.is_builtin,
@@ -86,14 +92,15 @@ async def imap_accounts_page(request: Request, db: Session = Depends(get_db)):
         .all()
     )
 
+    locale = detect_language(request)
     # Category definitions for the UI checkbox builder
     categories = [
         {
             "key": key,
-            "label": info["label"],
-            "description": info["description"],
+            "label": translate(f"imap_page.type_{key}", locale),
+            "description": translate(f"imap_page.type_{key}_text", locale),
         }
-        for key, info in FILE_TYPE_CATEGORIES.items()
+        for key in FILE_TYPE_CATEGORIES
     ]
 
     return templates.TemplateResponse(
@@ -102,7 +109,7 @@ async def imap_accounts_page(request: Request, db: Session = Depends(get_db)):
             "request": request,
             # Serialised like the API (no password, no tokens); raw ORM rows cannot go through ``tojson``.
             "accounts": [_account_to_response(a) for a in accounts],
-            "profiles": [_serialize_profile(p) for p in profiles],
+            "profiles": [_serialize_profile(p, locale) for p in profiles],
             "categories": categories,
             "default_categories": DEFAULT_CATEGORIES,
             "microsoft_oauth": microsoft_configured(),

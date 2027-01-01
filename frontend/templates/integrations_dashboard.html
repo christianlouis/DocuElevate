@@ -847,23 +847,23 @@
         <template x-if="form.integration_type === 'NOTION'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
             <div>
-              <label for="notion-data-source" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Data source ID <span class="text-xs text-gray-400">one parent ID required</span></label>
-              <input id="notion-data-source" type="text" x-model="form.config.data_source_id" placeholder="Notion data source UUID" :required="!form.config.database_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Enter a data source ID, or use the database ID below—never both.</p>
+              <label for="notion-data-source" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.notion_data_source") }} <span class="text-xs text-gray-400">{{ _("integrations.notion_one_needed") }}</span></label>
+              <input id="notion-data-source" type="text" x-model="form.config.data_source_id" placeholder="{{ _('integrations.notion_data_source_example') }}" :required="!form.config.database_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p class="text-xs text-gray-500 mt-1">{{ _("integrations.notion_data_source_hint") }}</p>
             </div>
             <div>
-              <label for="notion-database" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Database ID <span class="text-xs text-gray-400">optional alternative</span></label>
-              <input id="notion-database" type="text" x-model="form.config.database_id" placeholder="Notion database UUID" :required="!form.config.data_source_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Use a database ID only when it has exactly one data source.</p>
+              <label for="notion-database" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.notion_database") }} <span class="text-xs text-gray-400">{{ _("integrations.notion_alternative") }}</span></label>
+              <input id="notion-database" type="text" x-model="form.config.database_id" placeholder="{{ _('integrations.notion_database_example') }}" :required="!form.config.data_source_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p class="text-xs text-gray-500 mt-1">{{ _("integrations.notion_database_hint") }}</p>
             </div>
             <div>
-              <label for="notion-title-property" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Title property <span class="text-xs text-gray-400">optional</span></label>
-              <input id="notion-title-property" type="text" x-model="form.config.title_property" placeholder="Detected automatically" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <label for="notion-title-property" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.notion_title_property") }} <span class="text-xs text-gray-400">{{ _("integrations.optional") }}</span></label>
+              <input id="notion-title-property" type="text" x-model="form.config.title_property" placeholder="{{ _('integrations.notion_detected') }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <div>
-              <label for="notion-document-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">DocuElevate base URL <span class="text-xs text-gray-400">optional</span></label>
+              <label for="notion-document-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.notion_base_url") }} <span class="text-xs text-gray-400">{{ _("integrations.optional") }}</span></label>
               <input id="notion-document-url" type="url" x-model="form.config.document_url_base" placeholder="https://your-docuelevate-host" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Defaults to the server URL and links to the authenticated /files/{id} page.</p>
+              <p class="text-xs text-gray-500 mt-1">{{ _("integrations.notion_base_url_hint") }}</p>
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
               <input type="checkbox" x-model="form.config.attach_pdf" @change="if (!$event.target.checked) clearSplitPolicies()"
@@ -871,7 +871,7 @@
               {{ _("integrations.notion_attach_pdf") }}
             </label>
             <div>
-              <label for="notion-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Integration token <span class="text-red-500" aria-hidden="true">*</span></label>
+              <label for="notion-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.notion_token") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="notion-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.api_token" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
@@ -923,7 +923,7 @@
                   @click="navigator.clipboard.writeText('curl -X POST \'' + window.location.origin + '/api/files/ui-upload\' \\\n  -H \'Authorization: Bearer YOUR_API_TOKEN\' \\\n  -F \'file=@/path/to/document.pdf\'')"
                   class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   style="min-height:28px; min-width:28px;"
-                  aria-label="Copy curl example to clipboard"
+                  aria-label="{{ _('integrations.copy_curl') }}"
                 >
                   <i class="fas fa-copy" aria-hidden="true"></i>
                 </button>
@@ -931,7 +931,7 @@
 
               <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-4 mb-2">
                 <i class="fab fa-python mr-1" aria-hidden="true"></i>
-                Python Example
+                {{ _("integrations.python_example") }}
               </h4>
               <div class="relative">
                 <pre class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs overflow-x-auto font-mono leading-relaxed"><code>import requests
@@ -947,7 +947,7 @@ print(response.json())</code></pre>
                   @click="navigator.clipboard.writeText('import requests\n\nresponse = requests.post(\n    \'' + window.location.origin + '/api/files/ui-upload\',\n    headers={\'Authorization\': \'Bearer YOUR_API_TOKEN\'},\n    files={\'file\': open(\'document.pdf\', \'rb\')},\n)\nprint(response.json())')"
                   class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   style="min-height:28px; min-width:28px;"
-                  aria-label="Copy Python example to clipboard"
+                  aria-label="{{ _('integrations.copy_python') }}"
                 >
                   <i class="fas fa-copy" aria-hidden="true"></i>
                 </button>
@@ -2132,7 +2132,7 @@ function integrationsDashboard() {
         }
         const data = await resp.json();
         if (!resp.ok) {
-          this.formError = data.detail || 'Failed to save integration.';
+          this.formError = data.detail || {{ _("integrations.save_failed") | tojson }};
           return;
         }
         const shouldAuthorize = this.needsCloudAuthorization();
@@ -2161,7 +2161,7 @@ function integrationsDashboard() {
         }
         window.dispatchEvent(new CustomEvent('storage-copies'));
       } catch (err) {
-        this.formError = `Network error: ${err.message || 'Unknown error'}. Please try again.`;
+        this.formError = {{ _("common.unreachable") | tojson }};
       } finally {
         this.saving = false;
       }
@@ -2221,7 +2221,7 @@ function integrationsDashboard() {
           this.testResult.message = integrationI18n.vectorEmbeddingFailed;
         }
       } catch (err) {
-        this.testResult = { success: false, message: `Network error: ${err.message || 'Unknown error'}` };
+        this.testResult = { success: false, message: {{ _("common.unreachable") | tojson }} };
       } finally {
         this.testing = false;
       }
@@ -2313,16 +2313,16 @@ function integrationsDashboard() {
         if (resp.ok || resp.status === 204) {
           this.integrations = this.integrations.filter(i => i.id !== this.integrationToDelete.id);
           this._recalcQuota();
-          this.showAlert('success', 'Deleted', `"${this.integrationToDelete.name}" has been removed.`);
+          this.showAlert('success', {{ _("common.deleted") | tojson }}, {{ _("common.removed") | tojson }}.replace('{name}', () => this.integrationToDelete.name));
           window.dispatchEvent(new CustomEvent('storage-copies'));
           this.deleteModalOpen = false;
           this.integrationToDelete = null;
         } else {
           const data = await resp.json();
-          this.showAlert('error', 'Delete Failed', data.detail || 'Could not delete integration.');
+          this.showAlert('error', {{ _("common.delete_failed") | tojson }}, data.detail || {{ _("integrations.delete_failed") | tojson }});
         }
       } catch (err) {
-        this.showAlert('error', 'Delete Failed', `Network error: ${err.message || 'Unknown error'}`);
+        this.showAlert('error', {{ _("common.delete_failed") | tojson }}, {{ _("common.unreachable") | tojson }});
       } finally {
         this.deleting = false;
       }

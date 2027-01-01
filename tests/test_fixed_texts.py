@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import UserIntegration
+from app.models import ImapIngestionProfile, UserIntegration
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
 
@@ -24,24 +24,39 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
 TRANSLATED_PAGES = [
     "dropbox.html",
     "google_drive.html",
+    "imap_accounts.html",
+    "integrations_dashboard.html",
+    "notifications_dashboard.html",
     "onedrive.html",
     "support.html",
 ]
 
 # Names, addresses and example values that are not translated.
 SAME_EVERYWHERE = {
-    '"Accounts in any organizational directory and personal Microsoft accounts"',  # label in the Azure Portal
-    "/Documents/Uploads",
     ":// /google-drive-callback",
+    "Accept",
+    "Amazon S3",
     "Azure Portal",
-    "Documents/Uploads",
-    "Dropbox",
+    "Azure Storage",
+    "Box",
     "Dropbox Developer Apps Console",
+    "Dropbox",
     "Google Cloud Console",
     "Google Drive",
+    "Nextcloud",
+    "Notion",
     "OneDrive",
+    "Rclone",
+    "SSL",
+    "Sonstiges",  # the folder name the server itself uses
+    "URL",
+    "WebDAV",
+    "Webhook",
     "common",
-    "docuelevate@christian-louis.de",
+    "documents",
+    "mystorageaccount",
+    "– DocuElevate",
+    '"Accounts in any organizational directory and personal Microsoft accounts"',  # label in the Azure Portal
 }
 
 READ_ATTRIBUTES = {"alt", "aria-label", "placeholder", "title"}
@@ -49,8 +64,10 @@ NOT_READ = {"code", "pre", "script", "style"}
 JINJA = re.compile(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}", re.DOTALL)
 WORD = re.compile(r"[A-Za-z]{2}")
 SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\b[^>]*>", re.DOTALL | re.IGNORECASE)
-COMMENT = re.compile(r"(?m)^\s*//.*$|(?<=[;{},)])\s*//.*$|/\*.*?\*/", re.DOTALL)
+COMMENT = re.compile(r"^[ \t]*//[^\n]*|(?<=[;{},)])[ \t]*//[^\n]*|/\*.*?\*/", re.DOTALL | re.MULTILINE)
 LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
+# An address, path, key or host given as an example: one word with a dot, slash, digit or the like in it.
+EXAMPLE = re.compile(r"^(?=\S*[./:@\d_-])[\w./:@{}$…-]+$")
 CONSOLE = re.compile(r"console\.\w+\([^\n]*")
 # A capital letter at the start or several plain words: a label or a sentence, not an identifier.
 SENTENCE = re.compile(r"^[^A-Za-z]*(?:[A-Z][a-z]+(?:[ .!?:…]|$)|[a-z]+(?: [a-z]+){2,}[.!?…])")
@@ -59,6 +76,10 @@ SENTENCE = re.compile(r"^[^A-Za-z]*(?:[A-Z][a-z]+(?:[ .!?:…]|$)|[a-z]+(?: [a-z
 def _blank(match: re.Match[str]) -> str:
     """Keep the line breaks of what is removed, so that line numbers stay right."""
     return re.sub(r"[^\n]", " ", match.group())
+
+
+def _same_everywhere(text: str) -> bool:
+    return text in SAME_EVERYWHERE or EXAMPLE.match(text) is not None
 
 
 class _PageTexts(HTMLParser):
@@ -71,7 +92,7 @@ class _PageTexts(HTMLParser):
 
     def _note(self, text: str | None) -> None:
         text = " ".join((text or "").split())
-        if WORD.search(text) and text not in SAME_EVERYWHERE:
+        if WORD.search(text) and not _same_everywhere(text):
             self.found.append((self.getpos()[0], text))
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -107,7 +128,7 @@ def fixed_texts(source: str) -> list[tuple[int, str]]:
             continue
         for literal in LITERAL.finditer(expression.group()):
             text = next(group for group in literal.groups() if group is not None)
-            if SENTENCE.match(text) and text not in SAME_EVERYWHERE:
+            if SENTENCE.match(text) and not _same_everywhere(text):
                 found.append((source.count("\n", 0, expression.start()) + 1, text))
     for script in SCRIPT.finditer(page):
         code = CONSOLE.sub(_blank, COMMENT.sub(_blank, script.group(1)))
@@ -118,7 +139,7 @@ def fixed_texts(source: str) -> list[tuple[int, str]]:
                 inner = _PageTexts()
                 inner.feed(re.sub(r"\$\{[^}]*\}", " ", text))
                 found += [(line, part) for _, part in inner.found]
-            elif SENTENCE.match(text) and " ".join(text.split()) not in SAME_EVERYWHERE:
+            elif SENTENCE.match(text) and not _same_everywhere(" ".join(text.split())):
                 found.append((line, " ".join(text.split())))
     return sorted(found)
 
@@ -142,6 +163,7 @@ def test_page_has_no_fixed_english_text(page: str) -> None:
         "<p>{{ 'Ready' if ready else 'Not ready' }}</p>",
         "<button x-text=\"busy ? 'Saving' : ''\"></button>",
         "<script>showError('Could not save.');</script>",
+        "<script>// A note\nshowError('Could not save.');</script>",
         "<script>box.innerHTML = `<b>${count}</b> <span>letters found</span>`;</script>",
     ],
 )
@@ -172,6 +194,10 @@ def test_translated_text_and_code_are_not_reported(source: str) -> None:
         ("/google-drive-setup", "Integration für Google Drive einrichten", "Current Status"),
         ("/onedrive-setup", "Integration für OneDrive einrichten", "Register an Azure"),
         ("/dropbox-setup", "Integration für Dropbox einrichten", "Create a Dropbox"),
+        ("/imap-accounts", "Webseiten", "Web & Markup"),
+        ("/imap-accounts", "Noch keine Postfächer", "No IMAP accounts yet"),
+        ("/notifications", "Benachrichtigungsziele", "Add Target"),
+        ("/integrations", "ID der Datenquelle", "Data source ID"),
         ("/support", "Schreib uns bei Fragen", "We help with"),
     ],
 )
@@ -209,3 +235,15 @@ def test_google_drive_names_the_folder_in_german(
     assert f"<strong>{label}</strong> folder-42" in page
     assert "Already authorized" not in page
     assert "Authorization required" not in page
+
+
+@pytest.mark.integration
+def test_given_attachment_profiles_in_german(client: TestClient, db_session: Session) -> None:
+    """The profiles that come with the app are stored in English and shown in the language of the person."""
+    for name, builtin in (("Documents Only", True), ("All Files", False)):
+        db_session.add(ImapIngestionProfile(name=name, allowed_categories='["pdf"]', is_builtin=builtin))
+    db_session.commit()
+    page = client.get("/imap-accounts", headers={"Accept-Language": "de"}).text
+    assert "Nur Dokumente" in page
+    assert "Documents Only" not in page
+    assert "All Files" in page, "a profile somebody named keeps its name"
