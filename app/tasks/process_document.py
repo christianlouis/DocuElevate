@@ -40,6 +40,7 @@ from app.utils import (
     get_unique_filepath_with_counter,
     hash_file,
     log_task_progress,
+    received_files,
     remove_nul_bytes,
     sanitize_filename,
     sent_files,
@@ -630,6 +631,15 @@ def _record_of_earlier_attempt(db: "Session", request: Any) -> FileRecord | None
     )
 
 
+def _original_of_earlier_attempt(request: Any) -> str | None:
+    """Return the stored original when an interrupted attempt already removed the received file (#2170)."""
+    with SessionLocal() as db:
+        record = _record_of_earlier_attempt(db, request)
+        if record is not None and record.is_duplicate:
+            record = db.get(FileRecord, record.duplicate_of_id)
+        return record.original_file_path if record is not None else None
+
+
 def _remember_created_record(db: "Session", task_id: str | None, record: FileRecord, message: str) -> None:
     """Link the new record to this task in the transaction that creates it."""
     db.flush()
@@ -783,6 +793,10 @@ def process_document(
         f"Processing file: {original_local_file}",
     )
 
+    if original_filename is None:
+        original_filename = os.path.basename(original_local_file)
+    if not os.path.exists(original_local_file):
+        original_local_file = _original_of_earlier_attempt(self.request) or original_local_file
     if not os.path.exists(original_local_file):
         logger.error(f"[{task_id}] File {original_local_file} not found.")
         log_task_progress(
@@ -804,9 +818,6 @@ def process_document(
         logger.info(f"[{task_id}] Computing file hash (deduplication disabled)...")
         filehash = source_filehash or hash_file(original_local_file)
 
-    # Use provided original_filename or fall back to basename of path
-    if original_filename is None:
-        original_filename = os.path.basename(original_local_file)
     file_size = os.path.getsize(original_local_file)
     mime_type, _ = mimetypes.guess_type(original_local_file)
     if not mime_type:
@@ -942,6 +953,8 @@ def process_document(
                 )
                 if index_only and os.path.exists(original_local_file):
                     os.remove(original_local_file)
+                elif not index_only:
+                    received_files.release(original_local_file, existing, sent_file)
                 return {
                     "status": "duplicate_file",
                     "file_id": duplicate_record.id,
@@ -1149,6 +1162,8 @@ def process_document(
         if is_pdf:
             close_old_conversion_failure(db, new_record.id)
         db.commit()
+        if is_new_file and not index_only:
+            received_files.release(original_local_file, new_record)
 
         if new_record.pipeline_assignment_source == "routing_rule":
             log_task_progress(
