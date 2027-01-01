@@ -25,11 +25,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import DocumentVersion, FileRecord
 from app.services import document_history as history
-from app.utils import arrival_stamp
+from app.utils import arrival_stamp, evidence_record
 from app.utils import document_versions as versions
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
 from app.utils.sent_files import name_of
+from app.utils.stamp_renewal import BrokenChain, chain_of
 from app.utils.version_stamp import arrival_of, problem_with, stamps_of
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,16 @@ SUMS, CERTIFICATES = "SHA256SUMS", "certificates.pem"
 #: A public service that checks time stamps, and the trusted lists of the European Union.
 CHECKING_SERVICE = "https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/validation"
 TRUSTED_LISTS = "https://eidas.ec.europa.eu/efda/trust-services/browse/eidas/tls"
+
+#: Shell function for check.txt: climbs from a file through the hash tree (RFC 4998) and prints the checksum on top.
+_WAY = """way() {
+  top=$(openssl dgst -sha256 -r "$1" | cut -c1-64); shift
+  for side in "$@"; do
+    top=$(printf '%s\\n' "$top" "$side" | LC_ALL=C sort | perl -ne 'chomp; print pack("H*", $_)' \\
+      | openssl dgst -sha256 -r | cut -c1-64)
+  done
+  echo "$top"
+}"""
 
 
 class NothingToProve(Exception):
@@ -66,6 +77,8 @@ class _Package:
     certificates: dict[bytes, Any] = field(default_factory=dict)
     damaged: list[str] = field(default_factory=list)
     checks: list[str] = field(default_factory=list)
+    ways: list[str] = field(default_factory=list)
+    shared: set[str] = field(default_factory=set)
 
     def say(self, key: str, **values: Any) -> str:
         return translate(f"proof.{key}", self.locale, **values)
@@ -92,7 +105,7 @@ class _Package:
         self.sums.append(f"{digest.hexdigest()}  {name}")
         return name
 
-    def stamp(self, name: str, stamp: Any, sha256: str, called: str) -> dict[str, str]:
+    def stamp(self, name: str, stamp: Any, sha256: str, called: str) -> dict[str, Any]:
         """Pack a time stamp after checking that it is one for *sha256*."""
         from asn1crypto import cms
 
@@ -110,23 +123,67 @@ class _Package:
         for one in token["content"]["certificates"]:
             if one.name == "certificate":
                 self.certificates.setdefault(one.chosen.sha256, one.chosen)
-        name = self.text(f"stamps/{name}.tst", bytes(stamp.token))
-        return {
-            "file": name,
+        noted = {
+            "file": self.text(f"stamps/{name}.tst", bytes(stamp.token)),
             "sha256": sha256,
             "time": _utc(stamp.stamped_at),
             "authority": str(stamp.authority),
             "issuer_state": str(stamp.issuer_state),
         }
+        if stamp.renewal_id is not None:
+            try:
+                noted["renewed"] = self.renewals(name, stamp, sha256, called)
+            except BrokenChain as exc:
+                logger.error("A renewed time stamp does not hold: %s", exc)
+                self.damaged.append(called)
+                return {}
+        return noted
+
+    def renewals(self, name: str, stamp: Any, sha256: str, called: str) -> list[dict[str, str]]:
+        """Pack the later time stamps that cover *stamp*, and how to check the way to each of them."""
+        from asn1crypto import cms
+
+        links = chain_of(stamp, sha256)
+        records = [(one.token, one.way) for one in links], [one.leaf for one in links]
+        self.text(f"stamps/{name}.ers", evidence_record.evidence_record(*records))
+        # As the next stamp covers it: together with the revocation lists.
+        covered = self.text(f"stamps/{name}.renewed.tst", links[0].token)
+        told = []
+        for index, link in enumerate(links[1:], 1):
+            for one in evidence_record.certificates_in(cms.ContentInfo.load(link.token)):
+                self.certificates.setdefault(one.sha256, one)
+            file = f"stamps/renewal-{link.renewal.id}.tst"  # type: ignore[union-attr]
+            if file not in self.shared:
+                self.shared.add(self.text(file, link.token))
+            until = links[index + 1].stamped_at if index + 1 < len(links) else None
+            siblings = "".join(f" \\\n  {one.hex()}" for one in link.way)
+            self.ways.append(
+                "\n".join(
+                    [
+                        f"# {self.say('check_renewal', name=called)}",
+                        f"way {covered}{siblings}",
+                        f"# {self.say('check_root', root=link.root.hex())}",
+                        f"openssl ts -verify -digest {link.root.hex()} -in {file} -token_in -CAfile {CERTIFICATES}"
+                        f" -partial_chain{_as_of(until)}",
+                    ]
+                )
+            )
+            told.append({"file": file, "time": _utc(link.stamped_at)})
+            covered = file
+        return told
 
     def check(self, title: str, *commands: str) -> None:
         self.checks.append("\n".join([f"# {title}", *commands]))
 
-    def verify(self, title: str, stamp: str, *, data: str | None = None, sha256: str = "", then: str = "") -> None:
-        what = f"-data {data}" if data else f"-digest {sha256}"
+    def verify(
+        self, title: str, stamp: dict[str, Any], *, data: str | None = None, sha256: str = "", then: str = ""
+    ) -> None:
+        what, file = f"-data {data}" if data else f"-digest {sha256}", stamp["file"]
+        # A renewed stamp only has to hold on the day it was renewed.
+        until = datetime.fromisoformat(stamp["renewed"][0]["time"]) if stamp.get("renewed") else None
         commands = [
-            f"openssl ts -verify {what} -in {stamp} -token_in -CAfile {CERTIFICATES} -partial_chain",
-            f"openssl ts -reply -in {stamp} -token_in -text",
+            f"openssl ts -verify {what} -in {file} -token_in -CAfile {CERTIFICATES} -partial_chain{_as_of(until)}",
+            f"openssl ts -reply -in {file} -token_in -text",
         ]
         self.check(title, *commands, *([then] if then else []))
 
@@ -135,6 +192,11 @@ def _utc(moment: datetime) -> str:
     # SQLite gives the time back without its zone. It is always UTC.
     aware = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
     return aware.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _as_of(moment: datetime | None) -> str:
+    """Let OpenSSL judge the certificates on that day, not today."""
+    return f" -attime {int(moment.timestamp())}" if moment else ""
 
 
 def _shown(moment: datetime | None) -> str:
@@ -177,7 +239,7 @@ def _pack_versions(
         if arrival is not None and row.path == arrival.source_path:
             entry["stamp"] = package.stamp(name, arrival, sha256, called)
             if entry["file"] and entry["stamp"]:
-                package.verify(called, entry["stamp"]["file"], data=entry["file"])
+                package.verify(called, entry["stamp"], data=entry["file"])
         stamp = stamps.get(number)
         if stamp is None or not entry["file"]:
             continue
@@ -192,7 +254,7 @@ def _pack_versions(
         if entry["record_stamp"]:
             title = package.say("check_record", name=called)
             then = f"openssl dgst -sha256 {entry['file']}   # {package.say('check_same', file=entry['record'])}"
-            package.verify(title, entry["record_stamp"]["file"], data=entry["record"], then=then)
+            package.verify(title, entry["record_stamp"], data=entry["record"], then=then)
     return told
 
 
@@ -205,7 +267,7 @@ def _pack_old(db: Session, package: _Package, record: FileRecord) -> list[dict[s
     file = package.file("received", versions.stored_file(str(stamp.source_path)), sha256, called)
     noted = package.stamp("received", stamp, sha256, called)
     if file and noted:
-        package.verify(called, noted["file"], data=file)
+        package.verify(called, noted, data=file)
     entry = {"version": 0, "kind": versions.RECEIVED, "sha256": sha256, "file": file, "stamp": noted}
     present = versions.stored_file(record.processed_file_path)  # type: ignore[arg-type]
     if present is None:
@@ -225,7 +287,7 @@ def _pack_sent(db: Session, package: _Package, record: FileRecord) -> dict[str, 
     file = package.file("sent", versions.stored_file(str(stamp.source_path)), sha256, called)
     noted = package.stamp("sent", stamp, sha256, called)
     if file and noted:
-        package.verify(called, noted["file"], data=file)
+        package.verify(called, noted, data=file)
     return {"sha256": sha256, "file": file, "stamp": noted}
 
 
@@ -260,7 +322,7 @@ def _pack_sources(
         if arrival is not None:
             entry["stamp"] = package.stamp(f"source-{index}", arrival, str(arrival.sha256), called)
             if entry["stamp"]:
-                package.verify(called, entry["stamp"]["file"], data=received, sha256=str(arrival.sha256))
+                package.verify(called, entry["stamp"], data=received, sha256=str(arrival.sha256))
     return told
 
 
@@ -298,10 +360,13 @@ class _Page:
         self.pdf.ln(1)
 
 
-def _stamp_words(package: _Package, key: str, stamp: dict[str, str]) -> str:
+def _stamp_words(package: _Package, key: str, stamp: dict[str, Any]) -> str:
     time = stamp["time"].replace("T", " ").replace("Z", " UTC")
     issuer = translate(f"arrival_stamp.issuer_{stamp['issuer_state']}", package.locale, name=stamp["authority"])
-    return f"{package.say(f'has_{key}', time=time)} {issuer}"
+    words = f"{package.say(f'has_{key}', time=time)} {issuer}"
+    if renewed := stamp.get("renewed"):
+        words += " " + package.say("renewed", time=renewed[-1]["time"].replace("T", " ").replace("Z", " UTC"))
+    return words
 
 
 def _what_happened(page: _Page, package: _Package, entries: list[dict[str, Any]], told: list[dict[str, Any]]) -> None:
@@ -373,6 +438,7 @@ def _instructions(package: _Package) -> str:
         package.say("check_intro"),
         f"# {package.say('check_sums')}\nsha256sum -c {SUMS}        # macOS: shasum -a 256 -c {SUMS}",
         *package.checks,
+        *([f"# {package.say('check_renewals')}\n{_WAY}", *package.ways] if package.ways else []),
         package.say("check_issuer", url=TRUSTED_LISTS),
         "\n".join(prints),
         package.say("check_service", url=CHECKING_SERVICE),

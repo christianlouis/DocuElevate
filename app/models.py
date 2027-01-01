@@ -4145,6 +4145,29 @@ class OriginalCopy(Base):
     copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class StampRenewal(Base):
+    """One new time stamp that keeps many older ones valid (#2108), see ``app.utils.stamp_renewal``.
+
+    ``sha256`` is the root of a hash tree over the older stamps, and ``token`` the time stamp on it. ``lists`` holds the
+    revocation lists of the certificates behind the older stamps. A renewal is itself renewed like any other stamp.
+    """
+
+    __tablename__ = "stamp_renewals"
+
+    id = Column(Integer, primary_key=True)
+    sha256 = Column(String(64), nullable=False)
+    token = Column(LargeBinary, nullable=False)
+    stamped_at = Column(DateTime(timezone=True), nullable=False)
+    authority = Column(String(255), nullable=False)
+    issuer_state = Column(String(12), nullable=False, index=True)
+    #: How many stamps the tree was built over.
+    covered = Column(Integer, nullable=False)
+    lists = Column(LargeBinary, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
+
+
 class ArrivalStamp(Base):
     """A time stamp on the original of a document: proof that this file existed then and was not changed since.
 
@@ -4164,6 +4187,11 @@ class ArrivalStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class MailStamp(Base):
@@ -4178,6 +4206,11 @@ class MailStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class DocumentVersion(Base):
@@ -4231,6 +4264,11 @@ class VersionStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class DocumentSource(Base):

@@ -186,6 +186,23 @@
   </section>
   {% endif %}
 
+  {% if stamps.stamps %}
+  <!-- When the time stamps of the originals run out (#2108) -->
+  <section class="mb-8 rounded-lg border {% if stamps.due or stamps.lost %}border-red-200{% else %}border-gray-200{% endif %} bg-white p-4 text-sm" aria-labelledby="stamps-heading" data-stamps>
+    <h2 id="stamps-heading" class="font-semibold text-gray-900">{{ _("backup.stamps_heading") }}</h2>
+    <p class="mt-1 text-gray-600">
+      {{ _("backup.stamps_count", count=stamps.stamps) }}
+      {% if stamps.first_expiry %}{{ _("backup.stamps_first", date=stamps.first_expiry.strftime('%Y-%m-%d')) }}{% endif %}
+      {% if stamps.renewed %}{{ _("backup.stamps_renewed", count=stamps.renewed) }}{% endif %}
+      {% if stamps.unread %}{{ _("backup.stamps_unread", count=stamps.unread) }}{% endif %}
+    </p>
+    {% if stamps.due %}
+    <p class="mt-1 text-red-700" role="alert">{{ _("backup.stamps_due", count=stamps.due) }} {% if stamp_renewal_enabled %}{{ _("backup.stamps_on") }}{% else %}{{ _("backup.stamps_off") }}{% endif %}</p>
+    {% endif %}
+    {% if stamps.lost %}<p class="mt-1 text-red-700" role="alert">{{ _("backup.stamps_lost", count=stamps.lost) }}</p>{% endif %}
+  </section>
+  {% endif %}
+
   <!-- Upload restore section -->
   <div class="bg-white shadow rounded-lg p-6 mb-8">
     <h2 class="text-lg font-semibold text-gray-900 mb-1">

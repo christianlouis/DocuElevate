@@ -121,4 +121,24 @@ stamped, if you [switch that on](EmailIngestion.md#keep-whole-mails).
 ## How long it holds
 
 The certificate of a time stamping service runs out after some years; for the default service that is in 2034. Before
-that, a stamp has to be renewed with a newer one. DocuElevate does not do this yet.
+that, a newer time stamp has to confirm the old one. The operator can have DocuElevate do this automatically
+([Configuration Guide](../ConfigurationGuide.md#renewing-time-stamps)). If that is not done in time, the old stamp proves
+nothing any more.
+
+The document page then also says when the stamp was renewed. The time of the first stamp stays the one that counts. What
+you download changes a little:
+
+- An `.asics` file holds `META-INF/evidencerecord.ers` instead of `META-INF/timestamp.tst`. This is an evidence record after
+  RFC 4998 with the first stamp and all later ones.
+- The proof package also holds `received.ers` (the same record), `received.renewed.tst` (the old stamp together with the
+  list of revoked certificates of its day) and `renewal-1.tst` (the newer stamp).
+
+One newer stamp covers many old ones. That is why `check.txt` then has a second part: a few lines calculate the way from
+the old stamp to the checksum in the newer one. They need `openssl` and `perl`, which Linux and macOS bring along. The
+numbers in between are checksums and say nothing about other documents.
+
+Two things are not renewed:
+
+- **The stamp inside a filed PDF/A copy.** That would change the file. The original with its stamp is what counts.
+- **The checksum method itself.** Should SHA-256 ever become weak, every file has to be read again and stamped with a
+  stronger method. Nothing suggests that today.

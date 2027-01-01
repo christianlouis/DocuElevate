@@ -22,6 +22,7 @@ from app.utils.page_turns import PageEdits
 from app.utils.sent_files import name_of
 from app.utils.signed_pdf import is_signed
 from app.utils.split_edit import dropped_pages, load_data, ranges_of, written_letters
+from app.utils.stamp_renewal import renewed_at
 from app.utils.text_corrections import correct_text, stored_corrections, to_json, undone
 from app.utils.trash import with_trashed
 from app.utils.tribe_people import tribe_people
@@ -156,7 +157,13 @@ def _looks(media_type: str | None) -> str:
 
 def _proof(stamp: Any, label: str, url: str, locale: str) -> dict[str, Any]:
     issuer = translate(f"arrival_stamp.issuer_{stamp.issuer_state}", locale, name=stamp.authority)
-    return {"label": translate(f"versions.{label}", locale), "at": stamp.stamped_at, "issuer": issuer, "url": url}
+    return {
+        "label": translate(f"versions.{label}", locale),
+        "at": stamp.stamped_at,
+        "issuer": issuer,
+        "renewed_at": renewed_at(stamp),
+        "url": url,
+    }
 
 
 def _proofs(row: DocumentVersion, arrival: Any, stamps: dict[int, Any], locale: str) -> list[dict[str, Any]]:
