@@ -37,8 +37,18 @@ from app.utils.user_notification import notify_user_document_processed
 logger = logging.getLogger(__name__)
 
 
+def _waits_for(file_id: int, original_file: str, processed_file: str, metadata: dict) -> bool:
+    """Whether the archive of the person this Tribe post was just given to holds it already, so that they are asked."""
+    from app.services.duplicate_check import hold_tribe_post
+
+    step = {"original_file": original_file, "processed_file": processed_file, "metadata": metadata}
+    return hold_tribe_post(file_id, {"finalize": step})
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
-def finalize_document_storage(self, original_file: str, processed_file: str, metadata: dict, file_id: int = None):
+def finalize_document_storage(
+    self, original_file: str, processed_file: str, metadata: dict, file_id: int = None, checked: bool = False
+):
     """
     Final storage step after embedding metadata.
     Routes the processed document to the appropriate destination(s):
@@ -51,6 +61,8 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
 
     After queuing uploads, optional PDF/A archival conversion and embedding
     computation are triggered, and a completion notification is sent.
+
+    *checked* says that the document waited here for an answer about a duplicate and now goes on.
     """
     task_id = self.request.id
     logger.info(f"[{task_id}] Finalizing document storage for {processed_file}")
@@ -89,7 +101,16 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
         with SessionLocal() as db:
             # Tribe inbox (#1487): route a waiting document by learned numbers, or learn from an assigned one,
             # before the owner and recipients below decide the delivery.
-            route_or_learn(db, file_id)
+            person = None if checked else route_or_learn(db, file_id)
+            if person and _waits_for(file_id, original_file, processed_file, metadata):
+                log_task_progress(
+                    task_id,
+                    "finalize_document_storage",
+                    "success",
+                    "This document seems to be in the archive already; waiting for an answer before it is delivered",
+                    file_id=file_id,
+                )
+                return
             file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
             if file_record:
                 owner_id = file_record.owner_id

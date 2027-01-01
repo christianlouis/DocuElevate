@@ -2,13 +2,25 @@
 
 import base64
 import json
+import random
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from PIL import Image, ImageDraw
 
+from app.api.tribe_inbox import hand_over
 from app.config import settings
-from app.models import AttentionItem, DuplicateCheck, DuplicateKey, FileRecord
+from app.models import (
+    AttentionItem,
+    DuplicateCheck,
+    DuplicateKey,
+    DuplicateLook,
+    FileRecord,
+    Tribe,
+    TribeMembership,
+    UserProfile,
+)
 from app.services import duplicate_check as check
 from app.tasks import duplicate_check as tasks
 from app.tasks import extract_metadata_with_gpt as extract
@@ -426,3 +438,215 @@ def test_both_are_turned_together_and_all_follow_the_recommendation(db_session, 
         tab.goto(f"{address}/upcoming")  # leaving the page sends what was chosen
         assert problems == []
     assert {state(db_session, one) for one in new} == {check.DROPPED}
+
+
+# -- documents without text ---------------------------------------------------------
+
+
+def picture(path, seed: int, *, turned: float = 0.0, side: int = 900, quality: int = 90) -> str:
+    """An invented photo: the same *seed* shows the same thing."""
+    rng = random.Random(seed)  # noqa: S311
+    image = Image.new("L", (900, 1200), 170)
+    draw = ImageDraw.Draw(image)
+    for _ in range(45):
+        x, y, wide, high = rng.randrange(900), rng.randrange(1200), rng.randrange(40, 260), rng.randrange(40, 260)
+        draw.ellipse((x - wide // 2, y - high // 2, x + wide // 2, y + high // 2), fill=rng.randrange(20, 250))
+    image = image.rotate(turned, fillcolor=170)
+    image.thumbnail((side, side))
+    image.save(path, quality=quality)
+    return str(path)
+
+
+def filed_picture(db, path, owner="anna", **fields) -> int:
+    fields = {"processed_file_path": "/x.pdf", "original_file_path": path, "protection_level": "A", **fields}
+    return make_letter(db, owner, "Old photo", ocr_text="", ai_metadata="{}", **fields)
+
+
+def arrive_picture(db, path, owner="anna", **fields) -> tuple[int, bool]:
+    return arrive(db, text=" ", owner=owner, details={"title": "Photo"}, original_file_path=path, **fields)
+
+
+def read_pictures(db) -> int:
+    check.index_archive(db, 30)
+    return check.index_looks(db, 30)
+
+
+def test_second_photo_without_text_leads_to_a_question(db_session, tmp_path):
+    old = filed_picture(db_session, picture(tmp_path / "a.jpg", 1))
+    filed_picture(db_session, picture(tmp_path / "b.jpg", 2))
+    assert read_pictures(db_session) == 2
+    again = picture(tmp_path / "c.jpg", 1, turned=1, side=700, quality=50)
+    new, held = arrive_picture(db_session, again)
+    found = check.check_of(db_session, new)
+    assert held and found.other_id == old and found.percent >= 80
+    details = check.details_of(found)
+    assert details["look"] >= 93 and details["words"] is None
+    entry = feed_entry(db_session, question(db_session, new), "en")
+    assert entry["lines"] and not any("0 %" in line.split(":")[-1].strip()[:4] for line in entry["lines"])
+
+
+def test_photo_that_lies_upside_down_is_found(db_session, tmp_path):
+    old = filed_picture(db_session, picture(tmp_path / "a.jpg", 1))
+    read_pictures(db_session)
+    new, held = arrive_picture(db_session, picture(tmp_path / "b.jpg", 1, turned=180))
+    assert held and check.check_of(db_session, new).other_id == old
+
+
+def test_different_photos_are_filed(db_session, tmp_path):
+    for seed in range(2, 8):
+        filed_picture(db_session, picture(tmp_path / f"{seed}.jpg", seed))
+    read_pictures(db_session)
+    assert not arrive_picture(db_session, picture(tmp_path / "new.jpg", 1))[1]
+
+
+def test_photo_of_somebody_else_does_not_count(db_session, tmp_path):
+    filed_picture(db_session, picture(tmp_path / "a.jpg", 1), owner="ben")
+    read_pictures(db_session)
+    assert not arrive_picture(db_session, picture(tmp_path / "b.jpg", 1))[1]
+
+
+def test_icons_and_empty_sheets_say_nothing(db_session, tmp_path):
+    empty = tmp_path / "empty.png"
+    Image.new("L", (900, 1200), 250).save(empty)
+    for number, path in enumerate((picture(tmp_path / "icon.jpg", 1, side=300), str(empty))):
+        filed_picture(db_session, path)
+        read_pictures(db_session)
+        copy = tmp_path / f"copy{number}.png"
+        Image.open(path).save(copy)
+        assert not arrive_picture(db_session, str(copy))[1]
+    assert db_session.query(DuplicateLook).filter(DuplicateLook.small.isnot(None)).count() == 0
+
+
+def test_pictures_are_looked_at_once(db_session, tmp_path):
+    filed_picture(db_session, picture(tmp_path / "a.jpg", 1))
+    filed_picture(db_session, str(tmp_path / "gone.jpg"))
+    never_read = filed_picture(db_session, picture(tmp_path / "b.jpg", 2))
+    db_session.get(FileRecord, never_read).ocr_text = None
+    db_session.commit()
+    assert read_pictures(db_session) == 3
+    assert read_pictures(db_session) == 0
+
+
+def test_question_about_a_photo_moves_to_another_copy(db_session, queued, tmp_path):
+    first = filed_picture(db_session, picture(tmp_path / "a.jpg", 1))
+    second = filed_picture(db_session, picture(tmp_path / "b.jpg", 1, side=800))
+    read_pictures(db_session)
+    new, held = arrive_picture(db_session, picture(tmp_path / "c.jpg", 1, side=700))
+    other = check.check_of(db_session, new).other_id
+    assert held and other in (first, second)
+    trash.move_to_trash(db_session, [db_session.get(FileRecord, other)], "anna")
+    db_session.commit()
+    assert check.release_lonely(db_session) == 0
+    db_session.expire_all()
+    assert check.check_of(db_session, new).other_id == ({first, second} - {other}).pop()
+    assert state(db_session, new) == check.HELD
+
+
+# -- post of a Tribe ----------------------------------------------------------------
+
+
+@pytest.fixture
+def tribes(db_session):
+    """Tribe t1 with anna (admin) and ben, and another Tribe t2 of carl."""
+    for tribe, people in (("t1", ("anna", "ben")), ("t2", ("carl",))):
+        db_session.add(Tribe(id=tribe, tenant_id="default", name=tribe))
+        db_session.add_all(
+            TribeMembership(
+                tenant_id="default", tribe_id=tribe, user_id=person, role="member" if person == "ben" else "admin"
+            )
+            for person in people
+        )
+    db_session.commit()
+
+
+def tribe_post(db, tmp_path, **fields) -> int:
+    """A filed letter in the inbox of Tribe t1."""
+    path = tmp_path / "post.pdf"
+    path.write_bytes(b"%PDF-1.4")
+    fields = {"tribe_id": "t1", "tribe_intake": True, "assignment_pending": True, "is_private": True, **fields}
+    return filed(db, processed_file_path=str(path), **fields)
+
+
+@pytest.fixture
+def delivered():
+    with patch("app.api.tribe_inbox._deliver_now", return_value=1) as deliver:
+        yield deliver
+
+
+def give(db, file_id, person="ben"):
+    """Choose *person* in the inbox and run the task that follows."""
+    with patch.object(tasks.check_tribe_post, "delay") as delay:
+        hand_over(db, db.get(FileRecord, file_id), [person], everyone=False, actor="anna", channel="web")
+    return tasks.check_tribe_post(*delay.call_args.args)
+
+
+def test_tribe_post_is_compared_once_its_person_is_known(db_session, tribes, tmp_path, delivered):
+    old = filed(db_session, owner="ben")
+    new = tribe_post(db_session, tmp_path)
+    assert give(db_session, new)
+    db_session.expire_all()
+    assert check.check_of(db_session, new).other_id == old
+    assert question(db_session, new).owner_id == "ben"
+    delivered.assert_not_called()
+
+    with patch.object(tasks.file_held_document, "delay") as queue:
+        answer(db_session, new, check.KEEP_BOTH, actor="ben")
+    tasks.file_held_document(*queue.call_args.args)
+    assert delivered.call_args.args[1] == ["ben"]
+
+
+@pytest.mark.parametrize("owner", ["anna", "carl"])
+def test_tribe_post_is_not_compared_with_other_archives(db_session, tribes, tmp_path, delivered, owner):
+    """Neither another member of the Tribe nor somebody from a second Tribe may shine through."""
+    filed(db_session, owner=owner)
+    assert not give(db_session, tribe_post(db_session, tmp_path))
+    delivered.assert_called_once()
+
+
+def test_post_for_the_whole_tribe_is_delivered_at_once(db_session, tribes, tmp_path, delivered):
+    filed(db_session, owner="anna")
+    letter = db_session.get(FileRecord, tribe_post(db_session, tmp_path))
+    with patch.object(tasks.check_tribe_post, "delay") as delay:
+        hand_over(db_session, letter, [], everyone=True, actor="anna", channel="web")
+    delay.assert_not_called()
+    delivered.assert_called_once()
+
+
+def test_post_for_somebody_without_a_login_does_not_wait(db_session, tribes, tmp_path, delivered):
+    """Nobody could answer the question."""
+    db_session.add(UserProfile(user_id="ben"))
+    filed(db_session, owner="ben")
+    assert not give(db_session, tribe_post(db_session, tmp_path))
+    assert not arrive(db_session, owner="ben")[1]
+
+
+def test_post_that_finds_its_person_by_itself_waits_before_its_delivery(db_session, tribes, tmp_path, monkeypatch):
+    from app import database
+    from app.tasks import finalize_document_storage as finalize
+
+    monkeypatch.setattr(finalize, "SessionLocal", database.SessionLocal)
+    old = filed(db_session, owner="ben")
+    new = tribe_post(db_session, tmp_path)
+
+    def route(db, file_id):
+        record = db.get(FileRecord, file_id)
+        record.owner_id, record.assignment_pending = "ben", False
+        db.commit()
+        return "ben"
+
+    with (
+        patch.object(finalize, "route_or_learn", side_effect=route) as routed,
+        patch.object(finalize, "dispatch_document_destinations") as dispatch,
+        patch.object(finalize, "log_task_progress"),
+    ):
+        finalize.finalize_document_storage.run("a.pdf", str(tmp_path / "post.pdf"), {"title": "x"}, file_id=new)
+        dispatch.assert_not_called()
+        db_session.expire_all()
+        assert check.check_of(db_session, new).other_id == old
+
+        with patch.object(tasks.file_held_document, "delay") as queue:
+            answer(db_session, new, check.KEEP_BOTH, actor="ben")
+        with patch.object(finalize.finalize_document_storage, "delay") as again:
+            tasks.file_held_document(*queue.call_args.args)
+        assert again.call_args.kwargs["checked"] is True and again.call_args.kwargs["file_id"] == new
+        assert routed.call_count == 1

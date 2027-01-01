@@ -138,7 +138,15 @@ def hand_over(
     except Exception as exc:  # noqa: BLE001 - learning is a bonus, the assignment stands
         db.rollback()
         logger.warning("Could not learn identifiers from file_id=%s: %s", file_id, type(exc).__name__)
-    queued = _deliver_now(record, [t for t in targets if t not in already])
+    others = [t for t in targets if t not in already]
+    if settings.duplicate_check_enabled and not everyone and targets and record.processed_file_path:
+        # Only now it is known in whose archive to look (#2155). The task delivers it, or asks that person first.
+        from app.tasks.duplicate_check import check_tribe_post
+
+        check_tribe_post.delay(file_id, others)
+        queued = len(others)
+    else:
+        queued = _deliver_now(record, others)
     return {"file_id": file_id, "owner_id": record.owner_id, "recipients": targets, "deliveries_queued": queued}
 
 
