@@ -2698,7 +2698,7 @@
   "privacy.s6_no_sale_label": "Kein Verkauf oder Teilen für Werbung:",
   "privacy.s6_oauth_body": "Wenn du dich über OAuth authentifizierst, verarbeitet der jeweilige Anbieter deine Anmeldeinformationen und kann einige Profilinformationen mit uns teilen. Diese Anbieter haben ihre eigenen Datenschutzrichtlinien.",
   "privacy.s6_oauth_label": "OAuth-Anbieter (Google, Apple, Dropbox, Microsoft):",
-  "privacy.s6_push_body": "Wenn du auf deinem iPhone Mitteilungen erlaubst, speichern wir eine Kennung deines Geräts und schicken die Mitteilung über Expo (650 Industries, Inc., USA) und Apple. Ihr Text kann den Titel eines Dokuments enthalten. Du kannst Mitteilungen jederzeit in der App oder in den Einstellungen deines iPhones ausschalten.",
+  "privacy.s6_push_body": "Wenn du auf deinem iPhone Mitteilungen erlaubst, speichern wir eine Kennung deines Geräts und schicken die Mitteilung über Expo (650 Industries, Inc., USA) und Apple. In der Mitteilung kann der Titel eines Dokuments stehen. Du kannst Mitteilungen jederzeit in der App oder in den Einstellungen deines iPhones ausschalten.",
   "privacy.s6_push_label": "Push-Nachrichten (Expo, Apple):",
   "privacy.s6_storage_body": "Dokumente werden bei dem Cloud-Anbieter gespeichert, den du konfigurierst. Deine konfigurierten Anmeldeinformationen werden verschlüsselt in der Anwendungsdatenbank gespeichert und ausschließlich verwendet, um die von dir angeforderten Speicheroperationen durchzuführen.",
   "privacy.s6_storage_label": "Cloud-Speicheranbieter (Google Drive, Dropbox, OneDrive, Box, Amazon S3, Azure Storage, Nextcloud, WebDAV/SFTP/FTP):",
