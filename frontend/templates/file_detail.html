@@ -598,7 +598,7 @@
 
       // Disable button and show loading
       button.disabled = true;
-      button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+      button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> {{ _("common.processing") }} …';
       statusDiv.innerHTML = '';
 
       try {
@@ -615,8 +615,8 @@
         if (response.ok) {
           statusDiv.innerHTML = `
             <div style="background-color: #D1FAE5; color: #065F46; padding: 1rem; border-radius: 0.25rem; margin-top: 1rem;">
-              <i class="fas fa-check-circle"></i> File queued for reprocessing. Task ID: ${data.task_id}
-              <br><small>Refresh the page in a few moments to see updated status.</small>
+              <i class="fas fa-check-circle"></i> {{ _("file_processing.requeued") }} ${data.task_id}
+              <br><small>{{ _("file_processing.refresh_hint") }}</small>
             </div>
           `;
           // Reload page after 3 seconds
@@ -624,20 +624,20 @@
         } else {
           statusDiv.innerHTML = `
             <div class="error-message" style="margin-top: 1rem;">
-              <i class="fas fa-exclamation-triangle"></i> Error: ${window.escapeHtml(data.detail || 'Failed to reprocess file')}
+              <i class="fas fa-exclamation-triangle"></i> {{ _("common.error") }}: ${window.escapeHtml(data.detail || {{ _("file_processing.reprocess_failed") | tojson }})}
             </div>
           `;
           button.disabled = false;
-          button.innerHTML = '<i class="fas fa-redo"></i> Retry Processing';
+          button.innerHTML = '<i class="fas fa-redo"></i> {{ _("file_processing.retry_processing") }}';
         }
       } catch (error) {
         statusDiv.innerHTML = `
           <div class="error-message" style="margin-top: 1rem;">
-            <i class="fas fa-exclamation-triangle"></i> Network error: ${window.escapeHtml(error.message)}
+            <i class="fas fa-exclamation-triangle"></i> {{ _("common.unreachable") }}
           </div>
         `;
         button.disabled = false;
-        button.innerHTML = '<i class="fas fa-redo"></i> Retry Processing';
+        button.innerHTML = '<i class="fas fa-redo"></i> {{ _("file_processing.retry_processing") }}';
       }
     }
 
@@ -649,7 +649,7 @@
 
       // Disable button and show loading
       button.disabled = true;
-      button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Retrying...';
+      button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> {{ _("file_processing.retrying") }} …';
       if (statusDiv) {
         statusDiv.innerHTML = '';
       }
@@ -669,7 +669,7 @@
           if (statusDiv) {
             statusDiv.innerHTML = `
               <div style="background-color: #D1FAE5; color: #065F46; padding: 0.5rem; border-radius: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem;">
-                <i class="fas fa-check-circle"></i> Queued for retry. Task ID: ${data.task_id}
+                <i class="fas fa-check-circle"></i> {{ _("file_processing.step_requeued") }} ${data.task_id}
               </div>
             `;
           }
@@ -679,23 +679,23 @@
           if (statusDiv) {
             statusDiv.innerHTML = `
               <div style="background-color: #FEE2E2; color: #991B1B; padding: 0.5rem; border-radius: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem;">
-                <i class="fas fa-exclamation-triangle"></i> Error: ${window.escapeHtml(data.detail || 'Failed to retry')}
+                <i class="fas fa-exclamation-triangle"></i> {{ _("common.error") }}: ${window.escapeHtml(data.detail || {{ _("file_processing.step_retry_failed") | tojson }})}
               </div>
             `;
           }
           button.disabled = false;
-          button.innerHTML = '<i class="fas fa-redo"></i> Retry';
+          button.innerHTML = '<i class="fas fa-redo"></i> {{ _("common.retry") }}';
         }
       } catch (error) {
         if (statusDiv) {
           statusDiv.innerHTML = `
             <div style="background-color: #FEE2E2; color: #991B1B; padding: 0.5rem; border-radius: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem;">
-              <i class="fas fa-exclamation-triangle"></i> Network error: ${window.escapeHtml(error.message)}
+              <i class="fas fa-exclamation-triangle"></i> {{ _("common.unreachable") }}
             </div>
           `;
         }
         button.disabled = false;
-        button.innerHTML = '<i class="fas fa-redo"></i> Retry';
+        button.innerHTML = '<i class="fas fa-redo"></i> {{ _("common.retry") }}';
       }
     }
 
@@ -740,12 +740,12 @@
         jsonView.style.display = 'block';
         icon.classList.remove('fa-chevron-down');
         icon.classList.add('fa-chevron-up');
-        btn.innerHTML = '<i id="metadata-toggle-icon" class="fas fa-chevron-up"></i> Hide JSON';
+        btn.innerHTML = '<i id="metadata-toggle-icon" class="fas fa-chevron-up"></i> {{ _("file_processing.hide_json") }}';
       } else {
         jsonView.style.display = 'none';
         icon.classList.remove('fa-chevron-up');
         icon.classList.add('fa-chevron-down');
-        btn.innerHTML = '<i id="metadata-toggle-icon" class="fas fa-chevron-down"></i> Show JSON';
+        btn.innerHTML = '<i id="metadata-toggle-icon" class="fas fa-chevron-down"></i> {{ _("file_processing.show_json") }}';
       }
     }
 
@@ -775,7 +775,7 @@
       try {
         const response = await fetch(`/files/${fileId}/text/${type}`);
         if (!response.ok) {
-          throw new Error('Failed to extract text');
+          throw new Error({{ _("file_view.text_failed") | tojson }});
         }
 
         const data = await response.json();
@@ -794,7 +794,7 @@
         errorIcon.style.fontSize = '2rem';
         errorIcon.style.marginBottom = '1rem';
         const errorTitle = document.createElement('p');
-        errorTitle.textContent = 'Failed to extract text from PDF';
+        errorTitle.textContent = {{ _("file_view.text_failed") | tojson }};
         const errorMsg = document.createElement('p');
         errorMsg.style.fontSize = '0.875rem';
         errorMsg.textContent = error.message;
@@ -820,10 +820,10 @@
       if (!btn) return;
       const original = btn.innerHTML;
       if (success) {
-        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+        btn.innerHTML = '<i class="fas fa-check"></i> {{ _("common.copied") }}';
         btn.style.backgroundColor = '#48bb78';
       } else {
-        btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Failed';
+        btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> {{ _("common.failed") }}';
         btn.style.backgroundColor = '#f56565';
       }
       setTimeout(() => {
@@ -898,7 +898,7 @@
         canvasWrapper.innerHTML = `
           <div class="pdf-loading">
             <i class="fas fa-exclamation-triangle" style="font-size: 2rem; color: #f56565; margin-bottom: 1rem;"></i>
-            <p style="color: #f56565;">Failed to load PDF</p>
+            <p style="color: #f56565;">{{ _("files.js_failed_load_pdf") }}</p>
           </div>
         `;
       }
@@ -949,7 +949,7 @@
     function updatePageInfo(type) {
       const viewer = pdfViewers[type];
       document.getElementById(`${type}-page-info`).textContent =
-        `Page ${viewer.currentPage} of ${viewer.totalPages}`;
+        {{ _("files.js_pdf_page_info") | tojson }}.replace('{page}', viewer.currentPage).replace('{total}', viewer.totalPages);
 
       document.getElementById(`${type}-prev-btn`).disabled = viewer.currentPage === 1;
       document.getElementById(`${type}-next-btn`).disabled = viewer.currentPage === viewer.totalPages;
@@ -975,17 +975,20 @@
 
         let html = '';
         if (data.has_embedding) {
-          html = `<i class="fas fa-check-circle" aria-hidden="true"></i> Embedding: <strong>${data.embedding_dimensions} dimensions</strong> (model: ${data.embedding_model})`;
+          const readyText = {{ _("file_processing.similar_ready") | tojson }}
+            .replace('{dimensions}', data.embedding_dimensions)
+            .replace('{model}', () => data.embedding_model);
+          html = `<i class="fas fa-check-circle" aria-hidden="true"></i> ${window.escapeHtml(readyText)}`;
           statusDiv.style.backgroundColor = '#f0fff4';
           statusDiv.style.color = '#276749';
           statusDiv.style.border = '1px solid #c6f6d5';
         } else if (data.has_ocr_text) {
-          html = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i> Embedding: <strong>not yet computed</strong> — OCR text available (${data.ocr_text_length} chars). Click "Recompute Embedding" to generate.`;
+          html = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i> {{ _("file_processing.similar_not_ready") }}`;
           statusDiv.style.backgroundColor = '#fffff0';
           statusDiv.style.color = '#975a16';
           statusDiv.style.border = '1px solid #fefcbf';
         } else {
-          html = `<i class="fas fa-times-circle" aria-hidden="true"></i> Embedding: <strong>unavailable</strong> — no OCR text extracted for this file.`;
+          html = `<i class="fas fa-times-circle" aria-hidden="true"></i> {{ _("file_processing.similar_no_text") }}`;
           statusDiv.style.backgroundColor = '#fff5f5';
           statusDiv.style.color = '#9b2c2c';
           statusDiv.style.border = '1px solid #fed7d7';
@@ -1002,27 +1005,27 @@
     async function recomputeEmbedding(fileId) {
       const btn = document.getElementById('recompute-embedding-btn');
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Computing…';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ _("file_processing.similar_preparing") }}';
 
       try {
         const response = await fetch(`/api/files/${fileId}/compute-embedding`, { method: 'POST' });
         const data = await response.json();
         if (!response.ok) {
-          throw new Error(data.detail || 'Request failed');
+          throw new Error(data.detail || {{ _("file_processing.request_failed") | tojson }});
         }
-        btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Done';
+        btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> {{ _("file_processing.done") }}';
         btn.style.backgroundColor = '#48bb78';
         // Refresh both embedding status and similar documents
         loadEmbeddingStatus(fileId);
         loadSimilarDocuments(fileId);
       } catch (error) {
-        btn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i> Failed';
+        btn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i> {{ _("common.failed") }}';
         btn.style.backgroundColor = '#e53e3e';
         console.error('Recompute embedding failed:', error);
       } finally {
         setTimeout(() => {
           btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-redo" aria-hidden="true"></i> Recompute Embedding';
+          btn.innerHTML = '<i class="fas fa-redo" aria-hidden="true"></i> {{ _("file_processing.similar_prepare") }}';
           btn.style.backgroundColor = '#4299e1';
         }, 3000);
       }
@@ -1038,7 +1041,7 @@
       try {
         const response = await fetch(`/api/files/${fileId}/similar?limit=5&threshold=0.3`);
         if (!response.ok) {
-          throw new Error(response.statusText || 'Request failed');
+          throw new Error(response.statusText || {{ _("file_processing.request_failed") | tojson }});
         }
 
         const data = await response.json();
@@ -1046,24 +1049,22 @@
 
         if (!data.similar_documents || data.similar_documents.length === 0) {
           emptyDiv.style.display = 'block';
-          if (data.message) {
-            emptyDiv.querySelector('p').textContent = data.message;
-          }
           return;
         }
 
         // Build the results HTML
-        let html = '<div style="display: grid; gap: 0.75rem;" role="list" aria-label="Similar documents">';
+        let html = '<div style="display: grid; gap: 0.75rem;" role="list" aria-label="{{ _("file_processing.similar_title") }}">';
         for (const doc of data.similar_documents) {
           const scorePercent = Math.round(doc.similarity_score * 100);
-          const title = window.escapeHtml(doc.document_title || doc.original_filename || 'Untitled');
-          const filename = window.escapeHtml(doc.original_filename || 'Unknown');
+          const title = window.escapeHtml(doc.document_title || doc.original_filename || {{ _("files.js_untitled") | tojson }});
+          const filename = window.escapeHtml(doc.original_filename || {{ _("common.unknown") | tojson }});
           const createdAt = doc.created_at ? window.escapeHtml(new Date(doc.created_at).toLocaleDateString()) : '';
-          const scoreLabel = scorePercent >= 80 ? 'High' : scorePercent >= 50 ? 'Medium' : 'Low';
+          const scoreLevel = scorePercent >= 80 ? {{ _("file_processing.similar_high") | tojson }} : scorePercent >= 50 ? {{ _("file_processing.similar_medium") | tojson }} : {{ _("file_processing.similar_low") | tojson }};
+          const scoreText = window.escapeHtml({{ _("file_processing.similar_score") | tojson }}.replace('{percent}', scorePercent).replace('{level}', () => scoreLevel));
 
           html += `
             <div role="listitem">
-            <a href="/files/${doc.file_id}/detail" aria-label="${title} — ${scorePercent}% similarity (${scoreLabel})" style="text-decoration: none; color: inherit; display: block;">
+            <a href="/files/${doc.file_id}/detail" aria-label="${title} — ${scoreText}" style="text-decoration: none; color: inherit; display: block;">
               <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; background-color: #f7fafc; border-radius: 0.5rem; border: 1px solid #e2e8f0; transition: border-color 0.2s; cursor: pointer;" onmouseover="this.style.borderColor='#4299e1'" onmouseout="this.style.borderColor='#e2e8f0'">
                 <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem; color: white; background-color: ${scorePercent >= 80 ? '#48bb78' : scorePercent >= 50 ? '#ecc94b' : '#718096'};" aria-hidden="true">
                   ${scorePercent}%
@@ -1073,7 +1074,7 @@
                     ${title}
                   </div>
                   <div style="font-size: 0.75rem; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    ${scorePercent}% match (${scoreLabel}) · ${filename}${createdAt ? ' · ' + createdAt : ''}
+                    ${scoreText} · ${filename}${createdAt ? ' · ' + createdAt : ''}
                   </div>
                 </div>
                 <div style="flex-shrink: 0; color: #4a5568;">
@@ -1093,7 +1094,7 @@
         loadingDiv.style.display = 'none';
         errorDiv.style.display = 'block';
         document.getElementById('similar-documents-error-msg').textContent =
-          'Failed to load similar documents: ' + error.message;
+          {{ _("file_processing.similar_failed_with") | tojson }}.replace('{error}', () => error.message);
       }
     }
     {% endif %}
@@ -1109,7 +1110,7 @@
       <i class="fas fa-arrow-left" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
     </a>
     {% if file %}
-    <a href="/files/{{ file.id }}" class="back-button" style="margin-bottom:0;" aria-label="View document for {{ file.original_filename }}">
+    <a href="/files/{{ file.id }}" class="back-button" style="margin-bottom:0;" aria-label="{{ _('file_processing.open_named', name=file.original_filename) }}">
       <i class="fas fa-eye" aria-hidden="true"></i>
       {{ _("file_processing.open_document") }}
     </a>
@@ -1118,7 +1119,7 @@
 
   {% if error %}
   <div class="error-message">
-    <p><strong>Error:</strong> {{ error }}</p>
+    <p><strong>{{ _("common.error") }}:</strong> {{ error }}</p>
   </div>
   {% else %}
 
@@ -1375,7 +1376,7 @@
                 id="retry-btn-{{ branch.key }}"
                 class="retry-btn"
                 onclick="retrySubtask('{{ branch.key }}', 'retry-btn-{{ branch.key }}')">
-                <i class="fas fa-redo"></i> Retry
+                <i class="fas fa-redo"></i> {{ _("common.retry") }}
               </button>
               {% endif %}
             </div>
@@ -1412,63 +1413,63 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
       
       <button type="button" id="metadata-toggle-btn" onclick="toggleMetadata()" style="background-color: #4299e1; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;">
-        <i id="metadata-toggle-icon" class="fas fa-chevron-down"></i> Show JSON
+        <i id="metadata-toggle-icon" class="fas fa-chevron-down"></i> {{ _("file_processing.show_json") }}
       </button>
     </div>
 
     <div class="detail-grid">
       {% if gpt_metadata.document_type %}
       <div class="detail-item">
-        <span class="detail-label">Document Type</span>
+        <span class="detail-label">{{ _("metadata.document_type") }}</span>
         <span class="detail-value">{{ gpt_metadata.document_type }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.filename %}
       <div class="detail-item">
-        <span class="detail-label">Suggested Filename</span>
+        <span class="detail-label">{{ _("metadata.filename") }}</span>
         <span class="detail-value" style="font-family: monospace; font-size: 0.875rem;">{{ gpt_metadata.filename }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.date %}
       <div class="detail-item">
-        <span class="detail-label">Document Date</span>
+        <span class="detail-label">{{ _("metadata.date") }}</span>
         <span class="detail-value">{{ gpt_metadata.date }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.absender %}
       <div class="detail-item">
-        <span class="detail-label">Sender (Absender)</span>
+        <span class="detail-label">{{ _("metadata.absender") }}</span>
         <span class="detail-value">{{ gpt_metadata.absender }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.empfaenger %}
       <div class="detail-item">
-        <span class="detail-label">Recipient (Empfänger)</span>
+        <span class="detail-label">{{ _("metadata.empfaenger") }}</span>
         <span class="detail-value">{{ gpt_metadata.empfaenger }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.betrag %}
       <div class="detail-item">
-        <span class="detail-label">Amount (Betrag)</span>
+        <span class="detail-label">{{ _("metadata.amount") }}</span>
         <span class="detail-value">{{ gpt_metadata.betrag }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.kontonummer %}
       <div class="detail-item">
-        <span class="detail-label">Account Number</span>
+        <span class="detail-label">{{ _("metadata.account") }}</span>
         <span class="detail-value" style="font-family: monospace;">{{ gpt_metadata.kontonummer }}</span>
       </div>
       {% endif %}
 
       {% if gpt_metadata.tags %}
       <div class="detail-item">
-        <span class="detail-label">Tags</span>
+        <span class="detail-label">{{ _("metadata.tags") }}</span>
         <span class="detail-value">
           {% if gpt_metadata.tags is string %}
             {{ gpt_metadata.tags }}
@@ -1505,38 +1506,31 @@
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_size") }}</span>
-        <span class="detail-value">{{ (file.file_size / 1024) | round(2) }} KB ({{ file.file_size }} bytes)</span>
+        <span class="detail-value">{{ _("file_processing.size_value", kilobytes=(file.file_size / 1024) | round(2), bytes=file.file_size) }}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_mime") }}</span>
-        <span class="detail-value">{{ file.mime_type or 'N/A' }}</span>
+        <span class="detail-value">{{ file.mime_type or _("common.not_available") }}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_created") }}</span>
-        <span class="detail-value">{{ local_time(file.created_at, seconds=true) or 'N/A' }}</span>
+        <span class="detail-value">{{ local_time(file.created_at, seconds=true) or _("common.not_available") }}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_pipeline") }}</span>
         <span class="detail-value">
           {% if pipeline_info %}
           {% if feature_enabled("user_pipelines") or (nav_user and nav_user.is_admin) %}
-          <a href="/pipelines" style="text-decoration: none; color: inherit; font-weight: 500;" aria-label="View pipeline management for {{ pipeline_info.name }}">{{ pipeline_info.name }}</a>
+          <a href="/pipelines" style="text-decoration: none; color: inherit; font-weight: 500;" aria-label="{{ _('file_processing.manage_pipelines', name=pipeline_info.name) }}">{{ pipeline_info.name }}</a>
           {% else %}
           <span>{{ pipeline_info.name }}</span>
           {% endif %}
-          {% if pipeline_info.selection_label in ["System Default", "Routing Rule"] %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #ede9fe; color: #5b21b6;" title="{{ pipeline_info.selection_reason }}">{{ pipeline_info.selection_label }}</span>
-          {% elif pipeline_info.selection_label == "User Default" %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #fef3c7; color: #92400e;" title="{{ pipeline_info.selection_reason }}">User Default</span>
-          {% elif pipeline_info.selection_label == "Manual" %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Manual</span>
-          {% elif pipeline_info.is_system %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #dbeafe; color: #1e40af;" title="{{ pipeline_info.selection_reason }}">System</span>
-          {% else %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Custom</span>
+          {% set badge = {"rule": "#ede9fe; color: #5b21b6", "system": "#ede9fe; color: #5b21b6", "user": "#fef3c7; color: #92400e", "manual": "#d1fae5; color: #065f46"}.get(pipeline_info.selection) %}
+          {% if pipeline_info.selection %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: {{ badge }};" title="{{ _('file_processing.selected_' ~ pipeline_info.selection ~ '_hint', rule=pipeline_info.selection_rule or '') }}">{{ _("file_processing.selected_" ~ pipeline_info.selection) }}</span>
           {% endif %}
           {% else %}
-          <span style="color: #9ca3af; font-style: italic;">Standard (legacy)</span>
+          <span style="color: #9ca3af; font-style: italic;">{{ _("file_processing.pipeline_standard") }}</span>
           {% endif %}
         </span>
       </div>
@@ -1561,7 +1555,7 @@
     {% if logs %}
     <div class="logs-toggle" onclick="toggleLogs()">
       <i id="logs-toggle-icon" class="fas fa-chevron-down"></i>
-      <span>{{ _("file_processing.view_logs") }} ({{ logs|length }} entries)</span>
+      <span>{{ _("file_processing.view_logs") }} ({{ logs|length }})</span>
     </div>
     <div id="logs-content" class="logs-content">
       <div class="timeline">
@@ -1570,21 +1564,21 @@
           <div class="timeline-marker {{ log.status.lower().replace(' ', '_') }}"></div>
           <div class="timeline-content {{ log.status.lower().replace(' ', '_') }}">
             <div class="timeline-title">
-              {{ log.step_name }} - <span style="text-transform: capitalize;">{{ log.status }}</span>
+              {{ log.step_name }} - {% set state = {"failure": "failed"}.get(log.status, log.status) %}<span>{{ _("file_processing." ~ state) if state in ["success", "failed", "in_progress", "pending", "skipped", "queued"] else log.status }}</span>
             </div>
             {% if log.message %}
             <div class="timeline-message">{{ log.message }}</div>
             {% endif %}
             <div class="timeline-meta">
-              <span>{{ local_time(log.timestamp, seconds=true) or 'N/A' }}</span>
+              <span>{{ local_time(log.timestamp, seconds=true) or _("common.not_available") }}</span>
               {% if log.task_id %}
-              <span class="timeline-task-id">Task: {{ log.task_id[:16] }}...</span>
+              <span class="timeline-task-id">{{ _("file_processing.task") }}: {{ log.task_id[:16] }}…</span>
               {% endif %}
             </div>
             {% if log.detail %}
             <div class="timeline-detail-toggle" onclick="toggleDetail({{ loop.index }})">
               <i id="detail-icon-{{ loop.index }}" class="fas fa-chevron-right"></i>
-              <span>Show worker log detail</span>
+              <span>{{ _("file_processing.show_detail") }}</span>
             </div>
             <div id="detail-{{ loop.index }}" class="timeline-detail">{{ log.detail }}</div>
             {% endif %}
@@ -1607,26 +1601,26 @@
   {% if similarity_enabled %}
   <!-- Similar Documents Card -->
   <div class="detail-card" id="similar-documents-card">
-    <h3><i class="fas fa-copy" aria-hidden="true"></i> Similar Documents</h3>
+    <h3><i class="fas fa-copy" aria-hidden="true"></i> {{ _("file_processing.similar_title") }}</h3>
     <!-- Embedding debug info -->
     <div id="embedding-status" style="display: none; padding: 0.5rem 1rem; margin-bottom: 0.75rem; border-radius: 0.375rem; font-size: 0.8rem;"></div>
     <div id="similar-documents-loading" style="text-align: center; padding: 2rem; color: #718096;">
       <i class="fas fa-spinner fa-spin" aria-hidden="true" style="font-size: 1.5rem; margin-bottom: 0.5rem;"></i>
-      <p>Searching for similar documents…</p>
+      <p>{{ _("file_processing.similar_searching") }}</p>
     </div>
     <div id="similar-documents-content" style="display: none;"></div>
     <div id="similar-documents-empty" style="display: none; text-align: center; padding: 2rem; color: #718096;">
       <i class="fas fa-search" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;"></i>
-      <p>No similar documents found.</p>
+      <p>{{ _("file_processing.similar_none") }}</p>
     </div>
     <div id="similar-documents-error" style="display: none; text-align: center; padding: 2rem; color: #991B1B;">
       <i class="fas fa-exclamation-triangle" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
-      <p id="similar-documents-error-msg">Failed to load similar documents.</p>
+      <p id="similar-documents-error-msg">{{ _("file_processing.similar_failed") }}</p>
     </div>
     <!-- Recompute embedding button -->
     <div id="embedding-actions" style="display: none; text-align: right; margin-top: 0.75rem;">
-      <button type="button" id="recompute-embedding-btn" onclick="recomputeEmbedding({{ file.id | tojson | forceescape }})" style="background-color: #4299e1; color: white; border: none; padding: 0.4rem 0.75rem; border-radius: 0.375rem; font-size: 0.8rem; cursor: pointer;" aria-label="Recompute document embedding for similarity analysis">
-        <i class="fas fa-redo" aria-hidden="true"></i> Recompute Embedding
+      <button type="button" id="recompute-embedding-btn" onclick="recomputeEmbedding({{ file.id | tojson | forceescape }})" style="background-color: #4299e1; color: white; border: none; padding: 0.4rem 0.75rem; border-radius: 0.375rem; font-size: 0.8rem; cursor: pointer;" aria-label="{{ _('file_processing.similar_prepare') }}">
+        <i class="fas fa-redo" aria-hidden="true"></i> {{ _("file_processing.similar_prepare") }}
       </button>
     </div>
   </div>
@@ -1637,28 +1631,28 @@
   <div id="original-text-modal" class="text-modal" style="display: none;">
     <div class="text-modal-content">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 2px solid #e2e8f0;">
-        <h3 style="margin: 0; color: #2d3748;">Extracted Text (Original)</h3>
+        <h3 style="margin: 0; color: #2d3748;">{{ _("file_processing.text_original") }}</h3>
         <div style="display: flex; gap: 0.5rem;">
           <button type="button"
             id="original-copy-btn"
             onclick="copyTextToClipboard('original')"
             style="background-color: #4299e1; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;"
-            aria-label="Copy extracted text"
+            aria-label="{{ _('file_view.copy_text') }}"
           >
-            <i class="fas fa-copy" aria-hidden="true"></i> Copy
+            <i class="fas fa-copy" aria-hidden="true"></i> {{ _("common.copy") }}
           </button>
           <button type="button"
             onclick="toggleTextModal('original-text-modal')"
             style="background-color: #f56565; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;"
-            aria-label="Close modal"
+            aria-label="{{ _('common.close') }}"
           >
-            <i class="fas fa-times" aria-hidden="true"></i> Close
+            <i class="fas fa-times" aria-hidden="true"></i> {{ _("common.close") }}
           </button>
         </div>
       </div>
       <div id="original-text-loading" style="text-align: center; padding: 3rem; color: #4299e1;">
         <i class="fas fa-spinner fa-spin" style="font-size: 2rem; margin-bottom: 1rem;"></i>
-        <p>Extracting text from PDF...</p>
+        <p>{{ _("file_view.extracting") }}</p>
       </div>
       <pre id="original-text-content" style="display: none; background-color: #1a202c; color: #e2e8f0; padding: 1.5rem; border-radius: 0.5rem; max-height: 600px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; font-size: 0.875rem; line-height: 1.6;"></pre>
     </div>
@@ -1668,28 +1662,28 @@
   <div id="processed-text-modal" class="text-modal" style="display: none;">
     <div class="text-modal-content">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 2px solid #e2e8f0;">
-        <h3 style="margin: 0; color: #2d3748;">Extracted Text (Processed)</h3>
+        <h3 style="margin: 0; color: #2d3748;">{{ _("file_processing.text_processed") }}</h3>
         <div style="display: flex; gap: 0.5rem;">
           <button type="button"
             id="processed-copy-btn"
             onclick="copyTextToClipboard('processed')"
             style="background-color: #4299e1; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;"
-            aria-label="Copy extracted text"
+            aria-label="{{ _('file_view.copy_text') }}"
           >
-            <i class="fas fa-copy" aria-hidden="true"></i> Copy
+            <i class="fas fa-copy" aria-hidden="true"></i> {{ _("common.copy") }}
           </button>
           <button type="button"
             onclick="toggleTextModal('processed-text-modal')"
             style="background-color: #f56565; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;"
-            aria-label="Close modal"
+            aria-label="{{ _('common.close') }}"
           >
-            <i class="fas fa-times" aria-hidden="true"></i> Close
+            <i class="fas fa-times" aria-hidden="true"></i> {{ _("common.close") }}
           </button>
         </div>
       </div>
       <div id="processed-text-loading" style="text-align: center; padding: 3rem; color: #48bb78;">
         <i class="fas fa-spinner fa-spin" style="font-size: 2rem; margin-bottom: 1rem;"></i>
-        <p>Extracting text from PDF...</p>
+        <p>{{ _("file_view.extracting") }}</p>
       </div>
       <pre id="processed-text-content" style="display: none; background-color: #1a202c; color: #e2e8f0; padding: 1.5rem; border-radius: 0.5rem; max-height: 600px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; font-size: 0.875rem; line-height: 1.6;"></pre>
     </div>
@@ -1700,9 +1694,9 @@
     <div style="display: flex; gap: 0.85rem; align-items: flex-start;">
       <i class="fas fa-lock" aria-hidden="true" style="color: #b45309; font-size: 1.4rem; margin-top: 0.15rem;"></i>
       <div>
-        <h3 style="margin: 0 0 0.35rem; color: #92400e;">Password-protected PDF</h3>
+        <h3 style="margin: 0 0 0.35rem; color: #92400e;">{{ _("file_processing.encrypted_title") }}</h3>
         <p style="margin: 0; color: #78350f;">
-          {{ brand.name }} kept the original file and did not send it to OCR or AI services.
+          {{ _("file_processing.encrypted_text") }}
           <a href="/files/{{ file.id }}" class="font-semibold underline">{{ _("pdf_unlock.open_document") }}</a>
         </p>
       </div>

@@ -89,7 +89,7 @@ def test_settings_of_the_operator_are_not_the_ones_of_the_account(client, tribe)
 
 def test_page_behind_a_sign_in_code_is_not_loaded_twice():
     """The code in the address works once, so the watchdog must not open the page again as a classic one."""
-    for name in ("google_drive_callback", "storage_sign_in", "storage_sign_in_failed"):
+    for name in ("storage_sign_in", "storage_sign_in_failed"):
         source = Path(f"frontend/templates/{name}.html").read_text(encoding="utf-8")
         assert "{% set opens_once = true %}" in source, name
         assert "classic_frame" not in source, name

@@ -134,7 +134,7 @@ class TestDropboxViews:
 
         assert response.status_code == 200
         # Falls back to admin mode (no "Back to Integrations" link)
-        assert b"Dropbox Integration Setup" in response.content
+        assert b"Set up the Dropbox integration" in response.content
         """Test user-mode correctly loads folder path from integration config."""
         owner_id = "user_valid_cfg@example.com"
         integration = UserIntegration(

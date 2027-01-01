@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import InAppNotification, NotificationPlan, UserNotificationPreference, UserNotificationTarget
 from app.utils.features import require_feature
+from app.utils.i18n import detect_language, translate
 from app.utils.notification_plan import plan_of, stored_plan
 from app.utils.user_notification import USER_EVENT_LABELS
 from app.utils.user_scope import get_current_owner_id
@@ -421,6 +422,7 @@ async def test_target(
 
 @router.get("/preferences")
 async def get_preferences(
+    request: Request,
     owner_id: CurrentOwner,
     db: DbSession,
 ) -> dict[str, Any]:
@@ -429,7 +431,7 @@ async def get_preferences(
     Response structure:
         {
           "event_types": ["document.processed", "document.failed"],
-          "event_labels": {"document.processed": "Document Processed", ...},
+          "event_labels": {"document.processed": "Document is ready", ...},
           "preferences": {
             "document.processed": {
               "in_app": {"is_enabled": true, "target_id": null},
@@ -449,9 +451,12 @@ async def get_preferences(
             "target_id": pref.target_id,
         }
 
+    locale = detect_language(request)
     return {
         "event_types": list(USER_EVENT_LABELS.keys()),
-        "event_labels": USER_EVENT_LABELS,
+        "event_labels": {
+            event: translate(f"notifications.event_{event.replace('.', '_')}", locale) for event in USER_EVENT_LABELS
+        },
         "preferences": result,
     }
 

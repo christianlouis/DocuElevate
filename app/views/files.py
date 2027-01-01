@@ -4,6 +4,7 @@ File management views for displaying and managing files.
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Optional
@@ -511,7 +512,7 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
         if not file_record:
             return templates.TemplateResponse(
                 "file_view.html",
-                {"request": request, "file": None, "error": f"File with ID {file_id} not found"},
+                {"request": request, "file": None, "error": translate("metadata.not_found", detect_language(request))},
             )
 
         from app.config import settings
@@ -649,7 +650,8 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
 
         if not file_record:
             return templates.TemplateResponse(
-                "file_detail.html", {"request": request, "file": None, "error": f"File with ID {file_id} not found"}
+                "file_detail.html",
+                {"request": request, "file": None, "error": translate("metadata.not_found", detect_language(request))},
             )
 
         # Get processing logs
@@ -779,7 +781,7 @@ def file_annotations_page(request: Request, file_id: int, db: Session = Depends(
         if not file_record:
             return templates.TemplateResponse(
                 "file_annotations.html",
-                {"request": request, "file": None, "error": f"File with ID {file_id} not found"},
+                {"request": request, "file": None, "error": translate("metadata.not_found", detect_language(request))},
             )
 
         from app.config import settings
@@ -840,14 +842,18 @@ def _pipeline_selection_details(file_record, pipeline) -> dict[str, str | None]:
     reason = getattr(file_record, "pipeline_assignment_reason", None)
 
     if source == "routing_rule":
+        rule = re.search(r"rule '(.+)' on ", reason or "")
         return {
+            "selection_rule": rule.group(1) if rule else None,
             "selection_source": source,
+            "selection": "rule",
             "selection_label": "Routing Rule",
             "selection_reason": reason or "Processing profile was selected by a routing rule",
         }
     if source == "manual" or file_record.pipeline_id:
         return {
             "selection_source": source or "manual",
+            "selection": "manual",
             "selection_label": "Manual",
             "selection_reason": reason or "Processing profile was manually assigned to this file",
         }
@@ -855,12 +861,14 @@ def _pipeline_selection_details(file_record, pipeline) -> dict[str, str | None]:
     if pipeline.owner_id is None:
         return {
             "selection_source": source or "system_default",
+            "selection": "system",
             "selection_label": "System Default",
             "selection_reason": reason or "No file profile matched; using the system default profile",
         }
 
     return {
         "selection_source": source or "user_default",
+        "selection": "user",
         "selection_label": "User Default",
         "selection_reason": reason or "No file profile matched; using the owner's default profile",
     }

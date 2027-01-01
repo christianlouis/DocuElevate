@@ -1,5 +1,5 @@
 {% extends "admin/_layout.html" %}
-{% block title %}Scheduled Jobs – Admin – DocuElevate{% endblock %}
+{% block title %}{{ _("scheduled_jobs.title") }} – {{ brand.name }}{% endblock %}
 
 {% block admin_content %}
 <div x-data="scheduledJobsApp()">
@@ -9,20 +9,20 @@
     <div>
       <h1 class="text-3xl font-bold text-gray-900 flex items-center gap-2">
         <i class="fas fa-clock text-indigo-500" aria-hidden="true"></i>
-        Scheduled Jobs
-        <span class="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded px-2 py-0.5 ml-1">Admin Only</span>
+        {{ _("scheduled_jobs.title") }}
+        <span class="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded px-2 py-0.5 ml-1">{{ _("scheduled_jobs.admin_only") }}</span>
       </h1>
       <p class="text-gray-500 text-sm mt-1">
-        Manage and trigger scheduled batch processing jobs. Schedule changes take effect after the worker restarts.
+        {{ _("scheduled_jobs.intro") }}
       </p>
     </div>
     <button
       type="button"
       @click="fetchJobs()"
       class="inline-flex items-center px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400"
-      aria-label="Refresh job list"
+      aria-label="{{ _('scheduled_jobs.refresh_list') }}"
     >
-      <i class="fas fa-sync-alt mr-2" aria-hidden="true"></i> Refresh
+      <i class="fas fa-sync-alt mr-2" aria-hidden="true"></i> {{ _("common.refresh") }}
     </button>
   </div>
 
@@ -43,19 +43,15 @@
   <div class="mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800 flex items-start gap-3">
     <i class="fas fa-info-circle mt-0.5 flex-shrink-0" aria-hidden="true"></i>
     <div>
-      <strong>How scheduling works:</strong>
-      These jobs are executed by the Celery Beat scheduler running inside the worker container.
-      Schedule changes (cron / interval) and enable / disable toggles are persisted immediately,
-      but the Celery Beat process reads the schedule only at startup — so changes take effect
-      after the worker is restarted.  You can always trigger any job <strong>right now</strong>
-      using the <em>Run Now</em> button without restarting.
+      <strong>{{ _("scheduled_jobs.how_title") }}</strong>
+      {{ _("scheduled_jobs.how") }}
     </div>
   </div>
 
   <!-- ── Loading spinner ────────────────────────────────────────────────────── -->
-  <div x-show="loading" class="flex justify-center py-12" aria-live="polite" aria-label="Loading scheduled jobs">
+  <div x-show="loading" class="flex justify-center py-12" aria-live="polite" aria-label="{{ _('scheduled_jobs.loading') }}">
     <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" role="status">
-      <span class="sr-only">Loading…</span>
+      <span class="sr-only">{{ _("files.js_loading") }}</span>
     </div>
   </div>
 
@@ -64,7 +60,7 @@
     <template x-if="jobs.length === 0">
       <div class="text-center py-12 text-gray-500">
         <i class="fas fa-clock text-4xl mb-3 opacity-30" aria-hidden="true"></i>
-        <p>No scheduled jobs found.</p>
+        <p>{{ _("scheduled_jobs.none") }}</p>
       </div>
     </template>
 
@@ -77,7 +73,7 @@
             <button
               type="button"
               @click="toggleEnabled(job)"
-              :aria-label="job.enabled ? 'Disable job ' + job.display_name : 'Enable job ' + job.display_name"
+              :aria-label="job.enabled ? {{ _('scheduled_jobs.disable') | tojson | forceescape }}.replace('{name}', () => job.display_name) : {{ _('scheduled_jobs.enable') | tojson | forceescape }}.replace('{name}', () => job.display_name)"
               :aria-pressed="job.enabled"
               class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
               :class="job.enabled ? 'bg-indigo-600' : 'bg-gray-200'"
@@ -106,7 +102,7 @@
                 class="w-1.5 h-1.5 rounded-full mr-1.5"
                 :class="job.enabled ? 'bg-green-500' : 'bg-gray-400'"
               ></span>
-              <span x-text="job.enabled ? 'Active' : 'Disabled'"></span>
+              <span x-text="job.enabled ? {{ _('common.active') | tojson | forceescape }} : {{ _('common.disabled') | tojson | forceescape }}"></span>
             </span>
 
             <!-- Run Now button -->
@@ -115,7 +111,7 @@
               @click="runNow(job)"
               :disabled="runningJobIds.includes(job.id)"
               class="inline-flex items-center px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              :aria-label="'Run job ' + job.display_name + ' now'"
+              :aria-label="{{ _('scheduled_jobs.run_named') | tojson | forceescape }}.replace('{name}', () => job.display_name)"
             >
               <template x-if="runningJobIds.includes(job.id)">
                 <i class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
@@ -123,7 +119,7 @@
               <template x-if="!runningJobIds.includes(job.id)">
                 <i class="fas fa-play mr-1.5" aria-hidden="true"></i>
               </template>
-              Run Now
+              {{ _("scheduled_jobs.run") }}
             </button>
 
             <!-- Edit button -->
@@ -131,9 +127,9 @@
               type="button"
               @click="openEditModal(job)"
               class="inline-flex items-center px-3 py-1.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              :aria-label="'Edit schedule for ' + job.display_name"
+              :aria-label="{{ _('scheduled_jobs.edit_named') | tojson | forceescape }}.replace('{name}', () => job.display_name)"
             >
-              <i class="fas fa-edit mr-1.5" aria-hidden="true"></i> Edit Schedule
+              <i class="fas fa-edit mr-1.5" aria-hidden="true"></i> {{ _("scheduled_jobs.edit") }}
             </button>
           </div>
         </div>
@@ -143,16 +139,16 @@
 
           <!-- Schedule type -->
           <div>
-            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Schedule Type</span>
+            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">{{ _("scheduled_jobs.type") }}</span>
             <span
               class="inline-flex items-center gap-1 font-medium text-gray-700"
-              x-text="job.schedule_type === 'cron' ? 'Cron' : 'Interval'"
+              x-text="job.schedule_type === 'cron' ? {{ _('scheduled_jobs.cron') | tojson | forceescape }} : {{ _('scheduled_jobs.interval') | tojson | forceescape }}"
             ></span>
           </div>
 
           <!-- Schedule expression -->
           <div>
-            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Schedule</span>
+            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">{{ _("scheduled_jobs.schedule") }}</span>
             <code
               class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono text-gray-800"
               x-text="formatSchedule(job)"
@@ -161,16 +157,16 @@
 
           <!-- Last run -->
           <div>
-            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Last Run</span>
+            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">{{ _("scheduled_jobs.last_run") }}</span>
             <span
               class="text-gray-700"
-              x-text="job.last_run_at ? formatDate(job.last_run_at) : 'Never'"
+              x-text="job.last_run_at ? formatDate(job.last_run_at) : {{ _('scheduled_jobs.never') | tojson | forceescape }}"
             ></span>
           </div>
 
           <!-- Last result -->
           <div>
-            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Last Result</span>
+            <span class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">{{ _("scheduled_jobs.last_result") }}</span>
             <template x-if="job.last_run_status">
               <span
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
@@ -188,7 +184,7 @@
                   }"
                   aria-hidden="true"
                 ></i>
-                <span x-text="job.last_run_status.charAt(0).toUpperCase() + job.last_run_status.slice(1)"></span>
+                <span x-text="{ success: {{ _('scheduled_jobs.successful') | tojson | forceescape }}, failed: {{ _('common.failed') | tojson | forceescape }}, running: {{ _('scheduled_jobs.running') | tojson | forceescape }} }[job.last_run_status] || job.last_run_status"></span>
               </span>
             </template>
             <template x-if="!job.last_run_status">
@@ -204,10 +200,10 @@
         <!-- Task name (collapsed) -->
         <div class="px-6 pb-4">
           <details class="text-xs text-gray-400">
-            <summary class="cursor-pointer hover:text-gray-600 select-none">Technical details</summary>
+            <summary class="cursor-pointer hover:text-gray-600 select-none">{{ _("scheduled_jobs.technical") }}</summary>
             <div class="mt-2 space-y-1">
-              <p><span class="font-medium">Task:</span> <code class="bg-gray-100 rounded px-1" x-text="job.task_name"></code></p>
-              <p><span class="font-medium">Job key:</span> <code class="bg-gray-100 rounded px-1" x-text="job.name"></code></p>
+              <p><span class="font-medium">{{ _("scheduled_jobs.task") }}</span> <code class="bg-gray-100 rounded px-1" x-text="job.task_name"></code></p>
+              <p><span class="font-medium">{{ _("scheduled_jobs.key") }}</span> <code class="bg-gray-100 rounded px-1" x-text="job.name"></code></p>
             </div>
           </details>
         </div>
@@ -243,13 +239,13 @@
           <h2
             :id="'edit-modal-title-' + (editModal.job ? editModal.job.id : '')"
             class="text-lg font-semibold text-gray-900"
-            x-text="'Edit Schedule: ' + (editModal.job ? editModal.job.display_name : '')"
+            x-text="{{ _('scheduled_jobs.edit_title') | tojson | forceescape }}.replace('{name}', () => editModal.job ? editModal.job.display_name : '')"
           ></h2>
           <button
             type="button"
             @click="closeEditModal()"
             class="text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
-            aria-label="Close edit modal"
+            aria-label="{{ _('common.close') }}"
           >
             <i class="fas fa-times" aria-hidden="true"></i>
           </button>
@@ -259,51 +255,49 @@
 
           <!-- Schedule type -->
           <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="scheduleType">Schedule Type</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="scheduleType">{{ _("scheduled_jobs.type") }}</label>
             <select
               id="scheduleType"
               x-model="editModal.form.schedule_type"
               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
             >
-              <option value="cron">Cron</option>
-              <option value="interval">Interval</option>
+              <option value="cron">{{ _("scheduled_jobs.cron") }}</option>
+              <option value="interval">{{ _("scheduled_jobs.interval") }}</option>
             </select>
           </div>
 
           <!-- Cron fields -->
           <div x-show="editModal.form.schedule_type === 'cron'" class="space-y-3 mb-4">
             <p class="text-xs text-gray-500">
-              Standard cron expressions. Use <code class="bg-gray-100 px-1 rounded">*</code> for every value,
-              <code class="bg-gray-100 px-1 rounded">*/n</code> for every n-th value,
-              <code class="bg-gray-100 px-1 rounded">0,6</code> for specific values.
+              {{ _("scheduled_jobs.cron_help") }}
             </p>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronMinute">Minute</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronMinute">{{ _("scheduled_jobs.minute") }}</label>
                 <input id="cronMinute" type="text" x-model="editModal.form.cron_minute"
                   class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   placeholder="0" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronHour">Hour</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronHour">{{ _("scheduled_jobs.hour") }}</label>
                 <input id="cronHour" type="text" x-model="editModal.form.cron_hour"
                   class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   placeholder="*" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronDow">Day of Week</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronDow">{{ _("scheduled_jobs.weekday") }}</label>
                 <input id="cronDow" type="text" x-model="editModal.form.cron_day_of_week"
                   class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   placeholder="*" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronDom">Day of Month</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronDom">{{ _("scheduled_jobs.day") }}</label>
                 <input id="cronDom" type="text" x-model="editModal.form.cron_day_of_month"
                   class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   placeholder="*" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronMoy">Month</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1" for="cronMoy">{{ _("scheduled_jobs.month") }}</label>
                 <input id="cronMoy" type="text" x-model="editModal.form.cron_month_of_year"
                   class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   placeholder="*" required />
@@ -313,7 +307,7 @@
 
           <!-- Interval field -->
           <div x-show="editModal.form.schedule_type === 'interval'" class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="intervalSeconds">Interval (seconds)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="intervalSeconds">{{ _("scheduled_jobs.interval_seconds") }}</label>
             <input
               id="intervalSeconds"
               type="number"
@@ -322,7 +316,7 @@
               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               placeholder="3600"
             />
-            <p class="text-xs text-gray-500 mt-1">Minimum 60 seconds. Examples: 3600 = hourly, 86400 = daily.</p>
+            <p class="text-xs text-gray-500 mt-1">{{ _("scheduled_jobs.interval_help") }}</p>
           </div>
 
           <!-- Form errors -->
@@ -335,7 +329,7 @@
               @click="closeEditModal()"
               class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
             >
-              Cancel
+              {{ _("common.cancel") }}
             </button>
             <button
               type="submit"
@@ -343,7 +337,7 @@
               class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
             >
               <i x-show="editModal.saving" class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
-              Save Changes
+              {{ _("common.save_changes") }}
             </button>
           </div>
         </form>
@@ -389,7 +383,7 @@ function scheduledJobsApp() {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         this.jobs = await resp.json();
       } catch (err) {
-        this.showAlert('error', 'Failed to load jobs', err.message);
+        this.showAlert('error', {{ _("scheduled_jobs.load_failed") | tojson }}, err.message);
       } finally {
         this.loading = false;
       }
@@ -413,11 +407,11 @@ function scheduledJobsApp() {
         if (idx !== -1) this.jobs[idx] = updated;
         this.showAlert(
           'success',
-          updated.enabled ? 'Job enabled' : 'Job disabled',
-          `"${updated.display_name}" has been ${updated.enabled ? 'enabled' : 'disabled'}. Restart the worker for changes to take effect.`
+          updated.enabled ? {{ _("scheduled_jobs.enabled_title") | tojson }} : {{ _("scheduled_jobs.disabled_title") | tojson }},
+          (updated.enabled ? {{ _("scheduled_jobs.enabled_text") | tojson }} : {{ _("scheduled_jobs.disabled_text") | tojson }}).replace('{name}', () => updated.display_name)
         );
       } catch (err) {
-        this.showAlert('error', 'Update failed', err.message);
+        this.showAlert('error', {{ _("scheduled_jobs.update_failed") | tojson }}, err.message);
       }
     },
 
@@ -437,13 +431,13 @@ function scheduledJobsApp() {
         const data = await resp.json();
         this.showAlert(
           'success',
-          'Job dispatched',
-          `"${job.display_name}" has been queued (task ID: ${data.task_id}). Refresh to see the updated last-run status.`
+          {{ _("scheduled_jobs.started") | tojson }},
+          {{ _("scheduled_jobs.started_text") | tojson }}.replace('{name}', () => job.display_name).replace('{task}', () => data.task_id)
         );
         // Refresh after a short delay so the status can update.
         setTimeout(() => this.fetchJobs(), 3000);
       } catch (err) {
-        this.showAlert('error', 'Failed to dispatch job', err.message);
+        this.showAlert('error', {{ _("scheduled_jobs.start_failed") | tojson }}, err.message);
       } finally {
         this.runningJobIds = this.runningJobIds.filter(id => id !== job.id);
       }
@@ -486,7 +480,7 @@ function scheduledJobsApp() {
       } else {
         const secs = parseInt(this.editModal.form.interval_seconds, 10);
         if (!secs || secs < 60) {
-          this.editModal.error = 'Interval must be at least 60 seconds.';
+          this.editModal.error = {{ _("scheduled_jobs.interval_short") | tojson }};
           this.editModal.saving = false;
           return;
         }
@@ -510,8 +504,8 @@ function scheduledJobsApp() {
         this.closeEditModal();
         this.showAlert(
           'success',
-          'Schedule updated',
-          `"${updated.display_name}" schedule saved. Restart the worker for changes to take effect.`
+          {{ _("scheduled_jobs.saved") | tojson }},
+          {{ _("scheduled_jobs.saved_text") | tojson }}.replace('{name}', () => updated.display_name)
         );
       } catch (err) {
         this.editModal.error = err.message;
@@ -523,10 +517,10 @@ function scheduledJobsApp() {
     formatSchedule(job) {
       if (job.schedule_type === 'interval') {
         const s = job.interval_seconds || 0;
-        if (s >= 86400) return `Every ${s / 86400}d`;
-        if (s >= 3600) return `Every ${s / 3600}h`;
-        if (s >= 60) return `Every ${s / 60}m`;
-        return `Every ${s}s`;
+        if (s >= 86400) return {{ _("scheduled_jobs.every_days") | tojson }}.replace('{count}', s / 86400);
+        if (s >= 3600) return {{ _("scheduled_jobs.every_hours") | tojson }}.replace('{count}', s / 3600);
+        if (s >= 60) return {{ _("scheduled_jobs.every_minutes") | tojson }}.replace('{count}', s / 60);
+        return {{ _("scheduled_jobs.every_seconds") | tojson }}.replace('{count}', s);
       }
       return `${job.cron_minute} ${job.cron_hour} ${job.cron_day_of_month} ${job.cron_month_of_year} ${job.cron_day_of_week}`;
     },

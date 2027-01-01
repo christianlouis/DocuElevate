@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}OneDrive Setup{% endblock %}
+{% block title %}{{ _("storage_setup.page_title", provider="OneDrive") }}{% endblock %}
 
 {% block content %}
 <div class="container mx-auto px-4 py-8">
@@ -8,49 +8,49 @@
     <!-- ── User-mode header ──────────────────────────────────────────── -->
     <div class="mb-4">
       <a href="/integrations" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800">
-        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Back to Integrations
+        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
       </a>
     </div>
     <h1 class="text-3xl font-bold mb-2">
-      Connect OneDrive
+      {{ _("storage_setup.connect_title", provider="OneDrive") }}
       {% if integration_name %}<span class="text-gray-500 text-2xl font-normal">— {{ integration_name }}</span>{% endif %}
     </h1>
     <p class="text-gray-600 mb-4">
-      Authorize {{ brand.name }} to access your OneDrive account. Your credentials are stored securely in your personal integration record.
+      {{ _("storage_setup.connect_intro", provider="OneDrive") }}
     </p>
     {% if is_configured %}
     <div class="bg-green-50 border-l-4 border-green-500 text-green-700 p-4 my-4" role="alert">
-      <p class="font-semibold">✓ Already authorized</p>
-      <p class="text-sm mt-1">This integration already has credentials. You can re-authorize below to refresh or update them.
-      {% if folder_path %}<br><strong>Folder:</strong> {{ folder_path }}{% endif %}
+      <p class="font-semibold"><span aria-hidden="true">✓</span> {{ _("storage_setup.already_authorized") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.already_authorized_hint") }}
+      {% if folder_path %}<br><strong>{{ _("storage_setup.folder_colon") }}</strong> {{ folder_path }}{% endif %}
       </p>
     </div>
     {% else %}
     <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-semibold">Authorization required</p>
-      <p class="text-sm mt-1">Complete the wizard below to grant access to your OneDrive account.
-      {% if folder_path %}<br><strong>Target folder:</strong> {{ folder_path }}{% endif %}
+      <p class="font-semibold">{{ _("storage_setup.authorization_required") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.authorization_required_hint", provider="OneDrive") }}
+      {% if folder_path %}<br><strong>{{ _("storage_setup.target_folder_colon") }}</strong> {{ folder_path }}{% endif %}
       </p>
     </div>
     {% endif %}
     {% else %}
     <!-- ── Admin-mode header ─────────────────────────────────────────── -->
-    <h1 class="text-3xl font-bold mb-2">OneDrive Integration Setup</h1>
+    <h1 class="text-3xl font-bold mb-2">{{ _("storage_setup.admin_title", provider="OneDrive") }}</h1>
     <p class="text-gray-600 mb-4">
-      Configure the Microsoft OneDrive integration for DocuElevate using our setup wizard.
+      {{ _("storage_setup.admin_intro", provider="OneDrive") }}
     </p>
 
     <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-bold">Current Status:</p>
-      <p>OneDrive integration is
+      <p class="font-bold">{{ _("storage_setup.current_status") }}</p>
+      <p>
         {% if is_configured %}
-          <span class="text-green-700 font-semibold">configured</span>.
+          <span class="text-green-700 font-semibold">{{ _("storage_setup.is_set_up", provider="OneDrive") }}</span>
         {% else %}
-          <span class="text-red-700 font-semibold">not configured</span>.
+          <span class="text-red-700 font-semibold">{{ _("storage_setup.is_not_set_up", provider="OneDrive") }}</span>
         {% endif %}
       </p>
       {% if folder_path %}
-      <p class="mt-2"><strong>Target folder:</strong> {{ folder_path }}</p>
+      <p class="mt-2"><strong>{{ _("storage_setup.target_folder_colon") }}</strong> {{ folder_path }}</p>
       {% endif %}
     </div>
 
@@ -63,7 +63,7 @@
         </div>
         <div class="ml-3">
           <p class="text-sm text-yellow-700">
-            <strong>Note:</strong> You only need to create an Azure application and get credentials. The setup wizard will handle the rest automatically.
+            <strong>{{ _("storage_setup.note") }}</strong> {{ _("storage_setup.onedrive_note") }}
           </p>
         </div>
       </div>
@@ -72,61 +72,61 @@
   </div>
 
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
-    <h2 class="text-2xl font-semibold mb-4">Quick Setup Guide</h2>
+    <h2 class="text-2xl font-semibold mb-4">{{ _("storage_setup.quick_guide") }}</h2>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 1: Register an Azure Application</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.onedrive_step1") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>Go to the <a href="https://portal.azure.com/" target="_blank" class="text-blue-600 hover:underline">Azure Portal</a></li>
-        <li>Navigate to "Azure Active Directory" > "App registrations"</li>
-        <li>Click "New registration"</li>
-        <li>Enter a name for your application (e.g., "DocuElevate")</li>
-        <li>For "Supported account types", select:
+        <li>{% set link %}<a href="https://portal.azure.com/" target="_blank" class="text-blue-600 hover:underline">Azure Portal</a>{% endset %}{{ (_("storage_setup.go_to") | e).format(link=link) }}</li>
+        <li>{{ _("storage_setup.onedrive_step1_open") }}</li>
+        <li>{{ _("storage_setup.onedrive_step1_new") }}</li>
+        <li>{{ _("storage_setup.onedrive_step1_name") }}</li>
+        <li>{{ _("storage_setup.onedrive_step1_types") }}
           <div class="bg-gray-50 p-2 my-2 rounded text-sm">
             "Accounts in any organizational directory and personal Microsoft accounts"
           </div>
         </li>
-        <li>For Redirect URI:
+        <li>{{ _("storage_setup.onedrive_step1_redirect") }}
           <ul class="list-disc ml-6 mt-1">
-            <li>Select "Web"</li>
-            <li>Enter: <code class="bg-gray-100 p-1">{{ request.url.scheme }}://{{ request.url.netloc }}/onedrive-callback</code></li>
+            <li>{{ _("storage_setup.onedrive_step1_web") }}</li>
+            <li>{% set address %}<code class="bg-gray-100 p-1">{{ request.url.scheme }}://{{ request.url.netloc }}/onedrive-callback</code>{% endset %}{{ (_("storage_setup.onedrive_step1_enter") | e).format(address=address) }}</li>
           </ul>
         </li>
-        <li>Click "Register"</li>
+        <li>{{ _("storage_setup.onedrive_step1_register") }}</li>
       </ol>
     </div>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 2: Configure API Permissions</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.onedrive_step2") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>In your application page, go to "API permissions"</li>
-        <li>Click "Add a permission"</li>
-        <li>Select "Microsoft Graph" > "Delegated permissions"</li>
-        <li>Search for and add these permissions:
+        <li>{{ _("storage_setup.onedrive_step2_open") }}</li>
+        <li>{{ _("storage_setup.onedrive_step2_add") }}</li>
+        <li>{{ _("storage_setup.onedrive_step2_graph") }}</li>
+        <li>{{ _("storage_setup.onedrive_step2_search") }}
           <ul class="list-disc ml-6 mt-1">
             <li><code class="bg-gray-100 p-1">Files.ReadWrite</code></li>
             <li><code class="bg-gray-100 p-1">offline_access</code></li>
           </ul>
         </li>
-        <li>Click "Add permissions"</li>
+        <li>{{ _("storage_setup.onedrive_step2_finish") }}</li>
       </ol>
     </div>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 3: Get Client ID and Create Secret</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.onedrive_step3") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>Copy the "Application (client) ID" from the overview page</li>
-        <li>Go to "Certificates & secrets"</li>
-        <li>Under "Client secrets", click "New client secret"</li>
-        <li>Add a description and select an expiration period</li>
-        <li>Click "Add" and <strong>immediately copy the secret value</strong> (it will only be shown once)</li>
+        <li>{{ _("storage_setup.onedrive_step3_copy") }}</li>
+        <li>{{ _("storage_setup.onedrive_step3_open") }}</li>
+        <li>{{ _("storage_setup.onedrive_step3_new") }}</li>
+        <li>{{ _("storage_setup.onedrive_step3_expiry") }}</li>
+        <li>{% set copy %}<strong>{{ _("storage_setup.onedrive_step3_copy_now") }}</strong>{% endset %}{{ (_("storage_setup.onedrive_step3_add") | e).format(copy=copy) }}</li>
       </ol>
     </div>
   </div>
 
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
     <h2 class="text-2xl font-semibold mb-4">
-      {% if user_mode %}OAuth Wizard{% else %}Complete Setup with Wizard{% endif %}
+      {% if user_mode %}{{ _("storage_setup.wizard_title") }}{% else %}{{ _("storage_setup.complete_setup") }}{% endif %}
     </h2>
 
     <div class="space-y-4">
@@ -136,8 +136,8 @@
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="use-system-creds" checked class="rounded border-gray-300 text-green-600 focus:ring-green-500 h-5 w-5" />
           <div>
-            <span class="text-sm font-medium text-green-800">Use DocuElevate's app credentials</span>
-            <p class="text-xs text-green-600 mt-0.5">Recommended — authorize with your OneDrive account without needing your own Azure app registration.</p>
+            <span class="text-sm font-medium text-green-800">{{ _("storage_setup.use_app_credentials") }}</span>
+            <p class="text-xs text-green-600 mt-0.5">{{ _("storage_setup.onedrive_recommended") }}</p>
           </div>
         </label>
       </div>
@@ -146,33 +146,33 @@
       <div id="custom-creds-section" {% if has_system_credentials %}class="hidden"{% endif %}>
         <div class="space-y-4">
           <div>
-            <label for="client-id" class="block text-sm font-medium text-gray-700">Client ID <span class="text-red-500" aria-hidden="true">*</span></label>
-            <input type="text" id="client-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Azure AD application client ID" value="{{ client_id_value if not has_system_credentials else '' }}">
+            <label for="client-id" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.client_id") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+            <input type="text" id="client-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.client_id_placeholder') }}" value="{{ client_id_value if not has_system_credentials else '' }}">
           </div>
 
           <div>
-            <label for="client-secret" class="block text-sm font-medium text-gray-700">Client Secret <span class="text-red-500" aria-hidden="true">*</span></label>
-            <input type="password" id="client-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Azure AD application client secret" value="">
+            <label for="client-secret" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.client_secret") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+            <input type="password" id="client-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.client_secret_placeholder') }}" value="">
           </div>
 
           <div>
-            <label for="tenant-id" class="block text-sm font-medium text-gray-700">Tenant ID (Optional)</label>
+            <label for="tenant-id" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.tenant_id") }}</label>
             <input type="text" id="tenant-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="common" value="{{ tenant_id }}">
-            <p class="text-xs text-gray-500 mt-1">Use "common" for personal accounts or your organization's Tenant ID for corporate accounts</p>
+            <p class="text-xs text-gray-500 mt-1">{{ _("storage_setup.tenant_id_hint") }}</p>
           </div>
         </div>
       </div>
 
       {% if not user_mode %}
       <div>
-        <label for="folder-path" class="block text-sm font-medium text-gray-700">Folder Path (Optional)</label>
+        <label for="folder-path" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.folder_path") }}</label>
         <input type="text" id="folder-path" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Documents/Uploads" value="{{ folder_path }}">
-        <p class="text-xs text-gray-500 mt-1">Enter the folder path where files should be uploaded (e.g., Documents/Uploads)</p>
+        <p class="text-xs text-gray-500 mt-1">{{ _("storage_setup.folder_path_hint", example="Documents/Uploads") }}</p>
       </div>
       {% else %}
       {% if folder_path %}
       <div class="bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
-        <p class="text-xs text-gray-500">Target folder (from integration settings)</p>
+        <p class="text-xs text-gray-500">{{ _("storage_setup.target_folder_from_settings") }}</p>
         <p class="text-sm font-mono text-gray-700">{{ folder_path }}</p>
       </div>
       {% endif %}
@@ -180,7 +180,7 @@
 
       <div>
         <button type="button" id="start-auth-flow" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-          Start Authentication Flow
+          {{ _("storage_setup.start_sign_in") }}
         </button>
       </div>
 
@@ -203,9 +203,9 @@
             <div class="ml-3">
               <p class="text-sm font-medium {{ 'text-green-800' if is_configured else 'text-yellow-800' }}">
                 {% if is_configured %}
-                  OneDrive integration is properly configured! Your refresh token is valid.
+                  {{ _("storage_setup.token_valid", provider="OneDrive") }}
                 {% else %}
-                  OneDrive integration is not completely configured or token may be invalid.
+                  {{ _("storage_setup.token_invalid", provider="OneDrive") }}
                 {% endif %}
               </p>
             </div>
@@ -214,18 +214,18 @@
 
         <div class="mt-4 flex space-x-3">
           <button type="button" id="test-token" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-            Test Token
+            {{ _("common.test_connection") }}
           </button>
           <button type="button" id="refresh-token-btn" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-            Refresh Token
+            {{ _("storage_setup.refresh_token") }}
           </button>
         </div>
 
         <!-- Configuration for Worker Nodes section (admin only) -->
         <div class="mt-6 p-4 bg-gray-100 rounded-md">
-          <h3 class="font-medium text-lg mb-2">Configuration for Worker Nodes</h3>
+          <h3 class="font-medium text-lg mb-2">{{ _("storage_setup.workers_title") }}</h3>
           <p class="text-sm text-gray-600 mb-3">
-            Copy these environment variables to configure all worker nodes:
+            {{ _("storage_setup.workers_copy") }}
           </p>
 
           <div class="relative">
@@ -236,12 +236,12 @@ ONEDRIVE_REFRESH_TOKEN={{ refresh_token_value|default('YOUR_REFRESH_TOKEN', true
 ONEDRIVE_FOLDER_PATH={{ folder_path|default('Documents/Uploads', true) }}</code></pre>
 
             <button type="button" id="copy-env-vars" class="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 text-white text-xs py-1 px-2 rounded">
-              Copy
+              {{ _("common.copy") }}
             </button>
           </div>
 
           <p class="text-xs text-gray-500 mt-2">
-            Add these variables to your .env file or environment configuration.
+            {{ _("storage_setup.workers_env_note") }}
           </p>
         </div>
       </div>
@@ -257,10 +257,9 @@ ONEDRIVE_FOLDER_PATH={{ folder_path|default('Documents/Uploads', true) }}</code>
         </svg>
       </div>
       <div class="ml-3">
-        <h3 class="text-lg font-medium">Need More Information?</h3>
+        <h3 class="text-lg font-medium">{{ _("storage_setup.more_information") }}</h3>
         <p class="mt-1 text-sm text-gray-600">
-          For detailed instructions and troubleshooting, refer to the
-          <a href="/docs/OneDriveSetup.md" target="_blank" class="text-blue-600 hover:underline">OneDrive Setup Documentation</a>.
+          {% set link %}<a href="/docs/OneDriveSetup.md" target="_blank" class="text-blue-600 hover:underline">{{ _("storage_setup.documentation", provider="OneDrive") }}</a>{% endset %}{{ (_("storage_setup.more_information_text") | e).format(link=link) }}
         </p>
       </div>
     </div>
@@ -269,11 +268,11 @@ ONEDRIVE_FOLDER_PATH={{ folder_path|default('Documents/Uploads', true) }}</code>
   <div class="mt-8">
     {% if user_mode %}
     <a href="/integrations" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back to Integrations
+      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
     </a>
     {% else %}
     <a href="/admin/status" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-      Back to Status
+      {{ _("storage_setup.back_to_status") }}
     </a>
     {% endif %}
   </div>
@@ -285,15 +284,15 @@ ONEDRIVE_FOLDER_PATH={{ folder_path|default('Documents/Uploads', true) }}</code>
         <div id="modalIcon" class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
           <!-- Icon will be injected by JS -->
         </div>
-        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">Success</h3>
+        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">{{ _("common.success") }}</h3>
         <div class="mt-2 px-7 py-3">
           <p id="modalMessage" class="text-sm text-gray-500">
-            Operation completed successfully.
+            {{ _("storage_setup.success_text") }}
           </p>
         </div>
         <div class="items-center px-4 py-3">
           <button type="button" id="modalClose" class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-            Close
+            {{ _("common.close") }}
           </button>
         </div>
       </div>
@@ -387,12 +386,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const tenantId = useSystemCreds ? systemTenantId : (document.getElementById('tenant-id').value.trim() || 'common');
 
     if (!clientId) {
-      showModal('error', 'Validation Error', 'Please enter your Client ID');
+      showModal('error', {{ _("storage_setup.check_input") | tojson }}, {{ _("storage_setup.enter_client_id") | tojson }});
       return;
     }
 
     if (!useSystemCreds && !clientSecret) {
-      showModal('error', 'Validation Error', 'Please enter your Client Secret');
+      showModal('error', {{ _("storage_setup.check_input") | tojson }}, {{ _("storage_setup.enter_client_secret") | tojson }});
       return;
     }
 
@@ -410,43 +409,43 @@ document.addEventListener('DOMContentLoaded', function() {
     // FormData owns the submitted value; clear the DOM field before navigation.
     if (!useSystemCreds) clientSecretInput.value = '';
     fetch('/onedrive-auth-start', { method: 'POST', body: startForm })
-      .then(response => response.ok ? response.json() : response.json().then(err => { throw new Error(err.detail || 'Unable to start OAuth'); }))
+      .then(response => response.ok ? response.json() : response.json().then(err => { throw new Error(err.detail || {{ _("storage_setup.start_failed") | tojson }}); }))
       .then(data => { window.location.href = data.authorize_url; })
-      .catch(error => showModal('error', 'Authorization Error', error.message));
+      .catch(error => showModal('error', {{ _("storage_setup.authorization_error") | tojson }}, error.message));
   });
 
   // Test Token button click (admin mode only)
   if (testTokenBtn) {
     testTokenBtn.addEventListener('click', function() {
-      testTokenBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Testing...';
+      testTokenBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> {{ _("storage_setup.testing") }}';
       testTokenBtn.disabled = true;
 
       fetch('/api/onedrive/test-token')
         .then(response => response.json())
         .then(data => {
           if (data.status === 'success') {
-            showModal('success', 'Token Valid', 'Successfully connected to OneDrive!');
+            showModal('success', {{ _("storage_setup.test_ok") | tojson }}, {{ _("storage_setup.connected", provider="OneDrive") | tojson }});
           } else {
             if (data.message && data.message.includes('invalid_grant')) {
-              showModal('error', 'Token Invalid', 'Your OneDrive token has expired or is invalid. Please obtain a new token.');
+              showModal('error', {{ _("storage_setup.token_invalid_title") | tojson }}, {{ _("storage_setup.token_expired", provider="OneDrive") | tojson }});
               // Give option to start new auth flow
-              modalClose.textContent = "Get New Token";
+              modalClose.textContent = {{ _("storage_setup.sign_in_again") | tojson }};
               modalClose.addEventListener('click', function onGetNewToken() {
                 startAuthFlowBtn.click();
                 // Remove this special event handler after use
                 modalClose.removeEventListener('click', onGetNewToken);
-                modalClose.textContent = "Close";
+                modalClose.textContent = {{ _("common.close") | tojson }};
               }, { once: true });
             } else {
-              showModal('error', 'Token Test Failed', data.message);
+              showModal('error', {{ _("storage_setup.test_failed") | tojson }}, data.message);
             }
           }
         })
         .catch(error => {
-          showModal('error', 'Connection Error', 'Error testing token: ' + error.message);
+          showModal('error', {{ _("storage_setup.connection_error") | tojson }}, {{ _("storage_setup.test_error") | tojson }}.replace('{error}', () => error.message));
         })
         .finally(() => {
-          testTokenBtn.innerHTML = 'Test Token';
+          testTokenBtn.innerHTML = {{ _("common.test_connection") | tojson }};
           testTokenBtn.disabled = false;
         });
     });
@@ -455,13 +454,13 @@ document.addEventListener('DOMContentLoaded', function() {
   // Refresh Token button click (admin mode only)
   if (refreshTokenBtn) {
     refreshTokenBtn.addEventListener('click', function() {
-      showModal('info', 'Confirm', 'This will start a new authentication flow to obtain a fresh token from Microsoft. Continue?');
-      modalClose.textContent = "Cancel";
+      showModal('info', {{ _("common.confirm") | tojson }}, {{ _("storage_setup.renew_question") | tojson }});
+      modalClose.textContent = {{ _("common.cancel") | tojson }};
 
       // Add a confirm button
       const confirmBtn = document.createElement('button');
       confirmBtn.className = 'ml-2 px-4 py-2 bg-green-500 text-white text-base font-medium rounded-md shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300';
-      confirmBtn.textContent = 'Continue';
+      confirmBtn.textContent = {{ _("storage_setup.continue") | tojson }};
       confirmBtn.addEventListener('click', function() {
         hideModal();
         startAuthFlowBtn.click();
@@ -475,7 +474,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (confirmBtn.parentNode) {
           confirmBtn.parentNode.removeChild(confirmBtn);
         }
-        modalClose.textContent = "Close";
+        modalClose.textContent = {{ _("common.close") | tojson }};
         modalClose.removeEventListener('click', removeConfirmBtn);
       };
 
@@ -491,7 +490,7 @@ document.addEventListener('DOMContentLoaded', function() {
       navigator.clipboard.writeText(envVarsText)
         .then(() => {
           const originalText = copyEnvVarsBtn.textContent;
-          copyEnvVarsBtn.textContent = 'Copied!';
+          copyEnvVarsBtn.textContent = {{ _("common.copied") | tojson }};
           copyEnvVarsBtn.classList.add('bg-green-700');
           setTimeout(() => {
             copyEnvVarsBtn.textContent = originalText;
@@ -500,7 +499,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(err => {
           console.error('Failed to copy: ', err);
-          showModal('error', 'Copy Failed', 'Failed to copy text to clipboard');
+          showModal('error', {{ _("storage_setup.copy_failed_title") | tojson }}, {{ _("storage_setup.copy_failed") | tojson }});
         });
     });
   }

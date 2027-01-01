@@ -105,4 +105,4 @@ def test_file_detail_contains_prominent_encrypted_pdf_remediation():
 
     assert "{% if encrypted_pdf_password_required %}" in template
     assert 'role="alert"' in template
-    assert "did not send it to OCR or AI services" in template
+    assert "file_processing.encrypted_text" in template

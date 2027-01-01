@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import ScheduledJob
+from app.utils.i18n import detect_language, translate
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/scheduled-jobs", tags=["admin-scheduled-jobs"])
@@ -257,6 +258,25 @@ def seed_default_scheduled_jobs(db: Session) -> None:
         logger.error("Failed to seed default scheduled jobs: %s", exc)
 
 
+_DEFAULT_TEXTS = {job["name"]: (job["display_name"], job["description"]) for job in DEFAULT_JOBS}
+
+
+def _serialize_job(job: ScheduledJob, request: Request) -> ScheduledJobResponse:
+    """Return a job with the texts of a built-in job in the language of the person.
+
+    The table holds the English texts. A job somebody renamed keeps its own texts.
+    """
+    response = ScheduledJobResponse.model_validate(job)
+    name, description = _DEFAULT_TEXTS.get(job.name, (None, None))
+    key = f"scheduled_jobs.{job.name.replace('-', '_')}"
+    locale = detect_language(request)
+    if job.display_name == name:
+        response.display_name = translate(key, locale)
+    if job.description == description and description is not None:
+        response.description = translate(f"{key}_text", locale)
+    return response
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -269,8 +289,8 @@ def list_scheduled_jobs(request: Request, db: DbSession, _admin: AdminUser) -> l
 
     Requires admin privileges.
     """
-    jobs = db.query(ScheduledJob).order_by(ScheduledJob.display_name).all()
-    return jobs  # type: ignore[return-value]
+    jobs = db.query(ScheduledJob).all()
+    return sorted((_serialize_job(job, request) for job in jobs), key=lambda job: job.display_name.casefold())
 
 
 @router.patch("/{job_id}", response_model=ScheduledJobResponse)
@@ -314,7 +334,7 @@ def update_scheduled_job(
         ) from exc
 
     logger.info("Admin updated scheduled job %s (id=%s): %s", job.name, job_id, update_data)
-    return job  # type: ignore[return-value]
+    return _serialize_job(job, request)
 
 
 @router.post("/{job_id}/run-now")

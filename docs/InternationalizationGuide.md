@@ -263,6 +263,10 @@ format_number(1234.56, "en")                # → "1,234.56"
    "du" instead of "Sie". A test fails when it is missing.
 3. Use `{{ _("your.new.key") }}` in templates or `translate("your.new.key", locale)` in Python
 
+`tests/test_fixed_texts.py` fails when a text is written directly into one of the pages in its list
+`TRANSLATED_PAGES`. Add a page to the list once it is free of fixed texts. Names and values that are the
+same in every language belong in `SAME_EVERYWHERE`.
+
 That's it. The other languages are filled before a release with `scripts/translate_texts.py`, see the
 next section. Apart from German, you never need to touch the non-English JSON files manually.
 

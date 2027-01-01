@@ -1,6 +1,6 @@
 {% extends "admin/_layout.html" %}
 
-{% block title %}Stripe Setup Wizard — DocuElevate Admin{% endblock %}
+{% block title %}{{ _("stripe_wizard.title") }} – {{ brand.name }}{% endblock %}
 
 {% block admin_content %}
 <div class="max-w-4xl"
@@ -10,28 +10,28 @@
   <div class="flex items-center justify-between mb-6">
     <div>
       <h1 class="text-2xl font-bold text-gray-900">
-        <i class="fab fa-stripe text-indigo-600 mr-2" aria-hidden="true"></i>Stripe Setup Wizard
+        <i class="fab fa-stripe text-indigo-600 mr-2" aria-hidden="true"></i>{{ _("stripe_wizard.title") }}
       </h1>
-      <p class="text-sm text-gray-500 mt-1">Configure Stripe billing for DocuElevate in three steps.</p>
+      <p class="text-sm text-gray-500 mt-1">{{ _("stripe_wizard.intro") }}</p>
     </div>
     <a href="/admin/plans"
        class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-400"
     >
-      <i class="fas fa-arrow-left mr-2 text-gray-400" aria-hidden="true"></i>Back to Plans
+      <i class="fas fa-arrow-left mr-2 text-gray-400" aria-hidden="true"></i>{{ _("stripe_wizard.back") }}
     </a>
   </div>
 
   <!-- Loading -->
   <div x-show="loading" class="text-center py-12 text-gray-400">
     <i class="fas fa-spinner fa-spin text-2xl" aria-hidden="true"></i>
-    <p class="mt-2 text-sm">Checking Stripe status…</p>
+    <p class="mt-2 text-sm">{{ _("stripe_wizard.checking_status") }}</p>
   </div>
 
   <!-- Main wizard content -->
   <div x-show="!loading" x-cloak>
 
     <!-- Step progress bar -->
-    <nav aria-label="Wizard steps" class="mb-8">
+    <nav aria-label="{{ _('stripe_wizard.steps') }}" class="mb-8">
       <ol class="flex items-center space-x-2">
         <template x-for="(step, i) in steps" :key="i">
           <li class="flex items-center">
@@ -39,7 +39,7 @@
               @click="currentStep = i"
               class="flex items-center focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-400 rounded"
               :aria-current="currentStep === i ? 'step' : null"
-              :aria-label="'Step ' + (i + 1) + ': ' + step.title"
+              :aria-label="{{ _('stripe_wizard.step_named') | tojson | forceescape }}.replace('{number}', i + 1).replace('{title}', () => step.title)"
             >
               <span
                 class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition"
@@ -65,10 +65,9 @@
     <!-- ── Step 0: Verify API Keys ──────────────────────────────────────── -->
     <section x-show="currentStep === 0" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-6">
       <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-1">Step 1 — Verify Stripe API Keys</h2>
+        <h2 class="text-lg font-semibold text-gray-900 mb-1">{{ _("stripe_wizard.step_1") }}</h2>
         <p class="text-sm text-gray-600">
-          Set your Stripe keys in your environment (or <code>.env</code> file) then click
-          <strong>Check Connection</strong> to verify.
+          {{ _("stripe_wizard.keys_text") }}
         </p>
       </div>
 
@@ -85,8 +84,7 @@
         <div x-show="status && !status.configured"
              class="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
           <i class="fas fa-times-circle mr-1" aria-hidden="true"></i>
-          <strong>STRIPE_SECRET_KEY</strong> is not set.
-          Add it to your environment and restart the server.
+          {% set key %}<strong>STRIPE_SECRET_KEY</strong>{% endset %}{{ (_("stripe_wizard.key_missing") | e).format(key=key) }}
         </div>
 
         <!-- Configured — connection result -->
@@ -94,13 +92,12 @@
           <div x-show="status && status.connection === 'ok'"
                class="rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700" role="status">
             <i class="fas fa-check-circle mr-1" aria-hidden="true"></i>
-            Connected to Stripe
-            <span class="font-semibold" x-text="status && status.mode === 'test' ? '(Test mode)' : '(Live mode)'"></span>.
+            <span x-text="status && status.mode === 'test' ? {{ _('stripe_wizard.connected_test') | tojson | forceescape }} : {{ _('stripe_wizard.connected_live') | tojson | forceescape }}"></span>
           </div>
           <div x-show="status && status.connection !== 'ok'"
                class="rounded-md bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800" role="alert">
             <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
-            <span x-text="'Connection error: ' + (status && status.connection)"></span>
+            <span x-text="{{ _('stripe_wizard.connection_error') | tojson | forceescape }}.replace('{error}', () => status && status.connection)"></span>
           </div>
         </div>
       </div>
@@ -113,8 +110,8 @@
           style="min-height:44px"
         >
           <i class="fas fa-plug mr-2" aria-hidden="true"></i>
-          <span x-show="!checking">Check Connection</span>
-          <span x-show="checking"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> Checking…</span>
+          <span x-show="!checking">{{ _("stripe_wizard.check") }}</span>
+          <span x-show="checking"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> {{ _("stripe_wizard.checking") }}</span>
         </button>
         <button type="button"
           x-show="status && status.configured && status.connection === 'ok'"
@@ -122,7 +119,7 @@
           class="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500"
           style="min-height:44px"
         >
-          Next <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+          {{ _("db_wizard.next") }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
         </button>
       </div>
     </section>
@@ -130,23 +127,22 @@
     <!-- ── Step 1: Sync Plans ───────────────────────────────────────────── -->
     <section x-show="currentStep === 1" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-6">
       <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-1">Step 2 — Sync Plans to Stripe</h2>
+        <h2 class="text-lg font-semibold text-gray-900 mb-1">{{ _("stripe_wizard.step_2") }}</h2>
         <p class="text-sm text-gray-600">
-          DocuElevate can auto-create Stripe <strong>Products</strong> and <strong>Prices</strong> for each
-          paid plan. Free plans are skipped. Plans that already have a Stripe price ID are left unchanged.
+          {{ _("stripe_wizard.sync_text") }}
         </p>
       </div>
 
       <!-- Plan grid -->
       <div x-show="status && status.plans && status.plans.length > 0">
         <table class="min-w-full text-sm divide-y divide-gray-200">
-          <caption class="sr-only">Plan sync status</caption>
+          <caption class="sr-only">{{ _("stripe_wizard.sync_status") }}</caption>
           <thead class="bg-gray-50">
             <tr>
-              <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Plan</th>
-              <th scope="col" class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Monthly Price ID</th>
-              <th scope="col" class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Yearly Price ID</th>
-              <th scope="col" class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("stripe_wizard.plan") }}</th>
+              <th scope="col" class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("stripe_wizard.price_monthly") }}</th>
+              <th scope="col" class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("stripe_wizard.price_yearly") }}</th>
+              <th scope="col" class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{{ _("common.status") }}</th>
             </tr>
           </thead>
           <tbody class="bg-white divide-y divide-gray-100">
@@ -158,19 +154,19 @@
                 </td>
                 <td class="px-3 py-2 text-right font-mono text-xs text-gray-600">
                   <span x-show="plan.stripe_price_id_monthly" x-text="plan.stripe_price_id_monthly" class="text-green-700"></span>
-                  <span x-show="!plan.stripe_price_id_monthly && plan.price_monthly > 0" class="text-red-500">not set</span>
+                  <span x-show="!plan.stripe_price_id_monthly && plan.price_monthly > 0" class="text-red-500">{{ _("stripe_wizard.not_set") }}</span>
                   <span x-show="!plan.stripe_price_id_monthly && plan.price_monthly === 0" class="text-gray-400">—</span>
                 </td>
                 <td class="px-3 py-2 text-right font-mono text-xs text-gray-600">
                   <span x-show="plan.stripe_price_id_yearly" x-text="plan.stripe_price_id_yearly" class="text-green-700"></span>
-                  <span x-show="!plan.stripe_price_id_yearly && plan.price_yearly > 0" class="text-red-500">not set</span>
+                  <span x-show="!plan.stripe_price_id_yearly && plan.price_yearly > 0" class="text-red-500">{{ _("stripe_wizard.not_set") }}</span>
                   <span x-show="!plan.stripe_price_id_yearly && plan.price_yearly === 0" class="text-gray-400">—</span>
                 </td>
                 <td class="px-3 py-2 text-center">
                   <span
                     class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
                     :class="plan.synced ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
-                    x-text="plan.synced ? 'Synced' : 'Needs sync'"
+                    x-text="plan.synced ? {{ _('stripe_wizard.synced') | tojson | forceescape }} : {{ _('stripe_wizard.needs_sync') | tojson | forceescape }}"
                   ></span>
                 </td>
               </tr>
@@ -191,10 +187,10 @@
                aria-hidden="true"></i>
             <span class="font-medium" x-text="r.name"></span>
             <span class="text-gray-500"
-                  x-text="r.status === 'created' ? '— created in Stripe'
-                         : r.status === 'already_synced' ? '— already synced'
-                         : r.status === 'skipped_free' ? '— free plan, skipped'
-                         : ('— error: ' + r.detail)"></span>
+                  x-text="r.status === 'created' ? {{ _('stripe_wizard.result_created') | tojson | forceescape }}
+                         : r.status === 'already_synced' ? {{ _('stripe_wizard.result_synced') | tojson | forceescape }}
+                         : r.status === 'skipped_free' ? {{ _('stripe_wizard.result_free') | tojson | forceescape }}
+                         : {{ _('stripe_wizard.result_error') | tojson | forceescape }}.replace('{error}', () => r.detail)"></span>
           </div>
         </template>
       </div>
@@ -205,7 +201,7 @@
           class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-400"
           style="min-height:44px"
         >
-          <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back
+          <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("common.back") }}
         </button>
         <button type="button"
           @click="syncPlans()"
@@ -214,8 +210,8 @@
           style="min-height:44px"
         >
           <i class="fas fa-sync-alt mr-2" aria-hidden="true"></i>
-          <span x-show="!syncing">Sync Plans to Stripe</span>
-          <span x-show="syncing"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> Syncing…</span>
+          <span x-show="!syncing">{{ _("stripe_wizard.sync") }}</span>
+          <span x-show="syncing"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> {{ _("stripe_wizard.syncing") }}</span>
         </button>
         <button type="button"
           x-show="syncResults !== null"
@@ -223,7 +219,7 @@
           class="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500"
           style="min-height:44px"
         >
-          Next <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+          {{ _("db_wizard.next") }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
         </button>
       </div>
     </section>
@@ -231,20 +227,18 @@
     <!-- ── Step 2: Webhook ──────────────────────────────────────────────── -->
     <section x-show="currentStep === 2" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-6">
       <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-1">Step 3 — Configure Stripe Webhook</h2>
+        <h2 class="text-lg font-semibold text-gray-900 mb-1">{{ _("stripe_wizard.step_3") }}</h2>
         <p class="text-sm text-gray-600">
-          Webhooks let Stripe notify DocuElevate of subscription changes in real time.
-          Add the endpoint below in your
-          <a href="https://dashboard.stripe.com/webhooks" target="_blank" rel="noopener noreferrer"
+          {% set link %}<a href="https://dashboard.stripe.com/webhooks" target="_blank" rel="noopener noreferrer"
              class="text-indigo-600 hover:text-indigo-800 underline focus:outline-none focus:ring-1 focus:ring-indigo-400 rounded">
-            Stripe Dashboard → Developers → Webhooks
-          </a>.
+            {{ _("stripe_wizard.webhook_link") }}
+          </a>{% endset %}{{ (_("stripe_wizard.webhook_text") | e).format(link=link) }}
         </p>
       </div>
 
       <!-- Webhook URL -->
       <div>
-        <label for="webhook-url" class="block text-sm font-medium text-gray-700 mb-1">Webhook Endpoint URL</label>
+        <label for="webhook-url" class="block text-sm font-medium text-gray-700 mb-1">{{ _("stripe_wizard.webhook_url") }}</label>
         <div class="flex items-center gap-2">
           <input
             id="webhook-url"
@@ -252,13 +246,13 @@
             :value="status && status.webhook_endpoint"
             readonly
             class="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm bg-gray-50 font-mono focus:outline-none"
-            aria-label="Webhook endpoint URL to register in Stripe"
+            aria-label="{{ _('stripe_wizard.webhook_url') }}"
           />
           <button type="button"
             @click="copyWebhook()"
             class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-400"
             style="min-height:44px"
-            aria-label="Copy webhook URL to clipboard"
+            aria-label="{{ _('stripe_wizard.webhook_copy') }}"
           >
             <i :class="copied ? 'fas fa-check text-green-500' : 'fas fa-copy'" aria-hidden="true"></i>
           </button>
@@ -267,7 +261,7 @@
 
       <!-- Events list -->
       <div>
-        <p class="text-sm font-medium text-gray-700 mb-2">Subscribe to these events:</p>
+        <p class="text-sm font-medium text-gray-700 mb-2">{{ _("stripe_wizard.events") }}</p>
         <ul class="list-none space-y-1 text-sm font-mono text-gray-600">
           <li><i class="fas fa-check-circle text-green-500 mr-2" aria-hidden="true"></i>checkout.session.completed</li>
           <li><i class="fas fa-check-circle text-green-500 mr-2" aria-hidden="true"></i>customer.subscription.updated</li>
@@ -280,9 +274,7 @@
       <!-- Webhook secret instructions -->
       <div class="rounded-md bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-800" role="note">
         <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
-        After adding the endpoint, copy the <strong>Signing secret</strong> from Stripe and set
-        <code class="bg-blue-100 px-1 rounded">STRIPE_WEBHOOK_SECRET=whsec_…</code> in your environment.
-        This protects against spoofed webhook events.
+        {{ _("stripe_wizard.secret_help") }}
       </div>
 
       <!-- Webhook secret status -->
@@ -290,20 +282,19 @@
         <div x-show="status && status.webhook_secret_set"
              class="rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700" role="status">
           <i class="fas fa-check-circle mr-1" aria-hidden="true"></i>
-          <strong>STRIPE_WEBHOOK_SECRET</strong> is configured. Webhook signatures are verified.
+          {% set key %}<strong>STRIPE_WEBHOOK_SECRET</strong>{% endset %}{{ (_("stripe_wizard.secret_ok") | e).format(key=key) }}
         </div>
         <div x-show="status && !status.webhook_secret_set"
              class="rounded-md bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800" role="alert">
           <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
-          <strong>STRIPE_WEBHOOK_SECRET</strong> is not set. Webhook events are accepted without
-          signature verification. Set it in your environment for production security.
+          {% set key %}<strong>STRIPE_WEBHOOK_SECRET</strong>{% endset %}{{ (_("stripe_wizard.secret_missing") | e).format(key=key) }}
         </div>
       </div>
 
       <!-- Local testing -->
       <details class="border border-gray-200 rounded-md">
         <summary class="px-4 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-400 rounded-md">
-          <i class="fas fa-terminal mr-1" aria-hidden="true"></i> Local testing with Stripe CLI
+          <i class="fas fa-terminal mr-1" aria-hidden="true"></i> {{ _("stripe_wizard.local") }}
         </summary>
         <div class="px-4 pb-4 pt-2 bg-gray-50 rounded-b-md">
           <pre class="text-xs text-gray-700 overflow-x-auto space-y-1"><code># Install Stripe CLI and log in
@@ -325,13 +316,13 @@ stripe trigger customer.subscription.deleted</code></pre>
           class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-400"
           style="min-height:44px"
         >
-          <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back
+          <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("common.back") }}
         </button>
         <a href="/admin/plans"
            class="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500"
            style="min-height:44px"
         >
-          <i class="fas fa-check mr-2" aria-hidden="true"></i> Done — Go to Plan Designer
+          <i class="fas fa-check mr-2" aria-hidden="true"></i> {{ _("stripe_wizard.done") }}
         </a>
       </div>
     </section>
@@ -351,9 +342,9 @@ function stripeWizard() {
     copied: false,
 
     steps: [
-      { title: 'Verify API Keys' },
-      { title: 'Sync Plans' },
-      { title: 'Configure Webhook' },
+      { title: {{ _("stripe_wizard.short_1") | tojson }} },
+      { title: {{ _("stripe_wizard.short_2") | tojson }} },
+      { title: {{ _("stripe_wizard.short_3") | tojson }} },
     ],
 
     stepDone(i) {
@@ -371,7 +362,7 @@ function stripeWizard() {
       this.checking = true;
       try {
         const resp = await fetch('/api/billing/stripe/status');
-        if (!resp.ok) throw new Error('Failed to fetch Stripe status');
+        if (!resp.ok) throw new Error({{ _("stripe_wizard.status_failed") | tojson }});
         this.status = await resp.json();
         // Determine if webhook secret is set by checking the status returned from the API
         this.status.webhook_secret_set = this.status.webhook_secret_configured ?? false;
@@ -389,14 +380,14 @@ function stripeWizard() {
         const resp = await fetch('/api/billing/stripe/sync-plans', { method: 'POST' });
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({ detail: resp.statusText }));
-          throw new Error(err.detail || 'Sync failed');
+          throw new Error(err.detail || {{ _("stripe_wizard.sync_failed") | tojson }});
         }
         const data = await resp.json();
         this.syncResults = data.results || [];
         // Refresh status to update price IDs shown in the table
         await this.checkStatus();
       } catch (e) {
-        this.syncResults = [{ plan_id: '_error', name: 'Error', status: 'error', detail: e.message }];
+        this.syncResults = [{ plan_id: '_error', name: {{ _("common.error") | tojson }}, status: 'error', detail: e.message }];
       } finally {
         this.syncing = false;
       }
