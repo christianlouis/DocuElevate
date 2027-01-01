@@ -1,0 +1,1 @@
+pdf,ocr,scanner,papierlos,rechnung,beleg,archiv,post,brief,steuer,haushalt,selfhosted,ki,ordnen

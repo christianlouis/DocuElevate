@@ -1,4 +1,5 @@
 /** Draws the invented letters of demo-data.mjs into store/letters/<language>-<id>.png. Needs Playwright. */
+/* global __dirname */
 const { chromium } = require("playwright");
 const path = require("node:path");
 
