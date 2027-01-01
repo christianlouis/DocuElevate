@@ -16,6 +16,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import DocumentFact, FileRecord
+from app.utils.deadline_rules import Basis
+from app.utils.deadline_rules import load as load_basis
 from app.utils.encryption import decrypt_value, encrypt_value
 
 logger = logging.getLogger(__name__)
@@ -109,7 +111,8 @@ def _parse_fact(item: dict[str, Any]) -> dict[str, Any] | None:
     due = _date(item.get("due_date"))
     if item.get("due_date") not in (None, "") and due is None:
         return None
-    if due is None and kind != "payment_due":
+    basis = item.get("basis") if isinstance(item.get("basis"), Basis) else None
+    if due is None and kind != "payment_due" and basis is None:
         return None
     cents = _amount_cents(item.get("amount_cents"))
     currency = _text(item.get("currency"), 3)
@@ -139,6 +142,7 @@ def _parse_fact(item: dict[str, Any]) -> dict[str, Any] | None:
         "payment_reference": _text(item.get("payment_reference"), 200),
         "label": label,
         "evidence": _text(item.get("evidence"), 300),
+        "basis": basis.dump() if basis else None,
         "confidence": min(max(int(confidence), 0), 100)
         if isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
         else None,
@@ -232,7 +236,7 @@ def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, An
 
     The IBAN is decrypted only when *owner_view* is true, that is for the document's owner; ``can_pay`` says
     whether the payment dialog (#1527) may be offered. ``paid_on`` comes from the owner's bank statement, so
-    nobody else gets it.
+    nobody else gets it. ``calculated`` marks a date that DocuElevate worked out by a rule (#1942).
     """
     return {
         "id": fact.id,
@@ -247,6 +251,7 @@ def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, An
         "payment_reference": fact.payment_reference,
         "label": fact.label,
         "evidence": fact.evidence,
+        "calculated": load_basis(fact.basis) is not None and fact.due_date is not None,
         "confidence": fact.confidence,
         "status": fact.status,
         "paid_on": fact.paid_on.isoformat() if fact.paid_on and owner_view else None,

@@ -1529,6 +1529,8 @@ class DocumentFact(Base):
     payment_reference = Column(String(200), nullable=True)
     label = Column(String(200), nullable=False)
     evidence = Column(String(300), nullable=True)
+    #: How a deadline that starts with the delivery was counted, as JSON (app.utils.deadline_rules).
+    basis = Column(Text, nullable=True)
     confidence = Column(Integer, nullable=True)
     status = Column(String(12), nullable=False, default="open", index=True)
     source = Column(String(4), nullable=False, default="ai")
@@ -4479,6 +4481,26 @@ class SentLetter(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     checked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class LetterProof(Base):
+    """A letter that a person posted without DocuElevate, as they noted it (#1945).
+
+    ``proof_file_id`` is the scanned receipt, a document of its own. Nobody checks these details, so they never say
+    that the letter arrived.
+    """
+
+    __tablename__ = "letter_proofs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    proof_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    #: letter, drop or hand (registered), fax, or person (handed in)
+    way = Column(String(8), nullable=False)
+    sent_on = Column(Date, nullable=False)
+    tracking_code = Column(String(40), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class SentMail(Base):

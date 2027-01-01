@@ -2,6 +2,7 @@
    correction and then takes the parts marked with data-fresh from the new page. #}
 {% extends "next/_layout.html" %}
 {% import "next/_brands.html" as brands with context %}
+{% import "next/_posted.html" as posted with context %}
 {% block title %}{{ fields.title.shown }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">
@@ -50,6 +51,16 @@
           <li data-task="{{ one.id }}" data-label="{{ one.label }}">
             <div class="info"><strong>{{ one.label }}</strong>
               <span{% if one.late %} class="late"{% endif %}>{{ [one.amount, format_date_l10n(one.due) if one.due else "", _("upcoming.group_overdue") if one.late else ""] | select | join(" · ") }}</span></div>
+            {% if one.steps %}
+            <details class="counted">
+              <summary>{{ _("deadline_rule.how") if one.due else _("deadline_rule.no_date") }}</summary>
+              {% if one.evidence %}<blockquote>{{ one.evidence }}</blockquote>{% endif %}
+              {% if one.due %}<ol>{% for step in one.steps %}<li>{{ _("deadline_rule." ~ step.key, **step["values"]) }}</li>{% endfor %}</ol>
+              <p>{{ _("deadline_rule.check") }}</p>
+              <p>{% for number in (122, 108, 355) %}<a href="https://www.gesetze-im-internet.de/ao_1977/__{{ number }}.html" target="_blank" rel="noopener">§ {{ number }} AO</a> {% endfor %}</p>
+              {% else %}<p>{{ _("deadline_rule.unknown") }}</p>{% endif %}
+            </details>
+            {% endif %}
             {% if one.can_pay or can_edit %}
             <span class="acts">
               {% if one.can_pay %}<a class="textbtn" href="/upcoming?pay={{ one.id }}" aria-label="{{ _('next.upcoming.pay') }}: {{ one.label }}">{{ _("next.upcoming.pay") }}</a>{% endif %}
@@ -123,6 +134,7 @@
         {% if can_reply %}<a class="textbtn" href="/files/{{ file.id }}/reply">{{ _("reply.write") }}</a>{% endif %}
         {% if can_send %}<a class="textbtn" href="/files/{{ file.id }}/send">{{ _("send.button") }}</a>{% endif %}
         {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
+        {% if can_post %}<button type="button" class="textbtn" data-open="posted">{{ _("posted.add") }}</button>{% endif %}
         {% if can_delete %}<button type="button" class="textbtn" data-remove>{{ _("next.letter.delete") }}</button>{% endif %}
         <a class="textbtn" href="?ui=classic">{{ _("next.letter.classic") }}</a>
       </div>
@@ -187,6 +199,7 @@
 </div>
 {% endcall %}
 {% endif %}
+{% if can_post %}{{ posted.dialog([{"id": file.id, "title": file.document_title or file.original_filename}], today) }}{% endif %}
 {% if matter.can_place %}
 {% call ui.dialog("letters", _("next.matters.choose")) %}
 {% if matter.hint %}
@@ -245,7 +258,8 @@
 {% endblock %}
 {% block js %}{% if signatures and can_edit %}<script src="/static/js/signatures.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_split %}<script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
-    {% endif %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if can_post %}<script src="/static/next/posted.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if matter.can_place or can_post %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/paper-original.js?v={{ version | urlencode }}" defer></script>

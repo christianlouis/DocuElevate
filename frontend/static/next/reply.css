@@ -94,3 +94,13 @@ textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); bor
 .text-tools button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .text-tools button:hover { border-color: currentColor; }
 .text-tools i { font-family: Georgia, serif; }
+.asked { margin: 22px 0; }
+.asked h2 { font-size: 20px; font-weight: 700; }
+.asked fieldset { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.asked legend { padding: 0; font-weight: 700; }
+.asked blockquote { margin: 4px 0; padding-left: 12px; border-left: 3px solid var(--edge); color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.asked-hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; border-bottom: 1px solid var(--line); }
+.asked-hit .info { min-width: 0; overflow-wrap: anywhere; }
+.asked-missing { margin: 6px 0; }
+.asked-missing a { display: inline-block; padding: 10px 0; color: var(--link); }
+.asked .outline { margin-top: 14px; }

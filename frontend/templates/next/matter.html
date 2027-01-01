@@ -1,6 +1,7 @@
 {# One matter (#1937): its state, the next step and all letters in order. matter.js changes it and then takes the parts
    marked with data-fresh from the new page. #}
 {% extends "next/_layout.html" %}
+{% import "next/_posted.html" as posted with context %}
 {% block title %}{{ matter.title }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">{% endblock %}
@@ -41,6 +42,9 @@
       {% if claim.extra %}<p>{{ claim.extra }}</p>{% endif %}
     </section>
     {% endif %}
+    {% if ask_again %}
+    <div class="sumup"><strong>{{ _("next.matters.no_answer") }}</strong><span>{{ _("next.matters.ask_again", date=format_date_l10n(wait_until)) }}</span></div>
+    {% endif %}
     {% if own %}
     <div class="acts todo">
       {% if matter.state == "done" %}
@@ -69,8 +73,12 @@
           <span class="{{ 'bad' if fact.late else 'step' if fact.open and not fact.replaced else 'over' }}">{{ [fact.label, fact.amount, due(fact) if fact.open else _("upcoming.paid_on", date=format_date_l10n(fact.paid)) if fact.paid else _("next.matters.fact_done")] | select | join(" · ") }}</span>
           {% endfor %}
           {% for sent in one.sent %}
-          <span class="step">{{ [_("letters.sent_on", date=format_date_l10n(sent.sent_at)), _("letters.kind_" ~ sent.registered) if sent.registered else "", _("letters." ~ sent.arrival ~ "_title") if sent.arrival else ""] | select | join(" · ") }}{% if sent.tracking_url %} · <a href="{{ sent.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ _("letters.track", code=sent.tracking_code) }}</a>{% endif %}</span>
+          <span class="{{ 'bad' if sent.stage == 'failed' else 'step' }}" data-stage="{{ sent.stage }}">{{ posted.headline(sent) }}{% if sent.registered %} {{ _("letters.kind_" ~ sent.registered) }}.{% endif %}{% if sent.arrival %} {{ _("letters." ~ sent.arrival ~ "_title") }}.{% endif %}</span>
+          {% if sent.stage == "failed" and sent.error %}<span>{{ _("letters.error_" ~ sent.error) }}</span>
+          {% elif sent.stage == "sent" %}<span>{{ _("letters.arrival_unknown") }}</span>{% endif %}
+          {% if sent.tracking_url %}<span><a href="{{ sent.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ _("letters.track", code=sent.tracking_code) }}</a></span>{% endif %}
           {% endfor %}
+          {% for note in one.posted %}{{ posted.note(note) }}{% endfor %}
         </div>
         {% if own %}<button type="button" class="round" data-move aria-label="{{ _('next.matters.move_label', title=one.title) }}" title="{{ _('next.matters.move') }}">{{ ui.icon("out", 19) }}</button>{% endif %}
       </li>
@@ -79,6 +87,7 @@
     {% if own %}
     <div class="acts">
       <button type="button" class="outline" data-open="letters">{{ ui.icon("plus", 18) }}{{ _("next.matters.add") }}</button>
+      {% if letters %}<button type="button" class="textbtn" data-open="posted">{{ ui.icon("share", 18) }}{{ _("posted.add") }}</button>{% endif %}
       {% if others %}<button type="button" class="textbtn" data-open="merge">{{ ui.icon("join", 18) }}{{ _("next.matters.merge") }}</button>{% endif %}
     </div>
     {% endif %}
@@ -110,6 +119,7 @@
 {% call ui.dialog("letters", _("next.matters.add")) %}
 {% include "next/_letter_picker.html" %}
 {% endcall %}
+{% if letters %}{{ posted.dialog(postable, today) }}{% endif %}
 {% call ui.dialog("move", _("next.matters.move")) %}
 <div id="move-body" data-fresh>
   <button type="button" class="choice" data-target="">{{ ui.info(_("next.matters.take_out"), _("next.matters.take_out_text")) }}{{ ui.icon("right", 18) }}</button>
@@ -132,4 +142,5 @@
 {% endif %}
 {% endblock %}
 {% block js %}{% if own %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/posted.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/matter.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

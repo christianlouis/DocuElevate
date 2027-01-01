@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.document_splits import _reviewable
 from app.config import settings
 from app.models import DocumentFact, DocumentRecipient, FileRecord
-from app.services import price_increase, purchases, utility_statement
+from app.services import letter_proofs, price_increase, purchases, utility_statement
 from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
@@ -21,12 +21,13 @@ from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.arrival_stamp import stamp_of
 from app.utils.assignment_rules import targets_now, targets_of
+from app.utils.deadline_rules import steps
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
 from app.utils.features import feature_enabled, sending_enabled
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
-from app.utils.i18n import detect_language
+from app.utils.i18n import detect_language, format_date
 from app.utils.letter_questions import incomplete_letters, letters_without_person
 from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
@@ -111,6 +112,17 @@ def _tasks(
             if fact.amount_cents is None
             else shown_money(int(fact.amount_cents), str(fact.currency or "EUR"), language),
             "due": fact.due_date,
+            "steps": [
+                {
+                    "key": key,
+                    "values": {
+                        name: format_date(value, language) if isinstance(value, date) else value
+                        for name, value in values.items()
+                    },
+                }
+                for key, values in steps(fact.basis)
+            ],
+            "evidence": fact.evidence if fact.basis else None,
             "late": group_for(fact.due_date, today, str(fact.kind)) == "overdue",
             "is_payment": fact.kind == "payment_due",
             "can_pay": is_owner and fact.kind == "payment_due" and bool(fact.iban),
@@ -265,6 +277,8 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     scan = _scan(db, request, record)
     matter = matter_of_letter(db, request, record)
     language = detect_language(request)
+    out = direction_of(db, int(record.id)) == "out"
+    posted = letter_proofs.proofs_of(db, owner_id or "default", [int(record.id)]) if role == "owner" else {}
     return {
         "me": people[0],
         "file": record,
@@ -272,7 +286,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "tasks": _tasks(db, record, matter["current"], language, role == "owner"),
         "helps": _helps(db, record) if role == "owner" else [],
         "can_edit": can_edit,
-        "can_reply": role == "owner" and direction_of(db, int(record.id)) == "in",
+        "can_reply": role == "owner" and not out,
         "can_delete": role == "owner" and settings.allow_file_delete and not record.legal_hold,
         "trash_days": retention_days(),
         "can_send": role == "owner" and record.protection_level != LEVEL_E and sending_enabled(),
@@ -294,6 +308,9 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "sent_letters": sent_as(db, owner_id or "default", [int(record.id)]).get(int(record.id), [])
         if role == "owner"
         else [],
+        "posted_letters": posted.get(int(record.id), []),
+        "can_post": out and role == "owner",
+        "today": date.today(),
         "paid_on": paid.paid_on if paid else None,
         "arrival_stamp": stamp_of(db, record),
         "paper": paper_of(db, int(record.id)),

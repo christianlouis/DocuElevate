@@ -7,6 +7,7 @@
 {% set day_label = _("reply.letter_day") if draft.kind == "reply" else _("reply.notice_day") %}
 {% set home = "/files/" ~ letter.id if letter else "/reply-drafts" if draft.kind == "letter" else "/contracts" %}
 {% set filed_already = draft.filed_at is not none %}
+{% import "next/_posted.html" as posted with context %}
 {% import "next/_letter_look.html" as looks_parts with context %}
 {% block title %}{{ name }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
@@ -31,11 +32,12 @@
       <h1>{{ name }}</h1>
       {% if wish %}<p class="state" role="status"><strong>{{ _("reply.by_assistant", name=content.assistant) }}</strong> {{ _("reply.by_assistant_" ~ (wish.registered or "plain")) }}</p>{% endif %}
       {% if filed_already %}
-      {% if sent_letters %}{% include "next/_sent_letters.html" %}{% else %}<p class="state" role="status">{{ _("reply.is_filed") }}</p>{% endif %}
+      {% if sent_letters or posted_letters %}{% include "next/_sent_letters.html" %}{% else %}<p class="state" role="status">{{ _("reply.is_filed") }}</p>{% endif %}
       {% if filed %}
       <div class="actions">
         {% if way != "signature" %}<a class="primary" href="/files/{{ filed.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
         <a class="{{ 'primary' if way == 'signature' else 'outline' }}" href="/api/files/{{ filed.id }}/download?version={{ 'processed' if signed else 'original' }}">{{ _("signed.download") if signed else _("reply.download") }}</a>
+        <button type="button" class="textbtn" data-open="posted">{{ _("posted.add") }}</button>
         <a class="textbtn" href="/files/{{ filed.id }}">{{ _("reply.open_filed") }}</a>
         {% if matter %}<a class="textbtn" href="/matters/{{ matter.id }}">{{ _("reply.open_matter") }}</a>{% endif %}
       </div>
@@ -58,6 +60,7 @@
         {% call line(_("signature.title"), "signature") %}{{ _("signature.way_" ~ signature) }}{% endcall %}
         {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else parts.gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
+      {% if asked is not none or (can_write and draft.kind == "reply") %}{% include "next/_asked.html" %}{% endif %}
       {{ parts.enclosures_field(not filed_already) }}
       {{ parts.total() }}
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}
@@ -161,6 +164,7 @@
 <button type="button" class="primary" data-discard>{{ _("reply.discard") }}</button>
 {% endcall %}
 {% elif filed %}
+{{ posted.dialog([{"id": filed.id, "title": filed.document_title}], today) }}
 {{ parts.texts_dialog(false) }}
 {% call ui.dialog("wait", _("next.matters.wait")) %}
 <p>{{ _("next.matters.wait_text") }}</p>
@@ -174,4 +178,5 @@
     <script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/next/letter-text.js?v={{ version | urlencode }}" defer></script>
-    {% if filed %}<script src="/static/next/signed-letter.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}
+    {% if filed %}<script src="/static/next/posted.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/next/signed-letter.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}
