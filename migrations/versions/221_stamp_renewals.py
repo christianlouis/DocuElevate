@@ -38,7 +38,7 @@ def upgrade() -> None:
         columns = _columns(table)
         if not columns or "renewal_id" in columns:
             continue
-        with op.batch_alter_table(table) as batch:
+        with op.batch_alter_table(table, reflect_kwargs={"resolve_fks": False}) as batch:
             batch.add_column(sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True))
             batch.add_column(sa.Column("renewal_id", sa.Integer(), nullable=True))
             batch.add_column(sa.Column("renewal_way", sa.LargeBinary(), nullable=True))
@@ -49,7 +49,7 @@ def downgrade() -> None:
     """Remove the renewals. The stamps themselves stay."""
     for table in _STAMPS:
         if "renewal_id" in _columns(table):
-            with op.batch_alter_table(table) as batch:
+            with op.batch_alter_table(table, reflect_kwargs={"resolve_fks": False}) as batch:
                 batch.drop_constraint(f"fk_{table}_renewal_id", type_="foreignkey")
                 for name in ("renewal_way", "renewal_id", "expires_at"):
                     batch.drop_column(name)
