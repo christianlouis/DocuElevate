@@ -16,7 +16,7 @@
     "test:document-scanner": "node --test scripts/document-scanner.test.mjs",
     "test:errors": "node --test scripts/errors.test.mjs",
     "test:crash-reporting": "node --test scripts/crash-reporting.test.mjs",
-    "test:attention": "node --test scripts/attention.test.mjs",
+    "test:attention": "node --test scripts/attention.test.mjs scripts/due.test.mjs",
     "test:conversation": "node --test scripts/conversation.test.mjs",
     "test:file-upload": "node --test scripts/file-upload.test.mjs",
     "test:folder-source": "node --test scripts/folder-source.test.mjs",

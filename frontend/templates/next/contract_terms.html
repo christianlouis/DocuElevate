@@ -31,6 +31,12 @@
 
     <fieldset>
       <legend>{{ _("terms.out") }}</legend>
+      {% if can_read %}
+      <p class="suggest"><button type="button" class="outline" id="read" data-busy="{{ _('letter_details.reading') }}">{{ _("letter_details.read_terms") }}</button></p>
+      <div class="found" id="found" role="status" hidden data-none="{{ _('letter_details.none') }}" data-from="{{ _('letter_details.from') }}" data-take="{{ _('letter_details.take') }}"
+        data-one_day="{{ _('letter_details.one_day') }}" data-one_week="{{ _('letter_details.one_week') }}" data-one_month="{{ _('letter_details.one_month') }}"
+        data-start="{{ _('terms.start') }}" data-term="{{ _('terms.term') }}" data-notice="{{ _('terms.notice') }}" data-renewal="{{ _('terms.after') }}"></div>
+      {% endif %}
       <p class="suggest" id="usual" hidden><span>{{ _("terms.usual") }}</span> <button type="button" class="textbtn" data-usual-take>{{ _("terms.usual_take") }}</button></p>
       <label>{{ _("terms.start") }}<input type="date" name="start_date" value="{{ contract.start_date or '' if contract else '' }}"></label>
       <label>{{ _("terms.term") }}<input type="number" name="term_months" min="0" max="600" inputmode="numeric" value="{{ contract.term_months if contract and contract.term_months is not none else '' }}"><small>{{ _("terms.term_hint") }}</small></label>

@@ -65,6 +65,7 @@
         </ul>
       </section>
       {% endif %}
+      {% for one in helps if one.key != "receipt" %}<p class="state"><a href="{{ one.path }}">{{ _("living.help_" ~ one.key) }}</a></p>{% endfor %}
       <div class="fields">
         {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
         {% if multi %}
@@ -118,6 +119,7 @@
         <a class="outline" href="/api/files/{{ file.id }}/download?version={{ 'processed' if file.processed_file_path else 'original' }}">{{ _("next.letter.download") }}</a>
         {% if can_edit and file.processed_file_path %}<button type="button" class="textbtn" data-turn-pages>{{ _("turn_pages.button") }}</button>
         <button type="button" class="textbtn" data-correct-text>{{ _("correct_text.button") }}</button>{% endif %}
+        {% for one in helps if one.key == "receipt" %}<a class="textbtn" href="{{ one.path }}">{{ _("living.help_receipt") }}</a>{% endfor %}
         {% if can_reply %}<a class="textbtn" href="/files/{{ file.id }}/reply">{{ _("reply.write") }}</a>{% endif %}
         {% if can_send %}<a class="textbtn" href="/files/{{ file.id }}/send">{{ _("send.button") }}</a>{% endif %}
         {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
