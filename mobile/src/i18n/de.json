@@ -180,7 +180,8 @@
     "disabled": "Auf diesem Server kannst du dich nicht registrieren.",
     "smtp_unavailable": "Die Registrierung ist nicht möglich, weil auf dem Server kein E-Mail-Versand eingerichtet ist.",
     "invite_code": "Einladungscode",
-    "invite_code_hint": "Für ein neues Konto brauchst du zurzeit einen Einladungscode. Gib den Code ein, den du bekommen hast."
+    "invite_code_hint": "Für ein neues Konto brauchst du zurzeit einen Einladungscode. Gib den Code ein, den du bekommen hast.",
+    "closed": "Neue Konten gibt es auf diesem Server zurzeit nur auf Einladung. Wenn du eingeladen wurdest, öffne den Link in deiner Einladung. Du kannst auch einen eigenen DocuElevate-Server verwenden."
   },
   "onboarding": {
     "title": "Dein Konto einrichten",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} im Quartal",
     "period_half_year": "{amount} im Halbjahr",
     "period_year": "{amount} im Jahr"
+  },
+  "ai_consent": {
+    "title": "Darf KI deine Dokumente lesen?",
+    "what": "Damit DocuElevate Titel, Absender, Datum und Betrag selbst einträgt, schickt dein Server den Text deiner Dokumente an KI-Dienste. Darin können persönliche Angaben stehen.",
+    "who": "Diese Dienste bekommen den Text:",
+    "without": "Ohne KI legst du deine Dokumente genauso ab. Titel, Absender und Datum trägst du dann selbst ein.",
+    "change": "Du kannst das jederzeit im Profil ändern.",
+    "allow": "KI erlauben",
+    "decline": "Ohne KI nutzen",
+    "more": "Was genau gesendet wird",
+    "switch": "KI liest meine Dokumente",
+    "switch_hint": "Schickt den Text deiner Dokumente an KI-Dienste, damit Titel, Absender und Datum von selbst eingetragen werden."
   }
 }

@@ -180,7 +180,8 @@
     "disabled": "Sign-up is unavailable on this server.",
     "smtp_unavailable": "Sign-up is unavailable because email is not configured.",
     "invite_code": "Invitation code",
-    "invite_code_hint": "You need a code for a new account at the moment. Enter the one you were given."
+    "invite_code_hint": "You need a code for a new account at the moment. Enter the one you were given.",
+    "closed": "New accounts on this server are by invitation only at the moment. If you were invited, open the link in your invitation. You can also use your own DocuElevate server."
   },
   "onboarding": {
     "title": "Set up your account",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} a quarter",
     "period_half_year": "{amount} every six months",
     "period_year": "{amount} a year"
+  },
+  "ai_consent": {
+    "title": "May AI read your documents?",
+    "what": "To fill in title, sender, date and amount for you, your server sends the text of your documents to AI services. That text can contain personal information.",
+    "who": "These services receive the text:",
+    "without": "Without AI you can store your documents just the same. You then enter title, sender and date yourself.",
+    "change": "You can change this in your profile at any time.",
+    "allow": "Allow AI",
+    "decline": "Use without AI",
+    "more": "What exactly is sent",
+    "switch": "AI reads my documents",
+    "switch_hint": "Sends the text of your documents to AI services, so that title, sender and date are filled in for you."
   }
 }

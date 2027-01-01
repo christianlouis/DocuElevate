@@ -180,7 +180,8 @@
     "disabled": "L'inscription n'est pas disponible sur ce serveur.",
     "smtp_unavailable": "L'inscription n'est pas disponible car l'e-mail n'est pas configuré.",
     "invite_code": "Code d'invitation",
-    "invite_code_hint": "Pour le moment, il vous faut un code pour créer un compte. Saisissez celui que vous avez reçu."
+    "invite_code_hint": "Pour le moment, il vous faut un code pour créer un compte. Saisissez celui que vous avez reçu.",
+    "closed": "Les nouveaux comptes sur ce serveur sont pour l'instant réservés aux personnes invitées. Si vous avez été invité, ouvrez le lien de votre invitation. Vous pouvez aussi utiliser votre propre serveur DocuElevate."
   },
   "onboarding": {
     "title": "Configurer votre compte",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} par trimestre",
     "period_half_year": "{amount} tous les six mois",
     "period_year": "{amount} par an"
+  },
+  "ai_consent": {
+    "title": "L'IA peut-elle lire vos documents ?",
+    "what": "Pour remplir à votre place le titre, l'expéditeur, la date et le montant, votre serveur envoie le texte de vos documents à des services d'IA. Ce texte peut contenir des informations personnelles.",
+    "who": "Ces services reçoivent le texte :",
+    "without": "Sans IA, vous pouvez enregistrer vos documents de la même façon. Vous saisissez alors vous-même le titre, l'expéditeur et la date.",
+    "change": "Vous pouvez modifier ce choix à tout moment dans votre profil.",
+    "allow": "Autoriser l'IA",
+    "decline": "Utiliser sans IA",
+    "more": "Ce qui est envoyé exactement",
+    "switch": "L'IA lit mes documents",
+    "switch_hint": "Envoie le texte de vos documents à des services d'IA, pour que le titre, l'expéditeur et la date soient remplis à votre place."
   }
 }

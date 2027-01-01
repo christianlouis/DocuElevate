@@ -180,7 +180,8 @@
     "disabled": "Je kunt je op deze server niet registreren.",
     "smtp_unavailable": "Je kunt je niet registreren omdat de server niet is ingesteld om e-mails te versturen.",
     "invite_code": "Uitnodigingscode",
-    "invite_code_hint": "Voor een nieuw account heb je op dit moment een code nodig. Voer de code in die je hebt gekregen."
+    "invite_code_hint": "Voor een nieuw account heb je op dit moment een code nodig. Voer de code in die je hebt gekregen.",
+    "closed": "Nieuwe accounts op deze server zijn op dit moment alleen op uitnodiging. Ben je uitgenodigd, open dan de link in je uitnodiging. Je kunt ook je eigen DocuElevate-server gebruiken."
   },
   "onboarding": {
     "title": "Je account instellen",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} per kwartaal",
     "period_half_year": "{amount} per half jaar",
     "period_year": "{amount} per jaar"
+  },
+  "ai_consent": {
+    "title": "Mag AI je documenten lezen?",
+    "what": "Om titel, afzender, datum en bedrag voor je in te vullen, stuurt je server de tekst van je documenten naar AI-diensten. Die tekst kan persoonlijke gegevens bevatten.",
+    "who": "Deze diensten ontvangen de tekst:",
+    "without": "Zonder AI kun je je documenten net zo goed opslaan. Je vult titel, afzender en datum dan zelf in.",
+    "change": "Je kunt dit altijd wijzigen in je profiel.",
+    "allow": "AI toestaan",
+    "decline": "Zonder AI gebruiken",
+    "more": "Wat er precies wordt verstuurd",
+    "switch": "AI leest mijn documenten",
+    "switch_hint": "Stuurt de tekst van je documenten naar AI-diensten, zodat titel, afzender en datum voor je worden ingevuld."
   }
 }

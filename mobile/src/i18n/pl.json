@@ -180,7 +180,8 @@
     "disabled": "Rejestracja na tym serwerze jest niedostępna.",
     "smtp_unavailable": "Rejestracja jest niedostępna, ponieważ nie skonfigurowano poczty e-mail.",
     "invite_code": "Kod zaproszenia",
-    "invite_code_hint": "Aby utworzyć nowe konto, potrzebujesz obecnie kodu. Wpisz otrzymany kod."
+    "invite_code_hint": "Aby utworzyć nowe konto, potrzebujesz obecnie kodu. Wpisz otrzymany kod.",
+    "closed": "Nowe konta na tym serwerze są obecnie dostępne tylko na zaproszenie. Jeśli masz zaproszenie, otwórz zawarty w nim link. Możesz też używać własnego serwera DocuElevate."
   },
   "onboarding": {
     "title": "Skonfiguruj konto",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} kwartalnie",
     "period_half_year": "{amount} co pół roku",
     "period_year": "{amount} rocznie"
+  },
+  "ai_consent": {
+    "title": "Czy AI może czytać Twoje dokumenty?",
+    "what": "Aby wypełnić za Ciebie tytuł, nadawcę, datę i kwotę, Twój serwer wysyła tekst dokumentów do usług AI. Ten tekst może zawierać dane osobowe.",
+    "who": "Te usługi otrzymują tekst:",
+    "without": "Bez AI możesz zapisywać dokumenty tak samo. Tytuł, nadawcę i datę wpisujesz wtedy samodzielnie.",
+    "change": "Możesz to zmienić w swoim profilu w każdej chwili.",
+    "allow": "Zezwól na AI",
+    "decline": "Używaj bez AI",
+    "more": "Co dokładnie jest wysyłane",
+    "switch": "AI czyta moje dokumenty",
+    "switch_hint": "Wysyła tekst Twoich dokumentów do usług AI, aby tytuł, nadawca i data zostały wypełnione za Ciebie."
   }
 }

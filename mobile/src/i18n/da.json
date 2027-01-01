@@ -180,7 +180,8 @@
     "disabled": "Du kan ikke oprette en konto på denne server.",
     "smtp_unavailable": "Du kan ikke oprette en konto, fordi e-mail ikke er konfigureret.",
     "invite_code": "Invitationskode",
-    "invite_code_hint": "Lige nu skal du bruge en kode for at oprette en konto. Indtast den, du har fået."
+    "invite_code_hint": "Lige nu skal du bruge en kode for at oprette en konto. Indtast den, du har fået.",
+    "closed": "Nye konti på denne server kræver i øjeblikket en invitation. Hvis du er blevet inviteret, skal du åbne linket i din invitation. Du kan også bruge din egen DocuElevate-server."
   },
   "onboarding": {
     "title": "Konfigurer din konto",
@@ -510,5 +511,17 @@
     "period_quarter": "{amount} i kvartalet",
     "period_half_year": "{amount} hvert halve år",
     "period_year": "{amount} om året"
+  },
+  "ai_consent": {
+    "title": "Må AI læse dine dokumenter?",
+    "what": "For at udfylde titel, afsender, dato og beløb for dig sender din server teksten i dine dokumenter til AI-tjenester. Teksten kan indeholde personlige oplysninger.",
+    "who": "Disse tjenester modtager teksten:",
+    "without": "Uden AI kan du gemme dine dokumenter på samme måde. Så skriver du selv titel, afsender og dato.",
+    "change": "Du kan altid ændre det i din profil.",
+    "allow": "Tillad AI",
+    "decline": "Brug uden AI",
+    "more": "Hvad der præcist sendes",
+    "switch": "AI læser mine dokumenter",
+    "switch_hint": "Sender teksten i dine dokumenter til AI-tjenester, så titel, afsender og dato udfyldes for dig."
   }
 }

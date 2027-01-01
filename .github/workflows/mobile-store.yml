@@ -1,0 +1,89 @@
+name: Mobile App Store listing
+
+# Takes the App Store pictures in the iPhone and iPad simulator and, only when
+# asked, writes texts and pictures into App Store Connect. Starts by hand only
+# and never submits the app for review. See docs/AppStoreSubmission.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Write texts and pictures into App Store Connect (submits nothing)
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-store
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Take the pictures
+    runs-on: xcode-27
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 27.1
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies from lockfile
+        run: npm ci --engine-strict
+
+      # The entry file signs in to a stand-in server with invented letters.
+      # It is set here only; the released app keeps index.js.
+      - name: Build for the simulator
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+        run: |
+          set -o pipefail
+          npm pkg set main=store/entry.js
+          npx --no-install expo prebuild --platform ios --clean
+          xcodebuild -workspace ios/DocuElevate.xcworkspace -scheme DocuElevate -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/store \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build | tail -n 400
+
+      - name: Take the pictures
+        run: store/take.sh build/store/Build/Products/Release-iphonesimulator/DocuElevate.app fastlane/screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-store-screenshots
+          path: mobile/fastlane/screenshots
+          if-no-files-found: error
+
+  upload:
+    name: Write the listing into App Store Connect
+    needs: screenshots
+    if: inputs.upload && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: mobile/fastlane/screenshots
+
+      - name: Send texts and pictures
+        working-directory: mobile
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: fastlane ios listing
