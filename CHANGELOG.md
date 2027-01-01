@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.81 (2027-01-01)
+
+### Bug Fixes
+
+- **storage**: Remove received files once the original is stored
+  ([#2171](https://github.com/christianlouis/DocuElevate/pull/2171),
+  [`110508c`](https://github.com/christianlouis/DocuElevate/commit/110508c8ff6fb4db3ad8cfc28a6d06dbc33a4c31))
+
+
 ## v0.278.80 (2027-01-01)
 
 ### Features
