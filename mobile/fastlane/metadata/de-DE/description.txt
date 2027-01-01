@@ -1,0 +1,14 @@
+DocuElevate bringt Ordnung in deinen Papierkram. Scanne Briefe mit der Kamera oder teile PDFs und Fotos aus jeder App, und DocuElevate kümmert sich um den Rest.
+
+• Scannen: mehrseitige Dokumente mit automatischer Kantenerkennung, als ein PDF.
+• Teilen: aus Mail, Dateien, Fotos oder Banking-Apps direkt an DocuElevate senden, ohne Zwischenschritt.
+• Texterkennung und KI-Metadaten: Absender, Datum, Dokumentart und eine kurze Zusammenfassung werden automatisch erkannt. Die App fragt dich vorher, ob die KI deine Dokumente lesen darf, und du kannst das jederzeit ändern.
+• Ablage: Dokumente landen in deinem Speicher, zum Beispiel Dropbox, OneDrive, Google Drive, Nextcloud oder S3.
+• Gemeinsam: In deinem Tribe hat jede Person ihr eigenes Fach. Ist unklar, für wen ein Brief ist, fragt die App nach.
+• Überblick: alle Dokumente durchsuchen, Details ansehen, Metadaten korrigieren.
+• Benachrichtigungen, wenn ein Dokument fertig verarbeitet ist oder deine Prüfung braucht.
+
+WICHTIG: Du brauchst ein Konto
+Konten auf app.docuelevate.org gibt es zurzeit nur auf Einladung. Ohne Einladung kannst du DocuElevate auf deinem eigenen Server betreiben (Open Source) und in der App die Adresse deines Servers eintragen. Eine Anleitung findest du auf docuelevate.org.
+
+Nutzungsbedingungen: https://app.docuelevate.org/terms

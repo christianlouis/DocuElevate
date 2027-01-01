@@ -20,6 +20,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import AiConsent from "../src/components/AiConsent";
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
 import { BrandProvider, themed, useColors } from "../src/context/BrandContext";
 import { InterfaceProvider, useInterface } from "../src/context/InterfaceContext";
@@ -168,6 +169,7 @@ function AuthGuard() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="+not-found" />
       </Stack>
+      {isAuthenticated && onboarding === "complete" && !onOnboarding && <AiConsent />}
       {(isLoading || !interfaceReady || (isAuthenticated && (onboarding === "checking" || onboarding === "error" || checkedRoute !== onOnboarding || checkedOwner !== (user?.owner_id || null)))) && (
         <View style={[styles.loading, StyleSheet.absoluteFill]}>
           {onboarding === "error" && !isLoading ? <>

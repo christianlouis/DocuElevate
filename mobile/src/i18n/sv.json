@@ -180,7 +180,8 @@
     "disabled": "Det går inte att registrera sig på den här servern.",
     "smtp_unavailable": "Det går inte att registrera sig eftersom e-post inte är konfigurerad.",
     "invite_code": "Inbjudningskod",
-    "invite_code_hint": "Just nu behöver du en kod för att skapa ett konto. Ange den du har fått."
+    "invite_code_hint": "Just nu behöver du en kod för att skapa ett konto. Ange den du har fått.",
+    "closed": "Nya konton på den här servern kräver just nu en inbjudan. Om du har blivit inbjuden öppnar du länken i din inbjudan. Du kan också använda en egen DocuElevate-server."
   },
   "onboarding": {
     "title": "Konfigurera ditt konto",
@@ -480,5 +481,17 @@
     "crashed_text": "Du ser nu det tidigare gränssnittet. Dina brev är opåverkade.",
     "crashed_retry": "Försök igen",
     "crashed_ok": "Behåll det här"
+  },
+  "ai_consent": {
+    "title": "Får AI läsa dina dokument?",
+    "what": "För att fylla i titel, avsändare, datum och belopp åt dig skickar din server texten i dina dokument till AI-tjänster. Texten kan innehålla personuppgifter.",
+    "who": "Dessa tjänster får texten:",
+    "without": "Utan AI kan du spara dina dokument på samma sätt. Då fyller du själv i titel, avsändare och datum.",
+    "change": "Du kan ändra detta i din profil när som helst.",
+    "allow": "Tillåt AI",
+    "decline": "Använd utan AI",
+    "more": "Exakt vad som skickas",
+    "switch": "AI läser mina dokument",
+    "switch_hint": "Skickar texten i dina dokument till AI-tjänster, så att titel, avsändare och datum fylls i åt dig."
   }
 }

@@ -135,8 +135,9 @@ export default function SignupScreen() {
             keyboardType="url"
           />
           {signupUnavailable ? (
-            <ErrorBox message={t(capabilities.smtp_configured ? "signup.disabled" : "signup.smtp_unavailable")} />
-          ) : null}
+            <Text style={styles.text}>{t("signup.closed")}</Text>
+          ) : (
+            <>
           {capabilities?.invite_code_required ? (
             <View style={styles.code}>
               <LabeledInput
@@ -201,6 +202,8 @@ export default function SignupScreen() {
             loading={loading}
             disabled={!capabilities?.local_signup || !capabilities.smtp_configured || !accepted}
           />
+            </>
+          )}
           <LinkButton title={t("signup.back_login")} onPress={() => router.back()} />
         </ScrollView>
       </KeyboardAvoidingView>
