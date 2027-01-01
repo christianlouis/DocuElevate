@@ -113,6 +113,7 @@ celery.conf.task_routes = {
     "app.tasks.paperless_import.run_paperless_import": {"queue": LONG_JOB_QUEUE},
     "app.tasks.projects.*": {"queue": LONG_JOB_QUEUE},
     "app.tasks.contract_reviews.*": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.duplicate_check.check_tribe_post": {"queue": "document_processor"},
     "app.tasks.duplicate_check.file_held_document": {"queue": "document_processor"},
     "app.tasks.duplicate_check.tend_duplicates": {"queue": LONG_JOB_QUEUE},
     "app.tasks.regular_mail.find_missing_mail": {"queue": LONG_JOB_QUEUE},

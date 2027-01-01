@@ -288,7 +288,18 @@
     "open_document": "Apri il documento",
     "correct": "Correggi i dettagli",
     "per_storage": "Controlla ogni spazio di archiviazione",
-    "older_on_web": "Quelli più vecchi che possono aspettare (pagina web)"
+    "older_on_web": "Quelli più vecchi che possono aspettare (pagina web)",
+    "version_new": "Nuovo",
+    "version_old": "In archivio",
+    "version_better": "Migliore",
+    "version_quality": "Qualità {score} su 100",
+    "version_added": "Aggiunto il {date}",
+    "version_page": "Pagina {page} di {pages}",
+    "version_no_page": "Qui questa pagina non c'è",
+    "version_back": "Pagina precedente di entrambi",
+    "version_next": "Pagina successiva di entrambi",
+    "version_large": "{version}: mostra la pagina {page} ingrandita",
+    "version_close": "Chiudi"
   },
   "metadata": {
     "edit": "Modifica",

@@ -42,6 +42,7 @@ import {
 import { blockState } from "../utils/block";
 import { ApiError, userMessage } from "../utils/errors";
 import { webUrl } from "../utils/webLinks";
+import VersionPair from "./VersionPair";
 
 /** Earlier turns that stay on screen; older ones would only push the open question down. */
 const KEPT_TURNS = 3;
@@ -355,7 +356,7 @@ function QuestionBubble({
           </Text>
         ) : null}
         <View style={styles.matter}>
-          {question.thumbnail && question.fileId !== null ? (
+          {question.thumbnail && question.fileId !== null && !question.versions ? (
             <Pressable
               onPress={() => onLook(question)}
               accessibilityRole="imagebutton"
@@ -368,12 +369,14 @@ function QuestionBubble({
             <Text style={styles.questionText} accessibilityRole="header">
               {question.text}
             </Text>
-            {question.background ? <Text style={styles.known}>{question.background}</Text> : null}
+            {question.background && !question.versions ? <Text style={styles.known}>{question.background}</Text> : null}
             {since && !Number.isNaN(since.getTime()) ? (
               <Text style={styles.note}>{t("attention.still_open", { date: since.toLocaleDateString(lang) })}</Text>
             ) : null}
           </View>
         </View>
+
+        {question.versions ? <VersionPair versions={question.versions} /> : null}
 
         {question.lines.length || (question.reason && !question.recommended) ? (
           <View style={styles.facts}>

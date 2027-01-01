@@ -244,7 +244,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -478,7 +489,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -711,7 +733,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "pt": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1200,7 +1233,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "nl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1689,7 +1733,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "pl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2178,7 +2233,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "cs": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2667,7 +2733,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "da": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -3156,7 +3233,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "sv": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -3645,7 +3733,18 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   },
   "fi": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -4134,6 +4233,17 @@
     "ai_consent.decline": "b5c022e60e2238264eb9a46855c29aee",
     "ai_consent.more": "c2f2ce98652f8419c3ede151033e9528",
     "ai_consent.switch": "6c1b0c71d0a88ff7f98c867405c10d01",
-    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9"
+    "ai_consent.switch_hint": "a96a4391bfccf8172796910b55a059c9",
+    "attention.version_new": "03c2e7e41ffc181a4e84080b4710e81e",
+    "attention.version_old": "015cf25e053a3ea931004f9cfe958174",
+    "attention.version_better": "11e35a8c8d2b4a3ff62ddcb2a46708b8",
+    "attention.version_quality": "1c5759e69c043c3a177553141d23149a",
+    "attention.version_added": "4ea0cab0b18c52b7fcee24503645ce7d",
+    "attention.version_page": "27a1f9c0638ef8366a3a16674e186eef",
+    "attention.version_no_page": "0d1498738e2010c249f775475443cf97",
+    "attention.version_back": "573945b7d574d6dfdc6d67828972f50d",
+    "attention.version_next": "97cdb2ad43bd675ee27165675062cea4",
+    "attention.version_large": "61804ee3ae16d96083f6f5adee8f30b9",
+    "attention.version_close": "d3d2e617335f08df83599665eef8a418"
   }
 }

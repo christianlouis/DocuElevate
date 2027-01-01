@@ -21,7 +21,6 @@ from app.models import (
     DocumentReference,
     FileRecord,
 )
-from app.services.duplicate_check import check_of, details_of
 from app.utils.attention_feed import feed_entry
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -43,8 +42,7 @@ from app.utils.attention_items import (
     without_later,
 )
 from app.utils.decision_cards import sender_of
-from app.utils.duplicate_card import fact_rows, marks, share_rows
-from app.utils.duplicate_rules import KIND_SAME
+from app.utils.duplicate_card import both_versions
 from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, format_date, translate
 from app.utils.matter_rules import passage
@@ -132,34 +130,6 @@ def _two_letters(db: Session, request: Request, item: AttentionItem, locale: str
     return letters
 
 
-def _both_versions(db: Session, request: Request, item: AttentionItem, locale: str) -> dict[str, Any] | None:
-    """Return the new document and the one in the archive side by side, or ``None`` if one may not be seen."""
-    check = check_of(db, item.file_id)
-    ids = {"new": int(item.file_id or 0), "old": int(check.other_id or 0) if check else 0}
-    query = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id.in_(ids.values())), request)
-    records = {int(record.id): record for record in query}
-    if check is None or len(records) != 2:
-        return None
-    details = details_of(check)
-    sides = [
-        {
-            "key": side,
-            "id": file_id,
-            "title": document_name(records[file_id]),
-            "arrived": format_date(records[file_id].created_at.date(), locale) if records[file_id].created_at else "",
-            "marks": marks(details, side, locale),
-        }
-        for side, file_id in ids.items()
-    ]
-    kind = str(details.get("kind") or KIND_SAME)
-    return {
-        "sides": sides,
-        "facts": fact_rows(details, locale),
-        "shares": share_rows(details, locale),
-        "note": translate(f"decision_cards.duplicate.kind_{kind}", locale) if kind != KIND_SAME else "",
-    }
-
-
 def _single_card(db: Session, request: Request, item: AttentionItem, locale: str) -> dict[str, Any]:
     """Return what the template shows of one question; whether two letters belong together needs both of them."""
     card = _card(feed_entry(db, item, locale), locale)
@@ -167,7 +137,7 @@ def _single_card(db: Session, request: Request, item: AttentionItem, locale: str
         card.update(letters=letters, background="")
         if not context_of(item).get("matters"):
             card["question"] = translate("decision_cards.matter.question", locale)
-    if item.kind == KIND_DUPLICATE and (versions := _both_versions(db, request, item, locale)):
+    if item.kind == KIND_DUPLICATE and (versions := both_versions(db, request, item, locale)):
         card.update(versions=versions, lines=[], background="")
     if item.kind == KIND_DELIVERY and (found := ways_out(db, request, item, card["problems"], locale)):
         card.update(found)

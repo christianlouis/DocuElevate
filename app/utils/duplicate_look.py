@@ -28,11 +28,17 @@ _DPI = 150
 _MAX_SIDE = 2600
 _TIMEOUT = 40
 _SMALL = (45, 64)
+_COARSE = (9, 13)
 _SHIFT = 3
 #: An image that covers so much of a page is the scan of it.
 _COVERS = 0.6
 #: A page that is nearly empty looks like every other empty page.
 _MIN_INK = 0.004
+#: A picture with fewer pixels on its longer side is an icon or a logo from a mail.
+_ICON = 500
+#: Fields of 5 x 8 pixels in which something has to be seen before a page can be told from others by its look alone.
+_TELLING_FIELDS = 0.5
+_TELLING_INK = 0.2
 _PICTURES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 
 BETTER_NEW = "new"
@@ -278,6 +284,43 @@ def alike(new: Look, old: Look) -> float:
     """Say how much the pages of *new* look like pages of *old*, 0 to 1. A missing page counts as different."""
     scores = [max(_pages_alike(page, other) for other in old.pages) for page in new.pages if page.ink >= _MIN_INK]
     return sum(scores) / len(scores) if scores else 0.0
+
+
+def telling(look: Look | None) -> bool:
+    """Whether the first page shows enough to recognise it by its look alone.
+
+    Icons, frames and a single line in the middle of a sheet look like many others. In an archive of 30,000 documents
+    they made up nearly all pairs that looked the same and were not.
+    """
+    if look is None or not look.pages or look.pages[0].ink < _MIN_INK:
+        return False
+    if look.dpi is not None and look.dpi * 11.7 < _ICON:
+        return False
+    small, (wide, high) = look.pages[0].small, _SMALL
+    fields = [
+        b"".join(small[y * wide + left : y * wide + left + 5] for y in range(top, top + 8))
+        for top in range(0, high, 8)
+        for left in range(0, wide, 5)
+    ]
+    busy = sum(max(field) - min(field) > 50 for field in fields)
+    return busy >= _TELLING_FIELDS * len(fields) and sum(one > 25 for one in small) >= _TELLING_INK * len(small)
+
+
+def coarse(small: bytes) -> bytes:
+    """Return a page so small that it is compared with thousands of others in a moment."""
+    return Image.frombytes("L", _SMALL, small).resize(_COARSE, Image.Resampling.BOX).tobytes()
+
+
+def coarsely_alike(one: bytes, others: Sequence[bytes]) -> list[float]:
+    """Say how much a page looks like each of *others*, all from :func:`coarse`, upright or upside down."""
+    # Turned by 180 degrees a picture has its pixels in reverse order.
+    back = one[::-1]
+    return [max(_correlation(one, other), _correlation(back, other)) for other in others]
+
+
+def first_pages_alike(one: bytes, two: bytes) -> float:
+    """Say how much two first pages look alike, 0 to 1, by what is stored of them."""
+    return _pages_alike(*(Page(small, 1.0, 0.0, 0.0, 0.0) for small in (one, two)))
 
 
 # ---------------------------------------------------------------------------

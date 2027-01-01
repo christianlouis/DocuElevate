@@ -268,3 +268,13 @@ test("a block goes on after a pause, but not on another day and not once it is d
   assert.equal(block.restoreBlock(block.storeBlock(10, today), today), 0);
   for (const broken of [null, "", "x", "null", '{"done":3}']) assert.equal(block.restoreBlock(broken, today), 0);
 });
+
+test("two versions of a document come with their quality, or not at all", () => {
+  const side = (key, id, more) => ({ key, id, title: `Brief ${id}`, arrived: "1. Mai", marks: { score: 80, text: "300 dpi", better: false, pages: 2 }, ...more });
+  const map = (sides) => conversation.mapQuestions({ items: [{ ...review, versions: sides && { sides } }] }).questions[0].versions;
+  const best = { score: 90, text: "200 dpi", better: true, pages: 3 };
+  const pair = map([side("old", 5, { marks: best }), side("new", 9, { marks: null })]);
+  assert.deepEqual(pair.map((one) => [one.key, one.fileId, one.score, one.better, one.pages]), [["new", 9, null, false, null], ["old", 5, 90, true, 3]]);
+  assert.equal(conversation.lastPage(pair), 3);
+  for (const wrong of [undefined, null, "x", [], [side("new", 9)], [side("new", 9), side("old", "x")]]) assert.equal(map(wrong), null);
+});

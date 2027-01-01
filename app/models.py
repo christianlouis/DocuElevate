@@ -1802,6 +1802,20 @@ class DuplicateKey(Base):
     key = Column(BigInteger, primary_key=True, autoincrement=False)
 
 
+class DuplicateLook(Base):
+    """How the first page of a document without text looks, so that a second picture of the same thing is found.
+
+    ``small`` is the page drawn very small and ``coarse`` smaller still, for a quick first choice. Both are empty for a
+    page that says too little, such as an icon or an empty sheet (``app.utils.duplicate_look``).
+    """
+
+    __tablename__ = "duplicate_looks"
+
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    coarse = Column(LargeBinary, nullable=True)
+    small = Column(LargeBinary, nullable=True)
+
+
 class MatterDocument(Base):
     """A letter in a matter (#1936). A letter is ``linked`` to one matter at most.
 

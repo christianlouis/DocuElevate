@@ -288,7 +288,18 @@
     "open_document": "Öppna dokumentet",
     "correct": "Korrigera uppgifterna",
     "per_storage": "Gå igenom varje lagringsplats",
-    "older_on_web": "Äldre dokument som kan vänta (webbsida)"
+    "older_on_web": "Äldre dokument som kan vänta (webbsida)",
+    "version_new": "Nytt",
+    "version_old": "I arkivet",
+    "version_better": "Bättre",
+    "version_quality": "Kvalitet {score} av 100",
+    "version_added": "Tillagt {date}",
+    "version_page": "Sida {page} av {pages}",
+    "version_no_page": "Den här sidan finns inte här",
+    "version_back": "Föregående sida i båda",
+    "version_next": "Nästa sida i båda",
+    "version_large": "{version}: visa sida {page} i stort format",
+    "version_close": "Stäng"
   },
   "metadata": {
     "edit": "Redigera",

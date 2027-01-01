@@ -18,6 +18,22 @@ export interface Answer {
   href?: string;
 }
 
+/** One of two documents with the same content. */
+export interface Version {
+  key: "new" | "old";
+  fileId: number;
+  title: string;
+  /** When it was added, as the server writes it; empty when unknown. */
+  arrived: string;
+  /** Quality, 0 to 100; null when it was not measured. */
+  score: number | null;
+  /** What the quality is made of, such as the resolution. */
+  about: string;
+  better: boolean;
+  /** Number of pages; null when unknown. */
+  pages: number | null;
+}
+
 /** One open question of GET /api/attention/items. */
 export interface Question {
   id: number;
@@ -33,6 +49,8 @@ export interface Question {
   reason: string;
   /** More facts for the decision, one per line, such as the letters of a stack. */
   lines: string[];
+  /** The new document and the one in the archive, when the question is whether they are the same. */
+  versions: [Version, Version] | null;
   /** "Remind me later": these answers hide the question for a while. */
   later: Answer[];
   /** Page on the server where the matter can be fixed. */
@@ -105,6 +123,33 @@ function textOrNull(value: unknown): string | null {
   return typeof value === "string" && value ? value : null;
 }
 
+function mapVersions(raw: unknown): [Version, Version] | null {
+  const sides = (raw as { sides?: unknown } | null | undefined)?.sides;
+  if (!Array.isArray(sides)) return null;
+  const found = (["new", "old"] as const).map((key) => {
+    const side = (sides as Record<string, unknown>[]).find((one) => one?.key === key);
+    const fileId = positiveId(side?.id);
+    if (!side || fileId === null) return null;
+    const marks = (side.marks ?? {}) as Record<string, unknown>;
+    return {
+      key,
+      fileId,
+      title: textOrNull(side.title) ?? "",
+      arrived: textOrNull(side.arrived) ?? "",
+      score: typeof marks.score === "number" ? marks.score : null,
+      about: textOrNull(marks.text) ?? "",
+      better: marks.better === true,
+      pages: positiveId(marks.pages),
+    };
+  });
+  return found[0] && found[1] ? [found[0], found[1]] : null;
+}
+
+/** The last page that one of both has; a page that the other lacks is part of the comparison. */
+export function lastPage(versions: [Version, Version]): number {
+  return Math.max(...versions.map((version) => version.pages ?? 1));
+}
+
 /** Map the server's list; entries without an id or a question are left out. */
 export function mapQuestions(raw: { total?: unknown; items?: unknown } | null | undefined): QuestionList {
   const questions: Question[] = [];
@@ -128,6 +173,7 @@ export function mapQuestions(raw: { total?: unknown; items?: unknown } | null | 
       recommended: recommended as string | null,
       reason,
       lines: Array.isArray(item.lines) ? item.lines.filter((line): line is string => typeof line === "string" && !!line) : [],
+      versions: mapVersions(item.versions),
       later: mapAnswers(item.later),
       url: textOrNull(item.url) ?? "/",
       thumbnail: item.thumbnail === true,

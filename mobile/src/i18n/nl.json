@@ -288,7 +288,18 @@
     "open_document": "Document openen",
     "correct": "Gegevens corrigeren",
     "per_storage": "Bekijk elke opslaglocatie",
-    "older_on_web": "Oudere documenten die kunnen wachten (webpagina)"
+    "older_on_web": "Oudere documenten die kunnen wachten (webpagina)",
+    "version_new": "Nieuw",
+    "version_old": "In het archief",
+    "version_better": "Beter",
+    "version_quality": "Kwaliteit {score} van 100",
+    "version_added": "Toegevoegd op {date}",
+    "version_page": "Pagina {page} van {pages}",
+    "version_no_page": "Deze pagina is hier niet",
+    "version_back": "Vorige pagina van beide",
+    "version_next": "Volgende pagina van beide",
+    "version_large": "{version}: pagina {page} groot tonen",
+    "version_close": "Sluiten"
   },
   "metadata": {
     "edit": "Bewerken",
