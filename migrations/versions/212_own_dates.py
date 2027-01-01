@@ -1,4 +1,4 @@
-"""Dates without a letter, the terms of a contract, and the answers on the guided pages (#2139, #2140)."""
+"""Dates without a letter, the terms of a contract, and which tips somebody saw (#2139, #2142)."""
 
 import sqlalchemy as sa
 from alembic import op

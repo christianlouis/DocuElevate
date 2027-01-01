@@ -1,4 +1,4 @@
-/* A contract with its terms, the move, the new address and the first tax return (#2147); on top of settings.css. */
+/* A contract with its terms and the first tax return (#2147); on top of settings.css. */
 .guide fieldset { min-width: 0; margin: 26px 0 0; padding: 0; border: 0; }
 .guide legend { padding: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .guide small, .guide .small { color: var(--muted); font-size: 15px; font-weight: 450; }
@@ -21,15 +21,9 @@
 .guide ol li { display: list-item; margin: 10px 0; }
 .when { color: var(--muted); font-size: 16px; }
 .when.late { color: var(--danger); }
-.steps { display: grid; gap: 12px; margin-top: 12px; }
-.steps:has(.line) { gap: 0; }
-.steps .check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: calc(18px * var(--round, 1)); }
-.steps .check > strong, .steps .check > .when { display: block; }
-.steps .check p { margin: 10px 0 14px; font-size: 17px; }
-.steps .line, .people .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; }
-.steps .line .info, .people .line .info { flex: 1 1 220px; }
-.people .acts { gap: 4px 8px; }
-.people .acts .outline { min-height: 44px; padding: 6px 14px; }
+.steps { margin-top: 12px; }
+.steps .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; }
+.steps .line .info { flex: 1 1 220px; }
 
 /* The one tip on the start page (#2142) */
 .tip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 920px; margin: 26px auto 40px; padding: 20px 24px; border: 1.5px solid var(--line); border-radius: calc(20px * var(--round, 1)); background: var(--surface); }

@@ -41,7 +41,7 @@ Choose the method that matches your hardware or workflow:
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
 | [Collect Everything About a House in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Keep the Letters of One Matter Together](howto/Matters.md) | See how an invoice and its reminders are linked by their number |
-| [Your First Own Flat](howto/FirstFlat.md) | Plan the move, tell everybody the new address, work out the last day to cancel a contract, and prepare the first tax return |
+| [Living on Your Own](howto/LivingOnYourOwn.md) | Work out the last day to cancel a contract, add your own dates, and prepare the first tax return |
 | [Notice Regular Mail That Does Not Arrive](howto/RegularMail.md) | Get one question when a letter that comes every month, quarter or year is missing |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Say Whom Letters Are About](howto/AssignmentRules.md) | Write rules in your own words, see why a letter was assigned, and correct the rule |

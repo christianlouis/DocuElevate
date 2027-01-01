@@ -1,4 +1,4 @@
-"""What a person answered on the guided pages, one JSON object per account (#2140)."""
+"""What a person answered on the guided pages, one JSON object per account (#2142)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from app.models import GuideState
 
 
 def load(db: Session, owner_id: str, part: str) -> dict[str, Any]:
-    """Return the answers of one page, such as ``move``; empty when there are none."""
+    """Return the answers of one page, such as ``tips``; empty when there are none."""
     return _all(db.get(GuideState, owner_id)).get(part, {})
 
 

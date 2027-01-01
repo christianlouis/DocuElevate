@@ -1,4 +1,4 @@
-"""Pages that help with a flat of one's own: a contract with its terms, the move, the first tax return (#2147)."""
+"""Pages that help with a flat of one's own: a contract with its terms and the first tax return (#2147)."""
 
 import datetime as dt
 from typing import Any
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.reply_drafts import author, own_contract
 from app.database import get_db
-from app.services import first_tax, move_plan, reply_drafts
+from app.services import first_tax
 from app.utils.contract_review import CATEGORIES
 from app.utils.contract_terms import USUAL, WITHDRAW_DAYS
 from app.utils.contracts import MERGED, PERIOD_MONTHS
@@ -62,49 +62,6 @@ def _contract_context(contract: Any, category: str) -> dict[str, Any]:
         "concluded_on": concluded,
         "withdraw_days": WITHDRAW_DAYS,
     }
-
-
-@router.get("/move", include_in_schema=False)
-@require_login
-def move_page(request: Request, db: Session = Depends(get_db)) -> Response:
-    """Show the plan for a move: the next three steps, or the question for the day."""
-    owner_id = author(request)
-    show_new_page(request)
-
-    def build() -> dict[str, Any]:
-        steps = move_plan.steps_of(db, owner_id)
-        waiting = [step for step in steps if step["status"] == "open"]
-        return {
-            "day": move_plan.moving_day(db, owner_id),
-            "today": dt.date.today(),
-            "now": waiting[:3],
-            "later": waiting[3:],
-            "finished": [step for step in steps if step["status"] != "open"],
-        }
-
-    return _page(request, db, "move.html", build)
-
-
-@router.get("/move/address", include_in_schema=False)
-@require_login
-def address_page(request: Request, db: Session = Depends(get_db)) -> Response:
-    """Show who has to know the new address."""
-    owner_id = author(request)
-    show_new_page(request)
-
-    def build() -> dict[str, Any]:
-        people = move_plan.senders(db, request, get_current_owner_id(request))
-        address, source = reply_drafts.own_address(db, owner_id)
-        return {
-            "address": address,
-            "known": source != "none" and bool(address.get("street")),
-            "saved": bool(move_plan.old_address(db, owner_id)),
-            "old": move_plan.old_address(db, owner_id),
-            "waiting": [one for one in people if not one["status"]],
-            "told": [one for one in people if one["status"]],
-        }
-
-    return _page(request, db, "move_address.html", build)
 
 
 @router.get("/tax/first", include_in_schema=False)

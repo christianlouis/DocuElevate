@@ -143,7 +143,7 @@ router.include_router(reply_drafts_router)  # /reply-drafts and /files/<id>/repl
 router.include_router(send_documents_router)  # /files/<id>/send
 router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
-router.include_router(guides_router)  # /contracts/new, /move, /tax/first; before /tax/{year}
+router.include_router(guides_router)  # /contracts/new, /tax/first; before /tax/{year}
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(guided_setup_router)  # Guided setup (/setup/guided)

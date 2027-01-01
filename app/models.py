@@ -1630,9 +1630,9 @@ class Contract(Base):
 
 
 class OwnDate(Base):
-    """A date without a letter: entered by the person, or computed from their move, a contract or a tax year (#2139).
+    """A date without a letter: entered by the person, or computed from a contract or a tax year (#2139).
 
-    ``kind`` is ``own``, ``move``, ``contract``, ``withdraw`` or ``tax``. ``ref`` names what a computed date belongs to,
+    ``kind`` is ``own``, ``contract``, ``withdraw`` or ``tax``. ``ref`` names what a computed date belongs to,
     such as ``contract:12``, and is there only once per person. ``title`` is the person's text, or the name that the
     text of the kind needs. ``status`` is ``open``, ``done`` or ``dismissed``. ``reminded_for`` is the due date that a
     reminder went out for.
@@ -1655,7 +1655,7 @@ class OwnDate(Base):
 
 
 class GuideState(Base):
-    """What a person answered on the guided pages: the move, the new address, tips, the first tax return (#2140).
+    """What a person answered on the guided pages: so far which tips they saw (#2142).
 
     ``content`` is a JSON object with one entry per page. It is private and never leaves the account.
     """

@@ -1,4 +1,4 @@
-"""Dates without a letter (#2139): entered by hand, or computed from a contract, a move or a tax year.
+"""Dates without a letter (#2139): entered by hand, or computed from a contract or a tax year.
 
 They stand between the dates from letters: on the page "What is coming up", in the calendar, in the number on the start
 page and in the reminders.
@@ -20,10 +20,10 @@ from app.utils.i18n import DEFAULT_LANGUAGE, format_date, translate
 
 logger = logging.getLogger(__name__)
 
-OWN, MOVE, CONTRACT, WITHDRAW, TAX = "own", "move", "contract", "withdraw", "tax"
+OWN, CONTRACT, WITHDRAW, TAX = "own", "contract", "withdraw", "tax"
 STATUSES = ("open", "done", "dismissed")
 #: How many days before the date the one reminder goes out.
-LEAD_DAYS = {OWN: 1, MOVE: 3, CONTRACT: 28, WITHDRAW: 4, TAX: 30}
+LEAD_DAYS = {OWN: 1, CONTRACT: 28, WITHDRAW: 4, TAX: 30}
 #: Nothing can be done any more once these have passed, so they are never overdue.
 _GONE_WHEN_PAST = (CONTRACT, WITHDRAW)
 MAX_OWN_DATES = 500
@@ -88,8 +88,6 @@ def set_status(row: OwnDate, status: str) -> None:
 def label_of(row: OwnDate, language: str | None) -> str:
     """Return what the date is called."""
     title = str(row.title or "")
-    if row.kind == MOVE:
-        return translate(f"move.step.{str(row.ref).split(':', 1)[1]}.title", language)
     if row.kind in (CONTRACT, WITHDRAW, TAX):
         return translate(f"own_dates.{row.kind}", language, name=title)
     return title
@@ -98,8 +96,6 @@ def label_of(row: OwnDate, language: str | None) -> str:
 def path_of(row: OwnDate) -> str | None:
     """Return the page that helps with the date, or ``None`` for one the person entered."""
     number = str(row.ref or "").rpartition(":")[2]
-    if row.kind == MOVE:
-        return "/move"
     if row.kind in (CONTRACT, WITHDRAW):
         return f"/contracts/{number}/terms"
     return f"/tax/first/{number}" if row.kind == TAX else None

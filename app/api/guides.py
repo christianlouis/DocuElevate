@@ -1,4 +1,4 @@
-"""Own dates (#2139), the move plan (#2140), the new address (#2141), tips (#2142) and the first tax return (#2143).
+"""Own dates (#2139), tips (#2142) and the first tax return (#2143).
 
 Everything here belongs to the caller alone. What another person asks for does not exist for them.
 """
@@ -9,14 +9,14 @@ import datetime as dt
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy.orm import Session
 
 from app.api.reply_drafts import author
 from app.auth import require_login
 from app.database import get_db
 from app.models import OwnDate
-from app.services import first_tax, move_plan, own_dates, reply_drafts, tips
+from app.services import first_tax, own_dates, tips
 from app.utils.features import require_feature
 from app.utils.upcoming import invalidate_upcoming_counts
 from app.utils.user_scope import get_current_owner_id
@@ -53,37 +53,6 @@ class StatusBody(_Body):
     """What became of a date or a step."""
 
     status: Status
-
-
-class MoveBody(_Body):
-    """The day of the move."""
-
-    day: dt.date
-
-    _day = field_validator("day")(_near)
-
-
-class AddressBody(_Body):
-    """The address before the move and the one after it."""
-
-    old: str = Field(default="", max_length=300)
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    street: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    zip: str = Field(pattern=r"^\d{5}$")
-    city: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-
-
-class SenderBody(_Body):
-    """Who knows the new address. Without ``status`` it is open again."""
-
-    key: str = Field(min_length=1, max_length=200)
-    status: Literal["done", "skip"] | None = None
-
-
-class LetterBody(_Body):
-    """Whom to write to."""
-
-    key: str = Field(min_length=1, max_length=200)
 
 
 class ReminderBody(_Body):
@@ -146,68 +115,6 @@ def delete_date(request: Request, date_id: int, db: DbSession) -> None:
         raise HTTPException(status_code=409, detail="This date is computed")
     db.delete(row)
     _changed(db, request)
-
-
-@router.put("/move", dependencies=DATES)
-@require_login
-def plan_move(request: Request, body: MoveBody, db: DbSession) -> dict[str, Any]:
-    """Make the plan for a move, or move its open steps to another day."""
-    owner_id = author(request)
-    move_plan.set_day(db, owner_id, body.day)
-    _changed(db, request)
-    return {"day": body.day, "steps": move_plan.steps_of(db, owner_id)}
-
-
-@router.delete("/move", status_code=204, dependencies=DATES)
-@require_login
-def forget_move(request: Request, db: DbSession) -> None:
-    """Delete the plan with its steps."""
-    move_plan.forget(db, author(request))
-    _changed(db, request)
-
-
-@router.put("/move/address", dependencies=DATES)
-@require_login
-def keep_address(request: Request, body: AddressBody, db: DbSession) -> dict[str, bool]:
-    """Keep both addresses. The new one is the sender of the next letters."""
-    owner_id = author(request)
-    move_plan.keep_old_address(db, owner_id, body.old)
-    address = {"name": body.name, "extra": "", "street": body.street, "zip": body.zip, "city": body.city}
-    reply_drafts.keep_sender(db, owner_id, address)
-    db.commit()
-    return {"saved": True}
-
-
-@router.patch("/move/senders", dependencies=DATES)
-@require_login
-def mark_sender(request: Request, body: SenderBody, db: DbSession) -> dict[str, Any]:
-    """Note who knows the new address."""
-    _sender(db, request, body.key)
-    move_plan.mark(db, author(request), body.key, body.status)
-    db.commit()
-    return {"key": body.key, "status": body.status}
-
-
-def _sender(db: Session, request: Request, key: str) -> dict[str, Any]:
-    author(request)
-    found = next(
-        (one for one in move_plan.senders(db, request, get_current_owner_id(request)) if one["key"] == key), None
-    )
-    if found is None:
-        raise HTTPException(status_code=404, detail="Sender not found")
-    return found
-
-
-@router.post("/move/letters", status_code=201, dependencies=DATES)
-@require_login
-def write_letter(request: Request, body: LetterBody, db: DbSession) -> dict[str, int]:
-    """Prepare the letter with the new address. Nothing is sent."""
-    sender = _sender(db, request, body.key)
-    if not sender["name"]:
-        raise HTTPException(status_code=409, detail="No name to write to")
-    draft = move_plan.write(db, author(request), sender)
-    db.commit()
-    return {"id": int(draft.id)}
 
 
 @router.put("/first-tax/{year}", dependencies=DATES)

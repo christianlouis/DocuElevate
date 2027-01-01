@@ -1,13 +1,12 @@
-"""Own dates, the move, the new address, tips and the first tax return (#2139 to #2143)."""
+"""Own dates, contract terms, tips and the first tax return (#2139 to #2143)."""
 
 import datetime as dt
-import json
 
 import pytest
 
 from app.config import settings
-from app.models import Contract, GuideState, LetterAddress, LetterDraft, LetterSender, OwnDate, TaxItem
-from app.services import contract_dates, first_tax, move_plan, own_dates, tips
+from app.models import Contract, GuideState, OwnDate, TaxItem
+from app.services import contract_dates, first_tax, own_dates, tips
 from app.utils.calendar_feed import build_ics
 from tests.next_pages import make_letter, make_tribe, signed_in
 
@@ -153,88 +152,13 @@ def test_each_date_is_named_once(people, db_session, monkeypatch):
 
 
 @pytest.mark.integration
-def test_the_move_shows_three_steps(people, db_session):
-    with signed_in(people, "anna", language="de") as c:
-        assert "Wann ziehst du ein?" in c.get("/move").text
-        answer = c.put("/api/move", json={"day": _in(60).isoformat()}).json()
-        assert len(answer["steps"]) == 9
-        page = c.get("/move").text
-        assert page.count('class="check"') == 3 and "Später (6)" in page
-        days = {step["key"]: step["day"] for step in answer["steps"]}
-        assert days["register"] == _in(74).isoformat() and days["internet"] == _in(32).isoformat()
-        first = next(step for step in answer["steps"] if step["key"] == "insurance")
-        assert c.patch(f"/api/own-dates/{first['id']}", json={"status": "dismissed"}).status_code == 200
-        # Another day moves what is open and leaves the rest alone.
-        again = c.put("/api/move", json={"day": _in(5).isoformat()}).json()["steps"]
-        moved = {step["key"]: step for step in again}
-        assert moved[first["key"]]["status"] == "dismissed"
-        assert moved["forwarding"]["day"] == _in(move_plan.CATCH_UP_DAYS).isoformat()
-        assert c.put("/api/move", json={"day": "1000-01-01"}).status_code == 422
-        assert c.delete(f"/api/own-dates/{first['id']}").status_code == 409
-    with signed_in(people, "ben", language="de") as c:
-        assert "Wann ziehst du ein?" in c.get("/move").text
-        assert c.patch(f"/api/own-dates/{first['id']}", json={"status": "done"}).status_code == 404
-    with signed_in(people, "anna") as c:
-        _add(c, category="telecom")  # entering the contract is what the step asked for
-        assert own_dates.find(db_session, "anna", "move:internet").status == "done"
-        assert c.delete("/api/move").status_code == 204
-    assert db_session.query(OwnDate).count() == 0
-
-
-@pytest.mark.integration
-def test_the_new_address_reaches_the_letter(people, db_session):
-    meta = json.dumps({"absender": "Muster Versicherung AG"})
-    make_letter(db_session, "anna", "Police", ai_metadata=meta)
-    make_letter(db_session, "ben", "Geheim", tribe_id="sonntag", ai_metadata=json.dumps({"absender": "Bens Arzt"}))
-    db_session.add(
-        LetterAddress(
-            owner_id="anna",
-            party_key="musterversicherung",
-            name="Muster Versicherung AG",
-            street="Weg 1",
-            zip="12345",
-            city="Musterstadt",
-        )
-    )
-    db_session.commit()
-    with signed_in(people, "anna", language="de") as c:
-        _add(c, provider="Stadtwerke", reference="K-77")
-        address = {
-            "old": "Alte Gasse 2\n11111 Altstadt",
-            "name": "Anna",
-            "street": "Neue Gasse 3",
-            "zip": "22222",
-            "city": "Neustadt",
-        }
-        assert c.put("/api/move/address", json=address).status_code == 200
-        assert db_session.query(LetterSender).one().street == "Neue Gasse 3"
-        page = c.get("/move/address").text
-        assert "Muster Versicherung AG" in page and "Stadtwerke" in page and "Krankenkasse" in page
-        assert "Bens Arzt" not in page
-        made = c.post("/api/move/letters", json={"key": "musterversicherung"})
-        assert made.status_code == 201, made.text
-        content = json.loads(db_session.get(LetterDraft, made.json()["id"]).content)
-        assert content["recipient"]["city"] == "Musterstadt"
-        assert "Alte Gasse 2" in content["body"] and "Neue Gasse 3\n22222 Neustadt" in content["body"]
-        other = c.post("/api/move/letters", json={"key": "stadtwerke"}).json()
-        assert "K-77" in json.loads(db_session.get(LetterDraft, other["id"]).content)["subject"]
-        assert c.post("/api/move/letters", json={"key": "fixed:bank"}).status_code == 409
-        assert c.post("/api/move/letters", json={"key": "bensarzt"}).status_code == 404
-        assert c.patch("/api/move/senders", json={"key": "fixed:bank", "status": "done"}).status_code == 200
-        assert "Erledigt (1)" in c.get("/move/address").text
-    with signed_in(people, "ben") as c:
-        assert c.patch("/api/move/senders", json={"key": "stadtwerke", "status": "done"}).status_code == 404
-
-
-@pytest.mark.integration
 def test_one_tip_at_a_time(people, db_session):
     with signed_in(people, "anna", language="de") as c:
         assert 'id="tip"' not in c.get("/").text
-        make_letter(db_session, "anna", "Mietvertrag Musterweg")
-        _add(c)
-        assert 'data-tip="move"' in c.get("/").text
+        _add(c, cancel_by=_in(80).isoformat())
+        assert 'data-tip="cancel"' in c.get("/").text
         assert c.post("/api/tips/nonsense/close").status_code == 404
-        assert c.post("/api/tips/move/close").status_code == 204
+        assert c.post("/api/tips/cancel/close").status_code == 204
         assert 'id="tip"' not in c.get("/").text  # a few quiet days
         state = db_session.get(GuideState, "anna")
         db_session.refresh(state)
@@ -259,6 +183,7 @@ def test_no_tips_for_a_full_archive(people, db_session, monkeypatch):
     make_letter(db_session, "anna", "Mietvertrag")
     make_letter(db_session, "anna", "Rechnung")
     with signed_in(people, "anna") as c:
+        _add(c)
         assert 'id="tip"' not in c.get("/").text
 
 

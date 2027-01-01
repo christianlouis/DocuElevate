@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, ContractDocument, ContractPrice, ContractReview, FileRecord
-from app.services import contract_dates, contract_people, contract_reviews, move_plan, own_dates
+from app.services import contract_dates, contract_people, contract_reviews
 from app.tasks.contract_reviews import review_contracts
 from app.utils.contract_review import CATEGORIES
 from app.utils.contract_terms import MAX_NOTICE, MAX_TERM_MONTHS, UNITS, Terms, compute
@@ -289,7 +289,6 @@ def add_contract(request: Request, body: ContractBody, db: DbSession) -> dict[st
     db.add(contract)
     db.flush()
     contract_dates.sync(db, contract)
-    move_plan.contract_added(db, own_dates.account(owner_id), contract.category)
     db.commit()
     return contract_to_dict(db, contract)
 

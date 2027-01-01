@@ -15,7 +15,7 @@
   <p>{{ _("first_tax.when_text") }} <a class="link" href="https://www.gesetze-im-internet.de/estg/__46.html" target="_blank" rel="noopener noreferrer">{{ _("first_tax.law") }}</a></p>
   <ul class="steps">
     {% for kind, day in (("voluntary", voluntary), ("required", required)) %}
-    <li class="line"><span class="info"><strong>{{ _("first_tax." ~ kind) }}</strong><span>{{ _("first_tax.past", date=format_date_l10n(day)) if day < today else _("move.until", date=format_date_l10n(day)) }}</span></span>
+    <li class="line"><span class="info"><strong>{{ _("first_tax." ~ kind) }}</strong><span>{{ _("first_tax.past", date=format_date_l10n(day)) if day < today else _("first_tax.until", date=format_date_l10n(day)) }}</span></span>
       {% if reminder == day %}<button type="button" class="textbtn" data-remind="">{{ _("first_tax.forget") }}</button>
       {% elif day >= today %}<button type="button" class="outline" data-remind="{{ kind }}" aria-label="{{ _('first_tax.remember') }}: {{ _('first_tax.' ~ kind) }}">{{ _("first_tax.remember") }}</button>{% endif %}</li>
     {% endfor %}

@@ -1,4 +1,4 @@
-// A contract with its terms, the move, the new address, the first tax return (#2147) and the tip on the start page.
+// A contract with its terms, the first tax return (#2147) and the tip on the start page.
 // The server computes every date. Text goes into the page through textContent.
 (function () {
   'use strict';
@@ -131,42 +131,34 @@
   });
   work?.addEventListener('submit', (event) => event.preventDefault());
 
-  // ── The move and the new address ──
+  // ── Own dates and buttons ──
   document.addEventListener('submit', (event) => {
     const form = event.target;
-    if (!form.matches('[data-move-day], [data-new-address], [data-own-date]')) return;
+    if (!form.matches('[data-own-date]')) return;
     event.preventDefault();
     const body = Object.fromEntries(new FormData(form));
     run(form.querySelector('[type=submit]'), async () => {
-      if ('moveDay' in form.dataset) await ui.api('/api/move', { method: 'PUT', body });
-      else if ('ownDate' in form.dataset) await ui.api('/api/own-dates', { method: 'POST', body });
-      else await ui.api('/api/move/address', { method: 'PUT', body });
+      await ui.api('/api/own-dates', { method: 'POST', body });
       location.reload();
     });
   });
 
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-date], [data-sender], [data-tell], [data-remind], [data-cancel], [data-move-forget], [data-copy-address], [data-tip-close], [data-tips-off], [data-tips-on], [data-tip-go]');
+    const button = event.target.closest('[data-date], [data-remind], [data-cancel], [data-tip-close], [data-tips-off], [data-tips-on], [data-tip-go]');
     if (!button) return;
-    const { date, sender, tell, remind, status, cancel } = button.dataset;
+    const { date, remind, status, cancel } = button.dataset;
     const reload = () => location.reload();
     if (date) run(button, () => ui.api(`/api/own-dates/${Number(date)}`, { method: 'PATCH', body: { status } }).then(reload));
-    else if (sender) run(button, () => ui.api('/api/move/senders', { method: 'PATCH', body: { key: sender, status: status || null } }).then(reload));
-    else if (tell || cancel) {
+    else if (cancel) {
       run(button, async () => {
-        const draft = tell
-          ? await ui.api('/api/move/letters', { method: 'POST', body: { key: tell } })
-          : await ui.api('/api/reply-drafts', { method: 'POST', body: { kind: 'cancellation', contract_id: Number(cancel) } });
+        const draft = await ui.api('/api/reply-drafts', { method: 'POST', body: { kind: 'cancellation', contract_id: Number(cancel) } });
         location.assign(`/reply-drafts/${Number(draft.id)}`);
       });
     } else if ('remind' in button.dataset) {
       const { year } = document.getElementById('first-tax').dataset;
       run(button, () => ui.api(`/api/first-tax/${Number(year)}`, { method: 'PUT', body: { kind: remind || null } }).then(reload));
-    } else if ('moveForget' in button.dataset) run(button, () => ui.api('/api/move', { method: 'DELETE' }).then(reload));
-    else if ('tipsOn' in button.dataset) run(button, () => ui.api('/api/tips', { method: 'PUT', body: { on: true } }).then(reload));
-    else if ('copyAddress' in button.dataset) {
-      navigator.clipboard.writeText(button.dataset.copyAddress).then(() => ui.notice(button.dataset.done), () => ui.notice(document.body.dataset.error));
-    } else {
+    } else if ('tipsOn' in button.dataset) run(button, () => ui.api('/api/tips', { method: 'PUT', body: { on: true } }).then(reload));
+    else {
       const tip = document.getElementById('tip');
       const off = 'tipsOff' in button.dataset;
       const sent = off

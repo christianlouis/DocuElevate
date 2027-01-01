@@ -11,11 +11,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import Request
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Contract, FileRecord, MatterDocument, OwnDate
-from app.services import guide_state, move_plan, own_dates
+from app.services import guide_state, own_dates
 from app.services.matters import LINKED, visible_matters
 from app.utils.calendar_feed import feed_enabled
 from app.utils.features import feature_enabled
@@ -49,22 +49,6 @@ class Look:
         """Return the person's contracts with one of these states."""
         owned = Contract.owner_id.is_(None) if self.owner_id is None else Contract.owner_id == self.owner_id
         return self.db.query(Contract.id).filter(owned, Contract.status.in_(status))
-
-
-def _lease_came(look: Look) -> bool:
-    if move_plan.moving_day(look.db, look.account) is not None:
-        return False
-    since = dt.datetime.combine(look.today - dt.timedelta(days=60), dt.time())
-    title = or_(FileRecord.document_title.icontains("mietvertrag"), FileRecord.document_title.icontains("lease"))
-    letters = own_files(look.db.query(FileRecord.id), look.request, look.owner_id)
-    return letters.filter(title, FileRecord.created_at >= since, FileRecord.deleted_at.is_(None)).first() is not None
-
-
-def _just_moved(look: Look) -> bool:
-    day = move_plan.moving_day(look.db, look.account)
-    if day is None or not dt.timedelta(0) <= look.today - day <= dt.timedelta(days=60):
-        return False
-    return not guide_state.load(look.db, look.account, move_plan.PART).get("told")
 
 
 def _may_cancel_soon(look: Look) -> bool:
@@ -120,8 +104,6 @@ class Tip:
 
 #: The one that cannot wait comes first.
 TIPS = (
-    Tip("move", "/move", _lease_came),
-    Tip("address", "/move/address", _just_moved),
     Tip("cancel", "/contracts", _may_cancel_soon),
     Tip("contracts", "/contracts", _has_contracts),
     Tip("calendar", "/account/calendar", _has_dates),

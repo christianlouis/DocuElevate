@@ -2304,20 +2304,16 @@ by themselves. Suggestions the search did not confirm get the status `replaced`.
 Every endpoint works on the caller's own contracts; another user's get `404`. The page is `/contracts`, linked
 from "Coming up". Writing or sending a cancellation is not part of it.
 
-### Own dates, move plan, first tax return and tips
+### Own dates, first tax return and tips
 
-Behind the pages `/move`, `/move/address`, `/tax/first` and "Coming up" (see [Your First Own Flat](howto/FirstFlat.md)).
+Behind the pages `/tax/first` and "Coming up" (see [Living on Your Own](howto/LivingOnYourOwn.md)).
 Everything belongs to the caller alone; another user's id gets `404`.
 
 | Method and path | Purpose |
 |---|---|
 | `POST /api/own-dates` | Add a date without a letter: `{"title": "…", "due_date": "2027-03-01"}`. |
 | `PATCH /api/own-dates/{id}` | `status`: `open`, `done` or `dismissed`. |
-| `DELETE /api/own-dates/{id}` | Delete a date the caller added; `409` for dates of the move plan, a contract or a tax return. |
-| `PUT /api/move`, `DELETE /api/move` | Plan the move for a `day`, or move its open steps; delete the plan. |
-| `PUT /api/move/address` | Keep the old address (`old`) and the new one (`name`, `street`, `zip`, `city`). The new one becomes the sender of letters. |
-| `PATCH /api/move/senders` | Mark one of the listed senders (`key`) as `done`, `skip` or open (null). |
-| `POST /api/move/letters` | Prepare the letter to a sender as a draft; answers its `id`. Nothing is sent. |
+| `DELETE /api/own-dates/{id}` | Delete a date the caller added; `409` for dates of a contract or a tax return. |
 | `PUT /api/first-tax/{year}` | Remind of the last day, `kind`: `required`, `voluntary` or null for no reminder. |
 | `POST /api/tips/{key}/close`, `PUT /api/tips` | Close one tip for good; switch tips `on` or off. |
 

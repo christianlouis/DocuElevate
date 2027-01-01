@@ -17,7 +17,6 @@ from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord, OwnDate
 from app.services import own_dates
 from app.services.contract_people import monthly_costs, people_for
-from app.services.move_plan import moving_day
 from app.services.payment_matching import overview
 from app.services.regular_mail import page_hints
 from app.utils.i18n import detect_language, format_month
@@ -180,7 +179,6 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
         "offset": offset,
         "next_offset": offset + PAGE_SIZE if page["total"] > offset + PAGE_SIZE else None,
         "contracts": _running_contracts(db, owner_id, language),
-        "moving": moving_day(db, own_dates.account(owner_id)),
         "regular": {"open": [], "ended": []} if done or offset else page_hints(db, owner_id),
     }
 
