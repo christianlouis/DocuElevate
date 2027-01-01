@@ -21,6 +21,12 @@ function currentAccount(skipped) {
     return active || open.find((row) => !skipped.includes(row.account_id)) || open[0] || null;
 }
 
+/** "2026-11-30" as people here write it; a month or a year stays as it is. */
+function dayText(period) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(period || '')) return period;
+    return new Date(`${period}T12:00:00`).toLocaleDateString(chrome.i18n.getUILanguage());
+}
+
 function renderLast() {
     const el = $('statement-last');
     const step = statementStep;
@@ -44,7 +50,7 @@ async function renderStatements() {
     const url = Statements.pageUrl(row.source.url);
     $('statement-count').textContent = t('statementCount', [String(open.length), String(statementRows.length)]);
     $('statement-name').textContent = Statements.accountName(row);
-    $('statement-hint').textContent = [row.period, row.source.hint].filter(Boolean).join(' · ');
+    $('statement-hint').textContent = [dayText(row.period), row.source.hint].filter(Boolean).join(' · ');
     $('statement-open').classList.toggle('hidden', !url);
     $('statement-no-page').classList.toggle('hidden', Boolean(url));
     const other = statementMonth === Statements.OTHER;
