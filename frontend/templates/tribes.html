@@ -263,9 +263,13 @@ function tribeJourney() {
       finally { this.busy = false; }
     },
     async removeMember(tribe, member) {
-      if (!window.confirm(this.i18n.removeConfirm)) return;
+      const url = `/api/tribes/${encodeURIComponent(tribe.tribe_id)}/members/${member.membership_id}`;
       this.busy = true; this.error = '';
-      try { await this.request(`/api/tribes/${encodeURIComponent(tribe.tribe_id)}/members/${member.membership_id}`, {method: 'DELETE'}); await this.reload(); }
+      try {
+        const {documents} = await this.request(`${url}/departure`);
+        if (!window.confirm(this.i18n.removeConfirm.replace('__count__', documents))) return;
+        await this.request(url, {method: 'DELETE'}); await this.reload();
+      }
       catch (error) { this.error = error.message; }
       finally { this.busy = false; }
     },

@@ -1,3 +1,8 @@
+## 2027-01-01 - Removing a member took their own documents from them (#2113)
+**Vulnerability:** Removing somebody from a Tribe deleted only the membership. Owners read their documents inside a current membership, so the person lost their own documents while the other members went on reading them.
+**Learning:** When access depends on a membership, ending the membership is a change of access to every document in it, not only to those of others. Three places deleted the row, each on its own.
+**Prevention:** `app/utils/tribe_departure.py` is the only way to end a membership: it moves the person's documents to their personal space in the same transaction and records them. The vector index payload now follows the Tribe too. `tests/test_tribe_departure.py` checks it with a second user and a second Tribe.
+
 ## 2026-12-29 - Deleting an account left the files of its trashed documents (#2083)
 **Vulnerability:** The account deletion collected the files to remove with an ordinary query. Documents in the trash are hidden from those, so their rows went and their files stayed in `WORKDIR` with nobody knowing about them.
 **Learning:** A filter that hides rows everywhere also hides them from the code that has to remove everything.
