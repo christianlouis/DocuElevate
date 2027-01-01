@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.78 (2027-01-01)
+
+### Features
+
+- Time stamps on files as they were sent, and their renewal
+  ([#2161](https://github.com/christianlouis/DocuElevate/pull/2161),
+  [`1c4ed24`](https://github.com/christianlouis/DocuElevate/commit/1c4ed2459c02bcb8600840e44ac64541eafd5738))
+
+
 ## v0.278.77 (2027-01-01)
 
 ### Bug Fixes
