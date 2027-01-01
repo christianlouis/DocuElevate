@@ -1,0 +1,11 @@
+{# Whether the paper of this letter has to be kept (#1950). It never says that paper may go.
+   Context: paper_keep, an app.utils.paper_keep.KeepHint or None; keep_class, keep_link. #}
+{% if paper_keep and paper_keep.answer != "not_known" %}
+<p{% if keep_class %} class="{{ keep_class }}"{% endif %} data-paper-keep="{{ paper_keep.answer }}">
+  <strong>{{ _("paper.keep") if paper_keep.answer == "keep" else _("paper.keep_until", date=format_date_l10n(paper_keep.until)) }}</strong>
+  {{ _(paper_keep.reason_key) }}
+  <a href="{{ paper_keep.rule.url }}" target="_blank" rel="noopener noreferrer"{% if keep_link %} class="{{ keep_link }}"{% endif %}>{{ _("paper.source", name=paper_keep.rule.source) }}</a>
+</p>
+{% elif paper_keep %}
+<p{% if keep_class %} class="{{ keep_class }}"{% endif %} data-paper-keep="not_known"><strong>{{ _("paper.not_known") }}</strong> {{ _("paper.not_known_text") }}</p>
+{% endif %}

@@ -80,6 +80,7 @@ from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
 from app.api.outgoing_webhooks import router as outgoing_webhooks_router
 from app.api.page_turns import router as page_turns_router
+from app.api.paper_originals import router as paper_originals_router
 from app.api.paperless_imports import router as paperless_imports_router
 from app.api.pass_on import letter_router
 from app.api.pass_on import router as pass_on_router
@@ -217,6 +218,7 @@ router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(page_turns_router)
 router.include_router(document_text_router)
+router.include_router(paper_originals_router)
 router.include_router(document_versions_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)

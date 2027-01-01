@@ -1,0 +1,8 @@
+/* The dialog for the number on a paper original (components/paper_original.html). Colours and buttons: turn-pages.css. */
+.turn-pages.paper-dialog { max-width: 480px; }
+.paper-dialog label { display: block; margin: 0 0 6px; color: var(--d-ink); font-size: 16px; font-weight: 600; }
+.paper-dialog input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--d-line); border-radius: 10px; background: var(--d-surface); color: var(--d-ink); font-size: 17px; }
+.paper-dialog #paper-number { margin-bottom: 6px; }
+.paper-dialog .turn-text { display: block; margin: 10px auto 0; }
+.paper-dialog [data-paper-done] { outline: 0; }
+.paper-dialog .paper-number { margin: 0 0 16px; padding: 14px; border-radius: 14px; background: var(--d-tint); color: var(--d-ink); font-size: 56px; font-weight: 750; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }

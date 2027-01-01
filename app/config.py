@@ -1171,6 +1171,13 @@ class Settings(BaseSettings):
         le=99,
         description="Ask about a new document from this certainty on that it is in the archive already, in percent.",
     )
+    paper_keep_hint_enabled: bool = Field(
+        default=False,
+        description=(
+            "Say at a letter whether its paper has to be kept, and until when at least. Only rules with a source, no "
+            "AI. It never says that paper may be thrown away."
+        ),
+    )
     contract_review_ai_enabled: bool = Field(
         default=False,
         description=(

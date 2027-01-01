@@ -2580,6 +2580,15 @@ The new document waits, unfiled and undelivered, until its owner answers. Turnin
 waits already keeps its question. After the switch is turned on, a task reads the existing archive in the background every
 15 minutes until it is through. It needs no AI. See [Documents you already have](howto/DuplicateDocuments.md).
 
+## Hint Whether Paper Has to Be Kept
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `PAPER_KEEP_HINT_ENABLED` | Say at a letter whether its paper has to be kept, and until when at least. | `false` |
+
+Check the [table of rules and sources](howto/PaperOriginals.md#does-the-paper-have-to-be-kept) before you switch it on.
+The hint uses no AI, never changes a document and never says that a paper may go. The numbers on paper work without it.
+
 ## File Documents as PDF/A
 
 | **Variable** | **Description** | **Default** |

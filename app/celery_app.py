@@ -145,6 +145,7 @@ celery.conf.task_routes = {
     "app.tasks.upload_to_nextcloud.upload_to_nextcloud": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_notion.upload_to_notion_global": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_onedrive.upload_to_onedrive": {"queue": settings.celery_upload_queue},
+    "app.tasks.paper_number.send_paper_number": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_paperless.upload_to_paperless": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_s3.upload_to_s3": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_s3_secondary.upload_to_s3_secondary": {"queue": settings.celery_upload_queue},

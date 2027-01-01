@@ -8,7 +8,8 @@
     {% if signatures %}<link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">{% endif %}
     {% if can_delete %}<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">{% endif %}
     {% if can_edit or history %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}
-    {% if can_edit %}<link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">{% endif %}
+    {% if can_edit %}<link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/paper-original.css?v={{ version | urlencode }}">{% endif %}
     {% if history %}<link rel="stylesheet" href="/static/versions.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
@@ -84,6 +85,11 @@
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}
         </button>
         {% endif %}
+        {% if paper or can_edit %}
+        {% if can_edit %}<button type="button" class="field" data-paper-open>{% else %}<div class="field">{% endif %}
+          <span>{{ _("paper.on_paper") }}</span><b{% if not paper %} class="blank"{% endif %}>{{ [_("paper.number_short", number=paper.number), paper.place] | select | join(" · ") if paper else _("paper.give_short") }}</b>
+        {% if can_edit %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("folder", 16) }}</button>{% else %}</div>{% endif %}
+        {% endif %}
         {% if scan %}
         <a class="field" href="/files/splits?scan={{ scan.id }}"><span>{{ _("next.letter.scan_letters") if scan.whole else _("next.letter.scan") }}</span><b>{{ _("next.stack.letters_many", count=scan.letters) if scan.whole else scan.title }}</b>{{ ui.icon("right", 16) }}</a>
         {% endif %}
@@ -106,6 +112,7 @@
       </div>
       {% if place.failed %}<p class="state">{{ _("next.letter.failed", names=place.failed | map(attribute="label") | join(", ")) }} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a></p>{% endif %}
       {% if place.outdated %}<p class="state">{{ _("next.letter.outdated") }} <button type="button" class="textbtn" data-refile>{{ _("next.letter.refile") }}</button></p>{% endif %}
+      {% with keep_class = "state" %}{% include "components/paper_keep.html" %}{% endwith %}
       {% with stamp_class = "state" %}{% include "components/arrival_stamp.html" %}{% endwith %}
       {% include "components/document_history.html" %}
       <div class="actions">
@@ -145,6 +152,7 @@
 {% if can_edit %}
 {% include "components/turn_pages.html" %}
 {% include "components/correct_text.html" %}
+{% include "components/paper_original.html" %}
 {% call ui.dialog("edit", "") %}
 <form id="edit-form" novalidate>
   <input id="edit-value" name="value" maxlength="300" autocomplete="off" aria-labelledby="edit-title" aria-describedby="edit-hint">
@@ -240,6 +248,7 @@
     {% endif %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/paper-original.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_delete %}<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if history %}<script src="/static/js/versions.js?v={{ version | urlencode }}" defer></script>
     {% endif %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}
