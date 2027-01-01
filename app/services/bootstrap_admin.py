@@ -55,6 +55,7 @@ OWNER_COLUMNS = frozenset(
         "confirmed_by",
         "created_by",
         "credentials_owner_id",
+        "decided_by",
         "deleted_by",
         "invited_by",
         "invitee_id",

@@ -168,7 +168,7 @@ html.dark .decisions {
 .version-page:hover { box-shadow: 0 0 0 2px var(--d-link); }
 .version-page img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .version-none { padding: 12px; }
-.decisions .version-title { margin-top: 10px; color: var(--d-ink); font-weight: 650; overflow-wrap: anywhere; }
+.decisions .version-title { margin-top: 10px; color: var(--d-ink); font-weight: 650; overflow-wrap: anywhere; hyphens: auto; }
 .decisions .version-marks { margin-top: 6px; color: var(--d-ink); font-size: 15px; }
 .versions meter { display: block; width: 100%; height: 10px; margin-top: 4px; }
 .versions-turn { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; color: var(--d-ink); font-variant-numeric: tabular-nums; }
@@ -196,6 +196,6 @@ html.dark .decisions {
   .version { padding: 8px; border-radius: 12px; }
   .versions-facts { font-size: 14px; }
   .versions-facts :is(th, td) { padding-right: 8px; }
-  .versions-state { font-size: 0; }
+  .versions-state { font-size: 0; white-space: nowrap; }
   .versions-state::before { font-size: 17px; }
 }
