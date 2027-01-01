@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.77 (2027-01-01)
+
+### Bug Fixes
+
+- Translate the pages that still had fixed English texts
+  ([#2156](https://github.com/christianlouis/DocuElevate/pull/2156),
+  [`bba54ac`](https://github.com/christianlouis/DocuElevate/commit/bba54ace4078d3123dd5b80bd7488ef20af284f3))
+
+
 ## v0.278.76 (2027-01-01)
 
 ### Features
