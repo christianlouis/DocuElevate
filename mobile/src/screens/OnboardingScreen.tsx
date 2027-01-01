@@ -149,7 +149,6 @@ export default function OnboardingScreen() {
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.note}>{t("onboarding.current_plan", { plan: readable(currentPlan) })}</Text>
                 <Text style={styles.note}>
                   {destination && !localOnly
                     ? t("onboarding.current_destination", { destination: readable(destination) })

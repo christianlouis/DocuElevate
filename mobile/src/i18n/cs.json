@@ -180,7 +180,8 @@
     "disabled": "Registrace na tomto serveru není dostupná.",
     "smtp_unavailable": "Registrace není dostupná, protože není nastaveno odesílání e-mailů.",
     "invite_code": "Kód pozvánky",
-    "invite_code_hint": "K založení nového účtu je teď potřeba kód. Zadejte ten, který jste dostali."
+    "invite_code_hint": "K založení nového účtu je teď potřeba kód. Zadejte ten, který jste dostali.",
+    "closed": "Nové účty na tomto serveru jsou teď jen na pozvání. Pokud máte pozvánku, otevřete odkaz, který obsahuje. Můžete také používat vlastní server DocuElevate."
   },
   "onboarding": {
     "title": "Nastavení účtu",
@@ -480,5 +481,17 @@
     "crashed_text": "Nyní vidíte původní rozhraní. Vaše dopisy jsou v pořádku.",
     "crashed_retry": "Zkusit znovu",
     "crashed_ok": "Zůstat u tohoto rozhraní"
+  },
+  "ai_consent": {
+    "title": "Smí AI číst vaše dokumenty?",
+    "what": "Aby za vás vyplnil název, odesílatele, datum a částku, posílá váš server text dokumentů službám AI. Text může obsahovat osobní údaje.",
+    "who": "Text dostávají tyto služby:",
+    "without": "Bez AI můžete dokumenty ukládat úplně stejně. Název, odesílatele a datum pak zadáte sami.",
+    "change": "Kdykoli to můžete změnit ve svém profilu.",
+    "allow": "Povolit AI",
+    "decline": "Používat bez AI",
+    "more": "Co přesně se posílá",
+    "switch": "AI čte mé dokumenty",
+    "switch_hint": "Posílá text vašich dokumentů službám AI, aby se název, odesílatel a datum vyplnily za vás."
   }
 }

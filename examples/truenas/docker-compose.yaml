@@ -1,0 +1,20 @@
+# DocuElevate lite for TrueNAS: Apps > Discover Apps > (three dots) > Install via YAML.
+# Create the dataset first and change the two marked lines. See docs/SingleContainer.md.
+services:
+  docuelevate:
+    image: ghcr.io/christianlouis/docuelevate:lite
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # User and group "apps" of TrueNAS. The container sets them as owner of /data on the first start.
+      PUID: "568"
+      PGID: "568"
+      # CHANGE: host name or IP address and port people use to open DocuElevate.
+      EXTERNAL_HOSTNAME: "truenas.local:8000"
+      # Documents processed at the same time.
+      LITE_WORKER_CONCURRENCY: "2"
+    volumes:
+      # CHANGE: the dataset for documents, database and keys.
+      - /mnt/tank/apps/docuelevate:/data
+    stop_grace_period: 5m

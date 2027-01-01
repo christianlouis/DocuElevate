@@ -7,7 +7,7 @@ import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -40,6 +40,9 @@ export default function ProfileScreen() {
   const { lang, setLang } = useLocale();
   const { name: interfaceName, switchable, choose } = useInterface();
   const [switching, setSwitching] = useState(false);
+  /** Null until the server has answered. */
+  const [aiAllowed, setAiAllowed] = useState<boolean | null>(null);
+  const [savingAi, setSavingAi] = useState(false);
 
   const effectiveBaseUrl = baseUrl || DEFAULT_SERVER_URL;
   const appVersion = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
@@ -59,6 +62,31 @@ export default function ProfileScreen() {
     api.setServerLanguage(code).catch(() => {
       // Network errors are non-critical – the local change is already applied.
     });
+  }
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAiProfile()
+      .then((profile) => {
+        if (active && typeof profile.ai_processing_enabled === "boolean") setAiAllowed(profile.ai_processing_enabled);
+      })
+      .catch(() => undefined); // the switch stays hidden
+    return () => {
+      active = false;
+    };
+  }, [user?.owner_id]);
+
+  async function handleAi(allowed: boolean) {
+    setSavingAi(true);
+    try {
+      await api.setAiProcessing(allowed);
+      setAiAllowed(allowed);
+    } catch (err: unknown) {
+      Alert.alert(t("common.error"), userMessage(err));
+    } finally {
+      setSavingAi(false);
+    }
   }
 
   async function handleInterface(isNew: boolean) {
@@ -233,6 +261,21 @@ export default function ProfileScreen() {
           ))}
         </View>
         <TribeSelector />
+        {aiAllowed !== null && (
+          <View style={styles.interfaceRow}>
+            <View style={styles.interfaceText}>
+              <Text style={styles.rowLabel}>{t("ai_consent.switch")}</Text>
+              <Text style={styles.settingHint}>{t("ai_consent.switch_hint")}</Text>
+            </View>
+            <Switch
+              value={aiAllowed}
+              onValueChange={(value) => void handleAi(value)}
+              disabled={savingAi}
+              trackColor={{ true: accent }}
+              accessibilityLabel={t("ai_consent.switch")}
+            />
+          </View>
+        )}
         {switchable && (
           <View style={styles.interfaceRow}>
             <View style={styles.interfaceText}>

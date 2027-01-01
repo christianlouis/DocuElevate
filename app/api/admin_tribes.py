@@ -31,7 +31,7 @@ from app.models import (
     TribeSettings,
     UserProfile,
 )
-from app.utils.reading_grants import end_without_shared_tribe
+from app.utils.tribe_departure import count_visible_to_others, end_membership, moved_ids, refresh_search
 from app.utils.tribe_scope import canonical_tribe_name, new_tribe_id, personal_tribe_id
 from app.utils.tribe_subscriptions import (
     describe,
@@ -236,6 +236,15 @@ def set_tribe_package(
     return _tribe_payload(db, tribe, members)
 
 
+@router.get("/{tribe_id}/members/{user_id}/departure")
+def preview_tribe_departure(tribe_id: str, user_id: str, admin: AdminUser, db: DbSession) -> dict[str, int]:
+    """Say how many documents the others no longer see when this account is removed from the Tribe."""
+    _shared_tribe(db, tribe_id)
+    if db.query(TribeMembership.id).filter_by(tribe_id=tribe_id, user_id=user_id).first() is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not a member")
+    return {"documents": count_visible_to_others(db, tribe_id, user_id)}
+
+
 @router.delete("/{tribe_id}/members/{user_id}")
 def remove_tribe_member(
     request: Request, tribe_id: str, user_id: str, admin: AdminUser, db: DbSession
@@ -257,10 +266,17 @@ def remove_tribe_member(
         )
         if admins <= 1:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
-    db.delete(membership)
-    end_without_shared_tribe(db, user_id)
+    departure = end_membership(db, membership, removed_by=_actor(request, admin))
     db.commit()
-    _audit(db, request, admin, "tribe.member_remove", tribe_id, {"member": user_id})
+    refresh_search(db, departure)
+    _audit(
+        db,
+        request,
+        admin,
+        "tribe.member_remove",
+        tribe_id,
+        {"member": user_id, "departure": departure.id, "documents_moved": len(moved_ids(departure))},
+    )
     members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe_id).all()
     return _tribe_payload(db, tribe, members)
 

@@ -56,9 +56,11 @@ def _reconcile(file_record: FileRecord) -> dict:
     if settings.vector_index_enabled:
         from app.utils.vector_index import QdrantVectorIndex
 
-        vector_updated = QdrantVectorIndex().set_document_privacy(
+        vector_updated = QdrantVectorIndex().set_document_access(
             file_record.id,
             owner_id=file_record.owner_id,
+            tenant_id=file_record.tenant_id,
+            tribe_id=file_record.tribe_id,
             is_private=file_record.is_private,
         )
 

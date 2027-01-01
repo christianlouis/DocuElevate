@@ -107,6 +107,21 @@ def _missed_backup_type(now: datetime) -> str | None:
     return None
 
 
+def _already_made(backup_type: str, now: datetime) -> bool:
+    """Return whether the daily or weekly backup of the last scheduled time exists already.
+
+    Redis hands out a waiting task a second time when it was reserved for more than an hour, and the hourly run may
+    have made the backup up in the meantime (#2021). A failed run does not count, so it gets another try.
+    """
+    with SessionLocal() as db:
+        made = db.query(BackupRecord.id).filter(
+            BackupRecord.backup_type == backup_type,
+            BackupRecord.status == "ok",
+            BackupRecord.created_at >= _last_start(backup_type, now),
+        )
+        return made.first() is not None
+
+
 def _remote_tier_enabled(backup_type: str) -> bool:
     """Return whether archives of *backup_type* should be copied to the remote destination."""
     raw = getattr(settings, "backup_remote_tiers", None)
@@ -1315,7 +1330,7 @@ def _email_backup(archive_path: Path, filename: str) -> None:
 
 
 @celery.task(name="app.tasks.backup_tasks.create_backup", bind=True)
-def create_backup(self, backup_type: str = "hourly", catch_up: bool = False) -> dict:
+def create_backup(self, backup_type: str = "hourly", catch_up: bool = False, scheduled: bool = False) -> dict:
     """Create a database backup archive and apply retention.
 
     Supports SQLite (``.db.gz``), PostgreSQL (``.pgsql.gz``), and
@@ -1326,6 +1341,8 @@ def create_backup(self, backup_type: str = "hourly", catch_up: bool = False) -> 
     Args:
         backup_type: ``"hourly"``, ``"daily"``, or ``"weekly"``.
         catch_up: Make the daily or weekly backup instead if its last scheduled run was cut off.
+        scheduled: Skip a daily or weekly backup that exists already for its last scheduled time. A backup that
+            somebody starts by hand is always made.
 
     Returns:
         A dict with ``filename``, ``size_bytes``, and ``status``.
@@ -1348,6 +1365,16 @@ def create_backup(self, backup_type: str = "hourly", catch_up: bool = False) -> 
                     "The last %s backup is missing; making it now instead of the %s one", missed, backup_type
                 )
                 backup_type = missed
+
+    if scheduled and backup_type != "hourly":
+        try:
+            made = _already_made(backup_type, datetime.now(timezone.utc))
+        except Exception:
+            logger.exception("Could not check for an existing %s backup; making it", backup_type)
+        else:
+            if made:
+                logger.info("The %s backup for this scheduled time exists already; skipping", backup_type)
+                return {"status": "skipped", "detail": "already made"}
 
     backend = _db_backend()
     ext = _archive_ext_for_backend(backend)

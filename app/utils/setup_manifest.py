@@ -12,7 +12,7 @@ from typing import Any, Mapping
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import LocalUser, Tenant, Tribe, TribeMembership, UserProfile
+from app.models import LocalUser, Tenant, Tribe, TribeDeparture, TribeMembership, UserProfile
 from app.utils.local_auth import hash_password, verify_password
 from app.utils.settings_service import (
     SETTING_METADATA,
@@ -23,6 +23,7 @@ from app.utils.settings_service import (
 )
 from app.utils.settings_sync import notify_settings_updated
 from app.utils.setup_wizard import get_missing_required_settings
+from app.utils.tribe_departure import end_membership, refresh_search
 from app.utils.tribe_scope import DEFAULT_TENANT_ID, ensure_personal_scope, personal_tribe_id
 
 MANIFEST_API_VERSION = "docuelevate.org/v1alpha1"
@@ -360,6 +361,7 @@ def apply_setup_manifest(db: Session, resolved: dict[str, Any]) -> dict[str, Any
         tenant = Tenant(id=DEFAULT_TENANT_ID, name="Default tenant")
         db.add(tenant)
         db.commit()
+    departures: list[TribeDeparture] = []
     for tribe_spec in resolved["tribes"]:
         planned = next(
             change
@@ -381,7 +383,7 @@ def apply_setup_manifest(db: Session, resolved: dict[str, Any]) -> dict[str, Any
         existing_members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe.id).all()
         for membership in existing_members:
             if membership.user_id not in desired_emails:
-                db.delete(membership)
+                departures.append(end_membership(db, membership, removed_by=None))
         for member in tribe_spec["members"]:
             if db.query(UserProfile).filter(UserProfile.user_id == member["email"]).first() is None:
                 raise SetupManifestError(f"Tribe member does not exist: {member['email']}")
@@ -400,6 +402,8 @@ def apply_setup_manifest(db: Session, resolved: dict[str, Any]) -> dict[str, Any
             membership.role = member["role"]
         applied.append({"resource": "tribe", "key": tribe_spec["name"]})
     db.commit()
+    for departure in departures:
+        refresh_search(db, departure)
 
     notify_settings_updated()
     missing = get_missing_required_settings()

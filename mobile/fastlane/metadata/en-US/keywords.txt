@@ -1,0 +1,1 @@
+pdf,ocr,scanner,paperless,invoice,receipt,archive,letter,mail,inbox,self-hosted,household,tax,ai
