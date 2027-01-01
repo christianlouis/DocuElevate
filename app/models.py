@@ -1843,6 +1843,40 @@ class RegularMailHint(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class MissingDocumentNote(Base):
+    """What a person said about a document that is missing (#1948), where its source has no place for that itself.
+
+    ``state`` is ``not_needed``, ``there`` or ``uploaded``: a file with ``upload_hash`` was fetched for the entry and is
+    still being processed (#1951).
+    """
+
+    __tablename__ = "missing_document_notes"
+    __table_args__ = (UniqueConstraint("owner_id", "entry", name="uq_missing_document_notes_entry"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False)
+    #: The key of the entry, see :mod:`app.services.missing_documents`.
+    entry = Column(String(200), nullable=False)
+    state = Column(String(12), nullable=False)
+    upload_hash = Column(String(64), nullable=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class SenderPortal(Base):
+    """The page where a person downloads the letters of one sender (#1951): only the address, never a password."""
+
+    __tablename__ = "sender_portals"
+    __table_args__ = (UniqueConstraint("owner_id", "sender_key", name="uq_sender_portals_sender"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False)
+    sender_key = Column(String(200), nullable=False)
+    sender = Column(String(200), nullable=False)
+    url = Column(String(500), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class DocumentReference(Base):
     """An invoice, claim, case or order number on a letter (#1936), as printed and normalised for comparison.
 

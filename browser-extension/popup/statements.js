@@ -1,11 +1,12 @@
-// "Fetch statements" in the popup: one account at a time (#1631).
-// The extension opens the bank's page and takes the PDF the user downloads there. It never reads,
+// "Fetch missing documents" in the popup: one account or letter at a time (#1631, #1951).
+// The extension opens the page of the bank or sender and takes the PDF the user downloads there. It never reads,
 // fills in or clicks anything on that page. Shares t, $, ask and runButton with popup.js.
 
 const Statements = window.DocuElevateStatements;
 
 let statementRows = [];
 let statementStep = null;
+let statementMonth = ''; // the month on screen, or Statements.OTHER for everything that is not a statement
 
 const session = {
     get: async () => chrome.storage.session.get(['statementStep', 'statementMonth', 'statementSkipped']),
@@ -43,9 +44,13 @@ async function renderStatements() {
     const url = Statements.pageUrl(row.source.url);
     $('statement-count').textContent = t('statementCount', [String(open.length), String(statementRows.length)]);
     $('statement-name').textContent = Statements.accountName(row);
-    $('statement-hint').textContent = row.source.hint || '';
+    $('statement-hint').textContent = [row.period, row.source.hint].filter(Boolean).join(' · ');
     $('statement-open').classList.toggle('hidden', !url);
     $('statement-no-page').classList.toggle('hidden', Boolean(url));
+    const other = statementMonth === Statements.OTHER;
+    $('statement-no-page').textContent = t(other ? 'missingNoPage' : 'statementNoPage');
+    $('statement-tab').textContent = t(other ? 'missingTab' : 'statementTab');
+    $('statement-skip').textContent = t(other ? 'missingSkip' : 'statementSkip');
     const waiting = Statements.stepWaits(statementStep, Date.now()) && statementStep.accountId === row.account_id
         && Boolean(statementStep.site);
     $('statement-waiting').classList.toggle('hidden', !waiting);
@@ -56,14 +61,17 @@ async function renderStatements() {
     $('statement-skip').classList.toggle('hidden', open.length < 2);
 }
 
-async function loadStatements() {
-    const month = $('statements-month').value;
+/** Show what is missing for *month*: its statements, or everything else with Statements.OTHER. */
+async function loadStatements(month) {
     if (!month) return;
-    statementRows = await ask({ type: 'LIST_STATEMENTS', month });
+    const other = month === Statements.OTHER;
+    const rows = await ask(other ? { type: 'LIST_MISSING' } : { type: 'LIST_STATEMENTS', month });
+    statementRows = rows;
+    statementMonth = month;
     await session.set({ statementMonth: month });
     $('statements-intro').classList.add('hidden');
-    if (!statementRows.length) setStatus(t('statementsNoAccounts'), 'info');
-    else if (!Statements.openAccounts(statementRows).length) setStatus(t('statementsNone'), 'success');
+    if (!other && !rows.length) setStatus(t('statementsNoAccounts'), 'info');
+    else if (!Statements.openAccounts(rows).length) setStatus(t(other ? 'missingNone' : 'statementsNone'), 'success');
     else $('status').className = 'hidden';
     await renderStatements();
 }
@@ -71,7 +79,7 @@ async function loadStatements() {
 /** Remember which account is being worked on. *site* is empty when no download is to be watched. */
 async function startStep(row, site) {
     statementStep = {
-        month: $('statements-month').value,
+        month: statementMonth,
         accountId: row.account_id,
         name: Statements.accountName(row),
         site,
@@ -154,18 +162,24 @@ async function refresh() {
     shown = await shownAccount();
 }
 
-$('statements-load').addEventListener('click', () => runButton($('statements-load'), async () => {
+async function startList(month) {
     await chrome.storage.session.remove('statementSkipped');
-    await loadStatements();
+    await loadStatements(month);
     shown = await shownAccount();
-}));
+}
+
+$('statements-load').addEventListener('click', () => runButton($('statements-load'),
+    () => startList($('statements-month').value)));
+
+$('missing-load').addEventListener('click', () => runButton($('missing-load'), () => startList(Statements.OTHER)));
 
 document.addEventListener('popup-ready', async () => {
     const stored = await session.get();
     statementStep = stored.statementStep || null;
-    $('statements-month').value = stored.statementMonth || Statements.previousMonth(new Date());
+    const month = stored.statementMonth;
+    $('statements-month').value = month && month !== Statements.OTHER ? month : Statements.previousMonth(new Date());
     // Only when a round is under way: opening the popup alone asks the server nothing.
-    if (stored.statementMonth) await runButton($('statements-load'), loadStatements);
+    if (month) await runButton($(month === Statements.OTHER ? 'missing-load' : 'statements-load'), () => loadStatements(month));
     shown = await shownAccount();
 });
 
@@ -174,7 +188,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
     statementStep = changes.statementStep.newValue || null;
     renderLast();
     if (statementStep && statementStep.state === 'sent') {
-        await loadStatements().catch((error) => setStatus(error.message, 'error'));
+        await loadStatements(statementMonth).catch((error) => setStatus(error.message, 'error'));
         shown = await shownAccount();
     }
 });

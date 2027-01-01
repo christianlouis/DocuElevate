@@ -2250,6 +2250,18 @@ feature `FEATURE_TAX_AND_DEADLINES`; tokens with limited scopes are refused.
 | `GET /api/regular-mail` | The caller's `open` questions and the `ended` series, each with `sender`, `title`, `file_id` of the last letter, `rhythm` (`monthly`, `quarterly`, `yearly`), `last_day` and `expected_on` |
 | `POST /api/regular-mail/{id}/answer` | Body `{"answer": "later"}`: `later` (still coming, asks once more after 30 days), `skip` (not this time), `end` (no longer coming), `undo` (take the answer back) or `watch` (watch an ended series again) |
 
+## Missing documents
+
+Everything that is missing in one list, see [the guide](howto/MissingDocuments.md). Callers see and answer only their own
+entries.
+
+| Endpoint | Meaning |
+|---|---|
+| `GET /api/missing` | `entries`, each with `key`, `source` (`mail`, `statement`, `tax`, `property`, `payment`), `title`, `sender`, `period`, `since`, `url` and `hint` (where to fetch it), `page` and `uploaded`. Scope `read`; payments only with `payments:read` |
+| `POST /api/missing/answer` | Body `{"keys": ["…"], "answer": "not_needed"}`: `not_needed` or `there`, for this period only, or `open` (take the answer back). `there` is refused with 409 for payments |
+| `PUT /api/missing/portal` | Body `{"key": "…", "url": "https://…"}`: the address where the documents of this sender are downloaded; an empty `url` forgets it |
+| `PUT /api/missing/file` | Body `{"key": "…", "upload_hash": "<sha256>"}`: the file that was uploaded for this entry. Scope `upload`. Answers `uploaded`, or `there` if the file was processed already. Statements use `PUT /api/receipt-months/{month}/accounts/{id}` |
+
 Only the owner of the letters sees and answers a question; everybody else gets `404`. An answer that does not fit the
 state of the question gets `409`.
 

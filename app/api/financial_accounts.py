@@ -14,6 +14,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FinancialAccount, FinancialAccountDocument
 from app.services.bank_lines import statements_to_read
+from app.services.missing_documents import missing_statement_months
 from app.tasks.bank_statements import read_bank_statement
 from app.utils.encryption import encrypt_value
 from app.utils.financial_accounts import (
@@ -21,7 +22,6 @@ from app.utils.financial_accounts import (
     candidate_files,
     detect,
     mask,
-    missing_months,
     number_key,
     web_address,
 )
@@ -100,7 +100,7 @@ def account_view(db: Session, account: FinancialAccount) -> dict[str, Any]:
         "csv_mapping": bool(account.csv_mapping),
         "documents": [{"file_id": link.file_id, "month": link.statement_month} for link in links],
         "months": months,
-        "missing_months": missing_months(months, account.rhythm),
+        "missing_months": list(missing_statement_months(db, account)),
     }
 
 
