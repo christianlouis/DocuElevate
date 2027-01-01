@@ -575,8 +575,10 @@ class QdrantVectorIndex:
             expected=(200, 404),
         )
 
-    def set_document_privacy(self, document_id: int, *, owner_id: str | None, is_private: bool) -> bool:
-        """Update privacy payloads without recomputing document embeddings.
+    def set_document_access(
+        self, document_id: int, *, owner_id: str | None, tenant_id: str | None, tribe_id: str | None, is_private: bool
+    ) -> bool:
+        """Update who may find a document (Tribe and private flag) without recomputing its embeddings.
 
         A missing collection means no vector payload exists yet and is a clean
         no-op, not a privacy failure.
@@ -585,7 +587,7 @@ class QdrantVectorIndex:
             "POST",
             f"/collections/{self.collection}/points/payload?wait=true",
             {
-                "payload": {"is_private": bool(is_private)},
+                "payload": {"tenant_id": tenant_id, "tribe_id": tribe_id, "is_private": bool(is_private)},
                 "filter": {
                     "must": [
                         {"key": "document_id", "match": {"value": document_id}},

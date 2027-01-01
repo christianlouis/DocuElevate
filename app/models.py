@@ -115,6 +115,25 @@ def _assign_tribe_colors(session: _SaSession, _flush_context: object, _instances
             used[tribe_id].append(row.color)
 
 
+class TribeDeparture(Base):
+    """Somebody was removed from a Tribe, and these documents of theirs went along (#2113).
+
+    ``file_ids`` is a JSON list. It is kept so that the move can be taken back (``docuelevate tribe-departures``).
+    ``tribe_id`` is no foreign key: the entry stays when the Tribe is deleted.
+    """
+
+    __tablename__ = "tribe_departures"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    role = Column(String(32), nullable=False)
+    removed_by = Column(String, nullable=True)
+    file_ids = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    undone_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class TribeInvitation(Base):
     """Auditable, revocable invitation into exactly one Tribe."""
 

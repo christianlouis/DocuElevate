@@ -412,9 +412,20 @@ function tribeManage() {
       return this.run(() => this.request(api + '/members/' + member.membership_id + '/color', { method: 'PUT', body: { color } }));
     },
 
-    removeMember(member) {
-      if (!window.confirm(i18n.confirmRemove)) return;
-      return this.run(() => this.request(api + '/members/' + member.membership_id, { method: 'DELETE' }));
+    async removeMember(member) {
+      const url = api + '/members/' + member.membership_id;
+      let preview;
+      this.busy = true;
+      try {
+        preview = await this.request(url + '/departure');
+      } catch (e) {
+        this.say(i18n.failed + ' ' + e.message, true);
+        return;
+      } finally {
+        this.busy = false;
+      }
+      if (!window.confirm(i18n.confirmRemove.replace('__count__', preview.documents))) return;
+      return this.run(() => this.request(url, { method: 'DELETE' }));
     },
 
     giveAccess(member) {
