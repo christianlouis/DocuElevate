@@ -4,9 +4,10 @@
 {% import "next/_due.html" as rows with context %}
 {% block title %}{{ _("next.upcoming.title") }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
-    <link rel="stylesheet" href="/static/next/tax.css?v={{ version | urlencode }}">{% endblock %}
+    <link rel="stylesheet" href="/static/next/tax.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
 {% block content %}
-<div class="page slim settings" id="due" data-said-done="{{ _('next.upcoming.said_done') }}" data-said-dismissed="{{ _('next.upcoming.said_dismissed') }}" data-said-open="{{ _('next.upcoming.said_open') }}">
+<div class="page slim settings guide" id="due" data-said-done="{{ _('next.upcoming.said_done') }}" data-said-dismissed="{{ _('next.upcoming.said_dismissed') }}" data-said-open="{{ _('next.upcoming.said_open') }}">
   <h1 tabindex="-1">{{ _("next.upcoming.done_title") if done else _("next.upcoming.title") }}</h1>
   {% if not done %}<p>{{ _("next.upcoming.text") }}</p>{% endif %}
 
@@ -74,6 +75,18 @@
   </details>
   {% endif %}
 
+  {% if not done %}
+  <details class="aside" id="own-date">
+    <summary>{{ _("own_dates.add") }}{{ ui.icon("right", 20) }}</summary>
+    <form data-own-date>
+      <label>{{ _("own_dates.what") }}<input name="title" required maxlength="200" autocomplete="off" placeholder="{{ _('own_dates.example') }}"></label>
+      <label>{{ _("own_dates.when") }}<input type="date" name="due_date" required></label>
+      <button type="submit" class="primary">{{ _("common.save") }}</button>
+      <p class="danger" id="wrong" role="alert"></p>
+    </form>
+  </details>
+  {% endif %}
+
   <div class="after">
     {% if done %}
     <a class="back" href="/upcoming">{{ ui.icon("left") }}{{ _("next.upcoming.see_open") }}</a>
@@ -86,4 +99,4 @@
 </div>
 {% endblock %}
 {% block dialogs %}{{ rows.pay_dialog() }}{% endblock %}
-{% block js %}<script src="/static/next/upcoming.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+{% block js %}<script src="/static/next/upcoming.js?v={{ version | urlencode }}" defer></script><script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

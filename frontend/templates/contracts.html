@@ -4,6 +4,7 @@
 {% import "components/ui.html" as ui %}
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="contractsPage({{ (current_locale | default('en')) | tojson | forceescape }})" x-init="load()">
   {% call ui.page_header(_("contracts.title"), subtitle=_("contracts.intro"), icon="fas fa-file-signature") %}
+    {% if ui_interface_mode != "off" %}{{ ui.button(_("terms.add"), href="/contracts/new", icon="fas fa-plus") }}{% endif %}
     {{ ui.button(_("cancellations.title"), href="/cancellations", variant="secondary", icon="fas fa-envelope-circle-check") }}
     {{ ui.button(_("upcoming.title"), href="/upcoming", variant="secondary", icon="fas fa-arrow-left") }}
   {% endcall %}
@@ -42,14 +43,14 @@
     <p class="mt-2 text-xs text-gray-500" x-show="canReview && !reviewing()">{{ _("contracts.look_hint") }}</p>
   </div>
 
-  <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.sort') }}" x-show="contracts.length" x-cloak>
+  <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.sort') }}" x-show="contracts.length > 5 || costs().length > 1" x-cloak>
     <template x-if="persons.length > 1">
       {{ ui.button(_("contracts.by_person"), variant="secondary", size="sm", icon="fas fa-user", attrs={"@click": "sortBy('person')", ":aria-pressed": "grouping === 'person'", ":class": "grouping === 'person' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
     </template>
     {{ ui.button(_("contracts.by_property"), variant="secondary", size="sm", icon="fas fa-house", attrs={"@click": "sortBy('property')", ":aria-pressed": "grouping === 'property'", ":class": "grouping === 'property' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
     {{ ui.button(_("contracts.by_category"), variant="secondary", size="sm", icon="fas fa-layer-group", attrs={"@click": "sortBy('category')", ":aria-pressed": "grouping === 'category'", ":class": "grouping === 'category' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
   </div>
-  <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}">
+  <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('contracts.filter') }}" x-show="contracts.length || status !== 'open'" x-cloak>
     {{ ui.button(_("contracts.filter_open"), variant="secondary", size="sm", attrs={"@click": "show('open', 'active')", ":aria-pressed": "status === 'open' && view === 'active'", ":class": "status === 'open' && view === 'active' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
     {{ ui.button(_("contracts.filter_unclear"), variant="secondary", size="sm", attrs={"@click": "show('open', 'suggested')", ":aria-pressed": "status === 'open' && view === 'suggested'", ":class": "status === 'open' && view === 'suggested' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
     {{ ui.button(_("contracts.filter_ended"), variant="secondary", size="sm", attrs={"@click": "show('ended')", ":aria-pressed": "status === 'ended'", ":class": "status === 'ended' ? 'ring-2 ring-blue-500' : 'opacity-70'"}) }}
@@ -127,7 +128,7 @@
             <template x-if="contract.status === 'suggested'">
               {{ ui.button(_("contracts.dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss([contract.id])", ":disabled": "busy"}) }}
             </template>
-            <template x-if="contract.status !== 'dismissed'">
+            <template x-if="contract.status !== 'dismissed' && contracts.length > 1">
               {{ ui.button(_("contracts.merge"), variant="secondary", size="sm", icon="fas fa-code-merge", attrs={"@click": "startMerge(contract)", ":aria-expanded": "merging === contract.id", ":disabled": "busy"}) }}
             </template>
             <template x-if="contract.status === 'dismissed'">
@@ -136,6 +137,11 @@
             {% if ui_interface_mode != "off" %}
             <template x-if="contract.status === 'suggested' || contract.status === 'active'">
               {{ ui.button(_("reply.write_cancellation"), variant="secondary", size="sm", icon="fas fa-envelope-open-text", attrs={"@click": "cancelByLetter(contract)", ":disabled": "busy"}) }}
+            </template>
+            {% endif %}
+            {% if ui_interface_mode != "off" %}
+            <template x-if="contract.status === 'active' && !contract.cancelled_on">
+              <a class="inline-flex min-h-8 items-center px-2 text-sm text-blue-600 hover:underline dark:text-blue-400" :href="'/contracts/' + contract.id + '/terms'" x-text="contract.notice_count === null ? i18n.terms : i18n.termsSet"></a>
             </template>
             {% endif %}
             {{ ui.button(_("upcoming.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "startEdit(contract)", ":disabled": "busy"}) }}
@@ -273,10 +279,10 @@ function contractsPage(locale) {
     "sameAs": _("contracts.probably_same"), "mergeInto": _("contracts.merge_into"), "mergedFrom": _("contracts.merged_from"),
     "nobody": _("contracts.person_unknown"), "income": _("contracts.income"),
     "oneOffs": _("contracts.one_offs"),
-    "cancelled": _("reply.cancellation_written"),
+    "cancelled": _("reply.cancellation_written"), "terms": _("terms.compute"), "termsSet": _("terms.show"),
   } | tojson }};
   return {
-    locale, status: 'open', view: null, contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
+    i18n, locale, status: 'open', view: null, contracts: [], monthlyTotal: 0, nextCancel: [], loaded: false, error: false,
     busy: false, editing: null, cancelling: null, form: {}, periods: i18n.periods,
     categories: i18n.categories, order: i18n.order, properties: [], persons: [], byPerson: [], grouping: 'property', merging: null, search: '', mergedNow: null, canReview: false, review: null, timer: null,
 

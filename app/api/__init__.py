@@ -53,6 +53,7 @@ from app.api.facts import router as facts_router
 from app.api.files import router as files_router
 from app.api.financial_accounts import router as financial_accounts_router  # Accounts list (#1629)
 from app.api.google_drive import router as google_drive_router
+from app.api.guides import router as guides_router
 from app.api.i18n import router as i18n_router
 from app.api.imap_accounts import router as imap_accounts_router
 from app.api.imap_profiles import router as imap_profiles_router
@@ -265,6 +266,7 @@ router.include_router(signed_letters_router)
 router.include_router(document_signatures_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
+router.include_router(guides_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)
 router.include_router(assignment_rules_router)

@@ -1617,7 +1617,53 @@ class Contract(Base):
     merge_undo = Column(Text, nullable=True)
     #: Whose contract it is when the person chose that themselves, see :mod:`app.services.contract_people`.
     person_key = Column(String(255), nullable=True)
+    #: The terms a person entered, see :mod:`app.utils.contract_terms`. Without ``renewal_months`` the contract runs on
+    #: without a limit after the first term.
+    term_months = Column(Integer, nullable=True)
+    notice_count = Column(Integer, nullable=True)
+    notice_unit = Column(String(8), nullable=True)
+    renewal_months = Column(Integer, nullable=True)
+    #: Until when it can be withdrawn from, when it was made online, by phone or at the door.
+    withdraw_until = Column(Date, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class OwnDate(Base):
+    """A date without a letter: entered by the person, or computed from a contract or a tax year (#2139).
+
+    ``kind`` is ``own``, ``contract``, ``withdraw`` or ``tax``. ``ref`` names what a computed date belongs to,
+    such as ``contract:12``, and is there only once per person. ``title`` is the person's text, or the name that the
+    text of the kind needs. ``status`` is ``open``, ``done`` or ``dismissed``. ``reminded_for`` is the due date that a
+    reminder went out for.
+    """
+
+    __tablename__ = "own_dates"
+    __table_args__ = (UniqueConstraint("owner_id", "ref", name="uq_own_dates_owner_ref"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    kind = Column(String(12), nullable=False)
+    ref = Column(String(60), nullable=True)
+    title = Column(String(200), nullable=False, default="", server_default="")
+    due_date = Column(Date, nullable=False)
+    status = Column(String(10), nullable=False, default="open", server_default="open")
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    reminded_for = Column(Date, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class GuideState(Base):
+    """What a person answered on the guided pages: so far which tips they saw (#2142).
+
+    ``content`` is a JSON object with one entry per page. It is private and never leaves the account.
+    """
+
+    __tablename__ = "guide_states"
+
+    owner_id = Column(String(255), primary_key=True)
+    content = Column(Text, nullable=False, default="{}", server_default="{}")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

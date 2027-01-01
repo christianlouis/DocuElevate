@@ -1,0 +1,56 @@
+{# The first tax return of one's own (#2143): papers, days, work expenses, the way to hand it in. See guides.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("first_tax.title", year=year) }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/tax.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings guide" id="first-tax" data-year="{{ year }}">
+  <a class="back" href="/tax/{{ year }}">{{ ui.icon("left") }}{{ _("next.tax.title", year=year) }}</a>
+  <h1>{{ _("first_tax.title", year=year) }}</h1>
+  <p>{{ _("first_tax.text") }}</p>
+  <nav class="chips" aria-label="{{ _('next.tax.years') }}">{% for one in years %}<a href="/tax/first/{{ one }}"{% if one == year %} aria-current="page"{% endif %}>{{ one }}</a>{% endfor %}</nav>
+
+  <h2>1. {{ _("first_tax.when") }}</h2>
+  <p>{{ _("first_tax.when_text") }} <a class="link" href="https://www.gesetze-im-internet.de/estg/__46.html" target="_blank" rel="noopener noreferrer">{{ _("first_tax.law") }}</a></p>
+  <ul class="steps">
+    {% for kind, day in (("voluntary", voluntary), ("required", required)) %}
+    <li class="line"><span class="info"><strong>{{ _("first_tax." ~ kind) }}</strong><span>{{ _("first_tax.past", date=format_date_l10n(day)) if day < today else _("first_tax.until", date=format_date_l10n(day)) }}</span></span>
+      {% if reminder == day %}<button type="button" class="textbtn" data-remind="">{{ _("first_tax.forget") }}</button>
+      {% elif day >= today %}<button type="button" class="outline" data-remind="{{ kind }}" aria-label="{{ _('first_tax.remember') }}: {{ _('first_tax.' ~ kind) }}">{{ _("first_tax.remember") }}</button>{% endif %}</li>
+    {% endfor %}
+  </ul>
+
+  <h2>2. {{ _("first_tax.papers") }}</h2>
+  <ul class="steps">
+    {% for one in papers %}
+    <li class="line"><span class="info"><strong>{{ _("tax.category." ~ one.key) }}</strong><span>{{ _("first_tax.paper_" ~ one.key) }}</span></span>
+      {% if one.count %}<a class="textbtn" href="/tax/{{ year }}">{{ ui.icon("check", 18) }}{{ _("next.tax.letters_one") if one.count == 1 else _("next.tax.letters_many", count=one.count) }}</a>
+      {% else %}<a class="textbtn" href="{{ upload_path }}" aria-label="{{ _('next.tax.add') }}: {{ _('tax.category.' ~ one.key) }}">{{ _("next.tax.add") }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="small">{{ _("first_tax.also") }}</p>
+
+  <h2>3. {{ _("first_tax.work") }}</h2>
+  {% if rates %}
+  <p>{{ _("first_tax.work_text", amount=format_number_l10n(rates.flat // 100)) }}</p>
+  <form id="work" data-rates="{{ rates | tojson | forceescape }}" data-more="{{ _('first_tax.more') }}" data-less="{{ _('first_tax.less') }}">
+    <div class="two">
+      <label>{{ _("first_tax.km") }}<input type="number" name="km" min="0" max="500" inputmode="numeric"></label>
+      <label>{{ _("first_tax.days") }}<input type="number" name="days" min="0" max="366" inputmode="numeric"></label>
+      <label>{{ _("first_tax.home") }}<input type="number" name="home" min="0" max="366" inputmode="numeric"></label>
+      <label>{{ _("first_tax.other") }}<input type="number" name="other" min="0" max="100000" inputmode="numeric"></label>
+    </div>
+    <div class="sumup" id="work-result" role="status" hidden><strong>&nbsp;</strong><span>&nbsp;</span></div>
+  </form>
+  <p class="small">{{ _("first_tax.work_hint") }}</p>
+  {% else %}<p>{{ _("first_tax.no_rates") }}</p>{% endif %}
+
+  <h2>4. {{ _("first_tax.hand_in") }}</h2>
+  <ol>{% for n in range(1, 6) %}<li><strong>{{ _("first_tax.step_%d" % n) }}</strong> {{ _("first_tax.step_%d_text" % n) }}</li>{% endfor %}</ol>
+  <p><a class="outline" href="https://www.elster.de/" target="_blank" rel="noopener noreferrer">{{ _("first_tax.elster") }}</a></p>
+  <p class="danger" id="wrong" role="alert"></p>
+  <p class="small">{{ _("first_tax.no_advice") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

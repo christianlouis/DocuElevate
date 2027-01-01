@@ -14,7 +14,8 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord, OwnDate
+from app.services import own_dates
 from app.services.contract_people import monthly_costs, people_for
 from app.services.payment_matching import overview
 from app.services.regular_mail import page_hints
@@ -25,7 +26,7 @@ from app.utils.tax_folder import HOUSEHOLD, folder_for, hints_for, person_key, p
 from app.utils.tax_places import choice_of, choices, names_by_key, section_of
 from app.utils.tax_review import is_running
 from app.utils.tribe_people import readable_name, tribe_people
-from app.utils.upcoming import upcoming_between, upcoming_list
+from app.utils.upcoming import GROUP_ORDER, group_for, upcoming_between, upcoming_list
 from app.utils.user_scope import get_current_owner_id, has_file_role
 from app.views.base import render_next_page
 
@@ -111,6 +112,7 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
     questions.sort(key=lambda item: (-alike[item["similar"]], item["similar"] if alike[item["similar"]] > 1 else ""))
     return {
         "year": year,
+        "this_year": dt.date.today().year,
         "years": sorted({year, *years_of(rows)}, reverse=True),
         "person": person,
         "persons": persons,
@@ -150,11 +152,27 @@ def _show_items(items: list[dict[str, Any]], language: str) -> None:
         item["amount"] = "" if cents is None else shown_money(cents, item["currency"], language)
 
 
+def _add_own_dates(page: dict[str, Any], rows: list[OwnDate], language: str) -> None:
+    """Put dates without a letter between those from letters, all of them on the first page (#2139)."""
+    today = dt.date.today()
+    groups = {group["key"]: group for group in page["groups"]}
+    for row in rows:
+        name = group_for(row.due_date, today)
+        group = groups.setdefault(name, {"key": name, "count": 0, "items": []})
+        group["items"].append(own_dates.item(row, language, name))
+        group["count"] += 1
+    for group in groups.values():
+        group["items"].sort(key=lambda one: one["due_date"] or "9999")
+    page["groups"] = [groups[name] for name in GROUP_ORDER if name in groups]
+
+
 def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
     owner_id = get_current_owner_id(request)
     language = detect_language(request)
     page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
-    _show_items(page["items"], language)  # the groups hold the same objects
+    if not offset:
+        _add_own_dates(page, own_dates.dates_of(db, own_dates.account(owner_id), "done" if done else "open"), language)
+    _show_items([item for group in page["groups"] for item in group["items"]], language)
     return {
         "groups": page["groups"],
         "done": done,
@@ -179,6 +197,16 @@ def _calendar_context(request: Request, db: Session, month: str, day: str, today
     weeks = calendar.Calendar().monthdatescalendar(start.year, start.month)  # whole weeks, from Monday
     found = upcoming_between(db, request, get_current_owner_id(request), weeks[0][0], weeks[-1][-1], today)
     language = detect_language(request)
+    account = own_dates.account(get_current_owner_id(request))
+    own = own_dates.dates_of(db, account, today=today)
+    for row in own:
+        if weeks[0][0] <= row.due_date <= weeks[-1][-1]:
+            found["items"].append(own_dates.item(row, language, group_for(row.due_date, today)))
+    found["items"].sort(key=lambda one: one["due_date"])
+    found["overdue"] += sum(row.due_date < min(weeks[0][0], today) for row in own)
+    found["next"] = min(
+        (day for day in (found["next"], *(row.due_date for row in own)) if day and day > weeks[-1][-1]), default=None
+    )
     _show_items(found["items"], language)
     days: dict[dt.date, list[dict[str, Any]]] = {}
     for item in found["items"]:

@@ -28,6 +28,7 @@ of the stages 4 to 6 is a proposal.
 | 4 | `Antworten` | minor | A letter can be answered from DocuElevate, with proof | One real contract was cancelled this way (epic #1941) |
 | – | `Briefe schreiben` | minor | Any letter is written, laid out, signed, sent and followed in DocuElevate | One real registered letter was written, sent and tracked this way (epic #2070) |
 | – | `Aktenablage` | minor | Every incoming document is kept as it arrived, with a time stamp, and can still be split, turned and corrected as a new version | One real scan was edited and its proof was checked outside DocuElevate (epic #2080) |
+| – | `Allein leben` | minor | Somebody who lives alone for the first time keeps an eye on contracts, dates, money and taxes, without learning it all at once | One real contract was entered and one price increase answered this way (epic #2147) |
 | 5 | `Geld zurück` | minor | Refunds are tracked from the invoice to the money | Decision made (#1953); if yes, one real refund tracked (epic #1952) |
 | 6 | `Verbreiten` | minor | Other households use DocuElevate | Five other households still use it after four weeks (epic #1954) |
 

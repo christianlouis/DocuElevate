@@ -1,14 +1,17 @@
 """Start page of the new interface: whose post arrived, and what still needs an answer (#1751)."""
 
+import logging
 from collections import Counter
 from typing import Any
 
 from fastapi import Request
 from fastapi.responses import Response
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import AttentionItem, FileRecord, InboundAddress, IntegrationDirection, UserIntegration
+from app.services import tips
 from app.services.mail_copies import paused_query
 from app.services.payment_matching import open_suggestions
 from app.services.storage_copies import open_questions
@@ -41,6 +44,8 @@ from app.views.base import render_next_page
 from app.views.decisions import CARDS_PATH
 from app.views.next_ask import ASK_PATH
 from app.views.start_tasks import PAYMENTS_PATH, PLACES_PATH
+
+logger = logging.getLogger(__name__)
 
 QUESTION_ORDER = (
     KIND_EMERGENCY,
@@ -241,6 +246,16 @@ def _open_work(
     return min(total, ROUND_SIZE), lead, cards, any(one.level == LEVEL_WAIT for one in ranked)
 
 
+def _tip(db: Session, request: Request, owner_id: str | None) -> dict[str, str] | None:
+    """Return the one tip for a quiet start page (#2142). It never stands in the way of the page."""
+    try:
+        return tips.current(db, request, owner_id)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.warning("Could not look for a tip (%s)", type(exc).__name__)
+        return None
+
+
 def start_context(db: Session, request: Request, name: str, *, mobile_app: bool = False) -> dict[str, Any]:
     """Return what the start page shows. The iPhone app gets the same through ``/api/mobile/start``."""
     owner_id = get_current_owner_id(request)
@@ -261,6 +276,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
         "lead": lead,
         "cards": cards,
         "can_wait": can_wait,
+        "tip": None if cards or mobile_app or in_trial else _tip(db, request, owner_id),
         **({"checklist": setup_checklist(db, request, str(owner_id))} if in_trial else {}),
     }
 

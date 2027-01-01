@@ -12,9 +12,15 @@
 
 {# One task with its buttons; upcoming.js does what they say. #}
 {% macro line(one) -%}
-<li class="line" data-fact="{{ one.id }}" data-label="{{ one.label }}">
+<li class="line" data-fact="{{ one.id }}"{% if one.own %} data-own="{{ one.own }}"{% endif %} data-label="{{ one.label }}">
+  {% if one.own %}{# A date without a letter (#2139). One the person entered leads nowhere. #}
+  {% set tag = "a" if one.path else "span" %}
+  <{{ tag }} class="info"{% if one.path %} href="{{ one.path }}"{% else %} tabindex="-1"{% endif %}><strong>{{ one.label }}</strong>
+    <span>{{ format_date_l10n(one.day) }} · {{ one.note }}</span></{{ tag }}>
+  {% else %}
   <a class="info" href="/files/{{ one.document.id }}"><strong>{{ one.label }}</strong>
     <span>{{ [format_date_l10n(one.day) if one.day else "", one.document.correspondent or one.document.title, _("upcoming.paid_on", date=format_date_l10n(one.paid)) if one.paid else ""] | select | join(" · ") }}</span></a>
+  {% endif %}
   {% if one.also_in %}
   <details class="also"><summary>{{ _("next.upcoming.in_letters", count=one.also_in | length + 1) }}</summary>
     <a href="/files/{{ one.document.id }}">{{ one.document.title }}</a>

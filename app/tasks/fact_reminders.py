@@ -1,11 +1,14 @@
-"""Daily reminders: dates and payments in documents (#1525), missing replies (#1938), standing orders, powers of attorney, cancellations."""
+"""Daily reminders: dates and payments in documents (#1525), missing replies (#1938), standing orders, powers of attorney,
+cancellations, and dates without a letter."""
 
 import logging
 
 from app.celery_app import celery
 from app.database import SessionLocal
 from app.services.cancellations import send_reminders as send_cancellation_reminders
+from app.services.contract_dates import refresh_all
 from app.services.letter_proxy import send_proof_reminders
+from app.services.own_dates import send_reminders as send_own_date_reminders
 from app.utils.attention_items import close_settled, produce_due_facts
 from app.utils.fact_reminders import send_due_reminders
 from app.utils.payment_changes import send_payment_changes
@@ -57,5 +60,13 @@ def send_fact_reminders() -> dict[str, int]:
             logger.warning("Reminders about cancellations failed: %s", type(exc).__name__)
         else:
             logger.info("Cancellations without a confirmation: %d", unconfirmed)
+        try:
+            refresh_all(db)  # a contract that renewed has a new day to cancel by (#2139)
+            own = send_own_date_reminders(db)
+        except Exception as exc:  # noqa: BLE001 - the next hourly run tries again
+            db.rollback()
+            logger.warning("Reminders about own dates failed: %s", type(exc).__name__)
+        else:
+            logger.info("Own dates named in reminders: %d", own)
     logger.info("Fact reminders: %d owner(s), %d fact(s)", result["owners"], result["facts"])
     return result

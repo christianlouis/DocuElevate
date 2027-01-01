@@ -1,6 +1,6 @@
 # DocuElevate Roadmap
 
-**Last updated:** 2026-12-24
+**Last updated:** 2027-01-01
 
 ![Roadmap: nine milestones in working order](docs/roadmap.svg)
 
@@ -205,6 +205,19 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 Epic: #1930. Open: only the epic.
 
+### Allein leben
+
+Epic: #2147. Open: 6 needs concept.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #2144 | Read minimum term and notice period from contract letters | needs concept | medium |
+| #2145 | Check the yearly statement of utility costs | needs concept | medium |
+| #2151 | Say what a price increase means and until when one can react | needs concept | medium |
+| #2152 | Keep the papers one needs again and again within reach | needs concept | medium |
+| #2146 | iPhone app: contracts and own dates as own screens | needs concept | low |
+| #2153 | Find the receipt when something breaks | needs concept | low |
+
 ### Vorgänge
 
 Epic: #1934. Open: only the epic.
@@ -236,12 +249,13 @@ Epic: #2070. Open: only the epic.
 
 ### Aktenablage
 
-Epic: #2080. Open: 1 ready, 1 needs concept.
+Epic: #2080. Open: 1 ready, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #2107 | Stamp photos, Office files and mails as they were sent | ready | medium |
 | #2108 | Renew time stamps before their certificates run out | needs concept | low |
+| #2155 | Recognise duplicates without text and in Tribe post | needs concept | low |
 
 ### Geld zurück
 
@@ -296,11 +310,12 @@ Epic: #1603. Open: 2 in progress, 1 ready.
 
 ### Mobile
 
-Epic: #1492. Open: 1 in progress, 2 needs decision.
+Epic: #1492. Open: 1 in progress, 1 ready, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | in progress | medium |
+| #2154 | Show both versions of a duplicate side by side in the iPhone app | ready | medium |
 | #1498 | App: crash and error reporting | needs decision | high |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | needs decision | medium |
 
