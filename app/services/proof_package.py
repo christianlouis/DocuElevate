@@ -29,6 +29,7 @@ from app.utils import arrival_stamp
 from app.utils import document_versions as versions
 from app.utils.file_operations import hash_file
 from app.utils.i18n import translate
+from app.utils.sent_files import name_of
 from app.utils.version_stamp import arrival_of, problem_with, stamps_of
 
 logger = logging.getLogger(__name__)
@@ -215,6 +216,19 @@ def _pack_old(db: Session, package: _Package, record: FileRecord) -> list[dict[s
     return [entry, {"version": None, "kind": versions.PROCESSED, "sha256": sha256, "file": name}]
 
 
+def _pack_sent(db: Session, package: _Package, record: FileRecord) -> dict[str, Any] | None:
+    """The photo, Office file or text that became the PDF, as it was sent."""
+    stamp = arrival_stamp.stamp_of(db, record, sent=True)
+    if stamp is None:
+        return None
+    called, sha256 = package.say("sent"), str(stamp.sha256)
+    file = package.file("sent", versions.stored_file(str(stamp.source_path)), sha256, called)
+    noted = package.stamp("sent", stamp, sha256, called)
+    if file and noted:
+        package.verify(called, noted["file"], data=file)
+    return {"sha256": sha256, "file": file, "stamp": noted}
+
+
 def _pack_sources(
     db: Session, package: _Package, record: FileRecord, user_id: str | None, with_files: bool
 ) -> list[dict[str, Any]]:
@@ -314,15 +328,21 @@ def _readable(
     user_id: str | None,
     told: list[dict[str, Any]],
     origins: list[dict[str, Any]],
+    sent: dict[str, Any] | None,
     made_at: datetime,
 ) -> bytes:
     page, say = _Page(), package.say
     page.write(say("title"), 18, bold=True)
     page.write(str(record.document_title or record.original_filename or ""), 12, above=2)
     if record.document_title and record.original_filename:
-        page.write(say("arrived_as", name=record.original_filename))
+        page.write(say("arrived_as", name=name_of(record) if sent else record.original_filename))
     page.write(say("made_at", time=_shown(made_at)))
     page.head(say("happened"))
+    if sent:
+        page.write(say("sent"), bold=True, above=2)
+        page.write(f"SHA-256: {sent['sha256']}", 8)
+        page.write(say("in_file", file=sent["file"]))
+        page.write(_stamp_words(package, "stamp", sent["stamp"]))
     shown = history.entries(db, record, user_id, package.locale, can_edit=False, for_others=True)
     _what_happened(page, package, shown, told)
     if origins:
@@ -383,15 +403,17 @@ def build(
     try:
         with zipfile.ZipFile(target, "w") as archive:
             package = _Package(archive, locale)
+            sent = _pack_sent(db, package, record)
             rows = versions.versions_of(db, int(record.id))
             told = _pack_versions(db, package, record, rows, every) if rows else _pack_old(db, package, record)
             origins = _pack_sources(db, package, record, user_id, sources)
             if package.damaged:
                 raise Damaged(list(dict.fromkeys(package.damaged)))
             summary = {"format": FORMAT, "made_at": _utc(made_at), "versions": told, "sources": origins}
+            summary |= {"sent": sent} if sent else {}
             package.text("versions.json", json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
             package.text(CERTIFICATES, "\n".join(_pem(one) for one in package.certificates.values()))
-            package.text("proof.pdf", _readable(db, package, record, user_id, told, origins, made_at))
+            package.text("proof.pdf", _readable(db, package, record, user_id, told, origins, sent, made_at))
             package.text("check.txt", _instructions(package))
             archive.writestr(SUMS, "\n".join(package.sums) + "\n")
     except BaseException:

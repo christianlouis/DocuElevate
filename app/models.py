@@ -441,6 +441,9 @@ class FileRecord(Base):
     # Immutable original copy path (e.g. /workdir/original/<uuid>.pdf)
     # This is the first copy made when the file is ingested
     original_file_path = Column(String)
+    # The photo, Office file or mail text as it was sent, when the original is the PDF made from it
+    # (app.utils.sent_files). NULL = the original is what was sent, or the document is older than this column.
+    sent_file_path = Column(String, nullable=True)
 
     # Processed copy path (e.g. /workdir/processed/2024-01-01_Invoice.pdf)
     # This is the final file with embedded metadata before upload

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app import database
 from app.config import settings
-from app.models import ArrivalStamp, DocumentSource, DocumentVersion, VersionStamp
+from app.models import ArrivalStamp, DocumentSource, DocumentVersion, FileRecord, VersionStamp
 from app.utils import arrival_stamp, document_versions
 from app.utils.file_operations import hash_file
 
@@ -56,7 +56,10 @@ def arrival_of(db: Session, file_id: Any) -> ArrivalStamp | None:
     """The first time stamp of a document's original. *file_id* may be None: the document is gone."""
     if file_id is None:
         return None
-    return db.query(ArrivalStamp).filter_by(file_id=file_id).order_by(ArrivalStamp.id).first()
+    # Not the stamp of the file it was made from. On the table, because the document can be in the trash.
+    files = FileRecord.__table__
+    sent = exists().where(files.c.id == ArrivalStamp.file_id, files.c.sent_file_path == ArrivalStamp.source_path)
+    return db.query(ArrivalStamp).filter_by(file_id=file_id).filter(~sent).order_by(ArrivalStamp.id).first()
 
 
 def _facts(rows: list[DocumentVersion], row: DocumentVersion) -> dict[str, Any]:
