@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.79 (2027-01-01)
+
+### Features
+
+- Recognise duplicates without text and in Tribe post, compare them in the app
+  ([#2164](https://github.com/christianlouis/DocuElevate/pull/2164),
+  [`46fe756`](https://github.com/christianlouis/DocuElevate/commit/46fe756d37192346ffb1e400065dcf6ccb3b6295))
+
+
 ## v0.278.78 (2027-01-01)
 
 ### Features
