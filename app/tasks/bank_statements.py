@@ -8,6 +8,7 @@ from app.celery_app import celery
 from app.database import SessionLocal
 from app.models import BankLine, FileRecord, FinancialAccountDocument
 from app.services.bank_lines import QUEUED, READING, has_lines, read_statement, store_statement
+from app.services.missing_documents import arrived
 from app.tasks.payment_matching import match_payments
 from app.utils.ai_consent import ai_enabled_for_file
 from app.utils.bank_statement_ai import MAX_TEXT_CHARS, read_with_ai
@@ -48,6 +49,8 @@ def link_statement_or_payment(file_id: int | None) -> None:
     try:
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
+            if record is not None:
+                arrived(db, record)
             link = link_statement(db, record) if record is not None else None
             db.commit()
             has_lines = (

@@ -1,8 +1,10 @@
 """Tests for the shared work-directory free-space guard (#1348)."""
 
+import importlib
+import sys
 from collections import namedtuple
 from io import BytesIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -121,15 +123,25 @@ def test_ui_upload_rejected_when_workdir_full(client, tmp_path):
 
 
 @pytest.mark.unit
-def test_watch_folder_cycle_skipped_when_workdir_full():
+@pytest.mark.parametrize("imported_again", [False, True])
+def test_watch_folder_cycle_skipped_when_workdir_full(monkeypatch, imported_again):
+    """Also after another test dropped the module: Celery then keeps the task of the first import (#2109)."""
+    import app.tasks
     from app.tasks import watch_folder_tasks
 
-    with (
-        patch.object(watch_folder_tasks, "intake_allowed", return_value=False),
-        patch.object(watch_folder_tasks, "_acquire_lock") as lock,
-        patch.object(watch_folder_tasks, "scan_local_watch_folders") as scan,
-    ):
-        result = watch_folder_tasks.scan_all_watch_folders()
+    if imported_again:
+        monkeypatch.setattr(app.tasks, "watch_folder_tasks", watch_folder_tasks)  # both are put back afterwards
+        monkeypatch.delitem(sys.modules, "app.tasks.watch_folder_tasks")
+        again = importlib.import_module("app.tasks.watch_folder_tasks")
+        assert again is not watch_folder_tasks
+        watch_folder_tasks = again
+
+    task = watch_folder_tasks.scan_all_watch_folders
+    lock, scan = Mock(), Mock()
+    # Patch where the task looks. That is not always the module it was just imported from.
+    names = {"intake_allowed": lambda: False, "_acquire_lock": lock, "scan_local_watch_folders": scan}
+    with patch.dict(task.run.__globals__, names):
+        result = task()
 
     assert result == {"status": "skipped", "reason": "workdir_low_space"}
     lock.assert_not_called()

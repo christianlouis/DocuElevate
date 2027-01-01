@@ -136,7 +136,7 @@ class TestRendering:
         assert response.status_code == classic.status_code == 200
         assert 'id="main-content"' in response.text
 
-    @pytest.mark.parametrize("broken", ["{{ 1 / 0 }}", "{% if %}", '{% include "next/missing.html" %}'])
+    @pytest.mark.parametrize("broken", ["{{ 1 / 0 }}", "{% if %}", '{% include "next/no_such_page.html" %}'])
     def test_broken_new_page_shows_the_classic_one(self, client, mode, next_pages, caplog, broken):
         mode("default_new")
         next_pages(about=broken)

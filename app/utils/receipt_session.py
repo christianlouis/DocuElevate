@@ -95,7 +95,7 @@ def _expected(account: FinancialAccount, filed: list[str], month: str) -> bool:
     return False
 
 
-def _filed_months(db: Session, account: FinancialAccount) -> dict[str, int]:
+def filed_months(db: Session, account: FinancialAccount) -> dict[str, int]:
     """Month → document of the statements filed for *account*.
 
     One PDF can report on several accounts but is linked to one; for the others its lines show that it is there.
@@ -129,7 +129,7 @@ def statements(db: Session, owner_id: str, month: str) -> list[dict[str, Any]]:
         .all()
     }
     for account in accounts:
-        filed = _filed_months(db, account)
+        filed = filed_months(db, account)
         if not _expected(account, list(filed), month):
             continue
         note = notes.get(int(account.id))
