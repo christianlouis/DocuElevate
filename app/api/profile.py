@@ -23,8 +23,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_gravatar_url, require_login
 from app.database import get_db
-from app.models import LocalUser, UserProfile
-from app.utils.ai_consent import default_ai_enabled
+from app.models import LocalUser, TribeMembership, UserProfile
+from app.utils.ai_consent import default_ai_enabled, tribe_ai_default
 from app.utils.ai_training import no_training_key
 from app.utils.i18n import SUPPORTED_LANGUAGE_CODES
 from app.utils.ui_interface import INTERFACES, RESCUE_COOKIE, SESSION_KEY, interface_mode
@@ -91,6 +91,17 @@ def _effective_ai(profile: UserProfile) -> bool:
     return bool(profile.ai_processing_enabled)
 
 
+def _consent_open(db: Session, profile: UserProfile) -> bool:
+    """Return whether the account never decided about AI although a default has it on.
+
+    A Tribe that turned AI off is left alone: a member's own "yes" would overrule it.
+    """
+    if profile.ai_processing_enabled is not None or not default_ai_enabled():
+        return False
+    memberships = db.query(TribeMembership.tribe_id).filter(TribeMembership.user_id == profile.user_id)
+    return all(tribe_ai_default(tribe_id, db=db) for (tribe_id,) in memberships)
+
+
 # ---------------------------------------------------------------------------
 # Pydantic schemas
 # ---------------------------------------------------------------------------
@@ -122,6 +133,8 @@ class ProfileResponse(BaseModel):
     """Effective AI switch for this account (own choice, or the instance default)."""
     ai_processing_choice: bool | None = None
     """The account's own choice; ``None`` means it follows the instance default."""
+    ai_consent_open: bool = False
+    """The iPhone app has to ask before AI reads documents: AI is on only by default, in every Tribe of the account."""
     ai_training_choice_available: bool = False
     """Whether the instance has a second AI key without training, so that the choice below has an effect."""
     ai_training_allowed: bool = False
@@ -210,6 +223,7 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         is_local_user=is_local,
         ai_processing_enabled=_effective_ai(profile),
         ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
+        ai_consent_open=_consent_open(db, profile),
         ai_training_choice_available=no_training_key() is not None,
         ai_training_allowed=bool(profile.ai_training_allowed),
     )
@@ -347,6 +361,7 @@ async def update_profile(
         is_local_user=is_local,
         ai_processing_enabled=_effective_ai(profile),
         ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
+        ai_consent_open=_consent_open(db, profile),
         ai_training_choice_available=no_training_key() is not None,
         ai_training_allowed=bool(profile.ai_training_allowed),
     )
