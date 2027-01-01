@@ -51,7 +51,13 @@ def index_source(source: "IndexSource", *, started_at: float) -> tuple[int, str 
 
     with SessionLocal() as db:
         current = (
-            db.query(FileRecord.owner_id, FileRecord.is_private, FileRecord.ocr_text)
+            db.query(
+                FileRecord.owner_id,
+                FileRecord.tenant_id,
+                FileRecord.tribe_id,
+                FileRecord.is_private,
+                FileRecord.ocr_text,
+            )
             .filter(FileRecord.id == source.id)
             .first()
         )
@@ -65,8 +71,11 @@ def index_source(source: "IndexSource", *, started_at: float) -> tuple[int, str 
     elif not (current.ocr_text or "").strip():
         gone = "No OCR text available"
     else:
-        if bool(current.is_private) != source.is_private:
-            index.set_document_privacy(source.id, owner_id=source.owner_id, is_private=bool(current.is_private))
+        access = (current.tenant_id, current.tribe_id, bool(current.is_private))
+        if access != (source.tenant_id, source.tribe_id, source.is_private):
+            index.set_document_access(
+                source.id, owner_id=source.owner_id, tenant_id=access[0], tribe_id=access[1], is_private=access[2]
+            )
         return count, None
     index.delete_documents([source.id], owner_id=source.owner_id)
     return 0, gone
