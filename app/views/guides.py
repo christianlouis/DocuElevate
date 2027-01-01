@@ -136,4 +136,4 @@ def first_tax_page(request: Request, year: int, db: Session = Depends(get_db)) -
             "today": today,
         }
 
-    return _page(request, db, "first_tax.html", build, f"/tax/{year}")
+    return _page(request, db, "first_tax.html", build, "/tax")
