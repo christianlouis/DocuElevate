@@ -36,6 +36,9 @@ workdir/
 - **Naming**: UUID-based to prevent collisions (e.g., `a1b2c3d4-e5f6.pdf`)
 - **Immutability**: Files in this directory are never modified or deleted
 - **Database Reference**: `FileRecord.original_file_path`
+- **Files as they were sent**: A photo, Office file or text that was turned into a PDF on arrival stays next to that PDF
+  under the same name with `.sent` in it (e.g., `a1b2c3d4-e5f6.sent.jpg`), see `FileRecord.sent_file_path`. It goes when the
+  document is deleted for good. The external copy of new originals covers the PDF, the file backup covers both.
 
 #### `/workdir/versions`
 - **Purpose**: Keeps every file that was made from a document, also after a newer one took its place in `processed/`

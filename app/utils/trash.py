@@ -45,6 +45,7 @@ PURGE_BATCH = 500
 FILE_COLUMNS = (
     FileRecord.local_filename,
     FileRecord.original_file_path,
+    FileRecord.sent_file_path,
     FileRecord.processed_file_path,
     FileRecord.original_pdfa_path,
     FileRecord.processed_pdfa_path,
@@ -210,11 +211,10 @@ def _release_references(db: Session, file_id: int) -> None:
             db.execute(delete(column.table).where(column == file_id))
 
 
-def _remove_files(file_id: int, paths: dict[Path, set[str]], users: dict[Path, set[int]], keep: Path | None) -> None:
+def _remove_files(file_id: int, paths: dict[Path, set[str]], users: dict[Path, set[int]], keep: set[Path]) -> None:
     """Remove the files of a document that no other document uses, except *keep*."""
-    kept = keep.resolve() if keep else None
     for path in paths:
-        if path != kept and not users[path] - {file_id}:
+        if path not in keep and not users[path] - {file_id}:
             path.unlink(missing_ok=True)
 
 
@@ -254,6 +254,9 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
     for file_id, record in zip(ids, records, strict=True):
         needed = not with_original and bool(letters_from(db, [file_id]))
         proof = stored_original(record, root) if needed else None
+        # Resolved, like the names in own_files. With the original stays the file it was made from.
+        sent = document_versions.stored_file(record.sent_file_path)
+        kept = {path.resolve() for path in (proof, sent) if path} if proof else set()
         try:
             with db.begin_nested():
                 _detach_processing_history(db, [file_id])
@@ -278,7 +281,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                     _release_references(db, file_id)
                     db.delete(record)
                 db.flush()  # a refused delete must show before the files are gone
-                _remove_files(file_id, own_files[file_id], users, proof)
+                _remove_files(file_id, own_files[file_id], users, kept)
         except OSError as exc:
             logger.warning("Could not remove the files of document %d, it stays: %s", file_id, type(exc).__name__)
             continue
@@ -290,7 +293,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
         db.commit()
         gone.append(file_id)
         for path in own_files[file_id]:
-            if not proof or path != proof.resolve():
+            if path not in kept:
                 users[path].discard(file_id)
         for path in mail_files:
             try:

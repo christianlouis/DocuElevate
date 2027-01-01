@@ -295,6 +295,20 @@ Start with a small limit and review the results.
 Originals stay unchanged, so a later scan can report the same IDs and another apply can queue them again.
 Use `--json-output` or the global `--format json` for `counts`, `file_ids`, `queued`, `dry_run` and `warning`.
 
+### `renew-stamps` — Renew time stamps before they run out
+
+Shows how many [time stamps](howto/ArrivalTimeStamps.md) are stored, when the first one runs out, and how many have to be
+renewed within a year. Without `--apply` nothing is sent or changed.
+
+```bash
+docuelevate renew-stamps
+docuelevate renew-stamps --json-output
+docuelevate renew-stamps --apply
+```
+
+`--apply` sends one checksum for up to 20,000 stamps to the time stamping service. See
+[Renewing time stamps](ConfigurationGuide.md#renewing-time-stamps).
+
 ### `relink-files` — Give old records their original file back
 
 Early versions did not archive the uploaded file. Their records can point to a temporary copy that no longer exists,

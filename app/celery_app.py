@@ -117,6 +117,7 @@ celery.conf.task_routes = {
     "app.tasks.duplicate_check.file_held_document": {"queue": "document_processor"},
     "app.tasks.duplicate_check.tend_duplicates": {"queue": LONG_JOB_QUEUE},
     "app.tasks.regular_mail.find_missing_mail": {"queue": LONG_JOB_QUEUE},
+    "app.tasks.stamp_renewal.renew_stamps": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_export.build_tax_export": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_review.review_tax_suggestions": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_review.sort_tax_suggestions": {"queue": LONG_JOB_QUEUE},

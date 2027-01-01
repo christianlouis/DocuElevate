@@ -4100,6 +4100,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "arrival_stamp_renewal_enabled": {
+        "category": "PDF/A Archival",
+        "description": (
+            "Renew time stamps one year before their certificates run out. One new stamp covers thousands of old ones. "
+            "The backup page shows when the first ones run out."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "archive_pdf_enabled": {
         "category": "PDF/A Archival",
         "description": (

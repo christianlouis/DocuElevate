@@ -42,6 +42,7 @@ from app.utils import (
     log_task_progress,
     remove_nul_bytes,
     sanitize_filename,
+    sent_files,
 )
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
@@ -710,6 +711,7 @@ def process_document(
     source_filehash: str | None = None,
     filing_tribe_id: str | None = None,
     addressee_ids: list[str] | None = None,
+    sent_file: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -737,6 +739,8 @@ def process_document(
                     owner confirmed it. They can read the document and get a delivery copy.
         source_filehash: SHA-256 of the file the user sent, when *original_local_file* is a PDF
                     converted from it. Used to recognise the same file when it is sent again.
+        sent_file: The file the user sent, when *original_local_file* is a PDF converted from it. It is kept
+                    next to the original and gets a time stamp of its own (#2107).
         filing_tribe_id: Tribe the person uploaded the file to. The document moves there after its
                     privacy checks (#1844).
 
@@ -1015,6 +1019,7 @@ def process_document(
 
         # 2. Save immutable copy to /workdir/original (only for new files, not reprocessing)
         # For reprocessing, the original_file_path should already exist in the database
+        staged_sent_file = None
         original_saved = bool(
             resumed and new_record.original_file_path and os.path.exists(new_record.original_file_path)
         )
@@ -1046,6 +1051,8 @@ def process_document(
 
             # Update the DB with original_file_path
             new_record.original_file_path = original_file_path
+            if sent_file:
+                staged_sent_file = sent_files.keep(new_record, sent_file, original_file_path, source_filehash)
         elif archived := _archive_missing_original(new_record, original_local_file):
             logger.info(f"[{task_id}] Reprocessing: stored the missing original at {archived}")
             new_record.original_file_path = archived
@@ -1079,6 +1086,8 @@ def process_document(
         document_versions.keep_received(db, new_record)
         # The progress log below writes in a session of its own, which on SQLite would wait for this one.
         db.commit()
+        if staged_sent_file is not None:
+            staged_sent_file.unlink(missing_ok=True)  # kept beside the original now
 
         # 3. Copy to /workdir/tmp for processing
         tmp_dir = os.path.join(settings.workdir, "tmp")

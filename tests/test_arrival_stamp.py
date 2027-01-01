@@ -37,9 +37,17 @@ NOW = datetime(2026, 12, 29, 21, 22, 23, tzinfo=UTC)
 class Authority:
     """Answers like a time stamping service (RFC 3161)."""
 
-    def __init__(self) -> None:
-        authority_key, authority = self._certificate("Test Authority", None)
+    def __init__(
+        self,
+        until: datetime = datetime(2040, 1, 1),
+        crl_url: str | None = None,
+        moment: datetime = NOW,
+        name: str = "Test Authority",
+    ) -> None:
+        self.until, self.crl_url = until, crl_url
+        authority_key, authority = self._certificate(name, None)
         key, certificate = self._certificate("Test Stamp", (authority_key, authority))
+        self.issuer = (authority_key, authority)
         self.pem = authority.public_bytes(serialization.Encoding.PEM)
         self.listed = self._load(authority)  # the lists name the authority, not the certificate that signs
         embedded = SimpleCertificateStore()
@@ -48,7 +56,7 @@ class Authority:
             serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
         )
         self.signer = DummyTimeStamper(
-            self._load(certificate), keys.PrivateKeyInfo.load(private), certs_to_embed=embedded, fixed_dt=NOW
+            self._load(certificate), keys.PrivateKeyInfo.load(private), certs_to_embed=embedded, fixed_dt=moment
         )
         self.requests: list[bytes] = []
         self.mode = "good"
@@ -57,8 +65,9 @@ class Authority:
     def _load(certificate: cx509.Certificate) -> x509.Certificate:
         return x509.Certificate.load(certificate.public_bytes(serialization.Encoding.DER))
 
-    @staticmethod
-    def _certificate(common_name: str, issuer: tuple[Any, cx509.Certificate] | None) -> tuple[Any, cx509.Certificate]:
+    def _certificate(
+        self, common_name: str, issuer: tuple[Any, cx509.Certificate] | None
+    ) -> tuple[Any, cx509.Certificate]:
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         name = cx509.Name(
             [
@@ -75,12 +84,15 @@ class Authority:
             .public_key(key.public_key())
             .serial_number(cx509.random_serial_number())
             .not_valid_before(datetime(2020, 1, 1))
-            .not_valid_after(datetime(2040, 1, 1))
+            .not_valid_after(self.until)
             .add_extension(cx509.BasicConstraints(ca=issuer is None, path_length=None), critical=True)
         )
         if issuer:
             purpose = cx509.ExtendedKeyUsage([ExtendedKeyUsageOID.TIME_STAMPING])
             builder = builder.add_extension(purpose, critical=True)
+            if self.crl_url:
+                point = cx509.DistributionPoint([cx509.UniformResourceIdentifier(self.crl_url)], None, None, None)
+                builder = builder.add_extension(cx509.CRLDistributionPoints([point]), critical=False)
         return key, builder.sign(issuer_key, hashes.SHA256())
 
     def post(self, url: str, data: bytes, **_options: Any) -> SimpleNamespace:
