@@ -22,7 +22,9 @@ from app.models import DocumentFact, FactBackfillJob, FileRecord
 from app.utils.ai_consent import ai_enabled_file_condition, ai_enabled_for_file, ai_owner_scope
 from app.utils.ai_quality import levels, model_for
 from app.utils.ai_training import ai_file_scope
+from app.utils.deadline_rules import settle_if_enabled
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
+from app.utils.metadata_prompt import deadline_sentence
 from app.utils.user_ai import build_user_provider, effective_ai_config
 
 logger = logging.getLogger(__name__)
@@ -107,8 +109,9 @@ def build_facts_messages(text: str, document_date: str | None) -> list[dict[str,
         'a date), "amount_cents" (integer, for payments and prices) with "currency" (ISO 4217), "payee", "iban", '
         '"payment_reference", "label" (one short line in the document\'s language), "evidence" (the sentence from '
         'the document, max 300 characters) and "confidence" (0-100). An empty list is the normal case. '
-        "Only include facts the text states. Resolve a relative deadline from the document date and give it a "
-        "lower confidence. Never invent a date or an IBAN. Advertising and newsletters have no facts.\n\n"
+        "Only include facts the text states. "
+        f"{deadline_sentence()}"
+        "Never invent a date or an IBAN. Advertising and newsletters have no facts.\n\n"
         f"Document text:\n{text[:MAX_INPUT_CHARS]}"
     )
     return [{"role": "system", "content": FACTS_SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
@@ -117,7 +120,7 @@ def build_facts_messages(text: str, document_date: str | None) -> list[dict[str,
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 
 
-def parse_answer(answer: str | None) -> list[dict[str, Any]]:
+def parse_answer(answer: str | None, metadata: dict[str, Any] | None = None, text: str = "") -> list[dict[str, Any]]:
     """Return the validated facts of a model answer; anything unreadable gives an empty list."""
     match = _JSON_RE.search(answer or "")
     if not match:
@@ -126,7 +129,9 @@ def parse_answer(answer: str | None) -> list[dict[str, Any]]:
         data = json.loads(match.group(0))
     except ValueError:
         return []
-    return parse_facts(data.get("facts")) if isinstance(data, dict) else []
+    if not isinstance(data, dict):
+        return []
+    return parse_facts(settle_if_enabled(data.get("facts"), metadata or {}, text))
 
 
 def facts_for(record: FileRecord) -> list[dict[str, Any]] | None:
@@ -146,7 +151,7 @@ def facts_for(record: FileRecord) -> list[dict[str, Any]] | None:
         answer = provider.chat_completion(
             messages=build_facts_messages(record.ocr_text, metadata.get("document_date")), model=model, temperature=0
         )
-    return parse_answer(answer)
+    return parse_answer(answer, metadata, record.ocr_text)
 
 
 def check_document(db: Session, record: FileRecord, now: dt.datetime | None = None) -> int:

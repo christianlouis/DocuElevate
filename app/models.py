@@ -1507,6 +1507,8 @@ class DocumentFact(Base):
     payment_reference = Column(String(200), nullable=True)
     label = Column(String(200), nullable=False)
     evidence = Column(String(300), nullable=True)
+    #: How a deadline that starts with the delivery was counted, as JSON (app.utils.deadline_rules).
+    basis = Column(Text, nullable=True)
     confidence = Column(Integer, nullable=True)
     status = Column(String(12), nullable=False, default="open", index=True)
     source = Column(String(4), nullable=False, default="ai")

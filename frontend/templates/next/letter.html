@@ -50,6 +50,16 @@
           <li data-task="{{ one.id }}" data-label="{{ one.label }}">
             <div class="info"><strong>{{ one.label }}</strong>
               <span{% if one.late %} class="late"{% endif %}>{{ [one.amount, format_date_l10n(one.due) if one.due else "", _("upcoming.group_overdue") if one.late else ""] | select | join(" · ") }}</span></div>
+            {% if one.steps %}
+            <details class="counted">
+              <summary>{{ _("deadline_rule.how") if one.due else _("deadline_rule.no_date") }}</summary>
+              {% if one.evidence %}<blockquote>{{ one.evidence }}</blockquote>{% endif %}
+              {% if one.due %}<ol>{% for step in one.steps %}<li>{{ _("deadline_rule." ~ step.key, **step["values"]) }}</li>{% endfor %}</ol>
+              <p>{{ _("deadline_rule.check") }}</p>
+              <p>{% for number in (122, 108, 355) %}<a href="https://www.gesetze-im-internet.de/ao_1977/__{{ number }}.html" target="_blank" rel="noopener">§ {{ number }} AO</a> {% endfor %}</p>
+              {% else %}<p>{{ _("deadline_rule.unknown") }}</p>{% endif %}
+            </details>
+            {% endif %}
             {% if one.can_pay or can_edit %}
             <span class="acts">
               {% if one.can_pay %}<a class="textbtn" href="/upcoming?pay={{ one.id }}" aria-label="{{ _('next.upcoming.pay') }}: {{ one.label }}">{{ _("next.upcoming.pay") }}</a>{% endif %}

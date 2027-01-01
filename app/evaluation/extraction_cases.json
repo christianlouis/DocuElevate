@@ -68,7 +68,8 @@
         "facts": [
           {
             "kind": "deadline",
-            "due_date": "2026-08-21"
+            "due_date": "2026-08-21",
+            "due_date_by_rule": "2026-08-27"
           }
         ]
       }

@@ -4,8 +4,9 @@ Write a letter to anybody at any time, or let DocuElevate prepare one: it fills 
 change what you like and file it as a PDF. **Nothing is sent in this step.** The letters are in German. Cancellations and
 objections use a fixed text without AI.
 
-DocuElevate does not judge whether a cancellation or an objection makes sense, and it does not work out deadlines. When
-much depends on it, get legal advice.
+DocuElevate does not judge whether a cancellation or an objection makes sense. When
+much depends on it, get legal advice. It counts [one kind of deadline](#deadlines-that-are-counted), if the operator
+allows it.
 
 The pages have the look of the [new interface](NewInterface.md) and open from the classic interface too. They are missing
 only where the operator has switched the new interface off.
@@ -226,6 +227,24 @@ kind and text, and shows at most three with sender and date. That search uses no
 - Compare with the letter: the AI may have missed a document.
 
 Documents of other people in your Tribe are never suggested, also not those they share with you.
+
+## Deadlines that are counted
+
+Only where the operator has set `DEADLINE_RULES_ENABLED` (off at first). The page of a letter then shows the last day to
+object to a **German tax assessment** together with **How this date was worked out**:
+
+1. The date of the letter counts as the day it was posted.
+2. It counts as delivered on the fourth day after that (§ 122 AO), on the third day if it was posted before 2025.
+3. The deadline is one month (§ 355 AO).
+4. If the delivery or the end falls on a Saturday, a Sunday or a public holiday, the next working day counts (§ 108 AO).
+
+Only holidays of all of Germany move a day. On a holiday of single federal states you see the earlier date and the names
+of these states. **Check the date yourself before you rely on it.** This is not legal advice.
+
+A date printed in the letter stays as it is. Every other deadline that starts with the delivery, for example an objection
+to another authority, a formal service of the letter, or a letter without a readable date, appears **without a date**
+and with the sentence from the letter. Without a date there is no reminder, so enter it yourself. Letters older than 90
+days get no such entry. The rules apply to letters read after the setting was switched on.
 
 ## File it
 

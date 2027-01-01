@@ -17,6 +17,12 @@
 .tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; }
 .tasks li + li { border-top: 1px solid var(--line); }
 .tasks .info { flex: 1 1 180px; }
+.tasks .counted { flex: 1 1 100%; order: 3; font-size: 15px; }
+.tasks .counted summary { min-height: 44px; display: flex; align-items: center; color: var(--link); font-weight: 600; cursor: pointer; }
+.tasks .counted ol { margin: 0 0 8px; padding-left: 22px; list-style: decimal; }
+.tasks .counted ol li { display: list-item; padding: 3px 0; border: 0; }
+.tasks .counted p { margin: 0 0 8px; }
+.tasks .counted blockquote { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--edge); color: var(--muted); }
 .tasks .late { color: var(--danger); font-weight: 600; }
 .tasks .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tasks .outline { min-height: 44px; padding: 6px 16px; }

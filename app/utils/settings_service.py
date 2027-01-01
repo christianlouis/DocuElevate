@@ -3160,6 +3160,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "deadline_rules_enabled": {
+        "category": "Processing",
+        "description_key": "deadline_rule.setting",
+        "description": "Count the deadline to object to a German tax assessment by rules and show the steps",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "reply_ai_enabled": {
         "category": "Processing",
         "description_key": "reply.setting_ai",

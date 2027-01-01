@@ -20,12 +20,13 @@ from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.arrival_stamp import stamp_of
 from app.utils.assignment_rules import targets_now, targets_of
+from app.utils.deadline_rules import steps
 from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
 from app.utils.features import feature_enabled, sending_enabled
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
-from app.utils.i18n import detect_language
+from app.utils.i18n import detect_language, format_date
 from app.utils.letter_questions import incomplete_letters, letters_without_person
 from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
@@ -109,6 +110,17 @@ def _tasks(
             if fact.amount_cents is None
             else shown_money(int(fact.amount_cents), str(fact.currency or "EUR"), language),
             "due": fact.due_date,
+            "steps": [
+                {
+                    "key": key,
+                    "values": {
+                        name: format_date(value, language) if isinstance(value, date) else value
+                        for name, value in values.items()
+                    },
+                }
+                for key, values in steps(fact.basis)
+            ],
+            "evidence": fact.evidence if fact.basis else None,
             "late": group_for(fact.due_date, today, str(fact.kind)) == "overdue",
             "is_payment": fact.kind == "payment_due",
             "can_pay": is_owner and fact.kind == "payment_due" and bool(fact.iban),

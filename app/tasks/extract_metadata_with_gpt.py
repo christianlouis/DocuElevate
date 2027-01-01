@@ -28,6 +28,7 @@ from app.utils.ai_quality import (
 )
 from app.utils.assignment_rules import note_letter
 from app.utils.contracts import attach_document
+from app.utils.deadline_rules import settle_if_enabled
 from app.utils.default_tree import config_for_file_id as filing_config_for_file_id
 from app.utils.default_tree import normalize as normalize_filing
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
@@ -193,12 +194,12 @@ def _apply_einvoice(file_id: int | None, filename: str, metadata: dict, raw_fact
     return raw_facts
 
 
-def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None:
+def _store_facts(file_id: int | None, metadata: dict, raw_facts: object, text: str = "") -> None:
     """Validate and store the facts of this extraction. A failure here never stops the pipeline."""
     if file_id is None:
         return
     try:
-        facts = parse_facts(raw_facts) if facts_allowed(metadata) else []
+        facts = parse_facts(settle_if_enabled(raw_facts, metadata, text)) if facts_allowed(metadata) else []
         with SessionLocal() as db:
             record = db.get(FileRecord, file_id)
             if record is not None and not is_split(db, file_id):  # the letters of a split scan bring their own
@@ -317,7 +318,7 @@ def file_letter(
     *found* is what the AI read besides the metadata; without AI there is nothing to store.
     """
     if found is not None:
-        _store_facts(file_id, metadata, found.get("facts"))
+        _store_facts(file_id, metadata, found.get("facts"), text)
         _note_rules(file_id, metadata, text)  # before the tax entries, which follow the rules
         _store_tax(file_id, metadata, found.get("tax"), text)
         _store_protection_level(file_id, metadata, found.get("level"))

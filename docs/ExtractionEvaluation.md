@@ -85,6 +85,12 @@ use both models. It never starts by itself.
 The letters come from `tests/quality_set/generate.py`. After a change there, run that file and measure again,
 because results of different sets cannot be compared.
 
+## Deadlines by rule
+
+`--model "name?deadline_rules=true"` runs the same model as with `DEADLINE_RULES_ENABLED`, next to a plain `--model name`.
+The parameter is not sent to the model. A gold deadline may carry `due_date_by_rule`, the date the law gives; it replaces
+`due_date` in such a run.
+
 ## Learning from corrections
 
 With `--model` and the default dataset, the harness also runs the 12 synthetic German and English documents in

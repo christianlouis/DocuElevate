@@ -1194,6 +1194,14 @@ class Settings(BaseSettings):
             "with it without AI."
         ),
     )
+    deadline_rules_enabled: bool = Field(
+        default=False,
+        description=(
+            "Count the deadline to object to a German tax assessment by the rules of the law and show each step, "
+            "instead of taking the date the AI worked out. Other deadlines that start with the delivery of a letter "
+            "then stay without a date."
+        ),
+    )
     reply_ai_enabled: bool = Field(
         default=False,
         description=(
