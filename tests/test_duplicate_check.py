@@ -440,6 +440,39 @@ def test_both_are_turned_together_and_all_follow_the_recommendation(db_session, 
     assert {state(db_session, one) for one in new} == {check.DROPPED}
 
 
+def app_entry(client, db, person: str, file_id: int) -> dict | None:
+    """The question as the app of *person* gets it."""
+    with signed_in(client, person):
+        items = client.get("/api/attention/items?level=all").json()["items"]
+    return next((item for item in items if item["file_id"] == file_id), None)
+
+
+def test_app_gets_both_versions(db_session, client, tmp_path):
+    page(1).save(tmp_path / "scan.png")
+    photo(page(1)).save(tmp_path / "photo.png")
+    old = filed(db_session, original_file_path=str(tmp_path / "scan.png"))
+    new, _held = arrive(db_session, original_file_path=str(tmp_path / "photo.png"))
+    sides = app_entry(client, db_session, "anna", new)["versions"]["sides"]
+    assert [(side["key"], side["id"], side["title"]) for side in sides] == [
+        ("new", new, "Heating service"),
+        ("old", old, "Old"),
+    ]
+    assert [side["marks"]["better"] for side in sides] == [False, True]
+    assert sides[1]["marks"]["pages"] == 1 and sides[1]["arrived"]
+
+
+def test_app_names_no_document_the_reader_may_not_see(db_session, client):
+    """The earlier document was given to somebody else since the question was asked."""
+    old = filed(db_session)
+    new, _held = arrive(db_session)
+    other = db_session.get(FileRecord, old)
+    other.owner_id, other.is_private, other.document_title = "ben", True, "Secret of Ben"
+    db_session.commit()
+    assert app_entry(client, db_session, "ben", new) is None
+    entry = app_entry(client, db_session, "anna", new)
+    assert entry["versions"] is None and "Secret of Ben" not in json.dumps(entry)
+
+
 # -- documents without text ---------------------------------------------------------
 
 

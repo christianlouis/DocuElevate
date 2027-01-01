@@ -5,10 +5,15 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from app.services.duplicate_check import quality_of, verdict_of
+from fastapi import Request
+from sqlalchemy.orm import Session
+
+from app.models import AttentionItem, FileRecord
+from app.services.duplicate_check import check_of, details_of, quality_of, verdict_of
 from app.utils.duplicate_look import BETTER_NEW, EQUAL
 from app.utils.duplicate_rules import DIFFERENT, KIND_SAME, SAME, SIMILAR, UNKNOWN
 from app.utils.i18n import format_date, format_number, translate
+from app.utils.user_scope import apply_owner_filter
 
 #: With so much in common, or so little, a share counts as the same or as different.
 _SAME_SHARE = 90
@@ -82,6 +87,7 @@ def marks(details: dict[str, Any], side: str, locale: str | None) -> dict[str, A
         "score": found.score,
         "text": " · ".join(part for part in (made_of, pages) if part),
         "better": verdict_of(details).better == side,
+        "pages": found.pages,
     }
 
 
@@ -101,3 +107,35 @@ def reason(details: dict[str, Any], locale: str | None) -> str:
             because.append(_say(f"because_{key}", locale))
     text = _say(f"better_{better}", locale)
     return f"{text} {', '.join(because)}." if because else f"{text.rstrip(':')}."
+
+
+def both_versions(db: Session, request: Request, item: AttentionItem, locale: str | None) -> dict[str, Any] | None:
+    """Return the new document and the one in the archive side by side, or ``None`` if one may not be seen."""
+    from app.utils.attention_items import document_name
+
+    check = check_of(db, item.file_id)
+    ids = {"new": int(item.file_id or 0), "old": int(check.other_id or 0) if check else 0}
+    query = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id.in_(ids.values())), request)
+    records = {int(record.id): record for record in query}
+    if check is None or len(records) != 2:
+        return None
+    details = details_of(check)
+    sides = [
+        {
+            "key": side,
+            "id": file_id,
+            "title": document_name(records[file_id]),
+            "arrived": format_date(records[file_id].created_at.date(), locale or "en")
+            if records[file_id].created_at
+            else "",
+            "marks": marks(details, side, locale),
+        }
+        for side, file_id in ids.items()
+    ]
+    kind = str(details.get("kind") or KIND_SAME)
+    return {
+        "sides": sides,
+        "facts": fact_rows(details, locale),
+        "shares": share_rows(details, locale),
+        "note": _say(f"kind_{kind}", locale) if kind != KIND_SAME else "",
+    }

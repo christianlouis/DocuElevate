@@ -21,9 +21,10 @@ The result is a certainty in percent. From 80 % on DocuElevate asks. Nothing is 
 
 ## Decide
 
-The question is in **Decide now**, on the web and in the iPhone app. On the web you see both documents next to each
+The question is in **Decide now**, on the web and in the iPhone app. You see both documents next to each
 other, the new one on the left and the one from the archive on the right, with the details that were compared. The arrows
-turn both to the same page, and a click shows a page large.
+turn both to the same page, and a click or tap shows a page large. In the app you switch between both there without
+losing the place.
 
 Each version has a **quality** from 0 to 100, from its resolution, sharpness, contrast and even lighting. A digital
 original is better than every scan. DocuElevate recommends to keep the better version:
