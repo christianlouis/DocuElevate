@@ -80,6 +80,9 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("PATCH", r"/api/tax-items/\d+", "tax:write"),
         # payments without a receipt; the other lists and everything that changes something stay closed
         ("GET", r"/api/payments/\d{4}/missing", PAYMENTS_READ),
+        # Everything that is missing, with titles of letters (browser extension, #1951). Payments are listed only for a
+        # token that may read them.
+        ("GET", r"/api/missing", "read"),
         # profile
         ("GET", r"/api/account/context", "profile:read"),
         ("GET", r"/api/financial-accounts", "profile:read"),
@@ -95,6 +98,7 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         # upload
         ("POST", r"/api/ui-upload", "upload"),
         ("PUT", r"/api/receipt-months/\d{4}-\d{2}/accounts/\d+", "upload"),
+        ("PUT", r"/api/missing/file", "upload"),
         ("POST", r"/api/uploads/(batches|files|preflight)", "upload"),
         ("GET", r"/api/uploads/(capacity|batches/[^/]+)", "upload"),
         ("POST", r"/api/automation/actions/upload", "upload"),

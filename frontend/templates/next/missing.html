@@ -1,0 +1,56 @@
+{# Everything that is missing (#1948), and where to fetch it (#1951). See missing.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("missing.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/missing.css?v={{ version | urlencode }}">{% endblock %}
+{% macro lines_of(group, lines) %}
+<ul>
+  {% for line in lines %}
+  {% set one = line.entry %}
+  {% set name = one.title if one.source != "tax" or not one.sender else one.title ~ ", " ~ one.sender %}
+  <li class="gap" data-keys='{{ line["keys"] | tojson }}' data-label="{{ name }}">
+    <a class="info" href="{{ one.page }}"><strong>{{ name }}</strong>
+      {% if one.source == "mail" and one.sender != one.title %}<span>{{ one.sender }}</span>{% endif %}
+      {% if line.periods %}<span>{{ _("missing.since_" ~ one.source, when=line.periods | join(", ")) }}</span>{% endif %}
+      {% if line.on_their_way %}<span>{{ _("missing.on_its_way", when=line.on_their_way | join(", ")) }}</span>{% endif %}</a>
+    {% if line["keys"] %}
+    {% if one.hint and one.url %}<p>{{ one.hint }}</p>{% endif %}
+    <div class="acts">
+      {% if one.url %}<a class="primary" href="{{ one.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ _('missing.fetch') }}: {{ name }}">{{ _("missing.fetch") }}</a>{% endif %}
+      {% if one.source == "payment" %}<a class="outline" href="{{ one.page }}" aria-label="{{ _('missing.choose') }}: {{ name }}">{{ _("missing.choose") }}</a>{% endif %}
+      {% if one.source not in without_there %}<button type="button" class="outline" data-answer="there" aria-label="{{ _('missing.there') }}: {{ name }}">{{ _("missing.there") }}</button>{% endif %}
+      <button type="button" class="outline" data-answer="not_needed" aria-label="{{ _('missing.not_needed') }}: {{ name }}">{{ _("missing.not_needed") }}</button>
+    </div>
+    {% if one.sender and one.source not in without_portal %}
+    <details class="portal">
+      <summary>{{ _("missing.portal_change") if one.url else _("missing.portal_add") }}</summary>
+      <form data-portal="{{ line['keys'][0] }}">
+        <label>{{ _("missing.portal", sender=one.sender) }}<input type="url" name="url" maxlength="500" pattern="https://.+" placeholder="https://" value="{{ one.url }}" autocomplete="off"></label>
+        <button type="submit" class="outline">{{ _("common.save") }}</button>
+        <p class="danger" role="alert"></p>
+      </form>
+    </details>
+    {% endif %}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+<div class="page slim settings" id="missing" data-said-there="{{ _('missing.said_there') }}" data-said-not-needed="{{ _('missing.said_not_needed') }}" data-wrong-address="{{ _('missing.portal_wrong') }}">
+  <h1 tabindex="-1">{{ _("missing.title") }}</h1>
+  {% if groups %}<p>{{ _("missing.text") }}</p>{% endif %}
+  {% for group in groups %}
+  <section data-source="{{ group.source }}">
+    <h2>{{ _("missing.source_" ~ group.source) }}</h2>
+    {{ lines_of(group, group.lines[:shown]) }}
+    {% if group.lines | length > shown %}
+    <details class="more"><summary>{{ _("missing.more", count=format_number_l10n(group.lines | length - shown)) }}</summary>
+      {{ lines_of(group, group.lines[shown:]) }}</details>
+    {% endif %}
+  </section>
+  {% endfor %}
+  <div class="sumup" id="nothing"{% if groups %} hidden{% endif %}><strong>{{ _("missing.none") }}</strong><span>{{ _("missing.none_text") }}</span></div>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/missing.js?v={{ version | urlencode }}" defer></script>{% endblock %}

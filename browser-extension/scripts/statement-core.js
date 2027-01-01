@@ -3,12 +3,15 @@
 //
 // A "step" is the one account the user is working on. It lives in chrome.storage.session:
 // { month, accountId, name, site, openedAt, state: 'open' | 'sending' | 'sent' | 'error', filename, error }
+// For another missing document (#1951) *month* is OTHER and *accountId* is the key of the entry on the server.
 
 (function (root) {
     'use strict';
 
     const Pdf = typeof module !== 'undefined' && module.exports ? require('./pdf-core.js') : root.DocuElevatePdf;
 
+    /** Stands for a month when the other missing documents are fetched: bills, yearly letters, receipts. */
+    const OTHER = 'other';
     /** A step stops watching downloads after this time, so a forgotten one never catches a later PDF. */
     const STEP_MS = 30 * 60 * 1000;
     // Endings under which every customer has their own name one level further down ("bank.co.uk").
@@ -102,7 +105,28 @@
     }
 
     /**
-     * Upload one statement and tell the server which account and month it is for.
+     * Everything else that is missing, in the shape of the checklist. Statements have their own list with a
+     * month. What can be fetched from a stored page comes first.
+     */
+    function missingRows(entries) {
+        const rows = (entries || []).filter((one) => one.source !== 'statement').map((one) => ({
+            account_id: one.key,
+            institution: one.title,
+            label: one.sender === one.title ? '' : one.sender,
+            period: one.period,
+            state: one.uploaded ? 'uploaded' : 'missing',
+            source: { url: one.url, hint: one.hint },
+        }));
+        const without = (row) => Number(!pageUrl(row.source.url));
+        return rows.sort((a, b) => without(a) - without(b));
+    }
+
+    async function loadMissing(server) {
+        return missingRows((await call(server, '/api/missing')).entries);
+    }
+
+    /**
+     * Upload one file and tell the server which account and month, or which missing document, it is for.
      * A file DocuElevate has already is not stored again, only linked.
      */
     async function sendStatement(server, step, buffer, filename) {
@@ -111,15 +135,18 @@
         const form = new FormData();
         form.append('file', new Blob([buffer], { type: 'application/pdf' }), filename);
         const uploaded = await call(server, '/api/ui-upload', { method: 'POST', body: form });
-        await call(server, `/api/receipt-months/${step.month}/accounts/${step.accountId}`, {
+        const other = step.month === OTHER;
+        const path = other ? '/api/missing/file' : `/api/receipt-months/${step.month}/accounts/${step.accountId}`;
+        await call(server, path, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ upload_hash: hash }),
+            body: JSON.stringify(other ? { key: step.accountId, upload_hash: hash } : { upload_hash: hash }),
         });
         return { hash, status: uploaded.status === 'duplicate' ? 'duplicate' : 'sent' };
     }
 
     const api = {
+        OTHER,
         STEP_MS,
         previousMonth,
         pageUrl,
@@ -130,6 +157,8 @@
         stepWaits,
         downloadFitsStep,
         loadStatements,
+        missingRows,
+        loadMissing,
         sendStatement,
     };
 
