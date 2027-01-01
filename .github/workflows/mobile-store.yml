@@ -43,9 +43,21 @@ jobs:
       - name: Install mobile dependencies from lockfile
         run: npm ci --engine-strict
 
+      # Another try at the pictures needs no new build as long as the app itself is unchanged.
+      - name: Look for the app of an earlier run
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: mobile/build/store/Build/Products/Release-iphonesimulator/DocuElevate.app
+          key: >-
+            store-app-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/app.config.js',
+            'mobile/index.js', 'mobile/store/entry.js', 'mobile/app/**', 'mobile/src/**', 'mobile/assets/**',
+            'mobile/modules/**', 'mobile/plugins/**') }}
+
       # The entry file signs in to a stand-in server with invented letters.
       # It is set here only; the released app keeps index.js.
       - name: Build for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
         env:
           SENTRY_DISABLE_AUTO_UPLOAD: "true"
         run: |
@@ -60,7 +72,7 @@ jobs:
         run: store/take.sh build/store/Build/Products/Release-iphonesimulator/DocuElevate.app fastlane/screenshots
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success() || failure()
         with:
           name: app-store-screenshots
           path: mobile/fastlane/screenshots

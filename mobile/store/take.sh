@@ -12,21 +12,29 @@ server="http://localhost:8099"
 server_pid=""
 trap '[ -n "$server_pid" ] && kill "$server_pid" 2>/dev/null || true' EXIT
 
-# The newest system this Xcode brings, and one device of each size that Apple asks for.
-runtime="$(xcrun simctl list runtimes ios -j | node -e '
-  const all = JSON.parse(require("fs").readFileSync(0)).runtimes.filter((one) => one.isAvailable);
-  console.log(all.at(-1).identifier);')"
-
-device_type() { # <name as a pattern>: the newest device whose name matches
-  xcrun simctl list devicetypes -j | node -e '
-    const all = JSON.parse(require("fs").readFileSync(0)).devicetypes;
-    console.log(all.filter((one) => new RegExp(process.argv[1]).test(one.name)).at(-1).identifier);' "$1"
+# Prints "<system> <device type>": the newest iOS that has a device with this name, and its newest such device.
+simulator() { # <device name as a pattern>
+  xcrun simctl list runtimes ios -j | node -e '
+    const number = (one) => one.version.split(".").reduce((sum, part) => sum * 1000 + Number(part), 0) *
+      1000 ** (3 - one.version.split(".").length);
+    const systems = JSON.parse(require("fs").readFileSync(0)).runtimes
+      .filter((one) => one.isAvailable).sort((a, b) => number(b) - number(a));
+    for (const system of systems) {
+      const device = system.supportedDeviceTypes.filter((one) => new RegExp(process.argv[1]).test(one.name)).at(-1);
+      if (device) {
+        console.error(`${device.name}, ${system.name}`);
+        console.log(system.identifier, device.identifier);
+        process.exit();
+      }
+    }
+    console.error("no simulator matches", process.argv[1]);
+    process.exit(1);' "$1"
 }
 
 shoot() { # <label> <device name as a pattern> <width> <height>
-  local label="$1" width="$3" height="$4" type device
-  type="$(device_type "$2")"
-  device="$(xcrun simctl create "store-$label" "$type" "$runtime")"
+  local label="$1" width="$3" height="$4" found device
+  found="$(simulator "$2")"
+  device="$(xcrun simctl create "store-$label" "${found#* }" "${found% *}")"
   xcrun simctl bootstatus "$device" -b
   xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 \
     --wifiBars 3 --cellularBars 4 --dataNetwork wifi
