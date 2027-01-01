@@ -16,7 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 MIN_AGE_SECONDS = 7 * 24 * 3600
 #: Names per query, which keeps the number of SQL parameters low.
 _BATCH = 400
+#: Entries of the processing log per query.
+_LOG_WINDOW = 50_000
 
 #: The names of the steps and messages of ``process_document`` and ``convert_to_pdf`` in the processing log.
 _STARTED = ("process_document", "Processing file: ")
@@ -156,17 +158,45 @@ def _kept_copies(db: Session, sizes: set[int]) -> dict[int, list[Path]]:
     return by_size
 
 
-def _tasks(db: Session, step: str, prefix: str, names: dict[str, Path]) -> dict[Path, set[str]]:
-    """The tasks whose log says that they worked on one of *names*."""
-    tasks: dict[Path, set[str]] = defaultdict(set)
-    for batch in _batches(names):
-        rows = db.query(ProcessingLog.task_id, ProcessingLog.message).filter(
-            ProcessingLog.step_name == step, ProcessingLog.message.in_([prefix + name for name in batch])
+def _log_entries(db: Session) -> Iterator[tuple[str, str, str]]:
+    """Step, task and message of every conversion and every start in the processing log.
+
+    The message has no index and the log can have millions of rows, so it is read once, in short queries by id.
+    """
+    last = db.query(func.max(ProcessingLog.id)).scalar() or 0
+    for start in range(0, last + 1, _LOG_WINDOW):
+        yield from db.query(ProcessingLog.step_name, ProcessingLog.task_id, ProcessingLog.message).filter(
+            ProcessingLog.id >= start,
+            ProcessingLog.id < start + _LOG_WINDOW,
+            ProcessingLog.step_name.in_((_STARTED[0], _CONVERSION[0])),
+            ProcessingLog.task_id.isnot(None),
+            ProcessingLog.message.isnot(None),
         )
-        for task_id, message in rows:
-            if task_id:
-                tasks[names[message.removeprefix(prefix)]].add(task_id)
-    return tasks
+
+
+def _tasks(db: Session, paths: Iterable[Path]) -> dict[Path, set[str]]:
+    """The tasks that worked on each file, or on the PDF that was made from it."""
+    started: dict[str, set[str]] = defaultdict(set)
+    conversions: dict[str, set[str]] = defaultdict(set)
+    converted: dict[str, str] = {}
+    for step, task_id, message in _log_entries(db):
+        if step == _STARTED[0]:
+            if message.startswith(_STARTED[1]):
+                started[message.removeprefix(_STARTED[1])].add(task_id)
+        elif message.startswith(_CONVERSION[1]):
+            conversions[message.removeprefix(_CONVERSION[1])].add(task_id)
+        elif message.startswith(_CONVERTED):
+            converted[task_id] = message.removeprefix(_CONVERTED)
+    return {
+        path: {
+            task_id
+            # A photo or an Office file was converted first: the PDF was the input of the next task.
+            for source in [path, *(path.with_name(converted[t]) for t in conversions[path.name] if t in converted)]
+            for name in _spellings(source)
+            for task_id in started.get(name, ())
+        }
+        for path in paths
+    }
 
 
 def _gone(db: Session, paths: Iterable[Path]) -> set[Path]:
@@ -175,22 +205,8 @@ def _gone(db: Session, paths: Iterable[Path]) -> set[Path]:
     The log keeps the entry "record created" and loses only its link to the document. A file counts only when every
     record ever made from it is gone, and when no document has the same checksum.
     """
-    names = {name: path for path in paths for name in _spellings(path)}
-    tasks = _tasks(db, *_STARTED, names)
-    # A photo or an Office file was converted first: follow it to the PDF, which was the input of the next task.
-    for path, conversions in _tasks(db, *_CONVERSION, {path.name: path for path in paths}).items():
-        for batch in _batches(conversions):
-            rows = db.query(ProcessingLog.message).filter(
-                ProcessingLog.task_id.in_(batch), ProcessingLog.message.startswith(_CONVERTED, autoescape=True)
-            )
-            converted = {
-                name: path
-                for (message,) in rows
-                for name in _spellings(path.with_name(message.removeprefix(_CONVERTED)))
-            }
-            tasks[path] |= _tasks(db, *_STARTED, converted).get(path, set())
     gone: set[Path] = set()
-    for path, task_ids in tasks.items():
+    for path, task_ids in _tasks(db, paths).items():
         entries = [
             row
             for batch in _batches(task_ids)
@@ -219,6 +235,7 @@ def leftovers(db: Session, *, apply: bool = False, now: float | None = None) -> 
     for path in _named(db, files):
         del files[path]
     copies = _kept_copies(db, set(files.values()))
+    db.commit()  # comparing takes long on network storage and needs no open transaction
     groups: dict[str, list[Path]] = {"kept": [], "gone": [], "unknown": []}
     rest: list[Path] = []
     for path, size in files.items():
