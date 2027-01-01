@@ -51,6 +51,24 @@ test('a download fits only an open step, the same bank, a PDF, and the time afte
     assert.equal(Statements.downloadFitsStep(download(), null, NOW), false);
 });
 
+test('other missing documents become the same list, those with a stored page first', () => {
+    const entry = (values) => ({ source: 'mail', title: 'Bill', sender: 'Power', period: '2026-11-30', url: '', hint: '', ...values });
+    const rows = Statements.missingRows([
+        entry({ key: 'mail:1:2026-11-30' }),
+        entry({ key: 'statement:7:2026-11', source: 'statement', url: 'https://bank.example' }),
+        entry({ key: 'mail:2:2026-11-30', url: 'http://power.example' }),
+        entry({ key: 'payment:4', source: 'payment', title: 'Shop', sender: 'Shop', url: 'https://shop.example/bills' }),
+        entry({ key: 'mail:3:2026-11-30', uploaded: true }),
+    ]);
+    assert.deepEqual(rows.map((row) => row.account_id),
+        ['payment:4', 'mail:1:2026-11-30', 'mail:2:2026-11-30', 'mail:3:2026-11-30']);
+    assert.equal(Statements.accountName(rows[0]), 'Shop');
+    assert.equal(Statements.accountName(rows[1]), 'Bill Power');
+    assert.equal(Statements.openAccounts(rows).length, 3);
+    assert.equal(Statements.pageUrl(rows[2].source.url), ''); // only https pages are opened
+    assert.deepEqual(Statements.missingRows(undefined), []);
+});
+
 // --- The service worker with a mocked browser and a mocked server -------------------------------
 
 function area(data) {
@@ -63,10 +81,11 @@ function area(data) {
 }
 
 /** Load background.js into its own context; returns the parts a test needs. */
-function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy = 0, blobs = null }) {
+function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy = 0, blobs = null, listStatus = 200 }) {
     const calls = [];
     const notes = [];
     let onDownload;
+    let onMessage;
     const nothing = { addListener() {} };
     const chrome = {
         storage: {
@@ -84,7 +103,7 @@ function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy =
         permissions: { onAdded: nothing, contains: async () => true },
         tabs: { onUpdated: nothing, onRemoved: nothing, query: async () => (blobs ? [{ id: 5 }] : []) },
         scripting: { executeScript: async ({ args }) => [{ result: blobs[args[0]] || '' }] },
-        runtime: { onInstalled: nothing, onStartup: nothing, onMessage: nothing, getURL: (file) => `chrome-extension://id/${file}` },
+        runtime: { onInstalled: nothing, onStartup: nothing, onMessage: { addListener: (fn) => { onMessage = fn; } }, getURL: (file) => `chrome-extension://id/${file}` },
         contextMenus: { onClicked: nothing },
         commands: { onCommand: nothing },
     };
@@ -96,6 +115,10 @@ function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy =
                 return new Response('{}', { status: 429, headers: { 'Retry-After': '0.01' } });
             }
             return new Response(JSON.stringify({ task_id: 't' }), { status: uploadStatus });
+        }
+        if (url === 'https://docs.example/api/missing') {
+            const entries = [{ key: 'mail:3:2026-11-30', source: 'mail', title: 'Bill', sender: 'Power' }];
+            return new Response(JSON.stringify({ entries }), { status: listStatus });
         }
         if (url.startsWith('https://docs.example/')) return new Response('{"state":"uploaded"}');
         if (url.startsWith('data:')) return globalThis.fetch(url);
@@ -113,6 +136,7 @@ function worker({ items, local = {}, stepValues = {}, uploadStatus = 200, busy =
     return {
         calls, notes, chrome,
         toServer: () => calls.filter((c) => c.url.startsWith('https://docs.example/')),
+        send: (message) => new Promise((resolve) => { onMessage(message, { url: 'chrome-extension://id/popup/popup.html' }, resolve); }),
         finish: async (...ids) => {
             ids.forEach((id) => onDownload({ id, state: { current: 'complete' } }));
             await new Promise((resolve) => { setTimeout(resolve, 50); });
@@ -142,6 +166,29 @@ test('a downloaded statement is uploaded once and linked to the account of the o
     // The same file again: the step is done, and automatic sending knows the file.
     await w.finish(2);
     assert.equal(w.toServer().length, 2);
+});
+
+test('another missing document is uploaded and ticks its own entry off', async () => {
+    const w = worker({ items: [fresh()], stepValues: { month: Statements.OTHER, accountId: 'mail:3:2026-11-30' } });
+    await w.finish(1);
+    const [upload, tick] = w.toServer();
+    assert.equal(w.toServer().length, 2);
+    assert.equal(upload.url, 'https://docs.example/api/ui-upload');
+    assert.deepEqual([tick.method, tick.url], ['PUT', 'https://docs.example/api/missing/file']);
+    const hash = Buffer.from(await webcrypto.subtle.digest('SHA-256', PDF)).toString('hex');
+    assert.deepEqual(JSON.parse(tick.body), { key: 'mail:3:2026-11-30', upload_hash: hash });
+    assert.equal(w.chrome.storage.session.data.statementStep.state, 'sent');
+});
+
+test('the popup gets the list, and a plain reason when the token or the server is too old', async () => {
+    for (const [status, expected] of [[200, null], [403, 'missingNotAllowed'], [404, 'missingNotThere'], [401, 'errorAuth']]) {
+        const w = worker({ items: [], listStatus: status });
+        const reply = await w.send({ type: 'LIST_MISSING' });
+        assert.equal(w.toServer()[0].url, 'https://docs.example/api/missing');
+        assert.equal(reply.success, !expected);
+        if (expected) assert.equal(reply.error, expected);
+        else assert.equal(reply.data[0].account_id, 'mail:3:2026-11-30');
+    }
 });
 
 test('two downloads that finish together give one statement', async () => {

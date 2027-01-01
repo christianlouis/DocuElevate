@@ -4,6 +4,7 @@ import logging
 
 from app.celery_app import celery
 from app.database import SessionLocal
+from app.services.missing_documents import count_everyone
 from app.services.regular_mail import check_everyone
 from app.utils.features import feature_enabled
 
@@ -17,5 +18,6 @@ def find_missing_mail() -> dict[str, int]:
         return {"owners": 0, "new": 0, "failed": 0}
     with SessionLocal() as db:
         counts = check_everyone(db)
+        count_everyone(db)  # for the card on the start page (#1948)
     logger.info("Missing regular mail: %s", counts)
     return counts

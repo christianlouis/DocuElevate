@@ -13,8 +13,8 @@ The DocuElevate browser extension sends PDF files from your browser to **a DocuE
 - **The web address of PDFs you sent and a SHA-256 fingerprint of their content** (last 500), stored locally so the same PDF is not sent twice.
 - **A history of the last 50 sends** (time, file name, web address, result), stored locally and shown only in the extension's popup. "Clear history" deletes it.
 - **Whether the current tab shows a PDF** (from its URL, a HEAD request, or its first 8 bytes), kept in memory for the browser session.
-- **Missing bank statements** (only when you use "Fetch statements"): the names and last four digits of your accounts and the link to each bank come from your DocuElevate server. The account you are working on is kept until you close the browser. The bank's page is opened but not read, except for a PDF that the page built itself and you downloaded.
-- **Finished downloads** (only if you turn on "Also send PDFs I download" or open a bank page under "Fetch statements"): their address, the page they came from, type and file name are checked to decide whether to send them. Nothing about other downloads is stored.
+- **Missing documents** (only when you use "Fetch what is missing"): the names and last four digits of your accounts, the titles and senders of other missing documents, and the links to their pages come from your DocuElevate server. The account or document you are working on is kept until you close the browser. The page of the bank or sender is opened but not read, except for a PDF that the page built itself and you downloaded.
+- **Finished downloads** (only if you turn on "Also send PDFs I download" or open a page under "Fetch what is missing"): their address, the page they came from, type and file name are checked to decide whether to send them. Nothing about other downloads is stored.
 - **PDFs a page builds itself** (only while "Also send PDFs I download" is on, and only on the sites you allowed): kept in that page's memory for up to five minutes, because such a download cannot be loaded again. Only the ones you download are sent.
 
 **What it does not do**

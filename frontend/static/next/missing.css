@@ -1,0 +1,15 @@
+/* Everything that is missing (#1948); on top of settings.css. */
+#missing ul { margin: 14px 0 0; padding: 0; list-style: none; }
+.gap { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: calc(18px * var(--round, 1)); }
+.gap[hidden] { display: none; }
+.gap + .gap { margin-top: 12px; }
+.gap .info { color: inherit; text-decoration: none; }
+.gap p { margin: 12px 0 0; color: var(--ink); overflow-wrap: anywhere; }
+.gap .acts { margin-top: 14px; }
+.gap .acts > * { min-height: 44px; min-width: 0; padding: 6px 16px; }
+#missing summary { display: flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 620; cursor: pointer; }
+.portal { margin-top: 4px; }
+.portal label { display: grid; gap: 6px; }
+.portal form > button { margin-top: 12px; }
+.portal .danger:empty { display: none; }
+.more { margin-top: 12px; }
