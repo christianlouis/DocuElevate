@@ -1,0 +1,61 @@
+# DocuElevate lite for CasaOS and ZimaOS: App Store > Custom Install > Import. See docs/SingleContainer.md.
+name: docuelevate
+services:
+  docuelevate:
+    image: ghcr.io/christianlouis/docuelevate:lite
+    container_name: docuelevate
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - target: 8000
+        published: "8000"
+        protocol: tcp
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      # Host name or IP address and port in your browser. Any other address is refused ("Invalid host header").
+      EXTERNAL_HOSTNAME: "casaos.local:8000"
+      LITE_WORKER_CONCURRENCY: "2"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/docuelevate
+        target: /data
+    stop_grace_period: 5m
+
+x-casaos:
+  id: org.docuelevate.lite
+  main: docuelevate
+  index: /
+  port_map: "8000"
+  scheme: http
+  version: "lite"
+  architectures:
+    - amd64
+    - arm64
+  category: Productivity
+  author: christianlouis
+  developer: christianlouis
+  icon: https://raw.githubusercontent.com/christianlouis/DocuElevate/main/browser-extension/icons/icon128.png
+  website: https://docuelevate.org
+  repo: https://github.com/christianlouis/DocuElevate
+  title:
+    en_US: DocuElevate
+  tagline:
+    en_US: Reads, names and files your post
+    de_DE: Liest, benennt und sortiert deine Post
+  description:
+    en_US: |
+      DocuElevate recognises the text of scans and PDFs, names and sorts them, and files a copy in your storage.
+      One container with one folder, for a household. AI is optional, with your own key or your own Ollama.
+    de_DE: |
+      DocuElevate erkennt den Text von Scans und PDFs, benennt und sortiert sie und legt eine Kopie in deinem
+      Speicher ab. Ein Container mit einem Ordner, für einen Haushalt. KI ist freiwillig, mit deinem eigenen
+      Schlüssel oder deinem eigenen Ollama.
+  tips:
+    before_install:
+      en_US: |
+        Set EXTERNAL_HOSTNAME to the address you type in your browser, for example 192.168.1.20:8000.
+        Sign in as admin. The first password is in /DATA/AppData/docuelevate/secrets/admin_password.
+      de_DE: |
+        Trage bei EXTERNAL_HOSTNAME die Adresse ein, die du im Browser eingibst, zum Beispiel 192.168.1.20:8000.
+        Melde dich als admin an. Das erste Passwort steht in /DATA/AppData/docuelevate/secrets/admin_password.
