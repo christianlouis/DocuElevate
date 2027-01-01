@@ -48,7 +48,7 @@ READ_ATTRIBUTES = {"alt", "aria-label", "placeholder", "title"}
 NOT_READ = {"code", "pre", "script", "style"}
 JINJA = re.compile(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}", re.DOTALL)
 WORD = re.compile(r"[A-Za-z]{2}")
-SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script>", re.DOTALL)
+SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\b[^>]*>", re.DOTALL | re.IGNORECASE)
 COMMENT = re.compile(r"(?m)^\s*//.*$|(?<=[;{},)])\s*//.*$|/\*.*?\*/", re.DOTALL)
 LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
 CONSOLE = re.compile(r"console\.\w+\([^\n]*")
