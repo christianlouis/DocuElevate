@@ -13,7 +13,8 @@ let shown = "";
 
 createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
-  response.setHeader("Access-Control-Allow-Origin", request.headers.origin ?? "*");
+  // Only the preview of the pictures in a browser asks for this; the simulator does not.
+  response.setHeader("Access-Control-Allow-Origin", "http://localhost:8098");
   response.setHeader("Access-Control-Allow-Credentials", "true");
   response.setHeader("Access-Control-Allow-Headers", "authorization,content-type,accept-language,x-docuelevate-tribe");
   response.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE");
