@@ -309,6 +309,29 @@ docuelevate renew-stamps --apply
 `--apply` sends one checksum for up to 20,000 stamps to the time stamping service. See
 [Renewing time stamps](ConfigurationGuide.md#renewing-time-stamps).
 
+### `received-files` — Find uploads that were left in the work directory
+
+The worker copies each received file to the archive of originals and then removes it. Earlier versions left it in the
+work directory for good, even after its document was deleted. This operator command finds those files.
+
+```bash
+docuelevate received-files
+docuelevate received-files --json-output
+docuelevate received-files --apply
+```
+
+It looks at documents directly in the work directory and in its `uploads` folder that are at least seven days old, and
+that no document names as its own file:
+
+| Group | Meaning | With `--apply` |
+|---|---|---|
+| `kept` | A document keeps the same bytes as its original or as the file that was sent. | Removed |
+| `gone` | The processing log shows that the document was deleted for good. | Removed |
+| `unknown` | Neither is certain, for example the only copy of a photo that was sent. | Stays |
+
+Without `--apply` nothing changes. It compares checksums, so it can take a while on network storage. Run
+[`relink-files`](#relink-files-give-old-records-their-original-file-back) first if old records still lack their file.
+
 ### `relink-files` — Give old records their original file back
 
 Early versions did not archive the uploaded file. Their records can point to a temporary copy that no longer exists,
