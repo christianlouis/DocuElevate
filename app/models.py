@@ -4209,7 +4209,7 @@ class ArrivalStamp(Base):
     #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
     expires_at = Column(DateTime(timezone=True), nullable=True)
     #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
-    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_arrival_stamps_renewal_id"), nullable=True)
     renewal_way = Column(LargeBinary, nullable=True)
 
 
@@ -4228,7 +4228,7 @@ class MailStamp(Base):
     #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
     expires_at = Column(DateTime(timezone=True), nullable=True)
     #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
-    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_mail_stamps_renewal_id"), nullable=True)
     renewal_way = Column(LargeBinary, nullable=True)
 
 
@@ -4286,7 +4286,7 @@ class VersionStamp(Base):
     #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
     expires_at = Column(DateTime(timezone=True), nullable=True)
     #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
-    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_version_stamps_renewal_id"), nullable=True)
     renewal_way = Column(LargeBinary, nullable=True)
 
 
