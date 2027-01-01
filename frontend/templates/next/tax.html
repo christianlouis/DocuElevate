@@ -82,6 +82,7 @@
 
   <h2>{{ _("next.tax.more") }}</h2>
   {% set view = _("next.settings.view") %}
+  {% if year < this_year and year >= this_year - 4 %}{{ lines.line("/tax/first/" ~ year, _("first_tax.nav"), _("first_tax.nav_text"), view) }}{% endif %}
   {{ lines.line("/payments/" ~ year, _("next.tax.payments"), _("next.tax.payments_text"), view) }}
   {{ lines.line("/receipts", _("next.tax.months"), _("next.tax.months_text"), view) }}
   {{ lines.line("/binder?year=" ~ year, _("next.tax.binder"), _("next.tax.binder_text"), view) }}

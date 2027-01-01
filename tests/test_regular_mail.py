@@ -293,14 +293,14 @@ def test_answering_in_the_new_interface(client, db_session, tribe, browser) -> N
         page.get_by_role("button", name="Undo").click()
         assert page.locator("#regular").is_visible() and _hint(db_session).state == "open"
         page.get_by_role("button", name="No longer coming: Rechnung Strom").click()
-        page.locator('a[href="/contracts"]').click()
+        page.locator('main a[href="/contracts"]').click()
         page.wait_for_url("**/contracts")
         assert _hint(db_session).state == "ended"
 
         page.goto(address + "/upcoming")
         page.get_by_text("Regular mail that no longer comes").click()
         page.get_by_role("button", name="Watch again: Rechnung Strom").click()
-        page.locator('a[href="/contracts"]').click()
+        page.locator('main a[href="/contracts"]').click()
         page.wait_for_url("**/contracts")
         assert _hint(db_session).state == "skipped"
 

@@ -1,0 +1,61 @@
+{# A contract entered by hand, with the terms its day to cancel by is computed from (#2139). See guides.js. #}
+{% extends "next/_layout.html" %}
+{% set heading = (contract.name or contract.provider) if contract else _("terms.new_title") %}
+{% block title %}{{ heading }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+{% set unit = (contract.notice_unit if contract else none) or "month" %}
+<div class="page slim settings guide">
+  <a class="back" href="/contracts">{{ ui.icon("left") }}{{ _("next.upcoming.contracts") }}</a>
+  <h1>{{ heading }}</h1>
+  <p>{{ _("terms.text") }}</p>
+
+  {% if not contract %}
+  <details class="aside">
+    <summary>{{ _("terms.before_title") }}{{ ui.icon("right", 20) }}</summary>
+    <ol>{% for n in range(1, 6) %}<li><strong>{{ _("terms.before_%d" % n) }}</strong> {{ _("terms.before_%d_text" % n) }}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+
+  <form id="terms" data-id="{{ contract.id if contract else '' }}" data-usual="{{ usual | tojson | forceescape }}" data-withdraw="{{ withdraw_days }}">
+    <fieldset>
+      <legend>{{ _("terms.what") }}</legend>
+      <label>{{ _("terms.provider") }}<input name="provider" required maxlength="200" autocomplete="off" value="{{ contract.provider if contract else '' }}" placeholder="{{ _('terms.provider_example') }}"></label>
+      <label>{{ _("contracts.category") }}<select name="category"><option value="">{{ _("terms.choose") }}</option>{% for one in categories %}<option value="{{ one }}"{% if one == category %} selected{% endif %}>{{ _("contracts.category_" ~ one) }}</option>{% endfor %}</select></label>
+      <div class="two">
+        <label>{{ _("terms.price") }}<input name="price" inputmode="decimal" autocomplete="off" value="{{ '%.2f' % (contract.price_cents / 100) if contract and contract.price_cents is not none else '' }}"></label>
+        <label>{{ _("contracts.period") }}<select name="period">{% for one in periods %}<option value="{{ one }}"{% if one == ((contract.period if contract else none) or "month") %} selected{% endif %}>{{ _("contracts.period_" ~ one) }}</option>{% endfor %}</select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ _("terms.out") }}</legend>
+      <p class="suggest" id="usual" hidden><span>{{ _("terms.usual") }}</span> <button type="button" class="textbtn" data-usual-take>{{ _("terms.usual_take") }}</button></p>
+      <label>{{ _("terms.start") }}<input type="date" name="start_date" value="{{ contract.start_date or '' if contract else '' }}"></label>
+      <label>{{ _("terms.term") }}<input type="number" name="term_months" min="0" max="600" inputmode="numeric" value="{{ contract.term_months if contract and contract.term_months is not none else '' }}"><small>{{ _("terms.term_hint") }}</small></label>
+      <div class="two">
+        <label>{{ _("terms.notice") }}<input type="number" name="notice_count" min="0" max="366" inputmode="numeric" value="{{ contract.notice_count if contract and contract.notice_count is not none else '' }}"></label>
+        <label><span class="sr-only">{{ _("terms.unit") }}</span><select name="notice_unit">{% for one in ("month", "week", "day") %}<option value="{{ one }}"{% if one == unit %} selected{% endif %}>{{ _("terms.unit_" ~ one) }}</option>{% endfor %}</select></label>
+      </div>
+      {% set renewal = (contract.renewal_months if contract else none) or 0 %}
+      <label>{{ _("terms.after") }}<select name="renewal_months">{% for one in [0, 1, 3, 6, 12, 24] + ([renewal] if renewal not in (0, 1, 3, 6, 12, 24) else []) %}<option value="{{ one or '' }}"{% if one == renewal %} selected{% endif %}>{{ _("terms.after_open") if not one else _("terms.after_one") if one == 1 else _("terms.after_many", count=one) }}</option>{% endfor %}</select></label>
+      <div class="sumup" id="result" hidden role="status" data-until="{{ _('terms.result_until') }}" data-why="{{ _('terms.result_why') }}" data-any="{{ _('terms.result_any') }}" data-any-why="{{ _('terms.result_any_why') }}"><strong>&nbsp;</strong><span>&nbsp;</span></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ _("terms.withdraw") }}</legend>
+      <label>{{ _("terms.concluded") }}<input type="date" name="concluded_on" value="{{ concluded_on or '' }}"><small>{{ _("terms.withdraw_hint", count=withdraw_days) }}</small></label>
+      <p id="withdraw" role="status" data-until="{{ _('terms.withdraw_until') }}" data-over="{{ _('terms.withdraw_over') }}"></p>
+    </fieldset>
+
+    <p class="danger" id="wrong" role="alert"></p>
+    <button type="submit" class="primary">{{ _("common.save") }}</button>
+  </form>
+  {% if contract and contract.status == "active" and not contract.cancelled_on %}
+  <p class="next-step"><button type="button" class="outline" data-cancel="{{ contract.id }}">{{ ui.icon("pen", 18) }}{{ _("reply.write_cancellation") }}</button></p>
+  {% endif %}
+  <p class="small">{{ _("terms.no_advice") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

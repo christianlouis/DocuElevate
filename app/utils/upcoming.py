@@ -186,11 +186,18 @@ def upcoming_list(
 
 
 def due_now(db: Session, request: Request, owner_id: str | None, today: dt.date | None = None) -> dict[str, Any]:
-    """Return how many tasks are ``overdue`` and due ``this_week``, and the letter (``file_id``) of the first."""
+    """Return how many tasks are ``overdue`` and due ``this_week``, and the letter (``file_id``) of the first.
+
+    Dates without a letter count too (#2139).
+    """
+    from app.services import own_dates  # its reminders count the same tasks
+
     today = today or dt.date.today()
     horizon = today + dt.timedelta(days=DUE_SOON_DAYS)
     tasks = [one for one in tasks_of(db, request, owner_id, until=horizon, today=today) if one[0] in DUE_NOW]
     counts = Counter(name for name, _ in tasks)
+    own = own_dates.dates_of(db, own_dates.account(owner_id), until=horizon, today=today)
+    counts.update(group_for(one.due_date, today) for one in own)
     return {**{name: counts[name] for name in DUE_NOW}, "file_id": tasks[0][1][0].file_id if tasks else None}
 
 

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.separator_sheets import recipient_choices
 from app.config import settings
 from app.models import FileRecord, PrivacyRuleModel, SharedLink, UserProfile
-from app.services import inbound_addresses
+from app.services import inbound_addresses, own_dates, tips
 from app.utils.ai_consent import ai_enabled_for_owner
 from app.utils.features import feature_enabled
 from app.utils.file_queries import STATUS_DELIVERY_INCOMPLETE, apply_status_filter
@@ -63,6 +63,7 @@ def _settings_context(db: Session, request: Request) -> dict[str, Any]:
     people = tribe_people(db, owner_id)
     context: dict[str, Any] = {
         "me": people[0],
+        "tips_off": not tips.are_on(db, own_dates.account(owner_id)),
         "stops": stops(db, people),
         "sources": sources(db, owner_id),
         "destinations": destinations(db, owner_id),

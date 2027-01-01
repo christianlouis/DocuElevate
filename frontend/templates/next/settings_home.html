@@ -44,6 +44,11 @@
   {{ lines.line("/account/shared-links", _("next.settings.links"), _("next.settings.links_none") if not account.links else _("next.settings.links_one") if account.links == 1 else _("next.settings.links_many", count=account.links), _("next.settings.view")) }}
   {% endif %}
 
+  {% if tips_off %}
+  <h2>{{ _("tips.title") }}</h2>
+  <div class="row line"><span class="info"><strong>{{ _("tips.are_off") }}</strong></span><button type="button" class="act" data-tips-on>{{ _("tips.on") }}</button></div>
+  {% endif %}
+
   <h2>{{ _("next.settings.rare") }}</h2>
   <details class="rest">
     <summary class="row line"><span class="info"><strong>{{ _("next.settings.all_else") }}</strong><span>{% for one in rest %}{{ _("account.nav." ~ one.key) }}{% if not loop.last %}, {% endif %}{% endfor %}</span></span><span class="act">{{ _("next.settings.open") }}</span></summary>
@@ -54,3 +59,4 @@
   </details>
 </div>
 {% endblock %}
+{% block js %}{% if tips_off %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

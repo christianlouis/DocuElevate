@@ -1,6 +1,7 @@
 {# Start page of the new interface (#1751): one compartment per person, then what needs an answer. #}
 {% extends "next/_layout.html" %}
-{% block css %}<link rel="stylesheet" href="/static/next/start.css?v={{ version | urlencode }}">{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/start.css?v={{ version | urlencode }}">{% if tip %}
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set name = greeting_name %}
 {% macro heading() -%}
 {%- if lead -%}{{ lead.heading }}
@@ -71,6 +72,15 @@
 </section>
 {% endif %}
 {% if can_wait %}<p class="can-wait">{{ _("decision_cards.can_wait") }} <a class="link" href="/attention/cards">{{ _("decision_cards.can_wait_link") }}</a></p>{% endif %}
+{% if tip %}
+<section class="tip" id="tip" data-tip="{{ tip.key }}" aria-labelledby="tip-title">
+  <div><h2 id="tip-title">{{ _("tips." ~ tip.key ~ ".title") }}</h2>
+  <p>{{ _("tips." ~ tip.key ~ ".text") }}</p></div>
+  <div class="tip-acts"><a class="outline" href="{{ tip.path }}" data-tip-go>{{ _("tips." ~ tip.key ~ ".act") }}</a>
+    <button type="button" class="textbtn" data-tip-close>{{ _("tips.close") }}</button>
+    <button type="button" class="textbtn" data-tips-off>{{ _("tips.off") }}</button></div>
+</section>
+{% endif %}
 {% if checklist %}
 <section class="setup" id="setup-checklist" aria-labelledby="setup-title">
   <h2 id="setup-title">{{ _("index.checklist_title") }}</h2>
@@ -87,4 +97,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% if checklist %}<script src="/static/next/start.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}
+{% block js %}<script src="/static/next/reply.js?v={{ version | urlencode }}" defer></script>{% if tip %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endif %}{% if checklist %}<script src="/static/next/start.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

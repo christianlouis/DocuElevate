@@ -1,6 +1,6 @@
 # DocuElevate Roadmap
 
-**Last updated:** 2026-12-24
+**Last updated:** 2027-01-01
 
 ![Roadmap: nine milestones in working order](docs/roadmap.svg)
 
@@ -204,6 +204,16 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 ### Alltag
 
 Epic: #1930. Open: only the epic.
+
+### Erste eigene Wohnung
+
+Epic: #2147. Open: 3 needs concept.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #2144 | Read minimum term and notice period from contract letters | needs concept | medium |
+| #2145 | Check the yearly statement of utility costs | needs concept | medium |
+| #2146 | iPhone app: move plan and contracts as own screens | needs concept | low |
 
 ### Vorgänge
 

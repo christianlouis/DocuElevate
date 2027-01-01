@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.config import settings
 from app.models import Contract, ContractDocument, FileRecord, LetterDraft, MatterDocument, SentLetter
-from app.services import matters, reply_drafts
+from app.services import contract_dates, matters, reply_drafts
 from app.services.letters import DELIVERED, RETURNED, arrival, tracking_url
 from app.services.reply_letter import CANCELLATION, GREETING, day_text
 from app.utils.fact_reminders import REMINDER_HOUR, instance_now, language_of_owner, notify_owner
@@ -176,6 +176,7 @@ def confirm(db: Session, draft: LetterDraft, record: FileRecord, answer: FileRec
     contract = db.get(Contract, draft.contract_id) if draft.contract_id else None
     if contract is not None and contract.status in ("active", "suggested"):
         contract.status = "ended"
+        contract_dates.sync(db, contract)
     if answer is not None and matters.takes_part(db, answer) and matters.linked_matter(db, int(answer.id)) is None:
         matters.bring_together(db, answer, record)
     matter = matters.linked_matter(db, int(record.id))
@@ -192,6 +193,7 @@ def reopen(db: Session, draft: LetterDraft, record: FileRecord) -> None:
     contract = db.get(Contract, draft.contract_id) if draft.contract_id else None
     if contract is not None and contract.status == "ended":
         contract.status = "active"
+        contract_dates.sync(db, contract)
     matter = matters.linked_matter(db, int(record.id))
     if matter is not None and matter.state == matters.DONE:
         matters.set_state(matter, matters.OPEN, source=matters.BY_USER)

@@ -381,7 +381,10 @@ _MERGE_FIELDS = (
     "ended_on",
     "cancelled_on",
     "person_key",
+    "withdraw_until",
 )
+#: These belong together: half of the one and half of the other contract would compute a wrong date.
+_TERM_FIELDS = ("term_months", "notice_count", "notice_unit", "renewal_months")
 
 
 def _plain(value: Any) -> Any:
@@ -416,7 +419,8 @@ def merge_contracts(db: Session, keep: Contract, other: Contract) -> None:
     }
     numbers = sorted((known_numbers(keep) | known_numbers(other)) - {keep.reference_key or other.reference_key})
     keep.numbers = json.dumps(numbers) if numbers else keep.numbers
-    for name in _MERGE_FIELDS:
+    has_terms = any(getattr(keep, name) is not None for name in _TERM_FIELDS)
+    for name in _MERGE_FIELDS if has_terms else (*_MERGE_FIELDS, *_TERM_FIELDS):
         value = getattr(other, name)
         if getattr(keep, name) is None and value is not None:
             setattr(keep, name, value)
@@ -458,8 +462,9 @@ def ensure_cancel_fact(db: Session, contract: Contract) -> None:
     """Put the cancel-by date of an active contract into "Coming up" as a fact on its newest document.
 
     Nothing is added when one of its documents already has a cancel-by fact for that date. The caller commits.
+    A date computed from terms moves on with every renewal, so :mod:`app.services.contract_dates` keeps it instead.
     """
-    if contract.status != "active" or contract.cancel_by is None:
+    if contract.status != "active" or contract.cancel_by is None or contract.notice_count is not None:
         return
     file_ids = [
         fid
@@ -543,6 +548,11 @@ def contract_to_dict(db: Session, contract: Contract) -> dict[str, Any]:
         "start_date": contract.start_date.isoformat() if contract.start_date else None,
         "renews_on": contract.renews_on.isoformat() if contract.renews_on else None,
         "cancel_by": contract.cancel_by.isoformat() if contract.cancel_by else None,
+        "withdraw_until": contract.withdraw_until.isoformat() if contract.withdraw_until else None,
+        "term_months": contract.term_months,
+        "notice_count": contract.notice_count,
+        "notice_unit": contract.notice_unit,
+        "renewal_months": contract.renewal_months,
         "status": contract.status,
         "merged": [{"id": i, "name": n or p, "provider": p, "reference": r} for i, n, p, r in merged],
         "one_off": contract.status == "suggested" and is_one_off(contract.kind),

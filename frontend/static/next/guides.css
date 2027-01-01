@@ -1,0 +1,43 @@
+/* A contract with its terms, the move, the new address and the first tax return (#2147); on top of settings.css. */
+.guide fieldset { min-width: 0; margin: 26px 0 0; padding: 0; border: 0; }
+.guide legend { padding: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.guide small, .guide .small { color: var(--muted); font-size: 15px; font-weight: 450; }
+.guide .small { margin-top: 18px; }
+.guide .back { margin-bottom: 8px; }
+.guide .primary { margin-top: 14px; }
+.guide .acts .primary { margin-top: 0; }
+.guide textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--edge); border-radius: calc(10px * var(--round, 1)); background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; font-weight: 450; resize: vertical; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 0 14px; }
+.suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 10px 0 0; font-size: 16px; }
+.next-step { margin-top: 22px; }
+#wrong:empty, #withdraw:empty { display: none; }
+#wrong { margin-top: 14px; font-size: 16px; }
+.aside { margin-top: 18px; border-top: 1px solid var(--line); }
+.aside > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--link); font-weight: 620; cursor: pointer; list-style: none; }
+.aside > summary::-webkit-details-marker { display: none; }
+.aside[open] > summary svg { transform: rotate(90deg); }
+.aside li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 48px; }
+.guide ol { margin: 8px 0 14px; padding-left: 24px; }
+.guide ol li { display: list-item; margin: 10px 0; }
+.when { color: var(--muted); font-size: 16px; }
+.when.late { color: var(--danger); }
+.steps { display: grid; gap: 12px; margin-top: 12px; }
+.steps:has(.line) { gap: 0; }
+.steps .check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: calc(18px * var(--round, 1)); }
+.steps .check > strong, .steps .check > .when { display: block; }
+.steps .check p { margin: 10px 0 14px; font-size: 17px; }
+.steps .line, .people .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; }
+.steps .line .info, .people .line .info { flex: 1 1 220px; }
+.people .acts { gap: 4px 8px; }
+.people .acts .outline { min-height: 44px; padding: 6px 14px; }
+
+/* The one tip on the start page (#2142) */
+.tip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 920px; margin: 26px auto 40px; padding: 20px 24px; border: 1.5px solid var(--line); border-radius: calc(20px * var(--round, 1)); background: var(--surface); }
+.tip > div:first-child { flex: 1 1 300px; }
+.tip h2 { font-size: 19px; }
+.tip p { font-size: 17px; }
+
+@media (max-width: 760px) {
+  .tip { margin: 18px 14px 28px; padding: 18px; }
+}
+.tip-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }

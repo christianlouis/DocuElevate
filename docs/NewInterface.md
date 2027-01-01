@@ -360,6 +360,14 @@ block, because nothing has to be done about them yet.
 list (`next/_due.html`). On phones a day shows only how many tasks it has. Overdue tasks from before these weeks and tasks
 without a date have no place there, so the page counts them and links to the list. The classic interface has only the list.
 
+`OwnDate` rows (`app/services/own_dates.py`) are dates without a letter: what a person adds, steps of the move plan, the last
+day to cancel or withdraw from a contract entered by hand, and the day of a tax return. The list, the calendar, the
+subscribed calendar and `due_now()` read them next to the facts. `ref` names where a date comes from and is unique per
+person, so computing it again changes the row instead of adding one. The how-to is [here](howto/FirstFlat.md).
+
+The start page shows at most one tip (`app/services/tips.py`), never next to open tasks. A new tip is one entry in `TIPS`
+with a condition; keep it to things that help right now.
+
 `/tax/<year>` and `/upcoming` show the numbers of the classic pages, because `app/views/next_tax.py` calls the same
 functions. Both belong to the feature `tax_and_deadlines` and are in the account dialog.
 

@@ -1,0 +1,55 @@
+{# The plan for a move: a day and nine steps, of which the next three are open (#2140). See guides.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("move.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings guide" id="move">
+  <h1>{{ _("move.title") }}</h1>
+  {% if not day %}
+  <p>{{ _("move.intro") }}</p>
+  <form data-move-day>
+    <label>{{ _("move.day") }}<input type="date" name="day" required></label>
+    <button type="submit" class="primary">{{ _("move.start") }}</button>
+  </form>
+  {% else %}
+  <p>{{ _("move.on", date=format_date_l10n(day)) }}</p>
+  {% if now %}
+  <h2>{{ _("move.now") }}</h2>
+  <ul class="steps">
+    {% for step in now %}
+    <li class="check">
+      <strong>{{ _("move.step." ~ step.key ~ ".title") }}</strong>
+      <span class="when{{ ' late' if step.day < today }}">{{ _("move.until", date=format_date_l10n(step.day)) }}</span>
+      <p>{{ _("move.step." ~ step.key ~ ".why") }}</p>
+      <div class="acts">
+        {% if step.path %}{% set outside = step.path.startswith("https://") %}<a class="primary" href="{{ step.path }}"{% if outside %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ _("move.step." ~ step.key ~ ".act") }}</a>{% endif %}
+        <button type="button" class="outline" data-date="{{ step.id }}" data-status="done" aria-label="{{ _('next.upcoming.done') }}: {{ _('move.step.' ~ step.key ~ '.title') }}">{{ ui.icon("check", 18) }}{{ _("next.upcoming.done") }}</button>
+        <button type="button" class="textbtn" data-date="{{ step.id }}" data-status="dismissed" aria-label="{{ _('move.not_needed') }}: {{ _('move.step.' ~ step.key ~ '.title') }}">{{ _("move.not_needed") }}</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="sumup"><strong>{{ _("move.all_done") }}</strong><span>{{ _("move.all_done_text") }}</span></div>
+  {% endif %}
+  {% if later %}
+  <details class="aside"><summary>{{ _("move.later", count=later | length) }}{{ ui.icon("right", 20) }}</summary>
+    <ul>{% for step in later %}<li>{{ _("move.step." ~ step.key ~ ".title") }} <span class="when">{{ _("move.until", date=format_date_l10n(step.day)) }}</span></li>{% endfor %}</ul></details>
+  {% endif %}
+  {% if finished %}
+  <details class="aside"><summary>{{ _("move.finished", count=finished | length) }}{{ ui.icon("right", 20) }}</summary>
+    <ul>{% for step in finished %}<li><span>{{ _("move.step." ~ step.key ~ ".title") }}{% if step.status == "dismissed" %} <span class="when">{{ _("move.not_needed") }}</span>{% endif %}</span>
+      <button type="button" class="textbtn" data-date="{{ step.id }}" data-status="open" aria-label="{{ _('next.upcoming.reopen') }}: {{ _('move.step.' ~ step.key ~ '.title') }}">{{ _("next.upcoming.reopen") }}</button></li>{% endfor %}</ul></details>
+  {% endif %}
+  <details class="aside"><summary>{{ _("move.change") }}{{ ui.icon("right", 20) }}</summary>
+    <form data-move-day>
+      <label>{{ _("move.day") }}<input type="date" name="day" required value="{{ day.isoformat() }}"></label>
+      <div class="acts"><button type="submit" class="primary">{{ _("move.change_save") }}</button><button type="button" class="textbtn danger" data-move-forget>{{ _("move.forget") }}</button></div>
+    </form></details>
+  {% endif %}
+  <p class="danger" id="wrong" role="alert"></p>
+  <p class="small">{{ _("move.no_advice") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

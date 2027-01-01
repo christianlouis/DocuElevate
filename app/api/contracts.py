@@ -7,18 +7,19 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
 from app.database import get_db
 from app.models import Contract, ContractDocument, ContractPrice, ContractReview, FileRecord
-from app.services import contract_people, contract_reviews
+from app.services import contract_dates, contract_people, contract_reviews, move_plan, own_dates
 from app.tasks.contract_reviews import review_contracts
 from app.utils.contract_review import CATEGORIES
+from app.utils.contract_terms import MAX_NOTICE, MAX_TERM_MONTHS, UNITS, Terms, compute
 from app.utils.contracts import (
     MERGED,
     OPEN_STATUSES,
@@ -28,6 +29,8 @@ from app.utils.contracts import (
     ensure_cancel_fact,
     merge_contracts,
     next_cancel_dates,
+    provider_key,
+    reference_key,
     same_contract,
     unmerge_contract,
 )
@@ -41,13 +44,31 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["contracts"])
 
+MAX_CONTRACTS = 2000
+
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-class ContractBody(BaseModel):
-    """Fields a person may set on a contract. Unknown fields are rejected."""
+class TermsBody(BaseModel):
+    """When a contract can be left. Without ``renewal_months`` it runs on without a limit after the term."""
 
     model_config = ConfigDict(extra="forbid")
+
+    start_date: dt.date | None = None
+    term_months: int | None = Field(default=None, ge=0, le=MAX_TERM_MONTHS)
+    notice_count: int | None = Field(default=None, ge=0, le=MAX_NOTICE)
+    notice_unit: Literal["day", "week", "month"] | None = None
+    renewal_months: int | None = Field(default=None, ge=1, le=120)
+
+    @model_validator(mode="after")
+    def _whole_notice(self) -> TermsBody:
+        if self.notice_count is not None and self.notice_unit not in UNITS:
+            raise ValueError("A notice period needs its unit")
+        return self
+
+
+class ContractBody(TermsBody):
+    """Fields a person may set on a contract. Unknown fields are rejected."""
 
     provider: str | None = Field(default=None, min_length=1, max_length=200)
     name: str | None = Field(default=None, max_length=120)
@@ -62,9 +83,9 @@ class ContractBody(BaseModel):
     currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
     period: str | None = None
     payment_kind: str | None = None
-    start_date: dt.date | None = None
     renews_on: dt.date | None = None
     cancel_by: dt.date | None = None
+    withdraw_until: dt.date | None = None
     cancelled_on: dt.date | None = None
     ended_on: dt.date | None = None
     status: str | None = None
@@ -204,12 +225,11 @@ def dismiss_contracts(request: Request, body: DismissBody, db: DbSession) -> dic
     return {"dismissed": dismissed}
 
 
-@router.patch("/contracts/{contract_id}")
-@require_login
-def update_contract(request: Request, contract_id: int, body: ContractBody, db: DbSession) -> dict[str, Any]:
-    """Confirm, edit or end a contract. A changed price keeps the old one in the history."""
-    contract = _get(db, request, contract_id)
-    data = body.model_dump(exclude_unset=True)
+_TERMS = frozenset(TermsBody.model_fields)
+
+
+def _check(db: Session, owner_id: str | None, data: dict[str, Any]) -> None:
+    """Refuse values that are not on the lists, and properties and people of somebody else."""
     if "status" in data and data["status"] not in STATUSES:
         raise HTTPException(status_code=422, detail="Unknown status")
     if data.get("period") is not None and data["period"] not in PERIOD_MONTHS:
@@ -219,13 +239,68 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
     if data.get("category") is not None and data["category"] not in CATEGORIES:
         raise HTTPException(status_code=422, detail="Unknown category")
     if data.get("project_id") is not None:
-        mine = {p.id for p in contract_reviews.properties_of(db, contract.owner_id)}
-        if data["project_id"] not in mine:
+        if data["project_id"] not in {p.id for p in contract_reviews.properties_of(db, owner_id)}:
             raise HTTPException(status_code=422, detail="Unknown property")
     if data.get("person_key") is not None:
-        people = contract_people.people_for(db, contract.owner_id)
+        people = contract_people.people_for(db, owner_id)
         if data["person_key"] not in {one.key for one in people.everybody}:
             raise HTTPException(status_code=422, detail="Unknown person")
+
+
+@router.post("/contracts/terms")
+@require_login
+def compute_terms(request: Request, body: TermsBody) -> dict[str, Any]:
+    """Compute until when a contract with these terms has to be cancelled. Nothing is stored."""
+    try:
+        result = compute(Terms(**body.model_dump()), dt.date.today())
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail="Dates out of range") from exc
+    if result is None:
+        return {"known": False}
+    return {
+        "known": True,
+        "any_time": result.any_time,
+        "cancel_by": result.cancel_by.isoformat() if result.cancel_by else None,
+        "ends_on": result.ends_on.isoformat() if result.ends_on else None,
+    }
+
+
+@router.post("/contracts", status_code=201)
+@require_login
+def add_contract(request: Request, body: ContractBody, db: DbSession) -> dict[str, Any]:
+    """Add a contract by hand, for example one that was made online and never came as a letter."""
+    if is_limited_token(request):
+        raise HTTPException(status_code=403, detail="Adding a contract needs a full sign-in")
+    data = body.model_dump(exclude_unset=True)
+    provider = str(data.get("provider") or "").strip()
+    key = provider_key(provider)
+    if not key:
+        raise HTTPException(status_code=422, detail="A contract needs a provider")
+    owner_id = get_current_owner_id(request)
+    if _own(db, request).count() >= MAX_CONTRACTS:
+        raise HTTPException(status_code=409, detail="Too many contracts")
+    _check(db, owner_id, data)
+    if data.get("price_cents") is not None:
+        data["currency"] = str(data.get("currency") or "EUR").upper()
+    data.update(provider=provider, status="active", source="user")
+    contract = Contract(owner_id=owner_id, provider_key=key[:200], decided_at=dt.datetime.now(dt.timezone.utc), **data)
+    if data.get("reference"):
+        contract.reference_key = reference_key(data["reference"])
+    db.add(contract)
+    db.flush()
+    contract_dates.sync(db, contract)
+    move_plan.contract_added(db, own_dates.account(owner_id), contract.category)
+    db.commit()
+    return contract_to_dict(db, contract)
+
+
+@router.patch("/contracts/{contract_id}")
+@require_login
+def update_contract(request: Request, contract_id: int, body: ContractBody, db: DbSession) -> dict[str, Any]:
+    """Confirm, edit or end a contract. A changed price keeps the old one in the history."""
+    contract = _get(db, request, contract_id)
+    data = body.model_dump(exclude_unset=True)
+    _check(db, contract.owner_id, data)
     if "price_cents" in data and contract.price_cents is not None and data["price_cents"] != contract.price_cents:
         db.add(
             ContractPrice(
@@ -238,6 +313,9 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
         )
     if data.get("currency"):
         data["currency"] = data["currency"].upper()
+    if "cancel_by" in data and not _TERMS & set(data):
+        # The day comes from the person now, not from terms that say something else.
+        data.update(notice_count=None, notice_unit=None)
     for key, value in data.items():
         setattr(contract, key, value)
     if "status" in data:
@@ -248,6 +326,7 @@ def update_contract(request: Request, contract_id: int, body: ContractBody, db: 
     if set(data) - {"status", "payment_kind", "project_id", "person_key", "cancelled_on", "ended_on"}:
         contract.source = "user"
     ensure_cancel_fact(db, contract)
+    contract_dates.sync(db, contract)
     db.commit()
     invalidate_upcoming_counts(contract.owner_id)
     return contract_to_dict(db, contract)
@@ -265,6 +344,8 @@ def merge_contract(request: Request, contract_id: int, body: MergeBody, db: DbSe
     if keep.id == other.id:
         raise HTTPException(status_code=422, detail="A contract cannot be merged with itself")
     merge_contracts(db, keep, other)
+    contract_dates.sync(db, keep)
+    contract_dates.sync(db, other)
     db.commit()
     return contract_to_dict(db, keep)
 
@@ -276,6 +357,9 @@ def unmerge(request: Request, contract_id: int, db: DbSession) -> dict[str, Any]
     contract = _own(db, request).filter(Contract.id == contract_id, Contract.status == MERGED).first()
     if contract is None:
         raise HTTPException(status_code=404, detail="Contract not found")
+    keep = db.get(Contract, contract.merged_into_id) if contract.merged_into_id else None
     unmerge_contract(db, contract)
+    for one in filter(None, (contract, keep)):
+        contract_dates.sync(db, one)
     db.commit()
     return contract_to_dict(db, contract)

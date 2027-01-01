@@ -165,9 +165,11 @@ def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None
     answer = (feed, language_of(db, owner_id)) if feed is not None else None
     for fact, record in rows:
         lines.extend(_event(fact, record, base_url, stamp, answer))
+    from app.services import own_dates
     from app.utils.receipt_session import calendar_lines
 
     lines.extend(calendar_lines(db, owner_id, base_url, stamp, now.date()))  # monthly receipts session (#1620)
+    lines.extend(own_dates.calendar_lines(db, owner_id, base_url, stamp, now.date()))  # dates without a letter (#2139)
     lines.append("END:VCALENDAR")
     return "\r\n".join(fold_line(line) for line in lines) + "\r\n"
 

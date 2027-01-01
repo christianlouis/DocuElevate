@@ -39,6 +39,7 @@ MILESTONE_ORDER = [
     "Kernjob",
     "Trennung",
     "Alltag",
+    "Erste eigene Wohnung",
     "Vorgänge",
     "Vollständig",
     "Antworten",

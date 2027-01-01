@@ -105,17 +105,17 @@
     show(false);
     const finished = counted && !document.getElementById('due-done').hidden;
     (finished ? document.querySelector('#due-done strong')
-      : next && !next.hidden ? next.querySelector('a') : page.querySelector('h1')).focus();
+      : next && !next.hidden ? next.querySelector('.info') : page.querySelector('h1')).focus();
     const said = page.dataset[{ done: 'saidDone', dismissed: 'saidDismissed', open: 'saidOpen' }[status]];
     ui.later(said.replace('{label}', () => line.dataset.label), {
-      path: `/api/facts/${encodeURIComponent(line.dataset.fact)}`,
+      path: line.dataset.own ? `/api/own-dates/${Number(line.dataset.own)}` : `/api/facts/${encodeURIComponent(line.dataset.fact)}`,
       method: 'PATCH',
       body: { status },
       back: (error) => {
         if (error?.status === 404) return true; // the letter is gone, and so is the line
         show(true);
         if (error) ui.notice(document.body.dataset.error);
-        else line.querySelector('a').focus();
+        else line.querySelector('.info').focus();
         return false;
       },
     });
@@ -192,7 +192,7 @@
     if (block.state(due.length - gone.size).left) return; // the last answer did not arrive and is open again
     block.restart();
     drawBlock();
-    due.find((line) => !line.hidden && !gone.has(line))?.querySelector('a').focus();
+    due.find((line) => !line.hidden && !gone.has(line))?.querySelector('.info').focus();
   });
 
   document.addEventListener('click', async (event) => {

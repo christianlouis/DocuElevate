@@ -34,6 +34,7 @@ from app.views.financial_accounts import router as financial_accounts_router  # 
 from app.views.general import router as general_router
 from app.views.google_drive import router as google_drive_router
 from app.views.guided_setup import router as guided_setup_router  # Guided setup (#1607)
+from app.views.guides import router as guides_router  # Contract terms, move, first tax return (#2147)
 from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
@@ -142,6 +143,7 @@ router.include_router(reply_drafts_router)  # /reply-drafts and /files/<id>/repl
 router.include_router(send_documents_router)  # /files/<id>/send
 router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
+router.include_router(guides_router)  # /contracts/new, /move, /tax/first; before /tax/{year}
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(guided_setup_router)  # Guided setup (/setup/guided)

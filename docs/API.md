@@ -2293,6 +2293,8 @@ by themselves. Suggestions the search did not confirm get the status `replaced`.
 | Method and path | Purpose |
 |---|---|
 | `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `dismissed`, `replaced`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. `one_off` marks a suggestion that looks like a ticket or voucher, `same_as` names the contract a row probably repeats. `properties` lists the caller's properties, `persons` everybody a contract can belong to and `by_person` who has contracts, with `monthly_cents`; each contract names its group in `person`. Rent the caller receives has `income: true` and is in no total, nor are prices in other currencies than euros. `can_review` says whether the AI may search, `review` is the state of the last search. |
+| `POST /api/contracts` | Add a contract by hand (`provider` is required). `start_date`, `term_months`, `notice_count`, `notice_unit` (`day`, `week`, `month`) and `renewal_months` (0 or null: open-ended after the term) give the cancel-by date. `PATCH` takes the same fields; a `cancel_by` set by hand replaces the computed one. |
+| `POST /api/contracts/terms` | Work out the cancel-by date from the same fields without storing anything. |
 | `POST /api/contracts/review` | Search all of the caller's letters for contracts; answers `202`, `409` while a search is running and `403` when it is switched off. |
 | `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit name, category, property (`project_id`, one of `properties`), person (`person_key`, one of `persons`, or null to go by the holder), provider, price, period and dates, `cancelled_on` and `ended_on` included. On the day after `ended_on` the contract is marked as ended. `payment_kind` (`standing_order`, `transfer`, `direct_debit` or null) says how you pay; see [reminders for standing orders](howto/StandingOrders.md). A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
 | `POST /api/contracts/dismiss` | Body `{"ids": [n, …]}`: take suggestions that are no contracts off the list. `PATCH` with `status: suggested` puts one back. |
@@ -2301,6 +2303,23 @@ by themselves. Suggestions the search did not confirm get the status `replaced`.
 
 Every endpoint works on the caller's own contracts; another user's get `404`. The page is `/contracts`, linked
 from "Coming up". Writing or sending a cancellation is not part of it.
+
+### Own dates, move plan, first tax return and tips
+
+Behind the pages `/move`, `/move/address`, `/tax/first` and "Coming up" (see [Your First Own Flat](howto/FirstFlat.md)).
+Everything belongs to the caller alone; another user's id gets `404`.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/own-dates` | Add a date without a letter: `{"title": "…", "due_date": "2027-03-01"}`. |
+| `PATCH /api/own-dates/{id}` | `status`: `open`, `done` or `dismissed`. |
+| `DELETE /api/own-dates/{id}` | Delete a date the caller added; `409` for dates of the move plan, a contract or a tax return. |
+| `PUT /api/move`, `DELETE /api/move` | Plan the move for a `day`, or move its open steps; delete the plan. |
+| `PUT /api/move/address` | Keep the old address (`old`) and the new one (`name`, `street`, `zip`, `city`). The new one becomes the sender of letters. |
+| `PATCH /api/move/senders` | Mark one of the listed senders (`key`) as `done`, `skip` or open (null). |
+| `POST /api/move/letters` | Prepare the letter to a sender as a draft; answers its `id`. Nothing is sent. |
+| `PUT /api/first-tax/{year}` | Remind of the last day, `kind`: `required`, `voluntary` or null for no reminder. |
+| `POST /api/tips/{key}/close`, `PUT /api/tips` | Close one tip for good; switch tips `on` or off. |
 
 ## Tax relevance
 

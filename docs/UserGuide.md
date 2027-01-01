@@ -675,6 +675,9 @@ the contracts of each of your properties together, such as the electricity of a 
 **By kind** sorts all of them by loans, insurance, energy and so on. **By person** shows the contracts of each person; see below. The top shows what your active contracts cost per
 month and the next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
 
+Add a contract that came without a letter yourself: enter its start, minimum term and notice period, and DocuElevate works out
+the last day to cancel and reminds you. See [Your First Own Flat](howto/FirstFlat.md).
+
 When your Tribe has more people or you do somebody else's tax return, the page also shows **what each person pays per
 month**; click a name to see the contracts. The name of the holder in the letters says whose contract it is, compared
 with the people of your Tribes and those under **Account > Context for agents**. Contracts for the building of an owners'
