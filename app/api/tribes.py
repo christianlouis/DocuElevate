@@ -18,8 +18,8 @@ from app.services.outgoing_webhook import tribe_webhook_notes
 from app.utils import tribe_history
 from app.utils.destination_rules import members_taking_tribe_mail
 from app.utils.i18n import detect_language, translate
-from app.utils.reading_grants import end_without_shared_tribe
 from app.utils.tribe_colors import TRIBE_COLORS
+from app.utils.tribe_departure import DepartureError, count_visible_to_others, end_membership, refresh_search
 from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
 from app.utils.tribe_subscriptions import free_seat_missing
 from app.utils.user_scope import get_current_owner_id
@@ -567,6 +567,20 @@ def update_member_color(
     return {"user_id": membership.user_id, "color": membership.color}
 
 
+@router.get("/{tribe_id}/members/{membership_id}/departure")
+def preview_departure(request: Request, tribe_id: str, membership_id: int, db: DbSession) -> dict[str, int]:
+    """Say how many documents the others no longer see when this member is removed (Tribe admins only)."""
+    _require_admin(db, tribe_id, _current_user_id(request))
+    membership = (
+        db.query(TribeMembership)
+        .filter(TribeMembership.id == membership_id, TribeMembership.tribe_id == tribe_id)
+        .first()
+    )
+    if membership is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tribe member not found")
+    return {"documents": count_visible_to_others(db, tribe_id, str(membership.user_id))}
+
+
 @router.delete("/{tribe_id}/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_member(request: Request, tribe_id: str, membership_id: int, db: DbSession) -> None:
     actor_id = _current_user_id(request)
@@ -586,9 +600,12 @@ def remove_member(request: Request, tribe_id: str, membership_id: int, db: DbSes
         )
         if admin_count <= 1:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
-    db.delete(membership)
-    end_without_shared_tribe(db, str(membership.user_id))
+    try:
+        departure = end_membership(db, membership, removed_by=actor_id)
+    except DepartureError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nobody can leave their personal space")
     db.commit()
+    refresh_search(db, departure)
 
 
 def _tribe_ai_settings_payload(db: Session, tribe_id: str) -> dict[str, Any]:

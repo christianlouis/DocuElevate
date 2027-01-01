@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.73 (2027-01-01)
+
+### Features
+
+- **mobile**: Ask before AI reads documents and prepare the App Store listing
+  ([#2158](https://github.com/christianlouis/DocuElevate/pull/2158),
+  [`f12d1ff`](https://github.com/christianlouis/DocuElevate/commit/f12d1fffb2a706d2781d3eea163ca4b6f982708e))
+
+
+## v0.278.72 (2027-01-01)
+
+### Bug Fixes
+
+- People removed from a Tribe keep their own documents
+  ([#2160](https://github.com/christianlouis/DocuElevate/pull/2160),
+  [`7bae1e0`](https://github.com/christianlouis/DocuElevate/commit/7bae1e0c8713458c28ad142473047e502e82d963))
+
+
 ## v0.278.71 (2027-01-01)
 
 ### Bug Fixes

@@ -109,6 +109,7 @@ from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.signed_letters import check_signed_letter, read_signatures, replace_signed_copy  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
+from app.tasks.stamp_renewal import renew_stamps  # noqa: F401
 from app.tasks.storage_copies import queue_storage_copies  # noqa: F401
 from app.tasks.storage_links import end_storage_links  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
@@ -300,6 +301,12 @@ celery.conf.beat_schedule = {
     "find-missing-mail": {
         "task": "app.tasks.regular_mail.find_missing_mail",
         "schedule": crontab(minute="25", hour="3"),
+        "options": {"expires": 7200},
+    },
+    # When time stamps run out; renews them only with ARRIVAL_STAMP_RENEWAL_ENABLED (#2108)
+    "renew-stamps": {
+        "task": "app.tasks.stamp_renewal.renew_stamps",
+        "schedule": crontab(minute="40", hour="5"),
         "options": {"expires": 7200},
     },
     # Does nothing unless MATTERS_AI_ENABLED is on

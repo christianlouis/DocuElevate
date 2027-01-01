@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import DocumentMergeProposal, DuplicateCheck, DuplicateKey, FileRecord
+from app.models import DocumentMergeProposal, DuplicateCheck, DuplicateKey, DuplicateLook, FileRecord
 from app.utils.duplicate_look import (
     BETTER_NEW,
     EQUAL,
@@ -35,10 +35,23 @@ from app.utils.duplicate_look import (
     Verdict,
     alike,
     better,
+    coarse,
+    coarsely_alike,
+    first_pages_alike,
     quality,
     read_look,
+    telling,
 )
-from app.utils.duplicate_rules import KIND_INSIDE, KIND_MORE, Comparison, Content, compare, has_text, search_keys
+from app.utils.duplicate_rules import (
+    KIND_INSIDE,
+    KIND_MORE,
+    Comparison,
+    Content,
+    compare,
+    compare_looks,
+    has_text,
+    search_keys,
+)
 from app.utils.file_metadata import document_title, stored_metadata
 from app.utils.protection import clean_value, document_date, metadata_of
 
@@ -72,6 +85,8 @@ _CANDIDATES = 8
 _AS_SURE = 3
 #: So many more copies are looked at before a new version is called the better one.
 _MORE_COPIES = 3
+#: Less alike than this, even when drawn very small, are only different pictures.
+_COARSELY = 0.7
 _INDEX_BATCH = 200
 
 
@@ -151,6 +166,19 @@ def store_keys(db: Session, file_id: int, content: str | None) -> set[int]:
     return keys
 
 
+def store_look(db: Session, file_id: int, look: Look | None) -> bytes | None:
+    """Write how the first page of a document without text looks and return it; the caller commits.
+
+    Nothing is returned for a page that says too little. That it was looked at is written all the same.
+    """
+    small = look.pages[0].small if look is not None and telling(look) else None
+    db.execute(delete(DuplicateLook).where(DuplicateLook.file_id == file_id))
+    db.execute(
+        insert(DuplicateLook).values(file_id=file_id, small=small, coarse=coarse(small) if small is not None else None)
+    )
+    return small
+
+
 def _candidates(db: Session, record: FileRecord, keys: set[int]) -> list[int]:
     """Return the documents that share the most and the rarest keys with *record*, the nearest first."""
     shared = (
@@ -201,14 +229,55 @@ def _best(db: Session, record: FileRecord, new: Content, keys: set[int]) -> list
     return sorted(copies, key=lambda one: (-min(one[1].words, one[1].words_back), int(one[0].id)))
 
 
+def _look_alikes(db: Session, record: FileRecord, small: bytes | None) -> list[tuple[FileRecord, Comparison]]:
+    """Return documents without text whose first page looks like *small*, the most similar first."""
+    if small is None:
+        return []
+    rows = (
+        db.query(DuplicateLook.file_id, DuplicateLook.coarse)
+        .join(FileRecord, FileRecord.id == DuplicateLook.file_id)
+        .filter(DuplicateLook.coarse.isnot(None), DuplicateLook.file_id != record.id)
+        .filter(_same_owner(record), _in_archive())
+        .all()
+    )
+    shares = coarsely_alike(coarse(small), [row.coarse for row in rows])
+    near = sorted(
+        ((-share, int(row.file_id)) for share, row in zip(shares, rows, strict=True) if share >= _COARSELY),
+    )[:_CANDIDATES]
+    found = []
+    for _share, file_id in near:
+        look, other = db.get(DuplicateLook, file_id), db.get(FileRecord, file_id)
+        if look is not None and other is not None and file_id != record.split_parent_id:
+            waiting = check_of(db, file_id)
+            result = compare_looks(first_pages_alike(small, look.small))
+            sure = result.percent - 15 * (waiting is not None and waiting.state == HELD)
+            found.append((sure, other, result))
+    found.sort(key=lambda one: (-one[0], int(one[1].id)))
+    return [(other, result) for _sure, other, result in found]
+
+
+def _compared(record: FileRecord, other: FileRecord, looks: tuple[Look, Look] | None = None) -> Comparison:
+    """Compare two documents by their content, or by their pages alone where the new one has no text."""
+    if has_text(record.ocr_text):
+        return compare(content_of(record), content_of(other), alike(*looks) if looks else None)
+    # A page that only one of them has makes them different, whichever it is.
+    return compare_looks(min(alike(*looks), alike(*reversed(looks))) if looks else 0.0)
+
+
 # ---------------------------------------------------------------------------
 # Holding
 # ---------------------------------------------------------------------------
 
 
-def _takes_part(db: Session, record: FileRecord) -> bool:
-    """Whether a document is new and its owner can be asked."""
-    if record.is_duplicate or record.processed_file_path or record.assignment_pending or record.superseded_by_id:
+def _takes_part(db: Session, record: FileRecord, filed: bool) -> bool:
+    """Whether a document is new and its owner can be asked. *filed* is Tribe post that waited for its person."""
+    from app.services.tribe_invitations import has_no_login
+
+    if record.is_duplicate or record.assignment_pending or record.superseded_by_id:
+        return False
+    if record.processed_file_path and not filed:
+        return False
+    if record.owner_id and has_no_login(db, str(record.owner_id)):  # nobody would ever answer
         return False
     if record.delivery_suppressed:  # an old record that gets its file back
         return False
@@ -236,7 +305,34 @@ def hold_if_duplicate(file_id: int | None, content: str, metadata: dict[str, Any
         return False
 
 
-def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], payload: dict[str, Any]) -> bool:
+def hold_tribe_post(file_id: int | None, payload: dict[str, Any]) -> bool:
+    """Say whether post of a Tribe has to wait for the answer of the person it was just given to.
+
+    Until then nobody could say in whose archive to look. The letter is filed already, only its delivery waits:
+    *payload* says how to go on with it.
+    """
+    if not file_id or not settings.duplicate_check_enabled:
+        return False
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is None or not record.tribe_intake:
+                return False
+            return _check(db, file_id, str(record.ocr_text or ""), stored_metadata(record), payload, filed=True)
+    except Exception as error:  # noqa: BLE001 - as above
+        logger.warning("Duplicate check of Tribe post %s failed: %s", file_id, type(error).__name__)
+        return False
+
+
+def _check(
+    db: Session,
+    file_id: int,
+    content: str,
+    metadata: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    filed: bool = False,
+) -> bool:
     record = db.get(FileRecord, file_id)
     if record is None:
         return False
@@ -246,17 +342,18 @@ def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], pa
             check.payload = json.dumps(payload, ensure_ascii=False, default=str)
             db.commit()
         return bool(check.state == HELD)
-    taking_part = _takes_part(db, record)
+    taking_part = _takes_part(db, record, filed)
+    look = None if has_text(content) or not taking_part else read_look(_drawable(record))  # drawn before the lock
     _lock(db, record.owner_id)
     keys = store_keys(db, file_id, content)
     if not taking_part:
         db.commit()
         return False
+    small = None if has_text(content) else store_look(db, file_id, look)
     # Stored now and not only when it is filed, because the next copy may come before that.
     record.ocr_text = content or None
     record.ai_metadata = json.dumps({**stored_metadata(record), **metadata}, ensure_ascii=False, default=str)
-    new = content_of(record)
-    found = _best(db, record, new, keys) if keys else []
+    found = _best(db, record, content_of(record), keys) if keys else _look_alikes(db, record, small)
     limit = settings.duplicate_check_percent
     if not found or found[0][1].percent < limit - _NEAR:
         db.commit()
@@ -265,19 +362,20 @@ def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], pa
     copies = [int(copy.id) for copy, _result in found[1:]]
 
     def hold() -> None:
-        record.document_title = document_title(metadata, record.original_filename)
+        if not filed:
+            record.document_title = document_title(metadata, record.original_filename)
         _hold(db, record, other, result, payload)
 
-    if result.percent >= limit:
+    if keys and result.percent >= limit:
         hold()  # releases the lock; the pages are looked at afterwards
         _look_at_both(db, file_id, copies=copies)
         return True
     db.commit()
-    looks = read_look(_drawable(record)), read_look(_drawable(other))
-    if looks[0] is None or looks[1] is None:
+    new, old = look or read_look(_drawable(record)), read_look(_drawable(other))
+    if new is None or old is None:
         return False
-    likeness = alike(looks[0], looks[1])
-    result = compare(new, content_of(other), likeness)
+    looks = new, old
+    result = _compared(record, other, looks)
     if result.percent < limit:
         return False
     _lock(db, record.owner_id)
@@ -349,8 +447,11 @@ def _look_at_both(
             another = db.get(FileRecord, copy)
             if another is None or another.superseded_by_id or another.owner_id != record.owner_id:
                 continue
-            result = compare(content_of(record), content_of(another))
-            found = _with_looks(asdict(result), new, read_look(_drawable(another)))
+            look = read_look(_drawable(another))
+            result = _compared(record, another, (new, look) if new and look and not has_text(record.ocr_text) else None)
+            if result.percent < settings.duplicate_check_percent:
+                continue
+            found = _with_looks(asdict(result), new, look)
             if found["better"] != BETTER_NEW:
                 _hold(db, record, another, result, None)
                 details = found
@@ -364,7 +465,7 @@ def _look_at_both(
 
 def _with_looks(details: dict[str, Any], new: Look | None, old: Look | None) -> dict[str, Any]:
     marks = [quality(look) if look else None for look in (new, old)]
-    verdict = better(marks[0], marks[1], words=details["words"], words_back=details["words_back"])
+    verdict = better(marks[0], marks[1], words=details["words"] or 0, words_back=details["words_back"] or 0)
     return {
         **details,
         "look": round(100 * alike(new, old)) if new and old else None,
@@ -479,7 +580,10 @@ def undelivered(db: Session) -> list[int]:
             DuplicateCheck.state.in_((SEPARATE, REPLACED)),
             DuplicateCheck.payload.isnot(None),
             DuplicateCheck.decided_at < _now() - timedelta(minutes=30),
-            FileRecord.processed_file_path.is_(None),
+            or_(
+                FileRecord.processed_file_path.is_(None),
+                FileRecord.tribe_intake.is_(True),  # filed before it had its person, but not delivered
+            ),
         )
         .limit(200)
     )
@@ -512,8 +616,7 @@ def release_lonely(db: Session) -> int:
         record = db.get(FileRecord, check.file_id)
         if record is None:
             continue  # in the trash; it is looked at when it comes back
-        content = str(record.ocr_text or "")
-        found = _best(db, record, content_of(record), search_keys(content)) if has_text(content) else []
+        found = _search_again(db, record)
         if settings.duplicate_check_enabled and found and found[0][1].percent >= settings.duplicate_check_percent:
             _hold(db, record, *found[0], None)
             _look_at_both(db, int(record.id), copies=[int(copy.id) for copy, _result in found[1:]])
@@ -524,6 +627,45 @@ def release_lonely(db: Session) -> int:
         _queue_filing(int(record.id))
         released += 1
     return released
+
+
+def _search_again(db: Session, record: FileRecord) -> list[tuple[FileRecord, Comparison]]:
+    """Return what the archive holds of a document that was compared before."""
+    content = str(record.ocr_text or "")
+    if has_text(content):
+        return _best(db, record, content_of(record), search_keys(content))
+    look = db.get(DuplicateLook, record.id)
+    return _look_alikes(db, record, look.small if look else None)
+
+
+def index_looks(db: Session, seconds: float) -> int:
+    """Draw the first page of documents without text that were not looked at yet, for at most so many *seconds*.
+
+    Commits after each document, because drawing one can take seconds.
+    """
+    end, done, after = time.monotonic() + seconds, 0, 0
+    nothing = exists().where(DuplicateKey.file_id == FileRecord.id, DuplicateKey.key == NOTHING)
+    while time.monotonic() < end:
+        record = (
+            db.query(FileRecord)
+            .filter(
+                FileRecord.id > after,
+                or_(nothing, FileRecord.ocr_text.is_(None)),
+                FileRecord.processed_file_path.isnot(None),
+                _in_archive(),
+                ~exists().where(DuplicateLook.file_id == FileRecord.id),
+            )
+            .order_by(FileRecord.id)
+            .first()
+        )
+        if record is None:
+            break
+        after, path = int(record.id), _drawable(record)
+        db.commit()  # nothing is kept open while the page is drawn
+        store_look(db, after, read_look(path, 1))
+        db.commit()
+        done += 1
+    return done
 
 
 def index_archive(db: Session, seconds: float) -> int:

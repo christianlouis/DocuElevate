@@ -180,7 +180,8 @@
     "disabled": "Tälle palvelimelle ei voi rekisteröityä.",
     "smtp_unavailable": "Rekisteröityminen ei ole mahdollista, koska sähköpostin lähetystä ei ole määritetty palvelimella.",
     "invite_code": "Kutsukoodi",
-    "invite_code_hint": "Uuteen tiliin tarvitaan tällä hetkellä koodi. Anna saamasi koodi."
+    "invite_code_hint": "Uuteen tiliin tarvitaan tällä hetkellä koodi. Anna saamasi koodi.",
+    "closed": "Tälle palvelimelle voi tällä hetkellä luoda uuden tilin vain kutsulla. Jos sinut on kutsuttu, avaa kutsussa oleva linkki. Voit myös käyttää omaa DocuElevate-palvelinta."
   },
   "onboarding": {
     "title": "Ota tilisi käyttöön",
@@ -287,7 +288,18 @@
     "open_document": "Avaa asiakirja",
     "correct": "Korjaa tiedot",
     "per_storage": "Tarkista jokainen tallennuspaikka",
-    "older_on_web": "Vanhemmat, joilla ei ole kiirettä (verkkosivu)"
+    "older_on_web": "Vanhemmat, joilla ei ole kiirettä (verkkosivu)",
+    "version_new": "Uusi",
+    "version_old": "Arkistossa",
+    "version_better": "Parempi",
+    "version_quality": "Laatu {score}/100",
+    "version_added": "Lisätty {date}",
+    "version_page": "Sivu {page}/{pages}",
+    "version_no_page": "Tätä sivua ei ole tässä",
+    "version_back": "Molempien edellinen sivu",
+    "version_next": "Molempien seuraava sivu",
+    "version_large": "{version}: näytä sivu {page} suurena",
+    "version_close": "Sulje"
   },
   "metadata": {
     "edit": "Muokkaa",
@@ -480,5 +492,17 @@
     "crashed_text": "Näet nyt aiemman käyttöliittymän. Kirjeillesi ei tapahtunut mitään.",
     "crashed_retry": "Yritä uudelleen",
     "crashed_ok": "Jatka tällä"
+  },
+  "ai_consent": {
+    "title": "Saako tekoäly lukea asiakirjasi?",
+    "what": "Jotta otsikko, lähettäjä, päivämäärä ja summa täytetään puolestasi, palvelimesi lähettää asiakirjojesi tekstin tekoälypalveluille. Teksti voi sisältää henkilötietoja.",
+    "who": "Nämä palvelut saavat tekstin:",
+    "without": "Ilman tekoälyä voit tallentaa asiakirjasi aivan samalla tavalla. Silloin kirjoitat otsikon, lähettäjän ja päivämäärän itse.",
+    "change": "Voit muuttaa tätä profiilissasi milloin tahansa.",
+    "allow": "Salli tekoäly",
+    "decline": "Käytä ilman tekoälyä",
+    "more": "Mitä tarkalleen lähetetään",
+    "switch": "Tekoäly lukee asiakirjani",
+    "switch_hint": "Lähettää asiakirjojesi tekstin tekoälypalveluille, jotta otsikko, lähettäjä ja päivämäärä täytetään puolestasi."
   }
 }

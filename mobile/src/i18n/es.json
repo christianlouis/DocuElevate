@@ -180,7 +180,8 @@
     "disabled": "El registro no está disponible en este servidor.",
     "smtp_unavailable": "El registro no está disponible porque el correo no está configurado.",
     "invite_code": "Código de invitación",
-    "invite_code_hint": "Por ahora necesitas un código para crear una cuenta. Introduce el que te han dado."
+    "invite_code_hint": "Por ahora necesitas un código para crear una cuenta. Introduce el que te han dado.",
+    "closed": "Por ahora, las cuentas nuevas en este servidor son solo por invitación. Si te han invitado, abre el enlace de tu invitación. También puedes usar tu propio servidor DocuElevate."
   },
   "onboarding": {
     "title": "Configura tu cuenta",
@@ -287,7 +288,18 @@
     "open_document": "Abrir el documento",
     "correct": "Corrige los datos",
     "per_storage": "Revisa cada almacenamiento",
-    "older_on_web": "Los más antiguos pueden esperar (página web)"
+    "older_on_web": "Los más antiguos pueden esperar (página web)",
+    "version_new": "Nuevo",
+    "version_old": "En el archivo",
+    "version_better": "Mejor",
+    "version_quality": "Calidad {score} de 100",
+    "version_added": "Añadido el {date}",
+    "version_page": "Página {page} de {pages}",
+    "version_no_page": "Aquí no existe esta página",
+    "version_back": "Página anterior de ambos",
+    "version_next": "Página siguiente de ambos",
+    "version_large": "{version}: ver la página {page} en grande",
+    "version_close": "Cerrar"
   },
   "metadata": {
     "edit": "Editar",
@@ -480,5 +492,17 @@
     "crashed_text": "Ahora ves la anterior. A tus cartas no les ha pasado nada.",
     "crashed_retry": "Intentar de nuevo",
     "crashed_ok": "Seguir con esta"
+  },
+  "ai_consent": {
+    "title": "¿Puede la IA leer tus documentos?",
+    "what": "Para rellenar por ti el título, el remitente, la fecha y el importe, tu servidor envía el texto de tus documentos a servicios de IA. Ese texto puede contener información personal.",
+    "who": "Estos servicios reciben el texto:",
+    "without": "Sin IA puedes guardar tus documentos igualmente. En ese caso, tú introduces el título, el remitente y la fecha.",
+    "change": "Puedes cambiarlo en tu perfil en cualquier momento.",
+    "allow": "Permitir la IA",
+    "decline": "Usar sin IA",
+    "more": "Qué se envía exactamente",
+    "switch": "La IA lee mis documentos",
+    "switch_hint": "Envía el texto de tus documentos a servicios de IA para que el título, el remitente y la fecha se rellenen por ti."
   }
 }

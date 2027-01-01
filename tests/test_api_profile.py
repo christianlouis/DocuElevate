@@ -659,3 +659,32 @@ class TestProfileEndpoints:
         response = prof_client.get("/account/profile", follow_redirects=False)
         # AUTH_ENABLED=False in tests so no redirect; page should render
         assert response.status_code in (200, 302)
+
+
+@pytest.mark.unit
+class TestAiConsentOpen:
+    """The iPhone app asks before AI reads documents, but only while nobody decided (Apple guideline 5.1.2(i))."""
+
+    @pytest.mark.parametrize(
+        ("choice", "instance", "tribe", "expected"),
+        [
+            (None, True, None, True),
+            (None, True, True, True),
+            (None, True, False, False),
+            (None, False, None, False),
+            (True, True, None, False),
+            (False, True, None, False),
+        ],
+    )
+    def test_only_an_undecided_account_is_asked(self, prof_session, monkeypatch, choice, instance, tribe, expected):
+        from app.api.profile import _consent_open
+        from app.models import TribeMembership, TribeSettings
+
+        monkeypatch.setattr("app.utils.ai_consent.settings.ai_processing_default_enabled", instance)
+        profile = UserProfile(user_id="julia", ai_processing_enabled=choice)
+        prof_session.add(profile)
+        if tribe is not None:
+            prof_session.add(TribeMembership(tenant_id="default", tribe_id="t1", user_id="julia"))
+            prof_session.add(TribeSettings(tribe_id="t1", ai_default_enabled=tribe))
+        prof_session.commit()
+        assert _consent_open(prof_session, profile) is expected

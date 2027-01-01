@@ -32,8 +32,9 @@ from sqlalchemy.orm import Session
 
 from app import database
 from app.config import settings
-from app.models import ArrivalStamp, FileRecord, InboundMail, InboundMailFile, MailStamp, VersionStamp
+from app.models import ArrivalStamp, FileRecord, InboundMail, InboundMailFile, MailStamp, StampRenewal, VersionStamp
 from app.utils import original_copy
+from app.utils.evidence_record import expiry_of
 
 logger = logging.getLogger(__name__)
 # The library writes a traceback for every certificate that it cannot trace back to a list.
@@ -67,8 +68,8 @@ class StampError(Exception):
 
 
 def provider_name() -> str | None:
-    """Name the service that receives the checksums, or None while the switch is off."""
-    if not settings.arrival_stamp_enabled:
+    """Name the service that receives the checksums, or None while the switches are off."""
+    if not (settings.arrival_stamp_enabled or settings.arrival_stamp_renewal_enabled):
         return None
     return urlparse(settings.arrival_stamp_url).hostname
 
@@ -191,20 +192,32 @@ def _authority(certificate: Any) -> str:
     return str(value[0] if isinstance(value, list) else value)[:255]
 
 
-def _unstamped() -> Any:
+def _unstamped(path: Any = _files.c.original_file_path) -> Any:
     return (
-        func.coalesce(_files.c.original_file_path, "") != "",
+        func.coalesce(path, "") != "",
         # The path, not only the document: an original that was replaced later gets a stamp of its own.
-        ~exists().where(_stamps.c.file_id == _files.c.id, _stamps.c.source_path == _files.c.original_file_path),
+        ~exists().where(_stamps.c.file_id == _files.c.id, _stamps.c.source_path == path),
     )
 
 
-def _waiting(since: datetime) -> Any:
+def _waiting(since: datetime, path: Any = _files.c.original_file_path) -> Any:
     return (
-        *_unstamped(),
+        *_unstamped(path),
         # An original that was replaced later is new again, however old the document is.
         or_(_files.c.created_at >= since, exists().where(_stamps.c.file_id == _files.c.id)),
     )
+
+
+def _new_originals(db: Session, since: datetime) -> list[tuple[int, str]]:
+    """New originals and the files they were made from, newest first."""
+    rows = [
+        (int(file_id), str(source))
+        for path in (_files.c.sent_file_path, _files.c.original_file_path)
+        for file_id, source in db.execute(
+            select(_files.c.id, path).where(*_waiting(since, path)).order_by(_files.c.id.desc()).limit(BATCH)
+        )
+    ]
+    return sorted(rows, key=lambda row: -row[0])[:BATCH]
 
 
 def stamp_file(path: Path, lane: str = ORIGINAL) -> dict[str, Any]:
@@ -217,9 +230,9 @@ def stamp_file(path: Path, lane: str = ORIGINAL) -> dict[str, Any]:
     return stamp_digest(original_copy.sha256_of(path), lane)
 
 
-def stamp_digest(digest: str, lane: str) -> dict[str, Any]:
+def stamp_digest(digest: str, lane: str, *, wait: float = 0) -> dict[str, Any]:
     """Like ``stamp_file``, for a SHA-256 checksum in hexadecimal."""
-    token = request_token(bytes.fromhex(digest), lane=lane)
+    token = request_token(bytes.fromhex(digest), wait=wait, lane=lane)
     status = _check(token, bytes.fromhex(digest))
     return {
         "sha256": digest,
@@ -227,6 +240,7 @@ def stamp_digest(digest: str, lane: str) -> dict[str, Any]:
         "stamped_at": status.timestamp,
         "authority": _authority(status.signing_cert),
         "issuer_state": PENDING,
+        "expires_at": expiry_of(token),
     }
 
 
@@ -240,16 +254,16 @@ def _stamp_one(file_id: int, source: str, relative: Path, lane: str) -> None:
             db.rollback()  # a second run was faster, or the document was deleted meanwhile
 
 
-def _stamp_rows(rows: Any, lane: str, result: dict[str, int]) -> int | None:
-    """Stamp *rows* until the run has used its requests. Return the last document that is settled, if any."""
-    settled = None
+def _stamp_rows(rows: Any, lane: str, result: dict[str, int]) -> tuple[int | None, bool]:
+    """Stamp *rows* until the run has used its requests. Return the last settled document, and if all rows are."""
+    settled, done = None, 0
     for file_id, source in rows:
         if result["stamped"] + result["archive"] >= settings.arrival_stamp_per_run:
             break
         relative = original_copy.inside_workdir(source)
         if relative is None or not (Path(settings.workdir) / relative).is_file():
             result["missing"] += 1
-            settled = int(file_id)
+            settled, done = int(file_id), done + 1
             continue
         if _busy(lane):
             break
@@ -266,8 +280,8 @@ def _stamp_rows(rows: Any, lane: str, result: dict[str, int]) -> int | None:
             result["failed"] += 1
             logger.warning("Original of document %s got no time stamp: %s", file_id, exc)
             break
-        settled = int(file_id)
-    return settled
+        settled, done = int(file_id), done + 1
+    return settled, done == len(rows)
 
 
 def _stamp_archive(client: Any, result: dict[str, int]) -> None:
@@ -288,7 +302,7 @@ def _stamp_archive(client: Any, result: dict[str, int]) -> None:
         client.delete(f"{_KEY}archive-below")
         client.set(f"{_KEY}archive-done", "1", ex=86400)
         return
-    settled = _stamp_rows(rows, ARCHIVE, result)
+    settled, _ = _stamp_rows(rows, ARCHIVE, result)
     if settled is not None:
         client.set(f"{_KEY}archive-below", settled)
 
@@ -355,15 +369,9 @@ def stamp_new_originals() -> dict[str, int]:
     if not settings.arrival_stamp_enabled:
         return result
     with database.SessionLocal() as db:
-        rows = db.execute(
-            select(_files.c.id, _files.c.original_file_path)
-            .where(*_waiting(datetime.now(UTC) - LOOKBACK))
-            .order_by(_files.c.id.desc())
-            .limit(BATCH)
-        ).all()
-    settled = _stamp_rows(rows, ORIGINAL, result)
+        rows = _new_originals(db, datetime.now(UTC) - LOOKBACK)
     # Only when no original is waiting: the record of a letter names the stamp of the stack it was cut from.
-    if not rows or settled == rows[-1][0]:
+    if _stamp_rows(rows, ORIGINAL, result)[1]:
         if _stamp_mails(result, datetime.now(UTC) - LOOKBACK, ORIGINAL):
             _stamp_versions(result)
     left = settings.arrival_stamp_per_run - result["stamped"] - result["archive"]
@@ -382,9 +390,12 @@ def overdue() -> bool:
 
     now = datetime.now(UTC)
     with database.SessionLocal() as db:
-        query = select(_files.c.id).where(*_waiting(now - LOOKBACK), _files.c.created_at < now - OVERDUE).limit(1)
+        late = [
+            select(_files.c.id).where(*_waiting(now - LOOKBACK, path), _files.c.created_at < now - OVERDUE).limit(1)
+            for path in (_files.c.original_file_path, _files.c.sent_file_path)
+        ]
         mails = _mails_waiting(now - LOOKBACK).where(InboundMail.received_at < now - OVERDUE).limit(1)
-        if db.execute(query).first() is not None or db.execute(mails).first() is not None:
+        if any(db.execute(query).first() is not None for query in (*late, mails)):
             return True
     return version_overdue(now - OVERDUE)
 
@@ -451,6 +462,8 @@ def look_up_issuers() -> int:
             waiting.append((version, hashlib.sha256(str(version.record).encode()).digest()))
         for mail in db.query(MailStamp).filter_by(issuer_state=PENDING).order_by(MailStamp.id.desc()).limit(20):
             waiting.append((mail, bytes.fromhex(str(mail.sha256))))
+        for renewal in db.query(StampRenewal).filter_by(issuer_state=PENDING).order_by(StampRenewal.id).limit(20):
+            waiting.append((renewal, bytes.fromhex(str(renewal.sha256))))
         for stamp, digest in waiting:
             token = cms.ContentInfo.load(stamp.token)
             country = country_of(_check(token, digest).signing_cert)
@@ -471,14 +484,10 @@ def look_up_issuers() -> int:
 # ---------------------------------------------------------------------------
 
 
-def stamp_of(db: Session, record: FileRecord) -> ArrivalStamp | None:
-    """Return the stamp of the original as it is stored now."""
-    return (
-        db.query(ArrivalStamp)
-        .filter_by(file_id=record.id, source_path=record.original_file_path)
-        .order_by(ArrivalStamp.id)
-        .first()
-    )
+def stamp_of(db: Session, record: FileRecord, *, sent: bool = False) -> ArrivalStamp | None:
+    """Return the stamp of the original as it is stored now, or of the file that was *sent* and became a PDF."""
+    path = record.sent_file_path if sent else record.original_file_path
+    return db.query(ArrivalStamp).filter_by(file_id=record.id, source_path=path).order_by(ArrivalStamp.id).first()
 
 
 def write_container(stamp: ArrivalStamp, filename: str) -> Path | None:
@@ -490,11 +499,21 @@ def write_container(stamp: ArrivalStamp, filename: str) -> Path | None:
     source = Path(settings.workdir).resolve() / relative if relative else None
     if source is None or not source.is_file():
         return None
-    return pack(source, filename, str(stamp.sha256), bytes(stamp.token))
+    return pack(source, filename, str(stamp.sha256), stamp)
 
 
-def pack(source: Path, filename: str, sha256: str, token: bytes) -> Path | None:
-    """Like ``write_container``, for any stamped file. None when *source* no longer has the checksum *sha256*."""
+def pack(source: Path, filename: str, sha256: str, stamp: Any) -> Path | None:
+    """Like ``write_container``, for any stamped file. None when *source* no longer has the checksum *sha256*.
+
+    A stamp that was renewed goes in as an evidence record, which holds the first stamp and all later ones.
+    """
+    from app.utils.stamp_renewal import BrokenChain, record_of
+
+    try:
+        evidence = record_of(stamp, sha256)
+    except BrokenChain as exc:
+        logger.error("The renewed time stamp of %s does not hold: %s", source, exc)
+        return None
     folder = Path(settings.workdir) / "tmp"
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, prefix="stamp-", suffix=".asics", delete=False) as handle:
@@ -507,7 +526,10 @@ def pack(source: Path, filename: str, sha256: str, token: bytes) -> Path | None:
                 while chunk := original.read(1024 * 1024):
                     digest.update(chunk)
                     entry.write(chunk)
-            package.writestr("META-INF/timestamp.tst", token)
+            if evidence is None:
+                package.writestr("META-INF/timestamp.tst", bytes(stamp.token))
+            else:
+                package.writestr("META-INF/evidencerecord.ers", evidence)
         if digest.hexdigest() == sha256:
             return target
         logger.error("%s is no longer the file that was stamped", source)

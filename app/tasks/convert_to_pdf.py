@@ -513,6 +513,8 @@ def convert_to_pdf(
         if file_id is None:
             # The converter writes a different PDF each time, so only the original can be recognised again.
             kwargs["source_filehash"] = hash_file(file_path)
+            if path != file_path:
+                kwargs["sent_file"] = file_path
         process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
         return path
 

@@ -47,6 +47,7 @@ ENGAGEMENT_TABLES: tuple[str, ...] = ("file_shares", "shared_links", "document_c
 PATH_COLUMNS: tuple[str, ...] = (
     "local_filename",
     "original_file_path",
+    "sent_file_path",
     "processed_file_path",
     "original_pdfa_path",
     "processed_pdfa_path",

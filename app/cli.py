@@ -832,6 +832,44 @@ def relink_files_command(
     )
 
 
+@cli.command("renew-stamps", help=translate("cli.renew_help"))
+@click.option("--json-output", is_flag=True, help=translate("cli.relink_json"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.renew_apply"))
+@click.pass_context
+def renew_stamps_command(ctx: click.Context, json_output: bool, apply_: bool) -> None:
+    """Show which time stamps run out within a year, and renew them with --apply (#2108)."""
+    from app import database
+    from app.utils import stamp_renewal
+
+    json_output = json_output or ctx.obj["fmt"] == "json"
+    covered, problem = 0, None
+    if apply_:
+        stamp_renewal.note_expiry()
+        try:
+            for _ in range(stamp_renewal.MAX_TREES):
+                if not (done := stamp_renewal.renew()):
+                    break
+                covered += done
+        except stamp_renewal.NotRenewed as exc:
+            problem = str(exc)
+    with database.SessionLocal() as db:
+        status = stamp_renewal.status(db)
+    first = status["first_expiry"]
+    report = {"dry_run": not apply_, "covered_now": covered, **status, "first_expiry": first and first.isoformat()}
+    if json_output:
+        _output(report, "json")
+    else:
+        if not apply_:
+            click.echo(translate("cli.renew_dry_run"))
+        for name in ("stamps", "renewed", "unread", "due", "lost", "requests"):
+            click.echo(f"{translate(f'cli.renew_{name}')}: {status[name]}")
+        click.echo(f"{translate('cli.renew_first')}: {first.date() if first else '-'}")
+        if apply_:
+            click.echo(f"{translate('cli.renew_covered')}: {covered}")
+    if problem:
+        raise click.ClickException(problem)
+
+
 @cli.command("restore-check", help=translate("cli.restore_help"))
 @click.option("--database-at", required=True, metavar="TIME", help=translate("cli.restore_database_at"))
 @click.option("--files-from", required=True, metavar="TIME", help=translate("cli.restore_files_from"))
@@ -909,6 +947,50 @@ def restore_originals_command(ctx: click.Context, apply_changes: bool) -> None:
         if not apply_changes:
             click.echo(translate("cli.originals_dry_run"))
     ctx.exit(1 if result["failed"] else 0)
+
+
+@cli.command("tribe-departures", help=translate("cli.departures_help"))
+@click.option("--undo", "departure_id", type=int, metavar="ID", help=translate("cli.departures_undo"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.departures_apply"))
+@click.pass_context
+def tribe_departures_command(ctx: click.Context, departure_id: int | None, apply_: bool) -> None:
+    """List who was removed from a Tribe with how many documents, or move such documents back (#2113)."""
+    from app.database import SessionLocal
+    from app.models import TribeDeparture
+    from app.utils import tribe_departure
+
+    with SessionLocal() as db:
+        if departure_id is None:
+            rows = [
+                {
+                    "id": row.id,
+                    "tribe_id": row.tribe_id,
+                    "user_id": row.user_id,
+                    "documents": len(tribe_departure.moved_ids(row)),
+                    "created_at": row.created_at.isoformat(),
+                    "undone_at": row.undone_at.isoformat() if row.undone_at else None,
+                }
+                for row in db.query(TribeDeparture).order_by(TribeDeparture.id.desc())
+            ]
+            _output(rows, ctx.obj["fmt"])
+            return
+        departure = db.get(TribeDeparture, departure_id)
+        if departure is None:
+            raise click.ClickException(translate("cli.departures_unknown"))
+        try:
+            # The dry run does the same work and throws it away, so it finds the same obstacles.
+            file_ids = tribe_departure.take_back(db, departure)
+        except tribe_departure.DepartureError as exc:
+            raise click.ClickException(translate(f"cli.departures_{exc.code}")) from None
+        if apply_:
+            db.commit()
+            tribe_departure.refresh_search(db, departure, file_ids)
+        else:
+            db.rollback()
+    if ctx.obj["fmt"] == "json":
+        _output({"applied": apply_, "file_ids": file_ids}, "json")
+    else:
+        click.echo(translate("cli.departures_done" if apply_ else "cli.departures_dry_run", count=str(len(file_ids))))
 
 
 @cli.command("emergency-login", help=translate("cli.emergency_help"))

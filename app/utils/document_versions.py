@@ -175,7 +175,10 @@ def keep_received(db: Session, record: FileRecord) -> None:
         steps = [{"step": "unlock", "by": MACHINE}, UNRECORDED]
         _add_row(db, record, number, original, digest, steps, kind=PROCESSED, name=original.name, made_from=0)
         return
-    steps = [] if digest == record.filehash else [UNRECORDED]
+    if record.sent_file_path:
+        steps = [{"step": "convert", "by": MACHINE}]
+    else:
+        steps = [] if digest == record.filehash else [UNRECORDED]
     _add_row(db, record, 0, original, digest, steps, kind=RECEIVED, name=name)
 
 
