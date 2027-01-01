@@ -1,0 +1,42 @@
+{# What a new price means (#2151): old, new, the difference in a year, until when to react. See guides.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("price_change.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+{% set name = (change.contract.name or change.contract.provider) if change.contract else file.document_title %}
+<div class="page slim settings guide">
+  <a class="back" href="/files/{{ file.id }}">{{ ui.icon("left") }}{{ _("living.to_letter") }}</a>
+  <h1>{{ name }}</h1>
+  <div class="sumup">
+    <strong>{{ _("price_change.from_to", old=old, new=new) if old else _("price_change.to", new=new) }}{% if change.period %} {{ _("price_change.per", period=_("contracts.period_" ~ change.period)) }}{% endif %}</strong>
+    <span>{% if change.fact.due_date %}{{ _("price_change.since", date=format_date_l10n(change.fact.due_date)) }} {% endif %}
+    {%- if change.year_cents %}{{ _("price_change.year_more" if change.year_cents > 0 else "price_change.year_less", amount=year) }}
+    {%- elif not old %}{{ _("price_change.no_old") }}{% endif %}</span>
+  </div>
+
+  <h2>{{ _("price_change.react") }}</h2>
+  {% if change.last_day %}
+  <p><strong>{{ _("price_change.last_day", date=format_date_l10n(change.last_day)) }}</strong>{% if change.last_day < today %} {{ _("price_change.over") }}{% endif %}</p>
+  {% if change.last_day_quote %}<p class="quote">{{ _("living.quote", text=change.last_day_quote) }}</p>{% endif %}
+  {% else %}
+  <p>{{ _("price_change.no_day") }}</p>
+  {% endif %}
+  {% if law %}
+  <p>{{ _("price_change.law_" ~ change.category) }} <a class="link" href="{{ law }}" target="_blank" rel="noopener noreferrer">{{ _("living.law") }}</a></p>
+  {% else %}
+  <p>{{ _("price_change.law_other") }}</p>
+  {% endif %}
+  <p>{{ _("price_change.before") }}</p>
+
+  <p class="danger" id="wrong" role="alert"></p>
+  <div class="acts choices">
+    {% if can_cancel %}<button type="button" class="outline" data-cancel="{{ change.contract.id }}">{{ ui.icon("pen", 18) }}{{ _("reply.write_cancellation") }}</button>{% endif %}
+    {% if change.category == "home" %}<a class="outline" href="/files/{{ file.id }}/reply">{{ ui.icon("pen", 18) }}{{ _("reply.write") }}</a>{% endif %}
+    {% if can_take %}<button type="button" class="textbtn" data-price="{{ change.contract.id }}" data-cents="{{ change.new_cents }}">{{ _("price_change.take") }}</button>{% endif %}
+    {% if change.contract %}<a class="textbtn" href="/contracts/{{ change.contract.id }}/terms">{{ _("price_change.contract") }}</a>{% endif %}
+  </div>
+  <p class="small">{{ _("living.no_advice") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

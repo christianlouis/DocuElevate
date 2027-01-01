@@ -67,6 +67,7 @@ from app.api.letter_looks import router as letter_looks_router  # Looks of own l
 from app.api.letter_senders import router as letter_senders_router  # Senders of own letters (#2058)
 from app.api.letter_texts import router as letter_texts_router  # Own texts for letters (#2064)
 from app.api.letters import router as letters_router  # Printed letters
+from app.api.living import router as living_router
 from app.api.logs import router as logs_router
 from app.api.matters import router as matters_router
 from app.api.missing_documents import router as missing_documents_router  # What did not arrive (#1948)
@@ -269,6 +270,7 @@ router.include_router(document_signatures_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(guides_router)
+router.include_router(living_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)
 router.include_router(assignment_rules_router)

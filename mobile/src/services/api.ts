@@ -16,7 +16,7 @@ import {
   type AttentionList,
   type AttentionSummary,
 } from "../utils/attention";
-import type { LettersData, Show, Mark, QuestionsData, StartData, TribeData } from "../next/types";
+import type { ContractsData, Due, LettersData, Mark, QuestionsData, Show, StartData, TribeData, UpcomingData } from "../next/types";
 import { mapQuestions, type QuestionList } from "../utils/conversation";
 import { mapLook, NO_LOOK, type Look } from "../utils/brand";
 import { mapTribeChoice, NO_CHOICE, type TribeChoice } from "../utils/tribes";
@@ -715,6 +715,19 @@ class DocuElevateAPI {
 
   async getStart(): Promise<StartData> {
     return this.request("GET", "/api/mobile/start");
+  }
+
+  async getUpcoming(): Promise<UpcomingData> {
+    return this.request("GET", "/api/mobile/upcoming");
+  }
+
+  /** Mark a task as done or not needed, or open it again. */
+  async setDue({ id, own }: Pick<Due, "id" | "own">, status: "done" | "dismissed" | "open"): Promise<void> {
+    await this.request("PATCH", own ? `/api/own-dates/${own}` : `/api/facts/${id}`, { body: { status } });
+  }
+
+  async getContracts(): Promise<ContractsData> {
+    return this.request("GET", "/api/contracts?status=active");
   }
 
   async getLetterQuestions(kind?: string): Promise<QuestionsData> {
