@@ -60,6 +60,7 @@
         {% call line(_("signature.title"), "signature") %}{{ _("signature.way_" ~ signature) }}{% endcall %}
         {% call line(_("reply.text"), "text") %}{{ _("reply.text_ai") if content.by_ai else _("reply.text_own") if content.edited else parts.gap("body") if draft.kind == "reply" else _("reply.text_template") }}<small>{{ _("reply.text_change") }}</small>{% endcall %}
       </div>
+      {% if asked is not none or (can_write and draft.kind == "reply") %}{% include "next/_asked.html" %}{% endif %}
       {{ parts.enclosures_field(not filed_already) }}
       {{ parts.total() }}
       {% for one in ("recipient", "sender", "number", "notice_day") if one in sources and sources[one].file_id %}{% if loop.first %}<p class="hint">{{ _("reply.read_there") }}

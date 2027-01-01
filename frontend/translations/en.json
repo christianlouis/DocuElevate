@@ -9244,5 +9244,19 @@
   "posted.receipt_hint": "Scan or photograph the receipt of the post office first. Then you find it here.",
   "posted.see": "Receipt: {title}",
   "posted.line": "Posted by you on {date}.",
-  "posted.remove": "Delete this note"
+  "posted.remove": "Delete this note",
+  "asked.title": "Documents they ask for",
+  "asked.text": "The AI reads which documents the letter asks for. DocuElevate then looks for them among your own documents.",
+  "asked.read": "Find the documents",
+  "asked.nothing": "The AI found no document that the letter asks for. Read the letter to be sure.",
+  "asked.check": "Tick what should go along. Check against the letter that nothing is missing.",
+  "asked.enclosed": "is enclosed",
+  "asked.no_pdf": "has no PDF to print",
+  "asked.look": "Look at it",
+  "asked.look_at": "Look at {title}",
+  "asked.missing": "Not found.",
+  "asked.take": "Enclose the ticked ones",
+  "asked.again": "Search again",
+  "asked.busy": "Searching, this takes a moment.",
+  "reply.error_asked_failed": "The AI did not return a usable list just now. Try again, or choose the enclosures yourself."
 }

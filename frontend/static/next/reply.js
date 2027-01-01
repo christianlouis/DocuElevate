@@ -102,6 +102,31 @@
     });
   }
 
+  // The documents that the letter asks for, see next/_asked.html.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-asked-read], [data-asked-take]');
+    if (!button) return;
+    const place = button.closest('[data-asked]');
+    if ('askedTake' in button.dataset) {
+      const list = enclosures();
+      const ticked = [...place.querySelectorAll('input:checked:not(:disabled)')].map((box) => Number(box.value));
+      const more = [...new Set(ticked)].filter((id) => !list.some((one) => one.file_id === id));
+      if (more.length) keepEnclosures([...list, ...more.map((id) => ({ file_id: id }))], '[data-open]');
+      return;
+    }
+    run(async () => {
+      button.disabled = true;
+      place.querySelector('[data-busy]').hidden = false;
+      try {
+        await ui.api(`${path}/asked${button.dataset.askedRead ? '?again=true' : ''}`, { method: 'POST' });
+        await refresh();
+      } finally {
+        button.disabled = false;
+        place.querySelector('[data-busy]').hidden = true;
+      }
+    });
+  });
+
   document.addEventListener('letterpicked', (event) => {
     const list = enclosures();
     const { file_id: id } = event.detail;

@@ -9248,5 +9248,19 @@
   "posted.receipt_hint": "Scanne oder fotografiere zuerst den Beleg der Post. Dann findest du ihn hier.",
   "posted.see": "Beleg: {title}",
   "posted.line": "Von dir verschickt am {date}.",
-  "posted.remove": "Eintrag löschen"
+  "posted.remove": "Eintrag löschen",
+  "asked.title": "Verlangte Unterlagen",
+  "asked.text": "Die KI liest heraus, welche Unterlagen der Brief verlangt. DocuElevate sucht sie dann in deinen eigenen Dokumenten.",
+  "asked.read": "Unterlagen suchen",
+  "asked.nothing": "Die KI hat im Brief keine verlangten Unterlagen gefunden. Lies zur Sicherheit selbst nach.",
+  "asked.check": "Kreuze an, was mit soll. Vergleiche mit dem Brief, ob etwas fehlt.",
+  "asked.enclosed": "liegt bei",
+  "asked.no_pdf": "hat kein druckbares PDF",
+  "asked.look": "Ansehen",
+  "asked.look_at": "{title} ansehen",
+  "asked.missing": "Nicht gefunden.",
+  "asked.take": "Angekreuzte als Anlage beilegen",
+  "asked.again": "Noch einmal suchen",
+  "asked.busy": "Die Suche läuft, das dauert einen Moment.",
+  "reply.error_asked_failed": "Die KI hat gerade keine brauchbare Liste geliefert. Versuch es noch einmal oder wähle die Anlagen selbst."
 }

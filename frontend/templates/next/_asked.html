@@ -1,0 +1,33 @@
+{# The documents that the answered letter asks for, each with own documents that may be meant (#1944). reply.js reads the
+   list, searches again, and puts the ticked ones behind the letter. Nothing goes along that the person did not confirm. #}
+<section class="asked" aria-labelledby="asked-title" data-asked>
+  <h2 id="asked-title">{{ _("asked.title") }}</h2>
+  {% if asked is none %}
+  <p>{{ _("asked.text") }}</p>
+  <button type="button" class="outline" data-asked-read>{{ ui.icon("search", 18) }}{{ _("asked.read") }}</button>
+  {% elif not asked %}
+  <p role="status">{{ _("asked.nothing") }}</p>
+  {% else %}
+  <p>{{ _("asked.check") }}</p>
+  {% set ready = [] %}
+  {% for one in asked %}
+  <fieldset data-asked-row>
+    <legend>{{ one.name }}{% if one.year and one.year | string not in one.name %} {{ one.year }}{% endif %}</legend>
+    <blockquote>{{ one.quote }}</blockquote>
+    {% for hit in one.candidates %}
+    {% if hit.usable and not hit.enclosed %}{% set _seen = ready.append(hit.id) %}{% endif %}
+    <div class="asked-hit">
+      <label class="choice"><span class="info"><strong>{{ hit.title }}</strong><span>{{ [hit.sender, format_date_l10n(hit.day) if hit.day else "", _("asked.enclosed") if hit.enclosed else _("asked.no_pdf") if not hit.usable else ""] | select | join(" · ") }}</span></span>
+        <input type="checkbox" value="{{ hit.id }}"{% if hit.ticked or hit.enclosed %} checked{% endif %}{% if hit.enclosed or not hit.usable %} disabled{% endif %}></label>
+      <a class="textbtn" href="/files/{{ hit.id }}" target="_blank" rel="noopener" aria-label="{{ _('asked.look_at', title=hit.title) }}">{{ _("asked.look") }}</a>
+    </div>
+    {% else %}
+    <p class="asked-missing"><strong>{{ _("asked.missing") }}</strong> <a href="/add" target="_blank" rel="noopener">{{ _("enclosure.upload") }}</a></p>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  {% if ready %}<button type="button" class="outline" data-asked-take>{{ ui.icon("plus", 18) }}{{ _("asked.take") }}</button>{% endif %}
+  <button type="button" class="textbtn" data-asked-read="again">{{ _("asked.again") }}</button>
+  {% endif %}
+  <p role="status" data-busy hidden>{{ _("asked.busy") }}</p>
+</section>

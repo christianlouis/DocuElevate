@@ -2534,6 +2534,9 @@ scopes get `403`. Nothing is sent. See [Write Letters](howto/WriteLetters.md).
 - `POST /api/reply-drafts/{id}/write` with `notes` lets the AI write the text of a free reply. `check` lists dates and
   numbers that are neither in the letter nor in the notes. `{"undo": true}` in a `PATCH` brings the previous text back.
   `409` when AI may not be used or gave no usable text.
+- `POST /api/reply-drafts/{id}/asked` lets the AI read which documents the answered letter asks for and searches the
+  caller's own documents. `asked` then lists each with `name`, `quote`, `year` and `found` (`file_id`, `match` `strong`
+  or `weak`). `?again=true` only searches again, without AI. Nothing is enclosed by this.
 - `POST /api/reply-drafts/{id}/file` stores it as a PDF document and returns `file_id`. `409` while there are gaps, or
   when it is filed already.
 - `DELETE /api/reply-drafts/{id}` deletes a draft that is not filed.

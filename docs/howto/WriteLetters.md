@@ -212,6 +212,21 @@ A **free reply** starts with address, number and date filled in and an empty tex
   so that you check it.
 - The text before it is kept: **Change the text > Bring back the previous text**.
 
+## Collect the documents they ask for
+
+When a letter asks for documents, start a **free reply** and choose **Find the documents**. The AI reads the list from
+the letter, under the same conditions as for writing a reply. Each entry quotes the words of the letter it comes from;
+what does not stand in the letter is dropped. DocuElevate then looks for each one among **your own** documents, by title,
+kind and text, and shows at most three with sender and date. That search uses no AI.
+
+- Only a single clear match is ticked in advance. Look at it before you take it.
+- **Not found** means that no document of yours fits. Upload it, or choose it yourself under **Enclosures**, and choose
+  **Search again**.
+- **Enclose the ticked ones** puts them behind your letter. Nothing goes along before that, and nothing is sent.
+- Compare with the letter: the AI may have missed a document.
+
+Documents of other people in your Tribe are never suggested, also not those they share with you.
+
 ## File it
 
 **File as a PDF** makes the letter a document of its own, in the same matter as the letter it answers. Whoever may see

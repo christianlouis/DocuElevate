@@ -494,6 +494,14 @@ def replace_text(db: Session, draft: LetterDraft, parts: dict[str, str], **more:
     db.flush()
 
 
+def keep_asked(db: Session, draft: LetterDraft, asked: list[dict[str, Any]]) -> None:
+    """Keep the list of documents that the letter asks for (#1944). The caller commits."""
+    if draft.filed_at is not None:
+        raise ReplyError("filed")
+    draft.content = json.dumps({**content_of(draft), "asked": asked}, ensure_ascii=False)
+    db.flush()
+
+
 # ---------------------------------------------------------------------------
 # What to know about it
 # ---------------------------------------------------------------------------
