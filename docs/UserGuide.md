@@ -728,6 +728,9 @@ When a letter that comes every month, quarter or year is missing, **What is comi
 coming?**. You answer with **Still coming**, **Not this time** or **No longer coming**. See
 [Regular Mail That Does Not Arrive](howto/RegularMail.md).
 
+**What is missing** puts these letters, missing bank statements, tax documents, property documents and receipts into one
+list. The start page names it only when something is missing. See [What Is Missing](howto/MissingDocuments.md).
+
 ### E-invoices
 
 An e-invoice carries its values as data, so DocuElevate reads them exactly, without OCR or AI: invoice number, date,

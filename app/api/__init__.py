@@ -70,6 +70,7 @@ from app.api.letters import router as letters_router  # Printed letters
 from app.api.living import router as living_router
 from app.api.logs import router as logs_router
 from app.api.matters import router as matters_router
+from app.api.missing_documents import router as missing_documents_router  # What did not arrive (#1948)
 from app.api.mobile import router as mobile_router
 from app.api.mobile_next import router as mobile_next_router
 from app.api.notifications import router as notifications_router
@@ -220,6 +221,7 @@ router.include_router(document_versions_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
 router.include_router(matters_router)
+router.include_router(missing_documents_router, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 router.include_router(regular_mail_router, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 router.include_router(projects_router)
 router.include_router(audit_logs_router)

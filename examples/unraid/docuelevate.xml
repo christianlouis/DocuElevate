@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>docuelevate</Name>
+  <Repository>ghcr.io/christianlouis/docuelevate:lite</Repository>
+  <Registry>https://github.com/christianlouis/DocuElevate/pkgs/container/docuelevate</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/christianlouis/DocuElevate/issues</Support>
+  <Project>https://github.com/christianlouis/DocuElevate</Project>
+  <Overview>DocuElevate reads your post: it recognises the text of scans and PDFs, names and sorts them, and files a copy in your storage. One container with one folder, for a household. AI is optional, with your own key or your own Ollama. Sign in as admin; the first password is in secrets/admin_password in the data folder.</Overview>
+  <Category>Productivity: Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8000]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/christianlouis/DocuElevate/main/browser-extension/icons/icon128.png</Icon>
+  <ExtraParams>--restart unless-stopped --stop-timeout 300</ExtraParams>
+  <Config Name="Web port" Target="8000" Default="8000" Mode="tcp" Description="Port of the web page." Type="Port" Display="always" Required="true" Mask="false">8000</Config>
+  <Config Name="Address in your browser" Target="EXTERNAL_HOSTNAME" Default="tower.local:8000" Mode="" Description="Host name or IP address and port under which you open DocuElevate, for example 192.168.1.20:8000. Any other address is refused with &quot;Invalid host header&quot;." Type="Variable" Display="always" Required="true" Mask="false">tower.local:8000</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/docuelevate" Mode="rw" Description="Documents, database and keys. Back up this whole folder." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/docuelevate</Config>
+  <Config Name="Folder to watch" Target="/scans" Default="" Mode="rw" Description="Optional: a share your scanner writes to. Enter /scans in the setup of DocuElevate." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="Documents at the same time" Target="LITE_WORKER_CONCURRENCY" Default="2" Mode="" Description="1 for a server with little memory." Type="Variable" Display="advanced" Required="false" Mask="false">2</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User that owns the data folder (Unraid: 99, nobody)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group that owns the data folder (Unraid: 100, users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+</Container>
