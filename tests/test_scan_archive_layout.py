@@ -7,6 +7,7 @@ from PIL import Image
 from pypdf import PdfReader
 
 from app.utils.scan_archive_writer import FONT, Page, Word, _line_boxes, write_candidate
+from tests.pdf_operators import modes_of_shown_text
 
 
 def test_overlapping_lines_and_small_print_remain_separate() -> None:
@@ -40,7 +41,7 @@ def test_vertical_margin_and_hyphen_keep_unicode_and_spaces(tmp_path: Path, down
     page = PdfReader(candidate).pages[0]
     assert page.extract_text().strip() == "Side label\nMehr-\nseitige Prüfung"
     ops = page.get_contents().operations
-    assert [args[0] for args, op in ops if op == b"Tr"] == [3] * 4
+    assert modes_of_shown_text(ops) == [3] * 4
     assert [args[1]["/ActualText"] for args, op in ops if op == b"BDC"] == ["Side label"]
     assert any(op == b"cm" and args[1] == (-1 if down else 1) for args, op in ops)
     cmap = page["/Resources"]["/Font"]["/F1"]["/ToUnicode"].get_data()
@@ -66,7 +67,7 @@ def test_ordinary_row_anchors_selectable_runs_to_scanned_words(tmp_path: Path) -
     ops = page.get_contents().operations
     starts = [float(args[0]) * 300 / 72 for args, op in ops if op == b"Td"]
     assert starts == pytest.approx([12, 212, 252, 331], abs=2.1)
-    assert [args[0] for args, op in ops if op == b"Tr"] == [3] * 4
+    assert modes_of_shown_text(ops) == [3] * 4
     strings = [args[0].original_bytes for args, op in ops if op == b"Tj"]
     assert [part.count(b"\x00 ") for part in strings] == [2, 1, 1, 0]
     assert all(part.endswith(b"\x00 ") for part in strings[:-1])
