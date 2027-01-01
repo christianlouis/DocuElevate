@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.74 (2027-01-01)
+
+### Bug Fixes
+
+- Make each scheduled dump once, add home server templates
+  ([#2166](https://github.com/christianlouis/DocuElevate/pull/2166),
+  [`3da0d1f`](https://github.com/christianlouis/DocuElevate/commit/3da0d1feca52377930f6f464ac2dd87c9f6eedab))
+
+
 ## v0.278.73 (2027-01-01)
 
 ### Features
