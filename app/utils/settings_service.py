@@ -3133,6 +3133,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paper_keep_hint_enabled": {
+        "category": "Processing",
+        "description_key": "paper.setting_hint",
+        "description": "Say at a letter whether its paper has to be kept, and until when at least",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "contract_review_ai_enabled": {
         "category": "Processing",
         "description_key": "contracts.setting_review_ai",

@@ -312,10 +312,14 @@ def _add_to_search(record: FileRecord) -> None:
 
 def mark_superseded(db: Session, old: FileRecord, new: FileRecord, reason: dict[str, Any]) -> None:
     """Mark *old* as replaced by *new*. Nothing is deleted; the caller commits."""
+    from app.services.paper_originals import hand_on
+
     old.superseded_by_id = new.id
     old.superseded_at = datetime.now(timezone.utc)
     detail = completeness_detail(old)
     detail["superseded_reason"] = reason
+    if hand_on(db, int(old.id), int(new.id)):
+        detail["paper_number_to"] = int(new.id)
     old.page_completeness_detail = json.dumps(detail)
     db.flush()
     _drop_from_search(old)
@@ -324,10 +328,15 @@ def mark_superseded(db: Session, old: FileRecord, new: FileRecord, reason: dict[
 
 def restore_superseded(db: Session, record: FileRecord) -> None:
     """Undo :func:`mark_superseded`; the caller commits."""
+    from app.services.paper_originals import hand_on
+
     record.superseded_by_id = None
     record.superseded_at = None
     detail = completeness_detail(record)
     detail.pop("superseded_reason", None)
+    moved_to = detail.pop("paper_number_to", None)
+    if moved_to:
+        hand_on(db, int(moved_to), int(record.id))
     detail["restored_at"] = datetime.now(timezone.utc).isoformat()
     record.page_completeness_detail = json.dumps(detail)
     db.flush()

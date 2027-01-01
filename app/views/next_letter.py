@@ -14,6 +14,7 @@ from app.services.document_history import history_of
 from app.services.document_signatures import report_of
 from app.services.letters import sent_as
 from app.services.matters import direction_of
+from app.services.paper_originals import known_places, paper_of
 from app.services.payment_reminders import replaced_payments
 from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
@@ -28,6 +29,7 @@ from app.utils.i18n import detect_language
 from app.utils.letter_questions import incomplete_letters, letters_without_person
 from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
+from app.utils.paper_keep import hint_for
 from app.utils.protection import LEVEL_E
 from app.utils.split_edit import is_split
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
@@ -279,6 +281,9 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         else [],
         "paid_on": paid.paid_on if paid else None,
         "arrival_stamp": stamp_of(db, record),
+        "paper": paper_of(db, int(record.id)),
+        "paper_places": known_places(db, request) if can_edit else [],
+        "paper_keep": hint_for(db, record),
         "history": history_of(db, record, owner_id, language, can_edit=can_edit),
     }
 

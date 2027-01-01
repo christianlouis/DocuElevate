@@ -2317,6 +2317,19 @@ Everything belongs to the caller alone; another user's id gets `404`.
 | `PUT /api/first-tax/{year}` | Remind of the last day, `kind`: `required`, `voluntary` or null for no reminder. |
 | `POST /api/tips/{key}/close`, `PUT /api/tips` | Close one tip for good; switch tips `on` or off. |
 
+## Paper originals
+
+The number that is written on a paper original, and where the paper is (see
+[Find the paper again](howto/PaperOriginals.md)). Reading needs access to the document, changing needs editor rights;
+otherwise the answer is `404`.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/files/{id}/paper` | `number`, `place`, `paperless` (`sent`, `taken`, `failed` or null) and `keep`, the hint, which is null while it is switched off. |
+| `PUT /api/files/{id}/paper` | Body `{"number": 143, "place": "Tax folder"}`, both optional. Without `number` the letter keeps its number or gets the next free one. `409` if another paper has it. |
+| `DELETE /api/files/{id}/paper` | Remove the number. It is not given out again. |
+| `GET /api/paper?number=143` | The letters with this number that you may see: `file_id`, `title`, `place`. |
+
 ## Tax relevance
 
 A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`, `business_expense`, `travel`, `business_income`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.

@@ -405,8 +405,10 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
         from app.services.document_history import history_of
+        from app.services.paper_originals import known_places, paper_of
         from app.utils.arrival_stamp import stamp_of
         from app.utils.document_summary import label_destinations
+        from app.utils.paper_keep import hint_for
 
         failure = failure_for_file(db, file_id)
         status = get_files_processing_status(db, [file_id])[file_id]
@@ -452,6 +454,9 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "processed_file_exists": processed_file_exists,
                 "scan_archive_available": scan_archive_available,
                 "mail_available": _mail_available(db, request, file_id),
+                "paper": paper_of(db, file_id),
+                "paper_places": known_places(db, request) if can_edit else [],
+                "paper_keep": hint_for(db, file_record),
                 "arrival_stamp": stamp_of(db, file_record),
                 "history": history_of(
                     db, file_record, get_current_owner_id(request), detect_language(request), can_edit=can_edit

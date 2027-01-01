@@ -100,7 +100,8 @@ def database_text_match(term: str) -> ColumnElement[bool]:
 def apply_search_filter(query: Query, db: Session, request: Request, search: Optional[str]) -> Query:
     """Filter a FileRecord query by one search term: file name or full text.
 
-    A document matches when its original file name contains the term, or when
+    A document matches when its original file name contains the term, when the
+    term is the number on its paper original, or when
     the full-text index (OCR text, title, tags, sender, ...) finds the term in
     it. When full-text search is switched off, the database looks for the words
     in name, title and recognised text. When the index is on but does not
@@ -114,7 +115,9 @@ def apply_search_filter(query: Query, db: Session, request: Request, search: Opt
     if not term:
         return query
 
-    name_match = FileRecord.original_filename.ilike(f"%{term}%")
+    from app.services.paper_originals import has_paper_number
+
+    name_match = or_(FileRecord.original_filename.ilike(f"%{term}%"), has_paper_number(term))
     if not settings.enable_search:
         return query.filter(or_(name_match, database_text_match(term)))
     ids = fulltext_match_ids(db, request, term)

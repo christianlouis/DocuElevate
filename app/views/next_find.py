@@ -9,6 +9,7 @@ from fastapi import Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.services.paper_originals import find_by_number
 from app.utils.feature_usage import record_use
 from app.utils.letter_search import PAGE_SIZE, SHOWS, find_letters, period
 from app.utils.tribe_people import tribe_people
@@ -49,6 +50,7 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
         # Sharing needs a second person. A choice without letters is left out, unless it is the current one.
         "shows": [one for one in SHOWS if result.counts[one] or one == show],
         "result": result,
+        "papers": find_by_number(db, request, search),
         "groups": [(key, list(rows)) for key, rows in groupby(result.letters, lambda row: period(row.arrived, today))],
         "first": (result.page - 1) * PAGE_SIZE + 1,
         "address": address,

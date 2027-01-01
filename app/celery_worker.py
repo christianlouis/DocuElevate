@@ -85,6 +85,7 @@ from app.tasks.original_copy import copy_new_originals  # noqa: F401
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.outgoing_webhook import purge_webhook_calls, send_tribe_webhook, send_waiting_webhooks  # noqa: F401
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
+from app.tasks.paper_number import send_paper_number  # noqa: F401
 from app.tasks.paperless_import import run_paperless_import  # noqa: F401
 from app.tasks.payment_matching import match_payments  # noqa: F401
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401

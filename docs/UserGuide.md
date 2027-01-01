@@ -821,6 +821,11 @@ Older scans sometimes hold one letter as several files, one page each. Open `/fi
 
 The merged document is filed and delivered like any new document. The single files stay as they are, so you can delete them yourself once the merged one looks right. Only your own files of the same Tribe and privacy setting that arrived within a few minutes of each other are proposed together.
 
+### Papers you keep
+
+Give a paper that stays in a folder a number and write it on the sheet. Typing the number into the search then shows the
+letter and the place of the paper. See [Find the paper again](howto/PaperOriginals.md).
+
 ### Trash
 
 Deleting a document from the Documents page moves it to the trash instead of removing it right away. A banner lets you undo the delete. You find all deleted documents under **Trash** (`/trash`), next to the Documents heading.

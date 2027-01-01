@@ -1654,6 +1654,35 @@ class OwnDate(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class PaperOriginal(Base):
+    """The paper of a document that a person keeps: the number written on it, and where it lies (#1949).
+
+    ``series`` is the Tribe or person whose folders count together, see :mod:`app.services.paper_originals`. A number
+    is there only once per series. ``paperless_state`` says what Paperless-ngx did with it: ``sent``, ``taken`` (it has
+    another number there, or another document has this one) or ``failed``; ``None`` when nothing was sent.
+    """
+
+    __tablename__ = "paper_originals"
+    __table_args__ = (UniqueConstraint("series", "number", name="uq_paper_originals_series_number"),)
+
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    series = Column(String(64), nullable=False)
+    number = Column(Integer, nullable=False, index=True)
+    place = Column(String(200), nullable=False, default="", server_default="")
+    paperless_state = Column(String(8), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class PaperSeries(Base):
+    """The highest paper number a Tribe or person ever used. It never goes down: the number may still be on a paper."""
+
+    __tablename__ = "paper_series"
+
+    series = Column(String(64), primary_key=True)
+    last_number = Column(Integer, nullable=False, default=0, server_default="0")
+
+
 class GuideState(Base):
     """What a person answered on the guided pages: so far which tips they saw (#2142).
 

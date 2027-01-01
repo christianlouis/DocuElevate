@@ -141,6 +141,10 @@ def file_into_tribe(db: Session, record: FileRecord) -> bool:
     else:
         logger.info("File %s stays in the personal space: its owner is no longer a member of the Tribe", record.id)
     record.filing_tribe_id = None
+    if moved:
+        from app.services.paper_originals import follow_letter
+
+        follow_letter(db, record)
     db.commit()
     return moved
 
