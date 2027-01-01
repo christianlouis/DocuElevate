@@ -260,6 +260,7 @@ def test_only_current_copy_can_be_cleaned(working_copy):
 def test_intake_and_reprocessing_use_new_copy_and_respect_opt_out(tmp_path, db_session, monkeypatch):
     source = tmp_path / "in.pdf"
     _paper().save(source, resolution=100)
+    received = source.read_bytes()
     monkeypatch.setattr(settings, "workdir", str(tmp_path))
     monkeypatch.setattr(settings, "scan_cleanup_enabled", True)
     with (
@@ -276,7 +277,7 @@ def test_intake_and_reprocessing_use_new_copy_and_respect_opt_out(tmp_path, db_s
         process_document.run(str(original), file_id=record.id, force_cloud_ocr=True)
         assert clean.call_count == 2
         assert Path(record.local_filename) != first
-        assert Path(record.local_filename).read_bytes() == original.read_bytes() == source.read_bytes()
+        assert Path(record.local_filename).read_bytes() == original.read_bytes() == received
         ocr.assert_not_called()
         monkeypatch.setattr(settings, "scan_cleanup_enabled", False)
         process_document.run(str(original), file_id=record.id, force_cloud_ocr=True)

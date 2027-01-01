@@ -83,6 +83,7 @@ def test_unlocks_once_for_owner_and_continues(
 ) -> None:
     source = tmp_path / "inbox.pdf"
     _protected(source)
+    received = hash_file(source)
     entry = _save(db_session, "alice", "First account", used=True)
     unused = _save(db_session, "alice", "Second account")
     foreign = _save(db_session, "bob", "Someone else", used=True)
@@ -111,7 +112,7 @@ def test_unlocks_once_for_owner_and_continues(
     unlocked = Path(record.original_file_path)
     assert unlocked.name.endswith(".unlocked.pdf")
     protected = unlocked.with_name(unlocked.name.replace(".unlocked.pdf", ".pdf"))
-    assert protected.is_file() and hash_file(protected) == record.filehash == hash_file(source)
+    assert protected.is_file() and hash_file(protected) == record.filehash == received
     with pikepdf.open(unlocked) as pdf:
         assert not pdf.is_encrypted
     working = Path(record.local_filename)
@@ -284,6 +285,7 @@ def test_concurrent_publication_cannot_be_overwritten_or_removed(
 ) -> None:
     source = tmp_path / "input.pdf"
     _protected(source)
+    received = hash_file(source)
     entry = _save(db_session, "alice", "Archive")
     publish = pdf_unlock._publish
 
@@ -296,7 +298,7 @@ def test_concurrent_publication_cannot_be_overwritten_or_removed(
     assert result["error_code"] == ENCRYPTED_PDF_ERROR_CODE
     original = Path(_file(db_session, result).original_file_path)
     assert original.with_suffix(".unlocked.pdf").read_bytes() == b"already there"
-    assert hash_file(source) == hash_file(original)
+    assert received == hash_file(original)
     assert entry.use_count == 0
     downstream.assert_not_called()
 
@@ -307,6 +309,7 @@ def test_automatic_publication_failure_has_a_safe_retry(
 ) -> None:
     source = tmp_path / "input.pdf"
     _protected(source)
+    received = hash_file(source)
     entry = _save(db_session, "alice", "Archive")
     swap = pdf_unlock.swap_in_unlocked_copy
 
@@ -331,7 +334,7 @@ def test_automatic_publication_failure_has_a_safe_retry(
     downstream.assert_not_called()
     record = _file(db_session, result)
     original = next(path for path in (tmp_path / "original").glob("*.pdf") if not path.name.endswith(".unlocked.pdf"))
-    assert hash_file(source) == hash_file(original)
+    assert received == hash_file(original)
     target = original.with_suffix(".unlocked.pdf")
     if failure == "ambiguous":
         assert record.original_file_path == str(target) and entry.use_count == 1
@@ -369,6 +372,7 @@ def test_one_budget_and_child_is_reaped(
 ) -> None:
     source = tmp_path / "time.pdf"
     _protected(source)
+    received = hash_file(source)
     for number in range(25):
         _save(db_session, "alice", f"Entry {number}", f"wrong-{number}")
     children = []
@@ -412,7 +416,7 @@ def test_one_budget_and_child_is_reaped(
     assert result["error_code"] == ENCRYPTED_PDF_ERROR_CODE
     original = Path(_file(db_session, result).original_file_path)
     assert list(original.parent.iterdir()) == [original]
-    assert hash_file(source) == hash_file(original)
+    assert received == hash_file(original)
     downstream.assert_not_called()
     # A failed child does not poison the next document.
     _save(db_session, "bob", "Other user")

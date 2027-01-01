@@ -121,6 +121,8 @@ Original saved to /workdir/original/<uuid>.pdf
     ↓
 Working copy to /workdir/tmp/<uuid>.pdf
     ↓
+Received file /workdir/<uuid>.pdf removed once the original has the same checksum
+    ↓
 Text extraction (local or Cloud OCR)
     ↓
 Metadata extraction (GPT)

@@ -1,3 +1,8 @@
+## 2027-01-02 - A document deleted for good left its upload on the server (#2170)
+**Vulnerability:** The worker copied an upload to the archive of originals and never removed the received file. No row named it, so deleting the document for good left a full copy in the work directory. About 6,000 such files were found on a running system.
+**Learning:** Whoever copies a file also decides what happens to the source. A file that no row names is invisible to every deletion.
+**Prevention:** `app/utils/received_files.py` removes the received file once the original has the same checksum, and `docuelevate received-files` lists old leftovers. `tests/test_received_files.py` looks for any file left in the work directory after a permanent deletion.
+
 ## 2027-01-01 - A stored setting became part of a button's script (#2156)
 **Vulnerability:** The settings log put the old value of a setting between quotes in an Alpine `@click`. HTML escaping is undone before Alpine reads the attribute, so a value with an apostrophe broke the button, and a crafted value ran as script for the next administrator who clicked it.
 **Learning:** `'{{ value }}'` inside `@click`, `x-data` or `onclick` is code, and HTML escaping does not protect code.

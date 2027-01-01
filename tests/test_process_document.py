@@ -1695,7 +1695,9 @@ class TestRedeliveryAfterWorkerLoss:
         assert len(list((tmp_path / "work" / "original").iterdir())) == 1
 
     def test_the_original_is_saved_when_the_first_attempt_did_not_get_that_far(self, db_session, tmp_path, source):
+        received = source.read_bytes()
         self._run(db_session, tmp_path, source, redelivered=False, fail=True, **self.OPTIONS)
+        source.write_bytes(received)  # it goes only after the original is stored
         record = db_session.query(FileRecord).one()
         Path(record.original_file_path).unlink()
         record.original_file_path = None
@@ -1706,7 +1708,9 @@ class TestRedeliveryAfterWorkerLoss:
         assert Path(db_session.query(FileRecord).one().original_file_path).is_file()
 
     def test_a_duplicate_is_recorded_once(self, db_session, tmp_path, source):
+        received = source.read_bytes()
         self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
+        source.write_bytes(received)  # the same letter arrives a second time
         db_session.query(ProcessingLog).update({"task_id": "earlier-task"})
         db_session.commit()
         first = self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
@@ -1718,7 +1722,9 @@ class TestRedeliveryAfterWorkerLoss:
         assert db_session.query(FileRecord).count() == 2
 
     def test_the_same_file_sent_twice_is_still_a_duplicate(self, db_session, tmp_path, source):
+        received = source.read_bytes()
         self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
+        source.write_bytes(received)  # the same letter arrives a second time
         db_session.query(ProcessingLog).update({"task_id": "earlier-task"})
         db_session.commit()
 

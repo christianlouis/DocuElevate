@@ -154,6 +154,8 @@ def _own_files(record: FileRecord, root: Path, versions: Iterable[str] = ()) -> 
     names = [value for column in FILE_COLUMNS if (value := getattr(record, column.key))]
     if record.processed_file_path:
         names.append(str(Path(record.processed_file_path).with_suffix(".json")))  # the metadata next to the PDF
+    if record.original_file_path:
+        names.append(str(Path(record.original_file_path).with_suffix(".pdf")))  # what the converter wrote next to it
     names.extend(versions)
     files: dict[Path, set[str]] = {}
     for name in names:
