@@ -46,7 +46,7 @@ jobs:
       # Another try at the pictures needs no new build as long as the app itself is unchanged.
       - name: Look for the app of an earlier run
         id: built
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: mobile/build/store/Build/Products/Release-iphonesimulator/DocuElevate.app
           key: >-
@@ -67,6 +67,13 @@ jobs:
           xcodebuild -workspace ios/DocuElevate.xcworkspace -scheme DocuElevate -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/store \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build | tail -n 400
+
+      - name: Keep the app for another try
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: mobile/build/store/Build/Products/Release-iphonesimulator/DocuElevate.app
+          key: ${{ steps.built.outputs.cache-primary-key }}
 
       - name: Take the pictures
         run: store/take.sh build/store/Build/Products/Release-iphonesimulator/DocuElevate.app fastlane/screenshots
