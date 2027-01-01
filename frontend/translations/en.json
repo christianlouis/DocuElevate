@@ -52,7 +52,6 @@
   "cli.relink_dry_run": "Dry run. No records were changed.",
   "cli.relink_result": "Result",
   "cli.relink_warning": "Processing uses OCR and AI and may incur costs.",
-<<<<<<< HEAD
   "cli.renew_help": "Show which time stamps run out within a year. The default dry run sends and changes nothing.",
   "cli.renew_apply": "Renew them now. Sends one checksum for up to 20,000 time stamps to the time stamping service.",
   "cli.renew_dry_run": "Dry run. Nothing was sent or changed.",
@@ -64,7 +63,6 @@
   "cli.renew_requests": "Requests this takes",
   "cli.renew_first": "The first one runs out on",
   "cli.renew_covered": "Renewed now",
-=======
   "cli.departures_help": "List who was removed from a Tribe and how many of their documents went along, or move these documents back.",
   "cli.departures_undo": "Move the documents of this entry back into the Tribe. The person must be a member again. Without --apply nothing changes.",
   "cli.departures_apply": "Really move the documents back. The other members then see those that are not private.",
@@ -74,7 +72,6 @@
   "cli.departures_already_undone": "These documents were already moved back.",
   "cli.departures_dry_run": "Dry run: {count} documents would move back. Nothing was changed.",
   "cli.departures_done": "{count} documents moved back into the Tribe.",
->>>>>>> origin/main
   "cli.emergency_help": "Create a one-time password for an existing admin when single sign-on cannot be reached. Without --account it lists the admins.",
   "cli.emergency_account": "Account ID or email address of the admin, as listed without this option.",
   "cli.emergency_yes": "Do not ask before creating the password.",

@@ -52,7 +52,6 @@
   "cli.relink_dry_run": "Probelauf. Es wurden keine Einträge geändert.",
   "cli.relink_result": "Ergebnis",
   "cli.relink_warning": "Die Verarbeitung nutzt OCR und KI und kann Kosten verursachen.",
-<<<<<<< HEAD
   "cli.renew_help": "Zeigt, welche Zeitstempel innerhalb eines Jahres ablaufen. Der Probelauf ist voreingestellt, er sendet und ändert nichts.",
   "cli.renew_apply": "Erneuert sie jetzt. Sendet für bis zu 20.000 Zeitstempel eine Prüfsumme an den Zeitstempeldienst.",
   "cli.renew_dry_run": "Probelauf. Es wurde nichts gesendet oder geändert.",
@@ -64,7 +63,6 @@
   "cli.renew_requests": "Dafür nötige Anfragen",
   "cli.renew_first": "Der erste läuft ab am",
   "cli.renew_covered": "Jetzt erneuert",
-=======
   "cli.departures_help": "Zeigt, wer aus einem Tribe entfernt wurde und wie viele eigene Dokumente mitgingen, oder holt diese Dokumente zurück.",
   "cli.departures_undo": "Verschiebt die Dokumente dieses Eintrags zurück in den Tribe. Die Person muss wieder Mitglied sein. Ohne --apply ändert sich nichts.",
   "cli.departures_apply": "Verschiebt die Dokumente wirklich zurück. Die anderen Mitglieder sehen dann alle, die nicht privat sind.",
@@ -74,7 +72,6 @@
   "cli.departures_already_undone": "Diese Dokumente wurden schon zurückgeholt.",
   "cli.departures_dry_run": "Probelauf: {count} Dokumente würden zurückgehen. Es wurde nichts geändert.",
   "cli.departures_done": "{count} Dokumente sind wieder im Tribe.",
->>>>>>> origin/main
   "cli.emergency_help": "Ein Einmalpasswort für einen vorhandenen Admin erstellen, wenn Single Sign-on nicht erreichbar ist. Ohne --account werden die Admins aufgelistet.",
   "cli.emergency_account": "Konto-ID oder Mailadresse des Admins, wie ohne diese Option aufgelistet.",
   "cli.emergency_yes": "Vor dem Erstellen des Passworts nicht nachfragen.",
