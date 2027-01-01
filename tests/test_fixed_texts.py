@@ -16,13 +16,16 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import ImapIngestionProfile, UserIntegration
+from app.models import FileRecord, ImapIngestionProfile, Pipeline, ProcessingLog, UserIntegration
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
 
 # Add a page here once its texts are translated.
 TRANSLATED_PAGES = [
     "dropbox.html",
+    "file_annotations.html",
+    "file_detail.html",
+    "file_view.html",
     "google_drive.html",
     "imap_accounts.html",
     "integrations_dashboard.html",
@@ -54,6 +57,11 @@ SAME_EVERYWHERE = {
     "Webhook",
     "common",
     "documents",
+    # Each language is named in its own words.
+    *("English", "Deutsch", "Français", "Español", "Italiano", "Português", "Nederlands", "Polski", "Türkçe"),
+    *("Svenska", "Dansk", "Norsk", "Suomi", "Čeština", "Română"),
+    "KB",
+    "ID",
     "mystorageaccount",
     "– DocuElevate",
     '"Accounts in any organizational directory and personal Microsoft accounts"',  # label in the Azure Portal
@@ -247,3 +255,42 @@ def test_given_attachment_profiles_in_german(client: TestClient, db_session: Ses
     assert "Nur Dokumente" in page
     assert "Documents Only" not in page
     assert "All Files" in page, "a profile somebody named keeps its name"
+
+
+@pytest.mark.integration
+def test_document_pages_in_german(client: TestClient, db_session: Session, tmp_path: Path) -> None:
+    """The pages of one document speak German, with the reason for the processing profile and the log states."""
+    pdf = tmp_path / "rechnung.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    pipeline = Pipeline(name="Rechnungen", is_default=False, is_active=True)
+    db_session.add(pipeline)
+    db_session.flush()
+    document = FileRecord(
+        filehash="ab" * 32,
+        original_filename="rechnung.pdf",
+        local_filename=str(pdf),
+        processed_file_path=str(pdf),
+        file_size=2048,
+        mime_type="application/pdf",
+        ocr_text="Rechnung",
+        detected_language="fr",
+        pipeline_id=pipeline.id,
+        pipeline_assignment_source="routing_rule",
+        pipeline_assignment_reason="Matched pre-processing routing rule 'Post vom Amt' on sender",
+    )
+    db_session.add(document)
+    db_session.flush()
+    db_session.add(ProcessingLog(file_id=document.id, step_name="check_text", status="failure", task_id="1"))
+    db_session.commit()
+    expected = {
+        "detail": ("Zurück zur Übersicht", "Text anzeigen", "In eine andere Sprache übersetzen", "(Regel)"),
+        "process": ("<span>Fehlgeschlagen</span>", "Die Regel „Post vom Amt“ hat dieses Profil gewählt."),
+        "annotations": ("Kommentare und Anmerkungen", "Dokumentansicht"),
+    }
+    for page, texts in expected.items():
+        body = client.get(f"/files/{document.id}/{page}", headers={"Accept-Language": "de"}).text
+        for text in texts:
+            assert text in body, page
+        assert "Matched pre-processing" not in body
+    missing = client.get("/files/999999/detail", headers={"Accept-Language": "de"}).text
+    assert "Dokument nicht gefunden." in missing

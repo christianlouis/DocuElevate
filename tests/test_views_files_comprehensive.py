@@ -2094,14 +2094,14 @@ class TestPipelineInfoInViews:
         assert b"Standard Processing Pipeline" in response.content
 
     def test_file_detail_page_shows_system_default_badge(self, client, db_session):
-        """File without explicit pipeline shows 'System Default' badge in detail view."""
+        """File without explicit pipeline shows 'system default' badge in detail view."""
         self._make_system_pipeline(db_session)
         file_rec = self._make_file(db_session, pipeline_id=None)
 
         response = client.get(f"/files/{file_rec.id}/process")
 
         assert response.status_code == 200
-        assert b"System Default" in response.content
+        assert b"system default" in response.content
 
     def test_file_detail_page_shows_user_default_badge(self, client, db_session):
         """File owned by a user shows that user's default profile when selected."""
@@ -2113,7 +2113,7 @@ class TestPipelineInfoInViews:
 
         assert response.status_code == 200
         assert b"User Default Profile" in response.content
-        assert b"User Default" in response.content
+        assert b"your default" in response.content
 
     def test_file_detail_page_shows_custom_badge_for_custom_pipeline(self, client, db_session):
         """File with a custom (non-system) pipeline shows 'Custom' badge."""
