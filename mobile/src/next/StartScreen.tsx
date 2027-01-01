@@ -53,6 +53,8 @@ function StartScreen() {
       router.push({ pathname: "/(tabs)/ask", params: { kind: card.key === "missing_page" ? "page" : "who" } });
     } else if (LISTS[card.key]) {
       router.push({ pathname: "/(tabs)/attention", params: { list: LISTS[card.key] } });
+    } else if (card.path === "/upcoming" && data?.upcoming) {
+      router.push("/(tabs)/upcoming");
     } else {
       const url = webUrl(baseUrl, card.path);
       if (url) void WebBrowser.openBrowserAsync(url).catch(() => undefined);
@@ -184,6 +186,22 @@ function StartScreen() {
             </Pressable>
           );
         })}
+        {data.upcoming && (
+          <View>
+            {(["upcoming", "contracts"] as const).map((name) => (
+              <Pressable
+                key={name}
+                style={styles.link}
+                onPress={() => router.push(`/(tabs)/${name}`)}
+                accessibilityRole="button"
+              >
+                <Ionicons name={name === "upcoming" ? "calendar-outline" : "reader-outline"} size={22} color={palette.blue} />
+                <Text style={styles.linkText}>{t(`next.${name}`)}</Text>
+                <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -229,6 +247,8 @@ const useStyles = themed(({ next: palette }) => ({
     borderColor: palette.line,
     borderRadius: 20,
   },
+  link: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 54, paddingHorizontal: 12 },
+  linkText: { flex: 1, color: palette.ink, fontSize: 17, fontWeight: "600" },
   cardPaper: { width: 44, transform: [{ rotate: "-4deg" }] },
   symbol: { width: 48, height: 48, borderRadius: 16, backgroundColor: palette.pale, alignItems: "center", justifyContent: "center" },
   cardText: { flex: 1 },

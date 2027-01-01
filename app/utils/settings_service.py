@@ -3178,6 +3178,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "letter_details_ai_enabled": {
+        "category": "Processing",
+        "description_key": "letter_details.setting_ai",
+        "description": "Let the AI read contract terms and the items of a utility statement out of a letter, after a click",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "project_ai_enabled": {
         "category": "Processing",
         "description_key": "projects.setting_ai",

@@ -167,7 +167,8 @@ def _add_own_dates(page: dict[str, Any], rows: list[OwnDate], language: str) -> 
     page["groups"] = [groups[name] for name in GROUP_ORDER if name in groups]
 
 
-def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+def upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+    """Return what the list shows; the iPhone app shows the same."""
     owner_id = get_current_owner_id(request)
     language = detect_language(request)
     page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
@@ -186,7 +187,7 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
 
 def upcoming_page(request: Request, db: Session, done: bool, offset: int) -> Response | None:
     """Return the list of what is coming up, or of what is done, or ``None`` for the classic page."""
-    return render_next_page(request, "coming_up.html", lambda: _upcoming_context(request, db, done, offset), db)
+    return render_next_page(request, "coming_up.html", lambda: upcoming_context(request, db, done, offset), db)
 
 
 def _calendar_context(request: Request, db: Session, month: str, day: str, today: dt.date) -> dict[str, Any]:

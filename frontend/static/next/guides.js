@@ -17,8 +17,8 @@
     if (button) button.disabled = true;
     try {
       await step();
-    } catch {
-      if (wrong) wrong.textContent = document.body.dataset.error;
+    } catch (error) {
+      if (wrong) wrong.textContent = error.status === 409 && typeof error.detail === 'string' ? error.detail : document.body.dataset.error;
       else ui.notice(document.body.dataset.error);
       if (button) button.disabled = false;
     }
@@ -113,6 +113,71 @@
     });
     compute();
     withdraw();
+
+    // What the letters of the contract say, each value with its sentence. Only empty fields are filled.
+    const read = document.getElementById('read');
+    const box = document.getElementById('found');
+    const words = ({ date, months, count, unit }, name) => {
+      if (name === 'start') return shown(date);
+      if (name === 'notice' && count === 1) return box.dataset[`one_${unit}`];
+      if (name === 'notice') return `${count} ${[...field.notice_unit.options].find((one) => one.value === unit).text}`;
+      const option = [...field.renewal_months.options].find((one) => one.value === String(months || ''));
+      return name === 'renewal' && option ? option.text : String(months);
+    };
+    const take = (found) => {
+      const untouched = field.notice_count.value === '' && field.term_months.value === '';
+      if (found.start && !field.start_date.value) field.start_date.value = found.start.date;
+      if (found.term && field.term_months.value === '') field.term_months.value = found.term.months;
+      if (found.notice && field.notice_count.value === '') {
+        field.notice_count.value = found.notice.count;
+        field.notice_unit.value = found.notice.unit;
+      }
+      if (found.renewal && untouched) {
+        const value = String(found.renewal.months || '');
+        if (![...field.renewal_months.options].some((one) => one.value === value)) {
+          field.renewal_months.add(new Option(value, value));
+        }
+        field.renewal_months.value = value;
+      }
+      compute();
+    };
+    read?.addEventListener('click', () => run(read, async () => {
+      const label = read.textContent;
+      read.textContent = read.dataset.busy;
+      try {
+        const answer = await ui.api(`/api/contracts/${Number(terms.dataset.id)}/read-terms`, { method: 'POST' });
+        const names = ['start', 'term', 'notice', 'renewal'].filter((name) => answer.found[name]);
+        box.replaceChildren();
+        box.hidden = false;
+        if (!names.length) {
+          box.textContent = box.dataset.none;
+          return;
+        }
+        const list = document.createElement('dl');
+        for (const name of names) {
+          const title = document.createElement('dt');
+          title.textContent = `${box.dataset[name]}: ${words(answer.found[name], name)}`;
+          const quote = document.createElement('dd');
+          quote.className = 'quote';
+          quote.textContent = answer.found[name].quote;
+          list.append(title, quote);
+        }
+        const from = document.createElement('a');
+        from.className = 'link';
+        from.href = `/files/${Number(answer.file_id)}`;
+        from.textContent = say(box.dataset.from, { title: answer.title });
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'primary';
+        button.textContent = box.dataset.take;
+        button.addEventListener('click', () => { take(answer.found); button.remove(); });
+        box.append(list, from, document.createElement('br'), button);
+        read.hidden = true;
+      } finally {
+        read.textContent = label;
+        read.disabled = false;
+      }
+    }));
   }
 
   // ── Work expenses against the flat rate ──
@@ -130,6 +195,35 @@
     box.querySelector('span').textContent = say(sum > rates.flat ? work.dataset.more : work.dataset.less, { amount: euro(Math.abs(sum - rates.flat)) });
   });
   work?.addEventListener('submit', (event) => event.preventDefault());
+
+  // ── A new price, the utility statement, a defect ──
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-price], [data-read-statement], [data-ready-reply], [data-remember]');
+    if (!button) return;
+    const { price, cents, readStatement, readyReply, kind, remember, title, done, none, busy } = button.dataset;
+    run(button, async () => {
+      if (price) {
+        await ui.api(`/api/contracts/${Number(price)}`, { method: 'PATCH', body: { price_cents: Number(cents) } });
+        location.reload();
+      } else if (readyReply) {
+        const draft = await ui.api(`/api/files/${Number(readyReply)}/ready-reply`, { method: 'POST', body: { kind } });
+        location.assign(`/reply-drafts/${Number(draft.id)}`);
+      } else if (remember) {
+        await ui.api('/api/own-dates', { method: 'POST', body: { title: title.slice(0, 200), due_date: remember } });
+        button.textContent = done;
+      } else {
+        const label = button.textContent;
+        button.textContent = busy;
+        try {
+          const answer = await ui.api(`/api/files/${Number(readStatement)}/statement/read`, { method: 'POST' });
+          if (answer.found) location.reload();
+          else if (wrong) wrong.textContent = none;
+        } finally {
+          button.textContent = label;
+        }
+      }
+    });
+  });
 
   // ── Own dates and buttons ──
   document.addEventListener('submit', (event) => {
