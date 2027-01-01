@@ -13,7 +13,7 @@ from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
-from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
+from app.models import AttentionItem, FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.ai_quality import quality_info
 from app.utils.attention import failure_details
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE, destination_key, normalize_stage_name
@@ -250,6 +250,12 @@ def _describe(
     }
     quality = quality_info(db, [records[i] for i in failures if i in records])
     names, paused = _destinations(db, owner_id)
+    held = {
+        int(row.file_id): int(row.id)
+        for row in db.query(AttentionItem.file_id, AttentionItem.id).filter(
+            AttentionItem.kind == "duplicate", AttentionItem.state == "open", AttentionItem.file_id.in_(ids)
+        )
+    }
     parts = dict(
         own_files(db.query(FileRecord.split_parent_id, func.count(FileRecord.id)), request, owner_id)
         .filter(FileRecord.split_parent_id.in_(ids))
@@ -291,7 +297,8 @@ def _describe(
                 "phase": PHASES.index(_STAGE_PHASE[stage]) + 1,
                 "running": step is not None,
                 "minutes": max(0, int((now - since).total_seconds() // 60)),
-                "can_restart": step is None and now - last >= STUCK_AFTER,
+                "question": held.get(file.id),
+                "can_restart": step is None and file.id not in held and now - last >= STUCK_AFTER,
             }
         elif status["status"] == "failed":
             failure = failures.get(file.id, {})

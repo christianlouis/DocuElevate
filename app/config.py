@@ -1157,6 +1157,20 @@ class Settings(BaseSettings):
             "Up to three small calls per question; the person still decides."
         ),
     )
+    duplicate_check_enabled: bool = Field(
+        default=False,
+        description=(
+            "Compare every new document with the archive before it is filed. If the same content is there already, "
+            "although the file is a different one (scanned twice, photographed), the document waits for an answer. "
+            "Uses no AI."
+        ),
+    )
+    duplicate_check_percent: int = Field(
+        default=80,
+        ge=50,
+        le=99,
+        description="Ask about a new document from this certainty on that it is in the archive already, in percent.",
+    )
     contract_review_ai_enabled: bool = Field(
         default=False,
         description=(

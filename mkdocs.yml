@@ -58,6 +58,7 @@ nav:
       - Scan Apps and WebDAV: howto/ScanApps.md
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
+      - Documents You Already Have: howto/DuplicateDocuments.md
       - Edit the Pages of a Scan: howto/TurnPages.md
       - Correct the Recognized Text of a Scan: howto/CorrectText.md
       - Original and Versions: howto/DocumentVersions.md
