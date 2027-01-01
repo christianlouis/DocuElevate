@@ -645,7 +645,7 @@
   "db_wizard.table": "Tabelle",
   "db_wizard.rows": "Zeilen",
   "db_wizard.total": "Gesamt",
-  "db_wizard.warning": "Alle Daten werden in die neue Datenbank kopiert. Sie muss leer sein. Das lässt sich nicht rückgängig machen.",
+  "db_wizard.warning": "Alle Daten werden in die neue Datenbank kopiert. Diese muss leer sein. Das lässt sich nicht rückgängig machen.",
   "db_wizard.confirm": "Ich habe das verstanden und möchte umziehen",
   "db_wizard.migrating": "Daten ziehen um …",
   "db_wizard.start": "Umzug starten",
