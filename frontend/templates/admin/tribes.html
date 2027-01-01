@@ -182,6 +182,7 @@ function adminTribes() {
     "saved": _("admin.tribes.saved"),
     "failed": _("admin.tribes.failed"),
     "confirmRemove": _("admin.tribes.confirm_remove"),
+    "confirmRemoveMember": _("tribes.remove_confirm"),
     "roleMember": _("admin.tribes.role_member"),
     "roleAdmin": _("admin.tribes.role_admin"),
     "roleRouting": _("admin.tribes.role_routing_manager"),
@@ -298,12 +299,20 @@ function adminTribes() {
       ));
     },
 
-    removeMember(tribe, member) {
-      if (!window.confirm(this.strings.confirmRemove)) return;
-      return this.run(() => this.request(
-        '/api/admin/tribes/' + encodeURIComponent(tribe.id) + '/members/' + encodeURIComponent(member.user_id),
-        { method: 'DELETE' },
-      ));
+    async removeMember(tribe, member) {
+      const url = '/api/admin/tribes/' + encodeURIComponent(tribe.id) + '/members/' + encodeURIComponent(member.user_id);
+      let preview;
+      this.busy = true;
+      try {
+        preview = await this.request(url + '/departure');
+      } catch (e) {
+        this.notify(this.strings.failed + ' ' + e.message, true);
+        return;
+      } finally {
+        this.busy = false;
+      }
+      if (!window.confirm(this.strings.confirmRemoveMember.replace('__count__', preview.documents))) return;
+      return this.run(() => this.request(url, { method: 'DELETE' }));
     },
 
     saveKey(tribe) {
