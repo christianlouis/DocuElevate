@@ -74,6 +74,7 @@ def _safe_paths(files: list[FileRecord], workdir: str | Path) -> list[Path]:
         for raw in (
             file.local_filename,
             file.original_file_path,
+            getattr(file, "sent_file_path", None),
             file.processed_file_path,
             getattr(file, "original_pdfa_path", None),
             getattr(file, "processed_pdfa_path", None),
@@ -123,6 +124,7 @@ def _safe_paths_for_sharing(file: FileRecord, workdir: str | Path) -> list[Path]
     for raw in (
         file.local_filename,
         file.original_file_path,
+        getattr(file, "sent_file_path", None),
         file.processed_file_path,
         getattr(file, "original_pdfa_path", None),
         getattr(file, "processed_pdfa_path", None),

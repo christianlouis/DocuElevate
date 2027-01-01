@@ -25,15 +25,17 @@ from sqlalchemy.orm import Session, aliased
 
 from app import database
 from app.config import settings
-from app.models import ArrivalStamp, DocumentSource, DocumentVersion, VersionStamp
+from app.models import ArrivalStamp, DocumentSource, DocumentVersion, FileRecord, VersionStamp
 from app.utils import arrival_stamp, document_versions
 from app.utils.file_operations import hash_file
+from app.utils.stamp_renewal import BrokenChain, record_of
 
 logger = logging.getLogger(__name__)
 
 FORMAT = "docuelevate-version-record/1"
 RECORD_NAME = "record.json"
 STAMP_NAME = "record.json.tst"
+EVIDENCE_NAME = "record.json.ers"
 #: Versions whose file is not the noted one. They are reported once per worker, not in every sweep.
 _damaged: set[int] = set()
 
@@ -56,7 +58,10 @@ def arrival_of(db: Session, file_id: Any) -> ArrivalStamp | None:
     """The first time stamp of a document's original. *file_id* may be None: the document is gone."""
     if file_id is None:
         return None
-    return db.query(ArrivalStamp).filter_by(file_id=file_id).order_by(ArrivalStamp.id).first()
+    # Not the stamp of the file it was made from. On the table, because the document can be in the trash.
+    files = FileRecord.__table__
+    sent = exists().where(files.c.id == ArrivalStamp.file_id, files.c.sent_file_path == ArrivalStamp.source_path)
+    return db.query(ArrivalStamp).filter_by(file_id=file_id).filter(~sent).order_by(ArrivalStamp.id).first()
 
 
 def _facts(rows: list[DocumentVersion], row: DocumentVersion) -> dict[str, Any]:
@@ -248,6 +253,11 @@ def write_package(db: Session, row: DocumentVersion, filename: str) -> Path | No
     if problem is not None:
         logger.error("Version %s of document %s does not fit its time stamp: %s", row.number, row.file_id, problem)
         return None
+    try:
+        evidence = record_of(stamp, hashlib.sha256(str(stamp.record).encode()).hexdigest())
+    except BrokenChain as exc:
+        logger.error("The renewed time stamp of version %s of document %s: %s", row.number, row.file_id, exc)
+        return None
     folder = Path(settings.workdir) / "tmp"
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, prefix="stamp-", suffix=".zip", delete=False) as handle:
@@ -257,6 +267,8 @@ def write_package(db: Session, row: DocumentVersion, filename: str) -> Path | No
             package.write(str(row.path), filename)
             package.writestr(RECORD_NAME, str(stamp.record).encode())
             package.writestr(STAMP_NAME, bytes(stamp.token))
+            if evidence is not None:
+                package.writestr(EVIDENCE_NAME, evidence)
     except BaseException:
         target.unlink(missing_ok=True)
         raise

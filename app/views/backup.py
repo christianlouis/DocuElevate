@@ -44,6 +44,7 @@ async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
             last_verification is not None and last_verification.verification_status == "passed"
         )
 
+        from app.utils import stamp_renewal
         from app.utils.original_copy import copy_status
 
         return templates.TemplateResponse(
@@ -58,6 +59,8 @@ async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
                 "backup_restore_verification_healthy": verification_healthy,
                 "backup_remote_destination": getattr(settings, "backup_remote_destination", None),
                 "original_copies": copy_status(db),
+                "stamps": stamp_renewal.status(db),
+                "stamp_renewal_enabled": settings.arrival_stamp_renewal_enabled,
                 "backup_retain_hourly": getattr(settings, "backup_retain_hourly", 96),
                 "backup_retain_daily": getattr(settings, "backup_retain_daily", 21),
                 "backup_retain_weekly": getattr(settings, "backup_retain_weekly", 13),
