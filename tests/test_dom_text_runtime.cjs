@@ -8,7 +8,14 @@ const start = template.indexOf("const errorContainer = document.createElement('d
 const endMarker = "loadingElement.replaceChildren(errorContainer);";
 const end = template.indexOf(endMarker, start);
 assert.ok(start >= 0 && end >= 0, "text-error rendering block must remain present");
-const renderError = template.slice(start, end + endMarker.length);
+const english = JSON.parse(readFileSync(join(__dirname, "..", "frontend", "translations", "en.json"), "utf8"));
+// The server fills in the translated texts before the browser sees the script.
+const renderError = template
+  .slice(start, end + endMarker.length)
+  .replace(/\{\{\s*_\(["']([^"']+)["']\)\s*\|\s*tojson\s*\}\}/g, (_match, key) => {
+    assert.ok(english[key], `missing English text: ${key}`);
+    return JSON.stringify(english[key]);
+  });
 
 function makeElement() {
   const element = {
@@ -46,7 +53,7 @@ test("PDF text errors stay literal DOM text", () => {
   new Function("document", "loadingId", "error", renderError)(document, "original-text-loading", error);
 
   const [container] = loading.children;
-  assert.equal(container.children[1].textContent, "Failed to extract text from PDF");
+  assert.equal(container.children[1].textContent, english["file_view.text_failed"]);
   assert.equal(container.children[2].textContent, error.message);
   assert.equal(container.children[2].children.length, 0);
   assert.equal(globalThis.pwned, undefined);
