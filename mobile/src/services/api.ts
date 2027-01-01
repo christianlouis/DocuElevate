@@ -6,6 +6,7 @@
  * SSO flow and cached until the user explicitly logs out.
  */
 
+import type { AiProfile, Processor } from "../utils/aiConsent";
 import * as SecureStore from "expo-secure-store";
 import {
   mapGroups,
@@ -694,6 +695,22 @@ class DocuElevateAPI {
   /** Save which interface the account uses, here and on the web. */
   async setInterface(name: "classic" | "next"): Promise<void> {
     await this.request("PATCH", "/api/profile", { body: { preferred_interface: name } });
+  }
+
+  /** Whether AI may read this account's documents, and whether the account decided that itself. */
+  async getAiProfile(): Promise<AiProfile> {
+    return this.request("GET", "/api/profile");
+  }
+
+  async getDataProcessors(lang: string): Promise<Processor[]> {
+    const data = await this.request<{ processors?: Processor[] }>("GET", "/api/data-processors", {
+      headers: { "Accept-Language": lang },
+    });
+    return data.processors ?? [];
+  }
+
+  async setAiProcessing(allowed: boolean): Promise<void> {
+    await this.request("PATCH", "/api/profile", { body: { ai_processing_enabled: allowed } });
   }
 
   async getStart(): Promise<StartData> {

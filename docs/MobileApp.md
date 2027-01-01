@@ -110,6 +110,14 @@ The app synchronizes the active server URL, API token, and owner ID into a share
 
 No extra configuration is needed — just run `npx expo start` and scan the QR code with the **Expo Go** app.
 
+### AI permission
+
+Apple wants an explicit permission before personal data goes to outside AI services (guideline 5.1.2(i)). After
+sign-in the app asks an account that never decided: "May AI read your documents?", with the names of the services from
+`/api/data-processors` and two equal answers. The answer is the account's own AI switch (`ai_processing_enabled` in
+`/api/profile`), so it also holds on the web, and the profile screen has a switch for it. The question does not appear
+when the instance or a Tribe of the account has AI off, or when no AI service is listed (`ai_consent_open`).
+
 ### QR Code Login Flow
 
 As an alternative to SSO, users can log in by scanning a QR code displayed in the web UI:
