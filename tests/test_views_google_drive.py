@@ -182,7 +182,7 @@ class TestGoogleDriveViews:
 
         assert response.status_code == 200
         # Falls back to admin mode (no "Back to Integrations" link)
-        assert b"Google Drive Integration Setup" in response.content
+        assert b"Set up the Google Drive integration" in response.content
 
     def test_google_drive_setup_user_mode_valid_config(self, client, db_session):
         """Test user-mode correctly loads folder ID from integration config."""

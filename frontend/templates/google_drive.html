@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Google Drive Setup{% endblock %}
+{% block title %}{{ _("storage_setup.page_title", provider="Google Drive") }}{% endblock %}
 
 {% block content %}
 <div class="container mx-auto px-4 py-8">
@@ -8,54 +8,54 @@
     <!-- ── User-mode header ──────────────────────────────────────────── -->
     <div class="mb-4">
       <a href="/integrations" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800">
-        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Back to Integrations
+        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
       </a>
     </div>
     <h1 class="text-3xl font-bold mb-2">
-      Connect Google Drive
+      {{ _("storage_setup.connect_title", provider="Google Drive") }}
       {% if integration_name %}<span class="text-gray-500 text-2xl font-normal">— {{ integration_name }}</span>{% endif %}
     </h1>
     <p class="text-gray-600 mb-4">
-      Authorize {{ brand.name }} to access your Google Drive account. Your credentials are stored securely in your personal integration record.
+      {{ _("storage_setup.connect_intro", provider="Google Drive") }}
     </p>
     {% if is_configured %}
     <div class="bg-green-50 border-l-4 border-green-500 text-green-700 p-4 my-4" role="alert">
-      <p class="font-semibold">✓ Already authorized</p>
-      <p class="text-sm mt-1">This integration already has credentials. You can re-authorize below to refresh or update them.
-      {% if folder_id %}<br><strong>Folder ID:</strong> {{ folder_id }}{% endif %}
+      <p class="font-semibold"><span aria-hidden="true">✓</span> {{ _("storage_setup.already_authorized") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.already_authorized_hint") }}
+      {% if folder_id %}<br><strong>{{ _("storage_setup.folder_id_colon") }}</strong> {{ folder_id }}{% endif %}
       </p>
     </div>
     {% else %}
     <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-semibold">Authorization required</p>
-      <p class="text-sm mt-1">Complete the wizard below to grant access to your Google Drive account.
-      {% if folder_id %}<br><strong>Target folder ID:</strong> {{ folder_id }}{% endif %}
+      <p class="font-semibold">{{ _("storage_setup.authorization_required") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.authorization_required_hint", provider="Google Drive") }}
+      {% if folder_id %}<br><strong>{{ _("storage_setup.target_folder_id_colon") }}</strong> {{ folder_id }}{% endif %}
       </p>
     </div>
     {% endif %}
     {% else %}
     <!-- ── Admin-mode header ─────────────────────────────────────────── -->
-    <h1 class="text-3xl font-bold mb-2">Google Drive Integration Setup</h1>
+    <h1 class="text-3xl font-bold mb-2">{{ _("storage_setup.admin_title", provider="Google Drive") }}</h1>
     <p class="text-gray-600 mb-4">
-      Configure the Google Drive integration for DocuElevate using our setup wizard.
+      {{ _("storage_setup.admin_intro", provider="Google Drive") }}
     </p>
 
     <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-bold">Current Status:</p>
-      <p>Google Drive integration is
+      <p class="font-bold">{{ _("storage_setup.current_status") }}</p>
+      <p>
         {% if is_configured %}
-          <span class="text-green-700 font-semibold">configured</span>.
+          <span class="text-green-700 font-semibold">{{ _("storage_setup.is_set_up", provider="Google Drive") }}</span>
         {% else %}
-          <span class="text-red-700 font-semibold">not configured</span>.
+          <span class="text-red-700 font-semibold">{{ _("storage_setup.is_not_set_up", provider="Google Drive") }}</span>
         {% endif %}
       </p>
       {% if use_oauth %}
-      <p class="mt-2"><strong>Authentication Type:</strong> OAuth Flow (User Account)</p>
+      <p class="mt-2"><strong>{{ _("storage_setup.authentication_type") }}</strong> {{ _("storage_setup.type_oauth") }}</p>
       {% else %}
-      <p class="mt-2"><strong>Authentication Type:</strong> Service Account (Server-to-Server)</p>
+      <p class="mt-2"><strong>{{ _("storage_setup.authentication_type") }}</strong> {{ _("storage_setup.type_service_account") }}</p>
       {% endif %}
       {% if folder_id %}
-      <p class="mt-2"><strong>Target folder ID:</strong> {{ folder_id }}</p>
+      <p class="mt-2"><strong>{{ _("storage_setup.target_folder_id_colon") }}</strong> {{ folder_id }}</p>
       {% endif %}
     </div>
 
@@ -68,7 +68,7 @@
         </div>
         <div class="ml-3">
           <p class="text-sm text-yellow-700">
-            <strong>Note:</strong> There are two ways to authenticate with Google Drive. This wizard will guide you through OAuth setup, which is recommended for most users. For service account setup, please refer to the documentation.
+            <strong>{{ _("storage_setup.note") }}</strong> {{ _("storage_setup.google_note") }}
           </p>
         </div>
       </div>
@@ -79,92 +79,92 @@
   {% if not user_mode %}
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
     <div class="flex justify-between items-start mb-4">
-      <h2 class="text-2xl font-semibold">Authentication Method</h2>
+      <h2 class="text-2xl font-semibold">{{ _("storage_setup.authentication_method") }}</h2>
 
       {% if is_configured %}
       <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-        Configured
+        {{ _("storage_setup.configured") }}
       </span>
       {% else %}
       <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
-        Not Configured
+        {{ _("storage_setup.not_configured") }}
       </span>
       {% endif %}
     </div>
 
     <div class="flex space-x-4 mb-6">
       <button type="button" id="oauth-tab-btn" class="px-4 py-2 rounded-md {{ 'text-white bg-blue-600' if use_oauth else 'text-gray-700 bg-gray-200' }}">
-        OAuth User Account
+        {{ _("storage_setup.tab_oauth") }}
       </button>
       <button type="button" id="sa-tab-btn" class="px-4 py-2 rounded-md {{ 'text-white bg-blue-600' if not use_oauth else 'text-gray-700 bg-gray-200' }}">
-        Service Account
+        {{ _("storage_setup.service_account") }}
       </button>
     </div>
 
     <!-- OAuth Tab Content -->
     <div id="oauth-tab" class="{{ 'block' if use_oauth else 'hidden' }}">
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Step 1: Create a Google Cloud Project</h3>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.google_step1") }}</h3>
         <ol class="list-decimal ml-6 space-y-3">
-          <li>Go to the <a href="https://console.cloud.google.com/" target="_blank" class="text-blue-600 hover:underline">Google Cloud Console</a></li>
-          <li>Create a new project or select an existing one</li>
-          <li>Make note of your project ID</li>
+          <li>{% set link %}<a href="https://console.cloud.google.com/" target="_blank" class="text-blue-600 hover:underline">Google Cloud Console</a>{% endset %}{{ (_("storage_setup.go_to") | e).format(link=link) }}</li>
+          <li>{{ _("storage_setup.google_step1_project") }}</li>
+          <li>{{ _("storage_setup.google_step1_id") }}</li>
         </ol>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Step 2: Enable the Google Drive API</h3>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.google_step2") }}</h3>
         <ol class="list-decimal ml-6 space-y-3">
-          <li>In your project, go to "APIs & Services" > "Library"</li>
-          <li>Search for "Google Drive API" and select it</li>
-          <li>Click the "Enable" button</li>
+          <li>{{ _("storage_setup.google_step2_library") }}</li>
+          <li>{{ _("storage_setup.google_step2_search") }}</li>
+          <li>{{ _("storage_setup.google_step2_enable") }}</li>
         </ol>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Step 3: Configure OAuth Consent Screen</h3>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.google_step3") }}</h3>
         <ol class="list-decimal ml-6 space-y-3">
-          <li>In "APIs & Services", go to "OAuth consent screen"</li>
-          <li>Select "External" user type (or "Internal" if this is for an organization)</li>
-          <li>Fill out the required application information:
+          <li>{{ _("storage_setup.google_step3_open") }}</li>
+          <li>{{ _("storage_setup.google_step3_type") }}</li>
+          <li>{{ _("storage_setup.google_step3_fill") }}
             <ul class="list-disc ml-6 mt-1">
-              <li>App name: "DocuElevate" (or your preferred name)</li>
-              <li>User support email: Your email</li>
-              <li>Application homepage link: Your application URL</li>
-              <li>Authorized domains: Your domain</li>
-              <li>Developer contact information: Your email</li>
+              <li>{{ _("storage_setup.google_step3_name") }}</li>
+              <li>{{ _("storage_setup.google_step3_support") }}</li>
+              <li>{{ _("storage_setup.google_step3_homepage") }}</li>
+              <li>{{ _("storage_setup.google_step3_domains") }}</li>
+              <li>{{ _("storage_setup.google_step3_contact") }}</li>
             </ul>
           </li>
-          <li>Click "Save and Continue"</li>
-          <li>On the Scopes screen, click "Add or Remove Scopes" and add:
+          <li>{{ _("storage_setup.google_step3_save") }}</li>
+          <li>{{ _("storage_setup.google_step3_scopes") }}
             <ul class="list-disc ml-6 mt-1">
               <li><code class="bg-gray-100 p-1">https://www.googleapis.com/auth/drive.file</code></li>
             </ul>
           </li>
-          <li>Click "Save and Continue" through the rest of the setup</li>
+          <li>{{ _("storage_setup.google_step3_rest") }}</li>
         </ol>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Step 4: Create OAuth Credentials</h3>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.google_step4") }}</h3>
         <ol class="list-decimal ml-6 space-y-3">
-          <li>Go to "APIs & Services" > "Credentials"</li>
-          <li>Click "Create Credentials" > "OAuth client ID"</li>
-          <li>Select "Web application" for Application type</li>
-          <li>Add a name (e.g., "DocuElevate Web Client")</li>
-          <li>Under "Authorized redirect URIs" add:
+          <li>{{ _("storage_setup.google_step4_open") }}</li>
+          <li>{{ _("storage_setup.google_step4_create") }}</li>
+          <li>{{ _("storage_setup.google_step4_type") }}</li>
+          <li>{{ _("storage_setup.google_step4_name") }}</li>
+          <li>{{ _("storage_setup.google_step4_redirect") }}
             <div class="bg-gray-100 p-2 my-2 rounded text-sm">
               {{ request.url.scheme }}://{{ request.url.netloc }}/google-drive-callback
             </div>
           </li>
-          <li>Click "Create"</li>
-          <li>Copy your Client ID and Client Secret</li>
+          <li>{{ _("storage_setup.google_step4_finish") }}</li>
+          <li>{{ _("storage_setup.google_step4_copy") }}</li>
         </ol>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Step 5: Complete OAuth Setup</h3>
-        <p class="mb-4">Now enter your Client ID and Client Secret below, and we'll help you complete the OAuth flow. You can set the folder ID after authentication is complete.</p>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.google_step5") }}</h3>
+        <p class="mb-4">{{ _("storage_setup.google_step5_intro") }}</p>
 
         <div class="space-y-4">
           {% if user_mode and has_system_credentials %}
@@ -173,8 +173,8 @@
             <label class="flex items-center gap-3 cursor-pointer">
               <input type="checkbox" id="use-system-creds" checked class="rounded border-gray-300 text-green-600 focus:ring-green-500 h-5 w-5" />
               <div>
-                <span class="text-sm font-medium text-green-800">Use DocuElevate's app credentials</span>
-                <p class="text-xs text-green-600 mt-0.5">Recommended — authorize with your Google account without needing your own Google Cloud app registration.</p>
+                <span class="text-sm font-medium text-green-800">{{ _("storage_setup.use_app_credentials") }}</span>
+                <p class="text-xs text-green-600 mt-0.5">{{ _("storage_setup.google_recommended") }}</p>
               </div>
             </label>
           </div>
@@ -183,21 +183,21 @@
           <div id="custom-creds-section" {% if user_mode and has_system_credentials %}class="hidden"{% endif %}>
             <div class="space-y-4">
               <div>
-                <label for="client-id" class="block text-sm font-medium text-gray-700">Client ID</label>
-                <input type="text" id="client-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your OAuth Client ID" value="{{ client_id_value if not (user_mode and has_system_credentials) else '' }}">
+                <label for="client-id" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.client_id") }}</label>
+                <input type="text" id="client-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.client_id_placeholder') }}" value="{{ client_id_value if not (user_mode and has_system_credentials) else '' }}">
               </div>
 
               <div>
-                <label for="client-secret" class="block text-sm font-medium text-gray-700">Client Secret</label>
-                <input type="password" id="client-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your OAuth Client Secret" value="{{ client_secret_value if not (user_mode and has_system_credentials) else '' }}">
+                <label for="client-secret" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.client_secret") }}</label>
+                <input type="password" id="client-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.client_secret_placeholder') }}" value="{{ client_secret_value if not (user_mode and has_system_credentials) else '' }}">
               </div>
             </div>
           </div>
 
           <div>
-            <label for="folder-id" class="block text-sm font-medium text-gray-700">Folder ID (Optional)</label>
-            <input type="text" id="folder-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Google Drive folder ID" value="{{ folder_id }}">
-            <p class="text-xs text-gray-500 mt-1">Optional: You can set this after authentication if you prefer</p>
+            <label for="folder-id" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.folder_id_optional") }}</label>
+            <input type="text" id="folder-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.google_folder_placeholder') }}" value="{{ folder_id }}">
+            <p class="text-xs text-gray-500 mt-1">{{ _("storage_setup.folder_id_later") }}</p>
           </div>
 
           <div>
@@ -206,13 +206,13 @@
                 <path fill-rule="evenodd" d="M2 6a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1H8a3 3 0 00-3 3v1.5a1.5 1.5 0 01-3 0V6z" clip-rule="evenodd" />
                 <path d="M6 12a2 2 0 012-2h8a2 2 0 012 2v2a2 2 0 01-2 2H2h2a2 2 0 002-2v-2z" />
               </svg>
-              Select Folder with Picker
+              {{ _("storage_setup.select_folder") }}
             </button>
           </div>
 
           <div>
             <button type="button" id="start-oauth-flow" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-              Start Authentication Flow
+              {{ _("storage_setup.start_sign_in") }}
             </button>
           </div>
         </div>
@@ -222,9 +222,9 @@
     <!-- Service Account Tab Content -->
     <div id="sa-tab" class="{{ 'block' if not use_oauth else 'hidden' }}">
       <div class="mb-6">
-        <h3 class="text-xl font-medium mb-4">Service Account Configuration</h3>
+        <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.service_account_configuration") }}</h3>
 
-        <p class="mb-4">Service accounts allow for server-to-server authentication without user involvement. This method is useful for background tasks.</p>
+        <p class="mb-4">{{ _("storage_setup.service_account_intro") }}</p>
 
         <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
           <div class="flex">
@@ -235,7 +235,7 @@
             </div>
             <div class="ml-3">
               <p class="text-sm text-blue-700">
-                Service account configuration requires creating a service account in Google Cloud Console and uploading credentials. For detailed instructions, refer to the documentation.
+                {{ _("storage_setup.service_account_hint") }}
               </p>
             </div>
           </div>
@@ -243,30 +243,30 @@
 
         <div class="space-y-4">
           <div>
-            <label for="sa-folder-id" class="block text-sm font-medium text-gray-700">Folder ID</label>
-            <input type="text" id="sa-folder-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Google Drive folder ID" value="{{ folder_id }}">
-            <p class="text-xs text-gray-500 mt-1">This is the ID from the Google Drive folder URL where files will be saved</p>
+            <label for="sa-folder-id" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.folder_id") }}</label>
+            <input type="text" id="sa-folder-id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.google_folder_placeholder') }}" value="{{ folder_id }}">
+            <p class="text-xs text-gray-500 mt-1">{{ _("storage_setup.folder_id_hint") }}</p>
           </div>
 
           <div>
-            <label for="sa-credentials" class="block text-sm font-medium text-gray-700">Service Account Credentials</label>
+            <label for="sa-credentials" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.service_account_credentials") }}</label>
             <div class="mt-1">
               <p class="text-xs text-gray-500 mb-2">
                 {% if has_credentials_json %}
-                Service account credentials are configured in your .env file.
+                {{ _("storage_setup.service_account_found") }}
                 {% else %}
-                No service account credentials found. You need to manually add them to your .env file.
+                {{ _("storage_setup.service_account_missing") }}
                 {% endif %}
               </p>
               <a href="/docs/GoogleDriveServiceAccount.md" target="_blank" class="text-blue-600 hover:underline text-sm">
-                View Service Account Setup Documentation
+                {{ _("storage_setup.service_account_docs") }}
               </a>
             </div>
           </div>
 
           <div>
             <button type="button" id="save-sa-settings" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-              Save Service Account Settings
+              {{ _("storage_setup.service_account_save") }}
             </button>
           </div>
         </div>
@@ -279,21 +279,21 @@
   <!-- ── User-mode OAuth wizard ────────────────────────────────────────── -->
   {% if user_mode %}
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
-    <h2 class="text-2xl font-semibold mb-4">OAuth Wizard</h2>
+    <h2 class="text-2xl font-semibold mb-4">{{ _("storage_setup.wizard_title") }}</h2>
     <div class="space-y-4">
       <div class="bg-green-50 border border-green-200 rounded-md p-4">
-        <p class="text-sm font-medium text-green-800">DocuElevate app credentials are configured</p>
-        <p class="text-xs text-green-700 mt-1">Only your Google authorization is saved to your encrypted integration record. The application secret never enters your browser or user settings.</p>
+        <p class="text-sm font-medium text-green-800">{{ _("storage_setup.app_credentials_ready") }}</p>
+        <p class="text-xs text-green-700 mt-1">{{ _("storage_setup.app_credentials_hint") }}</p>
       </div>
       {% if folder_id %}
       <div class="bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
-        <p class="text-xs text-gray-500">Target folder ID (from integration settings)</p>
+        <p class="text-xs text-gray-500">{{ _("storage_setup.target_folder_id_from_settings") }}</p>
         <p class="text-sm font-mono text-gray-700">{{ folder_id }}</p>
       </div>
       {% endif %}
       <div>
         <a id="start-oauth-flow-user" href="/google-drive-auth-start?integration_id={{ integration_id }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-          Start Authentication Flow
+          {{ _("storage_setup.start_sign_in") }}
         </a>
       </div>
     </div>
@@ -303,7 +303,7 @@
   <!-- Token validation and status (admin mode only) -->
   {% if not user_mode %}
   <div id="token-status" class="mt-6 bg-white shadow-md rounded-lg p-6 {{ 'hidden' if not is_configured else '' }}">
-    <h2 class="text-xl font-semibold mb-4">Connection Status</h2>
+    <h2 class="text-xl font-semibold mb-4">{{ _("storage_setup.connection_status") }}</h2>
 
     <div class="rounded-md {{ 'bg-green-50' if is_configured else 'bg-yellow-50' }} p-4">
       <div class="flex">
@@ -321,9 +321,9 @@
         <div class="ml-3">
           <p class="text-sm font-medium {{ 'text-green-800' if is_configured else 'text-yellow-800' }}">
             {% if is_configured %}
-              Google Drive integration is properly configured! Your credentials are valid.
+              {{ _("storage_setup.google_valid") }}
             {% else %}
-              Google Drive integration is not completely configured or credentials may be invalid.
+              {{ _("storage_setup.google_invalid") }}
             {% endif %}
           </p>
         </div>
@@ -332,18 +332,18 @@
 
     <div class="mt-4 flex space-x-3">
       <button type="button" id="test-connection" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-        Test Connection
+        {{ _("common.test_connection") }}
       </button>
       <button type="button" id="refresh-token-btn" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-        Refresh Token
+        {{ _("storage_setup.refresh_token") }}
       </button>
     </div>
 
     <!-- Configuration for Worker Nodes section (admin only) -->
     <div id="oauth-env-section" class="mt-6 p-4 bg-gray-100 rounded-md {{ 'hidden' if not use_oauth else '' }}">
-      <h3 class="font-medium text-lg mb-2">OAuth Configuration for Worker Nodes</h3>
+      <h3 class="font-medium text-lg mb-2">{{ _("storage_setup.oauth_workers") }}</h3>
       <p class="text-sm text-gray-600 mb-3">
-        Operator app credentials are configured once. User authorizations and refresh tokens are stored encrypted in the database and workers load them at task start.
+        {{ _("storage_setup.oauth_workers_hint") }}
       </p>
 
       <div class="relative">
@@ -353,33 +353,33 @@ GOOGLE_DRIVE_CLIENT_SECRET=YOUR_OPERATOR_CLIENT_SECRET
 GOOGLE_DRIVE_FOLDER_ID={{ folder_id|default('YOUR_FOLDER_ID', true) }}</code></pre>
 
         <button type="button" id="copy-oauth-env-vars" class="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 text-white text-xs py-1 px-2 rounded">
-          Copy
+          {{ _("common.copy") }}
         </button>
       </div>
 
       <p class="text-xs text-gray-500 mt-2">
-        Do not copy user tokens into environment variables.
+        {{ _("storage_setup.no_user_tokens") }}
       </p>
     </div>
 
     <div id="sa-env-section" class="mt-6 p-4 bg-gray-100 rounded-md {{ 'hidden' if use_oauth else '' }}">
-      <h3 class="font-medium text-lg mb-2">Service Account Configuration for Worker Nodes</h3>
+      <h3 class="font-medium text-lg mb-2">{{ _("storage_setup.service_account_workers") }}</h3>
       <p class="text-sm text-gray-600 mb-3">
-        Copy these environment variables to configure all worker nodes:
+        {{ _("storage_setup.workers_copy") }}
       </p>
 
       <div class="relative">
         <pre id="sa-env-vars" class="bg-gray-800 text-green-400 text-sm p-3 rounded overflow-x-auto"><code>GOOGLE_DRIVE_USE_OAUTH=false
 GOOGLE_DRIVE_FOLDER_ID={{ folder_id|default('YOUR_FOLDER_ID', true) }}
-# Make sure to add your GOOGLE_DRIVE_CREDENTIALS_JSON to your .env file</code></pre>
+# GOOGLE_DRIVE_CREDENTIALS_JSON=...</code></pre>
 
         <button type="button" id="copy-sa-env-vars" class="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 text-white text-xs py-1 px-2 rounded">
-          Copy
+          {{ _("common.copy") }}
         </button>
       </div>
 
       <p class="text-xs text-gray-500 mt-2">
-        Add these variables to your .env file along with your service account credentials JSON.
+        {{ _("storage_setup.workers_service_account_note") }}
       </p>
     </div>
   </div>
@@ -393,10 +393,9 @@ GOOGLE_DRIVE_FOLDER_ID={{ folder_id|default('YOUR_FOLDER_ID', true) }}
         </svg>
       </div>
       <div class="ml-3">
-        <h3 class="text-lg font-medium">Need More Information?</h3>
+        <h3 class="text-lg font-medium">{{ _("storage_setup.more_information") }}</h3>
         <p class="mt-1 text-sm text-gray-600">
-          For detailed instructions and troubleshooting, refer to the
-          <a href="/docs/GoogleDriveSetup.md" target="_blank" class="text-blue-600 hover:underline">Google Drive Setup Documentation</a>.
+          {% set link %}<a href="/docs/GoogleDriveSetup.md" target="_blank" class="text-blue-600 hover:underline">{{ _("storage_setup.documentation", provider="Google Drive") }}</a>{% endset %}{{ (_("storage_setup.more_information_text") | e).format(link=link) }}
         </p>
       </div>
     </div>
@@ -405,11 +404,11 @@ GOOGLE_DRIVE_FOLDER_ID={{ folder_id|default('YOUR_FOLDER_ID', true) }}
   <div class="mt-8">
     {% if user_mode %}
     <a href="/integrations" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back to Integrations
+      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
     </a>
     {% else %}
     <a href="/admin/status" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-      Back to Status
+      {{ _("storage_setup.back_to_status") }}
     </a>
     {% endif %}
   </div>
@@ -421,15 +420,15 @@ GOOGLE_DRIVE_FOLDER_ID={{ folder_id|default('YOUR_FOLDER_ID', true) }}
         <div id="modalIcon" class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
           <!-- Icon will be injected by JS -->
         </div>
-        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">Success</h3>
+        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">{{ _("common.success") }}</h3>
         <div class="mt-2 px-7 py-3">
           <p id="modalMessage" class="text-sm text-gray-500">
-            Operation completed successfully.
+            {{ _("storage_setup.success_text") }}
           </p>
         </div>
         <div class="items-center px-4 py-3">
           <button type="button" id="modalClose" class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-            Close
+            {{ _("common.close") }}
           </button>
         </div>
       </div>
@@ -521,7 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function createPicker() {
     const clientId = clientIdInput.value.trim();
     if (!clientId) {
-      showModal('error', 'Missing Client ID', 'Please enter your Google OAuth Client ID first.');
+      showModal('error', {{ _("storage_setup.missing_client_id_title") | tojson }}, {{ _("storage_setup.missing_client_id") | tojson }});
       return;
     }
 
@@ -534,21 +533,20 @@ document.addEventListener('DOMContentLoaded', function() {
           showPicker(clientId, data.access_token);
         } else {
           // If no valid token exists, inform the user they need to authenticate first
-          showModal('error', 'Authentication Required',
-            'You need to complete OAuth authentication before selecting a folder. ' +
-            'Please click "Start Authentication Flow" first and then select a folder after authentication.');
+          showModal('error', {{ _("storage_setup.sign_in_required") | tojson }},
+            {{ _("storage_setup.sign_in_before_folder") | tojson }});
         }
       })
       .catch(error => {
         console.error('Error checking token:', error);
-        showModal('error', 'Authentication Required',
-          'Unable to verify authentication status. Please complete the OAuth flow first.');
+        showModal('error', {{ _("storage_setup.sign_in_required") | tojson }},
+          {{ _("storage_setup.sign_in_unknown") | tojson }});
       });
   }
 
   function showPicker(clientId, oauthToken) {
     if (!oauthToken) {
-      showModal('error', 'Authentication Required', 'No access token available. Please authenticate first.');
+      showModal('error', {{ _("storage_setup.sign_in_required") | tojson }}, {{ _("storage_setup.sign_in_first") | tojson }});
       return;
     }
 
@@ -562,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function() {
       .addView(folderView)
       .setOAuthToken(oauthToken)
       .setOrigin(window.location.protocol + '//' + window.location.host)
-      .setTitle('Select a folder for DocuElevate')
+      .setTitle({{ _("storage_setup.picker_title") | tojson }})
       .enableFeature(google.picker.Feature.NAV_HIDDEN) // Hide navigation
       .disableFeature(google.picker.Feature.MULTISELECT_ENABLED) // Disable multi-select
       .setSelectableMimeTypes('application/vnd.google-apps.folder') // Allow only folder selection
@@ -588,7 +586,7 @@ document.addEventListener('DOMContentLoaded', function() {
       saveFolderId(folderId);
 
       // Show success message
-      showModal('success', 'Folder Selected', `You selected folder: "${folderName}" (ID: ${folderId}) and saved it to your configuration.`);
+      showModal('success', {{ _("storage_setup.folder_selected") | tojson }}, {{ _("storage_setup.folder_selected_text") | tojson }}.replace('{name}', () => folderName).replace('{id}', () => folderId));
     }
   }
 
@@ -610,7 +608,7 @@ document.addEventListener('DOMContentLoaded', function() {
     .then(response => {
       if (!response.ok) {
         return response.json().then(err => {
-          throw new Error(err.detail || 'Failed to save folder ID');
+          throw new Error(err.detail || {{ _("storage_setup.folder_save_failed") | tojson }});
         });
       }
       return response.json();
@@ -654,7 +652,7 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}`;
     if (saEnvVarsCode) {
       saEnvVarsCode.textContent = `GOOGLE_DRIVE_USE_OAUTH=false
 GOOGLE_DRIVE_FOLDER_ID=${folderId}
-# Make sure to add your GOOGLE_DRIVE_CREDENTIALS_JSON to your .env file`;
+# GOOGLE_DRIVE_CREDENTIALS_JSON=...`;
     }
   }
 
@@ -743,8 +741,8 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
       }
       showModal(
         'error',
-        'Create a user integration',
-        'Global browser-based OAuth setup has been retired. Create a Google Drive source or destination under Integrations and authorize it there.'
+        {{ _("storage_setup.create_integration") | tojson }},
+        {{ _("storage_setup.create_integration_text") | tojson }}
       );
     });
   }
@@ -755,7 +753,7 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
       const folderId = saFolderIdInput.value.trim();
 
       if (!folderId) {
-        showModal('error', 'Validation Error', 'Please enter your Google Drive Folder ID');
+        showModal('error', {{ _("storage_setup.check_input") | tojson }}, {{ _("storage_setup.enter_folder_id") | tojson }});
         return;
       }
 
@@ -766,7 +764,7 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
 
       // Send update request
       const originalText = saveSaSettingsBtn.textContent;
-      saveSaSettingsBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Saving...';
+      saveSaSettingsBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> {{ _("storage_setup.saving") }}';
       saveSaSettingsBtn.disabled = true;
 
       fetch('/api/google-drive/save-settings', {
@@ -776,14 +774,14 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
       .then(response => {
         if (!response.ok) {
           return response.json().then(err => {
-            throw new Error(err.detail || 'Failed to save settings');
+            throw new Error(err.detail || {{ _("storage_setup.save_failed") | tojson }});
           });
         }
         return response.json();
       })
       .then(data => {
         if (data.status === 'success') {
-          showModal('success', 'Settings Saved', 'Google Drive service account settings have been saved');
+          showModal('success', {{ _("storage_setup.saved_title") | tojson }}, {{ _("storage_setup.saved_text") | tojson }});
           if (tokenStatus) tokenStatus.classList.remove('hidden');
 
           // Update environment variables display
@@ -791,14 +789,14 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
           if (saEnvVarsCode) {
             saEnvVarsCode.textContent = `GOOGLE_DRIVE_USE_OAUTH=false
 GOOGLE_DRIVE_FOLDER_ID=${folderId}
-# Make sure to add your GOOGLE_DRIVE_CREDENTIALS_JSON to your .env file`;
+# GOOGLE_DRIVE_CREDENTIALS_JSON=...`;
           }
         } else {
-          showModal('error', 'Error', data.message || 'Failed to save settings');
+          showModal('error', {{ _("common.error") | tojson }}, data.message || {{ _("storage_setup.save_failed") | tojson }});
         }
       })
       .catch(error => {
-        showModal('error', 'Error', error.message);
+        showModal('error', {{ _("common.error") | tojson }}, error.message);
       })
       .finally(() => {
         saveSaSettingsBtn.textContent = originalText;
@@ -811,24 +809,24 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
   if (testConnectionBtn) {
     testConnectionBtn.addEventListener('click', function() {
       const originalText = testConnectionBtn.textContent;
-      testConnectionBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Testing...';
+      testConnectionBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> {{ _("storage_setup.testing") }}';
       testConnectionBtn.disabled = true;
 
       fetch('/api/google-drive/test-token')
         .then(response => response.json())
         .then(data => {
           if (data.status === 'success') {
-            showModal('success', 'Connection Test Successful', data.message);
+            showModal('success', {{ _("storage_setup.test_ok") | tojson }}, data.message);
           } else {
             if (data.needs_reauth) {
-              showModal('error', 'Authentication Required', 'Your token has expired or is invalid. Please reconfigure the connection.');
+              showModal('error', {{ _("storage_setup.sign_in_required") | tojson }}, {{ _("storage_setup.token_expired") | tojson }});
             } else {
-              showModal('error', 'Connection Test Failed', data.message);
+              showModal('error', {{ _("storage_setup.test_failed") | tojson }}, data.message);
             }
           }
         })
         .catch(error => {
-          showModal('error', 'Connection Error', 'Error testing connection: ' + error.message);
+          showModal('error', {{ _("storage_setup.connection_error") | tojson }}, {{ _("storage_setup.test_error") | tojson }}.replace('{error}', () => error.message));
         })
         .finally(() => {
           testConnectionBtn.textContent = originalText;
@@ -840,19 +838,19 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
   // Refresh token button (admin mode only)
   if (refreshTokenBtn) {
     refreshTokenBtn.addEventListener('click', function() {
-      showModal('info', 'Confirm', 'This will start a new OAuth flow to obtain a fresh token. Continue?');
-      modalClose.textContent = "Cancel";
+      showModal('info', {{ _("common.confirm") | tojson }}, {{ _("storage_setup.renew_question") | tojson }});
+      modalClose.textContent = {{ _("common.cancel") | tojson }};
 
       // Add a confirm button
       const confirmBtn = document.createElement('button');
       confirmBtn.className = 'ml-2 px-4 py-2 bg-green-500 text-white text-base font-medium rounded-md shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300';
-      confirmBtn.textContent = 'Continue';
+      confirmBtn.textContent = {{ _("storage_setup.continue") | tojson }};
       confirmBtn.addEventListener('click', function() {
         hideModal();
 
         // Check if we have necessary info before starting flow
         if (!clientIdInput.value.trim() || !clientSecretInput.value.trim()) {
-          showModal('error', 'Missing Information', 'Please enter your Client ID and Client Secret first');
+          showModal('error', {{ _("storage_setup.missing_information") | tojson }}, {{ _("storage_setup.enter_client_data") | tojson }});
           return;
         }
 
@@ -867,7 +865,7 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
         if (confirmBtn.parentNode) {
           confirmBtn.parentNode.removeChild(confirmBtn);
         }
-        modalClose.textContent = "Close";
+        modalClose.textContent = {{ _("common.close") | tojson }};
         resultModal.removeEventListener('hidden', onModalClose);
       };
 
@@ -884,10 +882,10 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
       const envVarsText = document.getElementById('oauth-env-vars').textContent;
       navigator.clipboard.writeText(envVarsText)
         .then(() => {
-          copyOAuthEnvVarsBtn.textContent = 'Copied!';
+          copyOAuthEnvVarsBtn.textContent = {{ _("common.copied") | tojson }};
           copyOAuthEnvVarsBtn.classList.add('bg-green-700');
           setTimeout(() => {
-            copyOAuthEnvVarsBtn.textContent = 'Copy';
+            copyOAuthEnvVarsBtn.textContent = {{ _("common.copy") | tojson }};
             copyOAuthEnvVarsBtn.classList.remove('bg-green-700');
           }, 2000);
         })
@@ -902,10 +900,10 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}
       const envVarsText = document.getElementById('sa-env-vars').textContent;
       navigator.clipboard.writeText(envVarsText)
         .then(() => {
-          copySAEnvVarsBtn.textContent = 'Copied!';
+          copySAEnvVarsBtn.textContent = {{ _("common.copied") | tojson }};
           copySAEnvVarsBtn.classList.add('bg-green-700');
           setTimeout(() => {
-            copySAEnvVarsBtn.textContent = 'Copy';
+            copySAEnvVarsBtn.textContent = {{ _("common.copy") | tojson }};
             copySAEnvVarsBtn.classList.remove('bg-green-700');
           }, 2000);
         })

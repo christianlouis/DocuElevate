@@ -1,0 +1,211 @@
+"""Guard: pages whose texts were moved into the translations stay free of fixed English text (#2010).
+
+The check reads the template itself, without the parts Jinja fills in, and looks at everything a
+person can read: text between tags, labels in attributes, and sentences inside scripts. Product
+names, addresses and file patterns are the same in every language and are listed in ``SAME_EVERYWHERE``.
+"""
+
+from __future__ import annotations
+
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models import UserIntegration
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "frontend" / "templates"
+
+# Add a page here once its texts are translated.
+TRANSLATED_PAGES = [
+    "dropbox.html",
+    "google_drive.html",
+    "onedrive.html",
+    "support.html",
+]
+
+# Names, addresses and example values that are not translated.
+SAME_EVERYWHERE = {
+    '"Accounts in any organizational directory and personal Microsoft accounts"',  # label in the Azure Portal
+    "/Documents/Uploads",
+    ":// /google-drive-callback",
+    "Azure Portal",
+    "Documents/Uploads",
+    "Dropbox",
+    "Dropbox Developer Apps Console",
+    "Google Cloud Console",
+    "Google Drive",
+    "OneDrive",
+    "common",
+    "docuelevate@christian-louis.de",
+}
+
+READ_ATTRIBUTES = {"alt", "aria-label", "placeholder", "title"}
+NOT_READ = {"code", "pre", "script", "style"}
+JINJA = re.compile(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}", re.DOTALL)
+WORD = re.compile(r"[A-Za-z]{2}")
+SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script>", re.DOTALL)
+COMMENT = re.compile(r"(?m)^\s*//.*$|(?<=[;{},)])\s*//.*$|/\*.*?\*/", re.DOTALL)
+LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")
+CONSOLE = re.compile(r"console\.\w+\([^\n]*")
+# A capital letter at the start or several plain words: a label or a sentence, not an identifier.
+SENTENCE = re.compile(r"^[^A-Za-z]*(?:[A-Z][a-z]+(?:[ .!?:…]|$)|[a-z]+(?: [a-z]+){2,}[.!?…])")
+
+
+def _blank(match: re.Match[str]) -> str:
+    """Keep the line breaks of what is removed, so that line numbers stay right."""
+    return re.sub(r"[^\n]", " ", match.group())
+
+
+class _PageTexts(HTMLParser):
+    """Collects what a person can read on a page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[tuple[int, str]] = []
+        self._hidden = 0
+
+    def _note(self, text: str | None) -> None:
+        text = " ".join((text or "").split())
+        if WORD.search(text) and text not in SAME_EVERYWHERE:
+            self.found.append((self.getpos()[0], text))
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._hidden += tag in NOT_READ
+        for name, value in attrs:
+            if name in READ_ATTRIBUTES:
+                self._note(value)
+            elif name.startswith((":", "@", "x-")) and value:
+                for literal in LITERAL.finditer(value):
+                    self._note_literal(literal)
+
+    def handle_endtag(self, tag: str) -> None:
+        self._hidden -= tag in NOT_READ and self._hidden > 0
+
+    def handle_data(self, data: str) -> None:
+        if not self._hidden:
+            self._note(data)
+
+    def _note_literal(self, literal: re.Match[str]) -> None:
+        text = next(group for group in literal.groups() if group is not None)
+        if SENTENCE.match(text):
+            self._note(text)
+
+
+def fixed_texts(source: str) -> list[tuple[int, str]]:
+    """Return (line, text) for every text of a template that does not come from the translations."""
+    page = JINJA.sub(_blank, source)
+    parser = _PageTexts()
+    parser.feed(page)
+    found = parser.found
+    for expression in JINJA.finditer(source):
+        if expression.group().startswith("{#"):
+            continue
+        for literal in LITERAL.finditer(expression.group()):
+            text = next(group for group in literal.groups() if group is not None)
+            if SENTENCE.match(text) and text not in SAME_EVERYWHERE:
+                found.append((source.count("\n", 0, expression.start()) + 1, text))
+    for script in SCRIPT.finditer(page):
+        code = CONSOLE.sub(_blank, COMMENT.sub(_blank, script.group(1)))
+        for literal in LITERAL.finditer(code):
+            text = next(group for group in literal.groups() if group is not None)
+            line = page.count("\n", 0, script.start(1) + literal.start()) + 1
+            if "<" in text:
+                inner = _PageTexts()
+                inner.feed(re.sub(r"\$\{[^}]*\}", " ", text))
+                found += [(line, part) for _, part in inner.found]
+            elif SENTENCE.match(text) and " ".join(text.split()) not in SAME_EVERYWHERE:
+                found.append((line, " ".join(text.split())))
+    return sorted(found)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("page", TRANSLATED_PAGES)
+def test_page_has_no_fixed_english_text(page: str) -> None:
+    """Every text of a translated page comes from the translations."""
+    found = fixed_texts((TEMPLATES / page).read_text(encoding="utf-8"))
+    assert not found, "Move these texts into en.json and de.json:\n" + "\n".join(
+        f"{page}:{line}: {text}" for line, text in found
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        "<p>Save changes</p>",
+        '<input placeholder="Enter a name">',
+        "<p>{{ 'Ready' if ready else 'Not ready' }}</p>",
+        "<button x-text=\"busy ? 'Saving' : ''\"></button>",
+        "<script>showError('Could not save.');</script>",
+        "<script>box.innerHTML = `<b>${count}</b> <span>letters found</span>`;</script>",
+    ],
+)
+def test_fixed_text_is_found(source: str) -> None:
+    """The check sees texts in the page, in attributes and in scripts."""
+    assert fixed_texts(source)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        '<p>{{ _("common.save") }}</p>',
+        "<script>// Save the form first\nform.method = 'POST'; console.log('Saved it');</script>",
+        "<script>row.className = 'flex items-center px-4';</script>",
+        "<pre>APP_KEY=value</pre>",
+    ],
+)
+def test_translated_text_and_code_are_not_reported(source: str) -> None:
+    """Translated texts, class names, comments and log lines are fine."""
+    assert not fixed_texts(source)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("address", "german", "english"),
+    [
+        ("/google-drive-setup", "Integration für Google Drive einrichten", "Current Status"),
+        ("/onedrive-setup", "Integration für OneDrive einrichten", "Register an Azure"),
+        ("/dropbox-setup", "Integration für Dropbox einrichten", "Create a Dropbox"),
+        ("/support", "Schreib uns bei Fragen", "We help with"),
+    ],
+)
+def test_page_in_german(client: TestClient, address: str, german: str, english: str) -> None:
+    """The page speaks German, and links inside a sentence stay links."""
+    with patch("app.views.onedrive.get_current_user", return_value={"is_admin": True}):
+        page = client.get(address, headers={"Accept-Language": "de"}).text
+    assert german in page
+    assert english not in page
+    assert "{link}" not in page
+    assert "&lt;a " not in page
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("credentials", "label"),
+    [(None, "ID des Zielordners:"), ("stored", "Ordner-ID:")],
+)
+def test_google_drive_names_the_folder_in_german(
+    client: TestClient, db_session: Session, credentials: str | None, label: str
+) -> None:
+    """Both notes about the sign-in are translated and name the chosen folder."""
+    with patch("app.views.google_drive.get_current_owner_id", return_value="anna"):
+        row = UserIntegration(
+            owner_id="anna",
+            name="Ablage",
+            direction="DESTINATION",
+            integration_type="GOOGLE_DRIVE",
+            config='{"folder_id": "folder-42"}',
+            credentials=credentials,
+        )
+        db_session.add(row)
+        db_session.commit()
+        page = client.get(f"/google-drive-setup?integration_id={row.id}", headers={"Accept-Language": "de"}).text
+    assert f"<strong>{label}</strong> folder-42" in page
+    assert "Already authorized" not in page
+    assert "Authorization required" not in page

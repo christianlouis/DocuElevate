@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dropbox Setup{% endblock %}
+{% block title %}{{ _("storage_setup.page_title", provider="Dropbox") }}{% endblock %}
 
 {% block content %}
 <div class="container mx-auto px-4 py-8">
@@ -8,49 +8,49 @@
     <!-- ── User-mode header ──────────────────────────────────────────── -->
     <div class="mb-4">
       <a href="/integrations" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800">
-        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Back to Integrations
+        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
       </a>
     </div>
     <h1 class="text-3xl font-bold mb-2">
-      Connect Dropbox
+      {{ _("storage_setup.connect_title", provider="Dropbox") }}
       {% if integration_name %}<span class="text-gray-500 text-2xl font-normal">— {{ integration_name }}</span>{% endif %}
     </h1>
     <p class="text-gray-600 mb-4">
-      Authorize {{ brand.name }} to access your Dropbox account. Your credentials are stored securely in your personal integration record.
+      {{ _("storage_setup.connect_intro", provider="Dropbox") }}
     </p>
     {% if is_configured %}
     <div class="bg-green-50 border-l-4 border-green-500 text-green-700 p-4 my-4" role="alert">
-      <p class="font-semibold">✓ Already authorized</p>
-      <p class="text-sm mt-1">This integration already has credentials. You can re-authorize below to refresh or update them.
-      {% if folder_path %}<br><strong>Folder:</strong> {{ folder_path }}{% endif %}
+      <p class="font-semibold"><span aria-hidden="true">✓</span> {{ _("storage_setup.already_authorized") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.already_authorized_hint") }}
+      {% if folder_path %}<br><strong>{{ _("storage_setup.folder_colon") }}</strong> {{ folder_path }}{% endif %}
       </p>
     </div>
     {% else %}
     <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-semibold">Authorization required</p>
-      <p class="text-sm mt-1">Complete the wizard below to grant access to your Dropbox account.
-      {% if folder_path %}<br><strong>Target folder:</strong> {{ folder_path }}{% endif %}
+      <p class="font-semibold">{{ _("storage_setup.authorization_required") }}</p>
+      <p class="text-sm mt-1">{{ _("storage_setup.authorization_required_hint", provider="Dropbox") }}
+      {% if folder_path %}<br><strong>{{ _("storage_setup.target_folder_colon") }}</strong> {{ folder_path }}{% endif %}
       </p>
     </div>
     {% endif %}
     {% else %}
     <!-- ── Admin-mode header ─────────────────────────────────────────── -->
-    <h1 class="text-3xl font-bold mb-2">Dropbox Integration Setup</h1>
+    <h1 class="text-3xl font-bold mb-2">{{ _("storage_setup.admin_title", provider="Dropbox") }}</h1>
     <p class="text-gray-600 mb-4">
-      Configure the Dropbox integration for DocuElevate using our setup wizard.
+      {{ _("storage_setup.admin_intro", provider="Dropbox") }}
     </p>
 
     <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 my-4" role="alert">
-      <p class="font-bold">Current Status:</p>
-      <p>Dropbox integration is
+      <p class="font-bold">{{ _("storage_setup.current_status") }}</p>
+      <p>
         {% if is_configured %}
-          <span class="text-green-700 font-semibold">configured</span>.
+          <span class="text-green-700 font-semibold">{{ _("storage_setup.is_set_up", provider="Dropbox") }}</span>
         {% else %}
-          <span class="text-red-700 font-semibold">not configured</span>.
+          <span class="text-red-700 font-semibold">{{ _("storage_setup.is_not_set_up", provider="Dropbox") }}</span>
         {% endif %}
       </p>
       {% if folder_path %}
-      <p class="mt-2"><strong>Target folder:</strong> {{ folder_path }}</p>
+      <p class="mt-2"><strong>{{ _("storage_setup.target_folder_colon") }}</strong> {{ folder_path }}</p>
       {% endif %}
     </div>
 
@@ -63,7 +63,7 @@
         </div>
         <div class="ml-3">
           <p class="text-sm text-yellow-700">
-            <strong>Note:</strong> You need to create a Dropbox app and obtain API credentials. The setup wizard will guide you through this process.
+            <strong>{{ _("storage_setup.note") }}</strong> {{ _("storage_setup.dropbox_note") }}
           </p>
         </div>
       </div>
@@ -72,47 +72,47 @@
   </div>
 
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
-    <h2 class="text-2xl font-semibold mb-4">Quick Setup Guide</h2>
+    <h2 class="text-2xl font-semibold mb-4">{{ _("storage_setup.quick_guide") }}</h2>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 1: Create a Dropbox App</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.dropbox_step1") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>Go to the <a href="https://www.dropbox.com/developers/apps" target="_blank" class="text-blue-600 hover:underline">Dropbox Developer Apps Console</a></li>
-        <li>Click "Create app"</li>
-        <li>Select "Scoped access" for API</li>
-        <li>Choose "Full Dropbox" access (or "App folder" for more restricted access)</li>
-        <li>Give your app a name (e.g., "DocuElevate")</li>
-        <li>Click "Create app"</li>
+        <li>{% set link %}<a href="https://www.dropbox.com/developers/apps" target="_blank" class="text-blue-600 hover:underline">Dropbox Developer Apps Console</a>{% endset %}{{ (_("storage_setup.go_to") | e).format(link=link) }}</li>
+        <li>{{ _("storage_setup.dropbox_step1_create") }}</li>
+        <li>{{ _("storage_setup.dropbox_step1_access") }}</li>
+        <li>{{ _("storage_setup.dropbox_step1_scope") }}</li>
+        <li>{{ _("storage_setup.dropbox_step1_name") }}</li>
+        <li>{{ _("storage_setup.dropbox_step1_create") }}</li>
       </ol>
     </div>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 2: Configure App Permissions</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.dropbox_step2") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>In your app's settings page, go to the "Permissions" tab</li>
-        <li>Enable the following permissions:
+        <li>{{ _("storage_setup.dropbox_step2_open") }}</li>
+        <li>{{ _("storage_setup.dropbox_step2_enable") }}
           <ul class="list-disc ml-6 mt-1">
-            <li><code class="bg-gray-100 p-1">files.content.write</code> (to upload files)</li>
-            <li><code class="bg-gray-100 p-1">files.content.read</code> (if you need to read file content)</li>
+            <li><code class="bg-gray-100 p-1">files.content.write</code> {{ _("storage_setup.dropbox_step2_write") }}</li>
+            <li><code class="bg-gray-100 p-1">files.content.read</code> {{ _("storage_setup.dropbox_step2_read") }}</li>
           </ul>
         </li>
-        <li>Click "Submit" to save changes</li>
+        <li>{{ _("storage_setup.dropbox_step2_submit") }}</li>
       </ol>
     </div>
 
     <div class="mb-6">
-      <h3 class="text-xl font-medium mb-4">Step 3: Set OAuth 2 Redirect URI</h3>
+      <h3 class="text-xl font-medium mb-4">{{ _("storage_setup.dropbox_step3") }}</h3>
       <ol class="list-decimal ml-6 space-y-3">
-        <li>In your app's settings page, go to the "OAuth 2" section</li>
-        <li>Add a redirect URI: <code class="bg-gray-100 p-1">{{ callback_url }}</code></li>
-        <li>Click "Add" to save the redirect URI</li>
+        <li>{{ _("storage_setup.dropbox_step3_open") }}</li>
+        <li>{% set address %}<code class="bg-gray-100 p-1">{{ callback_url }}</code>{% endset %}{{ (_("storage_setup.dropbox_step3_add") | e).format(address=address) }}</li>
+        <li>{{ _("storage_setup.dropbox_step3_save") }}</li>
       </ol>
     </div>
   </div>
 
   <div class="bg-white shadow-md rounded-lg p-6 mb-8">
     <h2 class="text-2xl font-semibold mb-4">
-      {% if user_mode %}OAuth Wizard{% else %}Complete Setup with Wizard{% endif %}
+      {% if user_mode %}{{ _("storage_setup.wizard_title") }}{% else %}{{ _("storage_setup.complete_setup") }}{% endif %}
     </h2>
 
     <div class="space-y-4">
@@ -124,15 +124,15 @@
             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
           </svg>
           <div>
-            <p class="text-sm font-medium text-blue-800">Using shared application credentials</p>
-            <p class="text-sm text-blue-700 mt-1">Your administrator has enabled shared Dropbox app credentials. You can authorize your account without supplying your own App Key and Secret.</p>
+            <p class="text-sm font-medium text-blue-800">{{ _("storage_setup.shared_credentials") }}</p>
+            <p class="text-sm text-blue-700 mt-1">{{ _("storage_setup.shared_credentials_hint") }}</p>
           </div>
         </div>
       </div>
 
       {% if folder_path %}
       <div class="bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
-        <p class="text-xs text-gray-500">Target folder (from integration settings)</p>
+        <p class="text-xs text-gray-500">{{ _("storage_setup.target_folder_from_settings") }}</p>
         <p class="text-sm font-mono text-gray-700">{{ folder_path }}</p>
       </div>
       {% endif %}
@@ -140,30 +140,30 @@
       <div>
         <button type="button" id="start-auth-flow-global" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
           <i class="fab fa-dropbox mr-2" aria-hidden="true"></i>
-          Authorize with Dropbox
+          {{ _("storage_setup.authorize_dropbox") }}
         </button>
       </div>
       {% else %}
       <div>
-        <label for="app-key" class="block text-sm font-medium text-gray-700">App Key <span class="text-red-500" aria-hidden="true">*</span></label>
-        <input type="text" id="app-key" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Dropbox app key" value="{{ app_key_value }}">
+        <label for="app-key" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.app_key") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+        <input type="text" id="app-key" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.app_key_placeholder') }}" value="{{ app_key_value }}">
       </div>
 
       <div>
-        <label for="app-secret" class="block text-sm font-medium text-gray-700">App Secret <span class="text-red-500" aria-hidden="true">*</span></label>
-        <input type="password" id="app-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ 'Already saved. Leave empty to keep it.' if app_secret_set else 'Enter your Dropbox app secret' }}" autocomplete="off">
+        <label for="app-secret" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.app_secret") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+        <input type="password" id="app-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ _('storage_setup.app_secret_saved') if app_secret_set else _('storage_setup.app_secret_placeholder') }}" autocomplete="off">
       </div>
 
       {% if not user_mode %}
       <div>
-        <label for="folder-path" class="block text-sm font-medium text-gray-700">Folder Path (Optional)</label>
+        <label for="folder-path" class="block text-sm font-medium text-gray-700">{{ _("storage_setup.folder_path") }}</label>
         <input type="text" id="folder-path" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="/Documents/Uploads" value="{{ folder_path }}">
-        <p class="text-xs text-gray-500 mt-1">Enter the folder path where files should be uploaded (e.g., /Documents/Uploads)</p>
+        <p class="text-xs text-gray-500 mt-1">{{ _("storage_setup.folder_path_hint", example="/Documents/Uploads") }}</p>
       </div>
       {% else %}
       {% if folder_path %}
       <div class="bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
-        <p class="text-xs text-gray-500">Target folder (from integration settings)</p>
+        <p class="text-xs text-gray-500">{{ _("storage_setup.target_folder_from_settings") }}</p>
         <p class="text-sm font-mono text-gray-700">{{ folder_path }}</p>
       </div>
       {% endif %}
@@ -171,7 +171,7 @@
 
       <div>
         <button type="button" id="start-auth-flow" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-          Start Authentication Flow
+          {{ _("storage_setup.start_sign_in") }}
         </button>
       </div>
       {% endif %}
@@ -195,9 +195,9 @@
             <div class="ml-3">
               <p class="text-sm font-medium {{ 'text-green-800' if is_configured else 'text-yellow-800' }}">
                 {% if is_configured %}
-                  Dropbox integration is properly configured! Your refresh token is valid.
+                  {{ _("storage_setup.token_valid", provider="Dropbox") }}
                 {% else %}
-                  Dropbox integration is not completely configured or token may be invalid.
+                  {{ _("storage_setup.token_invalid", provider="Dropbox") }}
                 {% endif %}
               </p>
             </div>
@@ -206,15 +206,15 @@
 
         <div class="mt-4 flex space-x-3">
           <button type="button" id="test-token" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-            Test Token
+            {{ _("common.test_connection") }}
           </button>
           <button type="button" id="refresh-token-btn" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-            Refresh Token
+            {{ _("storage_setup.refresh_token") }}
           </button>
         </div>
 
         <p class="mt-4 text-sm text-gray-600">
-          The app secret and the refresh token are stored encrypted in the settings and are not shown here. All workers read them from there.
+          {{ _("storage_setup.secrets_stored") }}
         </p>
       </div>
       {% endif %}
@@ -229,10 +229,9 @@
         </svg>
       </div>
       <div class="ml-3">
-        <h3 class="text-lg font-medium">Need More Information?</h3>
+        <h3 class="text-lg font-medium">{{ _("storage_setup.more_information") }}</h3>
         <p class="mt-1 text-sm text-gray-600">
-          For detailed instructions and troubleshooting, refer to the
-          <a href="/docs/DropboxSetup.md" target="_blank" class="text-blue-600 hover:underline">Dropbox Setup Documentation</a>.
+          {% set link %}<a href="/docs/DropboxSetup.md" target="_blank" class="text-blue-600 hover:underline">{{ _("storage_setup.documentation", provider="Dropbox") }}</a>{% endset %}{{ (_("storage_setup.more_information_text") | e).format(link=link) }}
         </p>
       </div>
     </div>
@@ -241,11 +240,11 @@
   <div class="mt-8">
     {% if user_mode %}
     <a href="/integrations" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back to Integrations
+      <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("storage_setup.back_to_integrations") }}
     </a>
     {% else %}
     <a href="/admin/status" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-      Back to Status
+      {{ _("storage_setup.back_to_status") }}
     </a>
     {% endif %}
   </div>
@@ -257,15 +256,15 @@
         <div id="modalIcon" class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
           <!-- Icon will be injected by JS -->
         </div>
-        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">Success</h3>
+        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900">{{ _("common.success") }}</h3>
         <div class="mt-2 px-7 py-3">
           <p id="modalMessage" class="text-sm text-gray-500">
-            Operation completed successfully.
+            {{ _("storage_setup.success_text") }}
           </p>
         </div>
         <div class="items-center px-4 py-3">
           <button type="button" id="modalClose" class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-            Close
+            {{ _("common.close") }}
           </button>
         </div>
       </div>
@@ -287,7 +286,7 @@ document.addEventListener('DOMContentLoaded', function() {
     Object.entries(fields).forEach(([key, value]) => { if (value) formData.append(key, value); });
     const response = await fetch('/api/dropbox/auth-start', { method: 'POST', body: formData });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || 'Could not start the Dropbox sign-in.');
+    if (!response.ok) throw new Error(data.detail || {{ _("storage_setup.dropbox_start_failed") | tojson }});
     window.location.href = data.authorize_url;
   }
 
@@ -349,13 +348,13 @@ document.addEventListener('DOMContentLoaded', function() {
   if (startAuthFlowGlobalBtn) {
     startAuthFlowGlobalBtn.addEventListener('click', async function() {
       startAuthFlowGlobalBtn.disabled = true;
-      startAuthFlowGlobalBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Redirecting…';
+      startAuthFlowGlobalBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> {{ _("storage_setup.redirecting") }}';
       try {
         await startSignIn({});
       } catch (err) {
-        showModal('error', 'Error', err.message || 'Unknown error');
+        showModal('error', {{ _("common.error") | tojson }}, err.message || {{ _("storage_setup.unknown_error") | tojson }});
         startAuthFlowGlobalBtn.disabled = false;
-        startAuthFlowGlobalBtn.innerHTML = '<i class="fab fa-dropbox mr-2" aria-hidden="true"></i>Authorize with Dropbox';
+        startAuthFlowGlobalBtn.innerHTML = '<i class="fab fa-dropbox mr-2" aria-hidden="true"></i>{{ _("storage_setup.authorize_dropbox") }}';
       }
     });
   }
@@ -367,12 +366,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const appSecret = appSecretInput.value.trim();
 
     if (!appKey) {
-      showModal('error', 'Validation Error', 'Please enter your App Key');
+      showModal('error', {{ _("storage_setup.check_input") | tojson }}, {{ _("storage_setup.enter_app_key") | tojson }});
       return;
     }
 
     if (!appSecret && !appSecretSaved) {
-      showModal('error', 'Validation Error', 'Please enter your App Secret');
+      showModal('error', {{ _("storage_setup.check_input") | tojson }}, {{ _("storage_setup.enter_app_secret") | tojson }});
       return;
     }
 
@@ -385,7 +384,7 @@ document.addEventListener('DOMContentLoaded', function() {
         folder_path: folderPathEl ? folderPathEl.value.trim() : '',
       });
     } catch (err) {
-      showModal('error', 'Error', err.message || 'Unknown error');
+      showModal('error', {{ _("common.error") | tojson }}, err.message || {{ _("storage_setup.unknown_error") | tojson }});
       startAuthFlowBtn.disabled = false;
     }
   });
@@ -394,35 +393,35 @@ document.addEventListener('DOMContentLoaded', function() {
   // Test Token button click (admin mode only)
   if (testTokenBtn) {
     testTokenBtn.addEventListener('click', function() {
-      testTokenBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Testing...';
+      testTokenBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> {{ _("storage_setup.testing") }}';
       testTokenBtn.disabled = true;
 
       fetch('/api/dropbox/test-token')
         .then(response => response.json())
         .then(data => {
           if (data.status === 'success') {
-            showModal('success', 'Token Valid', `${data.message} ${data.account ? 'as ' + data.account : ''}`);
+            showModal('success', {{ _("storage_setup.test_ok") | tojson }}, data.account ? {{ _("storage_setup.connected_as") | tojson }}.replace('{account}', () => data.account) : {{ _("storage_setup.connected", provider="Dropbox") | tojson }});
           } else {
             if (data.message && data.message.includes('invalid_grant') || data.needs_reauth) {
-              showModal('error', 'Token Invalid', 'Your Dropbox token has expired or is invalid. Please obtain a new token.');
+              showModal('error', {{ _("storage_setup.token_invalid_title") | tojson }}, {{ _("storage_setup.token_expired", provider="Dropbox") | tojson }});
               // Give option to start new auth flow
-              modalClose.textContent = "Get New Token";
+              modalClose.textContent = {{ _("storage_setup.sign_in_again") | tojson }};
               modalClose.addEventListener('click', function onGetNewToken() {
                 startAuthFlowBtn.click();
                 // Remove this special event handler after use
                 modalClose.removeEventListener('click', onGetNewToken);
-                modalClose.textContent = "Close";
+                modalClose.textContent = {{ _("common.close") | tojson }};
               }, { once: true });
             } else {
-              showModal('error', 'Token Test Failed', data.message);
+              showModal('error', {{ _("storage_setup.test_failed") | tojson }}, data.message);
             }
           }
         })
         .catch(error => {
-          showModal('error', 'Connection Error', 'Error testing token: ' + error.message);
+          showModal('error', {{ _("storage_setup.connection_error") | tojson }}, {{ _("storage_setup.test_error") | tojson }}.replace('{error}', () => error.message));
         })
         .finally(() => {
-          testTokenBtn.innerHTML = 'Test Token';
+          testTokenBtn.innerHTML = {{ _("common.test_connection") | tojson }};
           testTokenBtn.disabled = false;
         });
     });
@@ -431,13 +430,13 @@ document.addEventListener('DOMContentLoaded', function() {
   // Refresh Token button click (admin mode only)
   if (refreshTokenBtn) {
     refreshTokenBtn.addEventListener('click', function() {
-      showModal('info', 'Confirm', 'This will start a new authentication flow to obtain a fresh token from Dropbox. Continue?');
-      modalClose.textContent = "Cancel";
+      showModal('info', {{ _("common.confirm") | tojson }}, {{ _("storage_setup.renew_question") | tojson }});
+      modalClose.textContent = {{ _("common.cancel") | tojson }};
 
       // Add a confirm button
       const confirmBtn = document.createElement('button');
       confirmBtn.className = 'ml-2 px-4 py-2 bg-green-500 text-white text-base font-medium rounded-md shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300';
-      confirmBtn.textContent = 'Continue';
+      confirmBtn.textContent = {{ _("storage_setup.continue") | tojson }};
       confirmBtn.addEventListener('click', function() {
         hideModal();
         startAuthFlowBtn.click();
@@ -451,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (confirmBtn.parentNode) {
           confirmBtn.parentNode.removeChild(confirmBtn);
         }
-        modalClose.textContent = "Close";
+        modalClose.textContent = {{ _("common.close") | tojson }};
         modalClose.removeEventListener('click', removeConfirmBtn);
       };
 
