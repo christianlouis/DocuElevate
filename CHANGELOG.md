@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.80 (2027-01-01)
+
+### Features
+
+- Number paper originals and say which paper has to be kept
+  ([#2163](https://github.com/christianlouis/DocuElevate/pull/2163),
+  [`fc4feec`](https://github.com/christianlouis/DocuElevate/commit/fc4feec22d80839d8c8cf8baec18b5cf0d20edc3))
+
+- Show sent letters, collect requested documents and count objection deadlines
+  ([#2159](https://github.com/christianlouis/DocuElevate/pull/2159),
+  [`f00df97`](https://github.com/christianlouis/DocuElevate/commit/f00df97824a051a0066e901f37275301bccd9989))
+
+
 ## v0.278.79 (2027-01-01)
 
 ### Features
