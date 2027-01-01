@@ -19,9 +19,44 @@ next day by itself. **How the day to cancel comes about** on the contract shows 
 If you concluded the contract online, by phone or at your door, enter that day too. You can then usually withdraw within
 14 days, and DocuElevate reminds you four days before they are over.
 
+When the contract came out of a letter, **Read it from the contract** lets the AI look up these details, if whoever runs
+DocuElevate switched that on (`LETTER_DETAILS_AI_ENABLED`). You see each detail with the sentence it stands in. **Fill the
+empty fields** takes them over and never changes what you entered yourself.
+
 Before you sign, **Not signed yet? Five questions first** on the same page lists what to look at.
 
 When you want out, press **Write a cancellation** on the contract. See [Write Letters](WriteLetters.md).
+
+## When something gets more expensive
+
+If a letter announces a new price, **What the new price means** stands on it. The page shows the old and the new price, the
+difference in a year, and the last day to react if the letter names one. If it names none, the page says so and explains
+the rule for this kind of contract. From there you write the cancellation or note the new price in the contract.
+
+## Check the utility statement
+
+On the yearly statement from your landlord, press **Check this statement**. The page goes through four steps:
+
+1. **Did it come in time?** The landlord has twelve months after the end of the period.
+2. **Do the items fit?** **Read the items and compare** lets the AI read the amounts, if that is switched on, and puts them
+   next to those of the year before. Items that usually are no utility costs are marked. Amounts that do not stand in the
+   letter are left out.
+3. **Look at the receipts.** **Ask for the receipts** writes the letter to the landlord.
+4. **Object.** You see until when, and can have yourself reminded.
+
+Steps 1, 3 and 4 work without AI. The rules are in [§ 556 BGB](https://www.gesetze-im-internet.de/bgb/__556.html).
+
+## Important papers
+
+**Account menu → Important papers** gathers your lease, insurance policies, tax ID, social security number, certificates and
+identity papers from the letters you have. Nothing is copied, and no AI is used. Papers of other people in your Tribe do not
+appear. **What could still be missing?** tells you how to get the rest.
+
+## Something is broken
+
+**Important papers → Something is broken** finds the receipt and shows until when the shop is responsible. The same is on
+every receipt under **Is it broken?**. **Write to the shop** starts a letter with the receipt behind it; you only describe what is
+broken. Nothing is sent before you say so.
 
 ## Your own dates
 
@@ -51,6 +86,8 @@ comes three days after the last at the earliest. **Not now** closes a tip for go
 
 ## What is not there yet
 
-- DocuElevate does not read the minimum term and notice period from a contract by itself; you enter them.
+- DocuElevate never reads contract terms by itself, only when you press the button.
+- A letter with several new prices at once gets no explanation.
 - Own dates are not part of `GET /api/facts` and of what AI assistants list as upcoming.
-- The iPhone app counts these dates on its start page and opens the pages in the browser.
+- The iPhone app shows **What is coming up** and **Contracts** as own screens below the start page, and ticks dates off.
+  Adding and changing opens the web page.

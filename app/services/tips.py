@@ -92,6 +92,10 @@ def _wage_statement_came(look: Look) -> bool:
     return any(item.category == "wage_statement" and item.status != "rejected" for item, _ in rows)
 
 
+def _has_a_flat(look: Look) -> bool:
+    return look.contracts("active").filter(Contract.category == "home").first() is not None
+
+
 @dataclass(frozen=True)
 class Tip:
     """A feature with the page it leads to and its cause. ``always``: not part of "tax and deadlines"."""
@@ -109,6 +113,7 @@ TIPS = (
     Tip("calendar", "/account/calendar", _has_dates),
     Tip("first_tax", "/tax/first", _wage_statement_came),
     Tip("matters", "/matters", _has_matter, always=True),
+    Tip("papers", "/papers", _has_a_flat, always=True),
 )
 KEYS = tuple(tip.key for tip in TIPS)
 
