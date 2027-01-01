@@ -462,6 +462,7 @@ def test_a_block_of_ten_is_finished_before_the_next_one_comes(visit, db_session)
     assert more.inner_text() == "Next 10"
     more.click()
     page.locator(f'[data-item="{ids[10]}"]').wait_for()
+    page.wait_for_load_state("networkidle")  # the page and this test share one database session
     assert _on_page(page) == ids[10:20]
     assert {_state(db_session, number) for number in ids[:10]} == {("answered", "ok")}
     assert page.locator("#decisions-answered").inner_text() == "0 of 10 done"
