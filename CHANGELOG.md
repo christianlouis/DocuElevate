@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.71 (2027-01-01)
+
+### Bug Fixes
+
+- Compare a new document with the most complete copy in the archive
+  ([#2157](https://github.com/christianlouis/DocuElevate/pull/2157),
+  [`bbe96eb`](https://github.com/christianlouis/DocuElevate/commit/bbe96eb331dd3fce7521299a6380d90f6247ec32))
+
+### Chores
+
+- **deps**: Update pdf2image requirement from >=1.17.0 to >=1.17.1
+  ([#2027](https://github.com/christianlouis/DocuElevate/pull/2027),
+  [`a0d7441`](https://github.com/christianlouis/DocuElevate/commit/a0d7441b7b6e71f066741030dac049ff7cb4a646))
+
+- **deps-dev**: Update mypy requirement from >=2.4.0 to >=2.5.0
+  ([#2026](https://github.com/christianlouis/DocuElevate/pull/2026),
+  [`ae1216a`](https://github.com/christianlouis/DocuElevate/commit/ae1216a2428295e43be9c9d7b82a7fd7bb4bf596))
+
+- **deps-dev**: Update pytest-asyncio requirement from >=1.4.0 to >=1.5.0
+  ([#2028](https://github.com/christianlouis/DocuElevate/pull/2028),
+  [`f26a343`](https://github.com/christianlouis/DocuElevate/commit/f26a343a00b82741e227922376f90acf636e5404))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`2199c01`](https://github.com/christianlouis/DocuElevate/commit/2199c01ba177cc568f68ae10fec289fa3ae91a8e))
+
+
 ## Unreleased
 
 ### Chores
