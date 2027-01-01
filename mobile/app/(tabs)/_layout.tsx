@@ -40,9 +40,9 @@ export default function TabLayout() {
 /** The screens of each interface.  Those of the other one stay registered but hidden, so every link keeps working. */
 const CLASSIC_TABS = ["index", "files", "attention", "profile"];
 const NEXT_TABS = ["start", "files", "tribe", "index"];
-const NEXT_ONLY = ["start", "tribe", "ask", "letters"];
+const NEXT_ONLY = ["start", "tribe", "ask", "letters", "upcoming", "contracts"];
 /** Screens of the new interface that need a way back in the header; the others bring their own. */
-const WITH_BACK = ["ask", "letters", "attention", "profile"];
+const WITH_BACK = ["ask", "letters", "upcoming", "contracts", "attention", "profile"];
 
 type TabOptions = React.ComponentProps<typeof Tabs.Screen>["options"];
 type HeaderTitle = string | typeof BrandHeader;
@@ -106,6 +106,8 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
     // Reached from other screens only
     ask: { title: t("next.tab_post") },
     letters: { title: t("next.tab_post") },
+    upcoming: { title: t("next.upcoming") },
+    contracts: { title: t("next.contracts") },
     "file-detail": { title: t("file_detail.title") },
     "metadata-edit": { title: t("metadata.edit") },
   };

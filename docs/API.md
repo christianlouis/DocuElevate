@@ -2252,6 +2252,18 @@ feature `FEATURE_TAX_AND_DEADLINES`; tokens with limited scopes are refused.
 | `GET /api/regular-mail` | The caller's `open` questions and the `ended` series, each with `sender`, `title`, `file_id` of the last letter, `rhythm` (`monthly`, `quarterly`, `yearly`), `last_day` and `expected_on` |
 | `POST /api/regular-mail/{id}/answer` | Body `{"answer": "later"}`: `later` (still coming, asks once more after 30 days), `skip` (not this time), `end` (no longer coming), `undo` (take the answer back) or `watch` (watch an ended series again) |
 
+## Missing documents
+
+Everything that is missing in one list, see [the guide](howto/MissingDocuments.md). Callers see and answer only their own
+entries.
+
+| Endpoint | Meaning |
+|---|---|
+| `GET /api/missing` | `entries`, each with `key`, `source` (`mail`, `statement`, `tax`, `property`, `payment`), `title`, `sender`, `period`, `since`, `url` and `hint` (where to fetch it), `page` and `uploaded`. Scope `read`; payments only with `payments:read` |
+| `POST /api/missing/answer` | Body `{"keys": ["…"], "answer": "not_needed"}`: `not_needed` or `there`, for this period only, or `open` (take the answer back). `there` is refused with 409 for payments |
+| `PUT /api/missing/portal` | Body `{"key": "…", "url": "https://…"}`: the address where the documents of this sender are downloaded; an empty `url` forgets it |
+| `PUT /api/missing/file` | Body `{"key": "…", "upload_hash": "<sha256>"}`: the file that was uploaded for this entry. Scope `upload`. Answers `uploaded`, or `there` if the file was processed already. Statements use `PUT /api/receipt-months/{month}/accounts/{id}` |
+
 Only the owner of the letters sees and answers a question; everybody else gets `404`. An answer that does not fit the
 state of the question gets `409`.
 
@@ -2316,6 +2328,9 @@ Everything belongs to the caller alone; another user's id gets `404`.
 | `POST /api/own-dates` | Add a date without a letter: `{"title": "…", "due_date": "2027-03-01"}`. |
 | `PATCH /api/own-dates/{id}` | `status`: `open`, `done` or `dismissed`. |
 | `DELETE /api/own-dates/{id}` | Delete a date the caller added; `409` for dates of a contract or a tax return. |
+| `POST /api/contracts/{id}/read-terms` | Let the AI read start, minimum term, notice period and renewal from the letters of an own contract. Answers `{"file_id", "title", "found"}`, each value with its `quote`; stores nothing. `409` when AI is off for these letters or the provider fails. |
+| `POST /api/files/{id}/statement/read` | Let the AI read the items of an own utility statement, and of the one before. Answers `{"found": true}`. |
+| `POST /api/files/{id}/ready-reply` | Start a draft with a fixed text: `{"kind": "receipts"}` for a utility statement, `{"kind": "defect"}` for a receipt. Answers `{"id": …}`; nothing is sent. |
 | `PUT /api/first-tax/{year}` | Remind of the last day, `kind`: `required`, `voluntary` or null for no reminder. |
 | `POST /api/tips/{key}/close`, `PUT /api/tips` | Close one tip for good; switch tips `on` or off. |
 
@@ -4234,6 +4249,7 @@ All of them answer `404` while `UI_INTERFACE_MODE` is `off`.
 | Endpoint | Returns |
 |---|---|
 | `GET /api/mobile/start` | One compartment per person with the newest letters, and one card per kind of open question |
+| `GET /api/mobile/upcoming` | The open tasks of "What is coming up" by group, and what the running contracts cost; `404` while the feature `tax_and_deadlines` is off. Contracts come from `GET /api/contracts` |
 | `GET /api/mobile/questions` | Who letters of a shared intake are for, and letters that lack a page. `kind=page` puts those first |
 | `GET /api/mobile/tribe` | The compartments of a shared Tribe. `tribe=<id>` chooses another one of your own. Only admins see the storages of others |
 | `GET /api/mobile/letters?person=<id>` | The letters in one person's compartment, 30 per `page`; `404` for people outside your Tribes |

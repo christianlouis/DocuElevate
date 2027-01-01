@@ -34,17 +34,19 @@ from app.views.financial_accounts import router as financial_accounts_router  # 
 from app.views.general import router as general_router
 from app.views.google_drive import router as google_drive_router
 from app.views.guided_setup import router as guided_setup_router  # Guided setup (#1607)
-from app.views.guides import router as guides_router  # Contract terms, move, first tax return (#2147)
+from app.views.guides import router as guides_router  # Contract terms, first tax return (#2147)
 from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
 from app.views.invite import router as invite_router  # Tribe invitation page (#1594)
 from app.views.letters import router as letters_router  # Printed letters
 from app.views.license_routes import router as license_router  # Add the license router
+from app.views.living import router as living_router  # New price, utility statement, receipts, papers (#2147)
 from app.views.login_steps import router as login_steps_router  # Second step and passkey sign-in (#1710)
 from app.views.matters import router as matters_router  # Matters (#1937)
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
+from app.views.missing_documents import router as missing_documents_router  # What did not arrive (#1948)
 from app.views.next_components import router as next_components_router  # Parts of the new interface (#1750)
 from app.views.notifications import router as notifications_router
 from app.views.onboarding import router as onboarding_router
@@ -144,7 +146,9 @@ router.include_router(send_documents_router)  # /files/<id>/send
 router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(guides_router)  # /contracts/new, /tax/first; before /tax/{year}
+router.include_router(living_router)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
+router.include_router(missing_documents_router)  # What is missing (/missing)
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(guided_setup_router)  # Guided setup (/setup/guided)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)

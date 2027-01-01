@@ -1,0 +1,57 @@
+{# Check the yearly statement of utility costs (#2145): the days, the items, the year before. See guides.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("statement.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/guides.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim settings guide">
+  <a class="back" href="/files/{{ file.id }}">{{ ui.icon("left") }}{{ _("living.to_letter") }}</a>
+  <h1>{{ _("statement.title") }}</h1>
+  <p>{% if span %}{{ _("statement.period", first=format_date_l10n(span[0]), last=format_date_l10n(span[1])) }}{% else %}{{ _("statement.no_period") }}{% endif %}</p>
+
+  <h2>1. {{ _("statement.in_time") }}</h2>
+  {% if days.due %}
+  <p>{{ _("statement.due", date=format_date_l10n(days.due)) }}
+    {%- if days.late %} <strong>{{ _("statement.late", date=format_date_l10n(letter_day)) }}</strong>{% elif letter_day %} {{ _("statement.fine", date=format_date_l10n(letter_day)) }}{% endif %}</p>
+  {% else %}<p>{{ _("statement.due_rule") }}</p>{% endif %}
+
+  <h2>2. {{ _("statement.items") }}</h2>
+  {% if rows %}
+  {% if sums.total is not none or sums.balance is not none %}
+  <div class="sumup"><strong>{% if sums.balance is none %}{{ _("statement.total", amount=money(sums.total)) }}{% elif sums.balance > 0 %}{{ _("statement.extra", amount=money(sums.balance)) }}{% else %}{{ _("statement.credit", amount=money(-sums.balance)) }}{% endif %}</strong>
+    {% if sums.total is not none and sums.advance is not none %}<span>{{ _("statement.sum", total=money(sums.total), advance=money(sums.advance)) }}</span>{% endif %}</div>
+  {% endif %}
+  {% if sums.wrong %}<p class="danger">{{ _("statement.wrong_" ~ sums.wrong) }}</p>{% endif %}
+  <div class="scroll" tabindex="0" role="region" aria-label="{{ _('statement.items') }}">
+  <table class="items">
+    <thead><tr><th scope="col">{{ _("statement.cost") }}</th><th scope="col">{{ _("statement.now") }}</th>{% if earlier_read %}<th scope="col">{{ _("statement.before") }}</th><th scope="col">{{ _("statement.change") }}</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr><th scope="row">{{ row.name }}{% if row.odd %} <small>{{ _("statement.look") }}</small>{% endif %}</th><td>{{ money(row.cents) }}</td>
+        {%- if earlier_read %}<td>{{ money(row.before) if row.before is not none else "–" }}</td><td>{% if row.before is not none %}{{ "+" if row.cents > row.before else "−" if row.cents < row.before else "" }}{{ money((row.cents - row.before) | abs) }}{% else %}{{ _("statement.new") }}{% endif %}</td>{% endif %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if not earlier_read %}<p>{{ _("statement.no_earlier") }}</p>{% else %}<p class="small"><a class="link" href="/files/{{ earlier.id }}">{{ _("statement.earlier") }}</a></p>{% endif %}
+  {% if odd %}<p>{{ _("statement.odd", names=odd | join(", ")) }} <a class="link" href="{{ law_costs }}" target="_blank" rel="noopener noreferrer">{{ _("living.law") }}</a></p>{% endif %}
+  <p class="small">{{ _("statement.read_hint") }}</p>
+  {% else %}
+  <p>{{ _("statement.look_for") }} <a class="link" href="{{ law_costs }}" target="_blank" rel="noopener noreferrer">{{ _("living.law") }}</a></p>
+  {% endif %}
+  {% if can_read and not (rows and (earlier_read or not earlier)) %}<p><button type="button" class="outline" data-read-statement="{{ file.id }}" data-none="{{ _('statement.none') }}" data-busy="{{ _('letter_details.reading') }}">{{ _("statement.read") }}</button></p>{% endif %}
+
+  <h2>3. {{ _("statement.receipts") }}</h2>
+  <p>{{ _("statement.receipts_text") }} <a class="link" href="{{ law }}" target="_blank" rel="noopener noreferrer">{{ _("living.law") }}</a></p>
+  <p><button type="button" class="outline" data-ready-reply="{{ file.id }}" data-kind="receipts">{{ ui.icon("pen", 18) }}{{ _("statement.ask") }}</button></p>
+
+  <h2>4. {{ _("statement.object") }}</h2>
+  {% if days.object_by %}
+  <p>{{ _("statement.object_by", date=format_date_l10n(days.object_by)) }} {{ _("statement.object_why", date=format_date_l10n(letter_day)) }}</p>
+  {% if days.object_by > today %}<p><button type="button" class="textbtn" data-remember="{{ days.object_by }}" data-title="{{ _('statement.reminder', name=file.document_title or '') }}" data-done="{{ _('statement.remembered') }}">{{ _("first_tax.remember") }}</button></p>{% endif %}
+  {% else %}<p>{{ _("statement.object_rule") }}</p>{% endif %}
+  <p class="danger" id="wrong" role="alert"></p>
+  <p class="small">{{ _("living.no_advice") }} {{ _("statement.help") }}</p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/guides.js?v={{ version | urlencode }}" defer></script>{% endblock %}

@@ -171,7 +171,8 @@ def contract_of(db: Session, record: FileRecord) -> Contract | None:
     )
 
 
-def _contract_letters(db: Session, contract: Contract) -> list[FileRecord]:
+def contract_letters(db: Session, contract: Contract) -> list[FileRecord]:
+    """Return the newest letters of a contract that belong to the same person."""
     return (
         db.query(FileRecord)
         .join(ContractDocument, ContractDocument.file_id == FileRecord.id)
@@ -332,7 +333,7 @@ def create(
         return known
     letters = [record] if record is not None else []
     if contract is not None:
-        letters += [one for one in _contract_letters(db, contract) if record is None or one.id != record.id]
+        letters += [one for one in contract_letters(db, contract) if record is None or one.id != record.id]
     if record is None and letters:
         record = letters[0]
     if contract is not None:

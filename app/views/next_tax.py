@@ -17,12 +17,13 @@ from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord, OwnDate
 from app.services import own_dates
 from app.services.contract_people import monthly_costs, people_for
+from app.services.missing_documents import tax_hints
 from app.services.payment_matching import overview
 from app.services.regular_mail import page_hints
 from app.utils.i18n import detect_language, format_month
 from app.utils.money import shown_money
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
-from app.utils.tax_folder import HOUSEHOLD, folder_for, hints_for, person_key, persons_of, visible_rows, years_of
+from app.utils.tax_folder import HOUSEHOLD, folder_for, person_key, persons_of, visible_rows, years_of
 from app.utils.tax_places import choice_of, choices, names_by_key, section_of
 from app.utils.tax_review import is_running
 from app.utils.tribe_people import readable_name, tribe_people
@@ -118,7 +119,7 @@ def _tax_context(request: Request, db: Session, year: int, person: str | None) -
         "persons": persons,
         "whose": chosen,
         "places": places,
-        "hints": hints_for(rows, year, person),
+        "hints": tax_hints(db, me, rows, year, person),
         "missing_receipts": missing_receipts,
         "ready": sum(group["count"] - group["open"] for group in groups),
         "questions": questions,
@@ -166,7 +167,8 @@ def _add_own_dates(page: dict[str, Any], rows: list[OwnDate], language: str) -> 
     page["groups"] = [groups[name] for name in GROUP_ORDER if name in groups]
 
 
-def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+def upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+    """Return what the list shows; the iPhone app shows the same."""
     owner_id = get_current_owner_id(request)
     language = detect_language(request)
     page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
@@ -185,7 +187,7 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
 
 def upcoming_page(request: Request, db: Session, done: bool, offset: int) -> Response | None:
     """Return the list of what is coming up, or of what is done, or ``None`` for the classic page."""
-    return render_next_page(request, "coming_up.html", lambda: _upcoming_context(request, db, done, offset), db)
+    return render_next_page(request, "coming_up.html", lambda: upcoming_context(request, db, done, offset), db)
 
 
 def _calendar_context(request: Request, db: Session, month: str, day: str, today: dt.date) -> dict[str, Any]:

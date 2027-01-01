@@ -677,6 +677,8 @@ month and the next three cancel-by dates; a confirmed contract's cancel-by date 
 
 Add a contract that came without a letter yourself: enter its start, minimum term and notice period, and DocuElevate works out
 the last day to cancel and reminds you. See [Living on Your Own](howto/LivingOnYourOwn.md).
+The same page explains what a new price means, how to check a utility statement, where your important papers are, and what to
+do when something breaks.
 
 When your Tribe has more people or you do somebody else's tax return, the page also shows **what each person pays per
 month**; click a name to see the contracts. The name of the holder in the letters says whose contract it is, compared
@@ -725,6 +727,9 @@ tasks as a month: click a day to see its tasks and to mark them as paid or done.
 When a letter that comes every month, quarter or year is missing, **What is coming up** asks **Is this mail still
 coming?**. You answer with **Still coming**, **Not this time** or **No longer coming**. See
 [Regular Mail That Does Not Arrive](howto/RegularMail.md).
+
+**What is missing** puts these letters, missing bank statements, tax documents, property documents and receipts into one
+list. The start page names it only when something is missing. See [What Is Missing](howto/MissingDocuments.md).
 
 ### E-invoices
 
