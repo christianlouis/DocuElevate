@@ -64,6 +64,14 @@ def embedded():
         yield delay
 
 
+def invoice_terms() -> str:
+    """The second page of the invented invoice."""
+    return " ".join(
+        f"Paragraph {n}: the work {word} by the company is paid within {n + 10} days after the {word} report."
+        for n, word in enumerate(("planned", "finished", "checked", "repaired", "cleaned", "measured", "replaced"), 1)
+    )
+
+
 def filed(db, text=None, owner="anna", details=DETAILS, **fields) -> int:
     """A letter that is in the archive, with its keys."""
     text = text or invoice()
@@ -179,6 +187,29 @@ def test_look_decides_where_the_text_is_not_enough(db_session, monkeypatch, tmp_
     db_session.commit()
     monkeypatch.setattr(check, "alike", lambda new, old: 1.0)
     assert arrive(db_session, blurred, details=details, original_file_path=str(tmp_path / "new.png"))[1]
+
+
+def test_complete_copy_is_compared_and_not_the_photo_of_page_one(db_session):
+    """A photo of page 1 is in every new scan as a whole, so each of them would seem to be the better version."""
+    letter = invoice() + "\n" + invoice_terms()
+    whole = filed(db_session, letter.replace("company", "cornpany"))  # read with a few mistakes
+    filed(db_session, invoice())
+    new, held = arrive(db_session, letter.replace("Filter", "Fi1ter"))
+    assert held and check.check_of(db_session, new).other_id == whole
+
+
+def test_better_copy_in_the_archive_counts(db_session, tmp_path):
+    """The photo came first and has the same text. The new scan is better than it, but not than the scan after it."""
+    page(1).save(tmp_path / "scan.png")
+    photo(page(1)).save(tmp_path / "photo.png")
+    filed(db_session, original_file_path=str(tmp_path / "photo.png"))
+    scan = filed(db_session, original_file_path=str(tmp_path / "scan.png"))
+    new, held = arrive(db_session, original_file_path=str(tmp_path / "scan.png"))
+    found = check.check_of(db_session, new)
+    assert held and found.other_id == scan
+    assert check.recommendation(found) == check.DROP_NEW
+    item = question(db_session, new)
+    assert json.loads(item.context)["other"] == scan
 
 
 def test_better_version_is_recommended(db_session, tmp_path):

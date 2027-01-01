@@ -15,6 +15,7 @@ import json
 import logging
 import time
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -67,6 +68,10 @@ _NEAR = 20
 #: A key that more documents than this have in common, such as the own address, says nothing.
 _COMMON = 200
 _CANDIDATES = 8
+#: Results this close to the best one are as good; the more complete document is taken then.
+_AS_SURE = 3
+#: So many more copies are looked at before a new version is called the better one.
+_MORE_COPIES = 3
 _INDEX_BATCH = 200
 
 
@@ -171,11 +176,15 @@ def _candidates(db: Session, record: FileRecord, keys: set[int]) -> list[int]:
     return sorted(scores, key=lambda one: (-scores[one], one))[:_CANDIDATES]
 
 
-def _best(db: Session, record: FileRecord, new: Content, keys: set[int]) -> tuple[FileRecord, Comparison] | None:
-    """Return the document that is most likely the same; one that is filed before one that waits itself."""
+def _best(db: Session, record: FileRecord, new: Content, keys: set[int]) -> list[tuple[FileRecord, Comparison]]:
+    """Return the document that is most likely the same and after it others that are as likely.
+
+    One that is filed comes before one that waits itself. Of several copies the most complete one comes first: next to
+    a photo of page 1 alone every new scan would look like the better version.
+    """
     ids = _candidates(db, record, keys)
     if not ids:
-        return None
+        return []
     waiting = {
         int(row.file_id)
         for row in db.query(DuplicateCheck.file_id).filter(
@@ -184,14 +193,12 @@ def _best(db: Session, record: FileRecord, new: Content, keys: set[int]) -> tupl
     }
     found = []
     for other in db.query(FileRecord).filter(FileRecord.id.in_(ids)):
-        found.append((compare(new, content_of(other)), other))
-    if not found:
-        return None
+        result = compare(new, content_of(other))
+        found.append((result.percent - 15 * (int(other.id) in waiting), other, result))
+    top = max((sure for sure, _other, _result in found), default=0)
+    copies = [(other, result) for sure, other, result in found if sure >= top - _AS_SURE]
     # Among equally good ones the first that came is the original.
-    result, other = max(
-        found, key=lambda one: (one[0].percent - 15 * (int(one[1].id) in waiting), one[0].words_back, -int(one[1].id))
-    )
-    return other, result
+    return sorted(copies, key=lambda one: (-min(one[1].words, one[1].words_back), int(one[0].id)))
 
 
 # ---------------------------------------------------------------------------
@@ -249,12 +256,13 @@ def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], pa
     record.ocr_text = content or None
     record.ai_metadata = json.dumps({**stored_metadata(record), **metadata}, ensure_ascii=False, default=str)
     new = content_of(record)
-    found = _best(db, record, new, keys) if keys else None
+    found = _best(db, record, new, keys) if keys else []
     limit = settings.duplicate_check_percent
-    if found is None or found[1].percent < limit - _NEAR:
+    if not found or found[0][1].percent < limit - _NEAR:
         db.commit()
         return False
-    other, result = found
+    other, result = found[0]
+    copies = [int(copy.id) for copy, _result in found[1:]]
 
     def hold() -> None:
         record.document_title = document_title(metadata, record.original_filename)
@@ -262,7 +270,7 @@ def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], pa
 
     if result.percent >= limit:
         hold()  # releases the lock; the pages are looked at afterwards
-        _look_at_both(db, file_id)
+        _look_at_both(db, file_id, copies=copies)
         return True
     db.commit()
     looks = read_look(_drawable(record)), read_look(_drawable(other))
@@ -278,7 +286,7 @@ def _check(db: Session, file_id: int, content: str, metadata: dict[str, Any], pa
         db.commit()
         return False
     hold()
-    _look_at_both(db, file_id, looks)
+    _look_at_both(db, file_id, looks, copies)
     return True
 
 
@@ -319,25 +327,51 @@ def _has_pages(path: str) -> bool:
     return b"%PDF" in head or Path(path).suffix.lower() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 
 
-def _look_at_both(db: Session, file_id: int, looks: tuple[Look | None, Look | None] | None = None) -> None:
-    """Add to a question how much the pages look alike and which version is the better one."""
+def _look_at_both(
+    db: Session,
+    file_id: int,
+    looks: tuple[Look | None, Look | None] | None = None,
+    copies: Sequence[int] = (),
+) -> None:
+    """Add to a question how much the pages look alike and which version is the better one.
+
+    *copies* are other documents that are as likely the same. Where the new version is better than the first one but
+    not better than one of these, the question is about that one.
+    """
     try:
         check = check_of(db, file_id)
         record, other = db.get(FileRecord, file_id), db.get(FileRecord, check.other_id or 0) if check else None
         if check is None or record is None or other is None:
             return
         new, old = looks or (read_look(_drawable(record)), read_look(_drawable(other)))
-        details = details_of(check)
-        marks = [quality(look) if look else None for look in (new, old)]
-        verdict = better(marks[0], marks[1], words=details["words"], words_back=details["words_back"])
-        details["look"] = round(100 * alike(new, old)) if new and old else None
-        details["quality"] = {"new": marks[0] and asdict(marks[0]), "old": marks[1] and asdict(marks[1])}
-        details["better"], details["better_reasons"] = verdict.better, list(verdict.reasons)
+        details = _with_looks(details_of(check), new, old)
+        for copy in copies[:_MORE_COPIES] if details["better"] == BETTER_NEW else ():
+            another = db.get(FileRecord, copy)
+            if another is None or another.superseded_by_id or another.owner_id != record.owner_id:
+                continue
+            result = compare(content_of(record), content_of(another))
+            found = _with_looks(asdict(result), new, read_look(_drawable(another)))
+            if found["better"] != BETTER_NEW:
+                _hold(db, record, another, result, None)
+                details = found
+                break
         check.details = json.dumps(details, ensure_ascii=False)
         db.commit()
     except Exception as error:  # noqa: BLE001 - the question stands without it
         db.rollback()
         logger.warning("Could not compare the pages of file %s: %s", file_id, type(error).__name__)
+
+
+def _with_looks(details: dict[str, Any], new: Look | None, old: Look | None) -> dict[str, Any]:
+    marks = [quality(look) if look else None for look in (new, old)]
+    verdict = better(marks[0], marks[1], words=details["words"], words_back=details["words_back"])
+    return {
+        **details,
+        "look": round(100 * alike(new, old)) if new and old else None,
+        "quality": {"new": marks[0] and asdict(marks[0]), "old": marks[1] and asdict(marks[1])},
+        "better": verdict.better,
+        "better_reasons": list(verdict.reasons),
+    }
 
 
 def verdict_of(details: dict[str, Any]) -> Verdict:
@@ -479,10 +513,10 @@ def release_lonely(db: Session) -> int:
         if record is None:
             continue  # in the trash; it is looked at when it comes back
         content = str(record.ocr_text or "")
-        found = _best(db, record, content_of(record), search_keys(content)) if has_text(content) else None
-        if settings.duplicate_check_enabled and found and found[1].percent >= settings.duplicate_check_percent:
-            _hold(db, record, found[0], found[1], None)
-            _look_at_both(db, int(record.id))
+        found = _best(db, record, content_of(record), search_keys(content)) if has_text(content) else []
+        if settings.duplicate_check_enabled and found and found[0][1].percent >= settings.duplicate_check_percent:
+            _hold(db, record, *found[0], None)
+            _look_at_both(db, int(record.id), copies=[int(copy.id) for copy, _result in found[1:]])
             continue
         check.state, check.decided_at = SEPARATE, _now()
         close_for_file(db, KIND_DUPLICATE, int(record.id), state=STATE_OBSOLETE)
