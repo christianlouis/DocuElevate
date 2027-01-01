@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.70 (2027-01-01)
+
+### Features
+
+- Contracts by hand, own dates, tips and help with the first tax return
+  ([#2150](https://github.com/christianlouis/DocuElevate/pull/2150),
+  [`46cfe44`](https://github.com/christianlouis/DocuElevate/commit/46cfe449bd217e50391b3f44dea5cdf265a3d122))
+
+
 ## v0.278.69 (2027-01-01)
 
 ### Features
