@@ -287,7 +287,18 @@
     "open_document": "Otevřít dokument",
     "correct": "Opravit údaje",
     "per_storage": "Zobrazit každé úložiště",
-    "older_on_web": "Starší dokumenty, které mohou počkat (webová stránka)"
+    "older_on_web": "Starší dokumenty, které mohou počkat (webová stránka)",
+    "version_new": "Nový",
+    "version_old": "V archivu",
+    "version_better": "Lepší",
+    "version_quality": "Kvalita {score} ze 100",
+    "version_added": "Přidáno {date}",
+    "version_page": "Strana {page} z {pages}",
+    "version_no_page": "Tato strana tu není",
+    "version_back": "Předchozí strana obou",
+    "version_next": "Další strana obou",
+    "version_large": "{version}: zobrazit stranu {page} zvětšeně",
+    "version_close": "Zavřít"
   },
   "metadata": {
     "edit": "Upravit",

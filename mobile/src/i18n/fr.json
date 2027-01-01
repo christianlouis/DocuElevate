@@ -287,7 +287,18 @@
     "open_document": "Ouvrir le document",
     "correct": "Corriger les informations",
     "per_storage": "Consulter chaque espace de stockage",
-    "older_on_web": "Les plus anciens peuvent attendre (page web)"
+    "older_on_web": "Les plus anciens peuvent attendre (page web)",
+    "version_new": "Nouveau",
+    "version_old": "Dans les archives",
+    "version_better": "Meilleur",
+    "version_quality": "Qualité {score} sur 100",
+    "version_added": "Ajouté le {date}",
+    "version_page": "Page {page} sur {pages}",
+    "version_no_page": "Cette page n'existe pas ici",
+    "version_back": "Page précédente des deux",
+    "version_next": "Page suivante des deux",
+    "version_large": "{version} : afficher la page {page} en grand",
+    "version_close": "Fermer"
   },
   "metadata": {
     "edit": "Modifier",

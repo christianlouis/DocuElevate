@@ -287,7 +287,18 @@
     "open_document": "Åbn dokumentet",
     "correct": "Ret oplysningerne",
     "per_storage": "Se på hvert lagersted",
-    "older_on_web": "Ældre dokumenter, der kan vente (webside)"
+    "older_on_web": "Ældre dokumenter, der kan vente (webside)",
+    "version_new": "Nyt",
+    "version_old": "I arkivet",
+    "version_better": "Bedre",
+    "version_quality": "Kvalitet {score} af 100",
+    "version_added": "Tilføjet {date}",
+    "version_page": "Side {page} af {pages}",
+    "version_no_page": "Denne side findes ikke her",
+    "version_back": "Forrige side i begge",
+    "version_next": "Næste side i begge",
+    "version_large": "{version}: vis side {page} stort",
+    "version_close": "Luk"
   },
   "metadata": {
     "edit": "Rediger",
