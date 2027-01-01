@@ -41,6 +41,7 @@ from app.models import (
     UserProfile,
 )
 from app.services.matters import follow_owner
+from app.services.paper_originals import drop_foreign
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
 from app.utils.pass_on import REASON_ADDRESSEE
 from app.utils.processing_logs import delete_password_logs
@@ -164,6 +165,7 @@ def transfer(
             ).update({TaxItem.person_owner_id: target_id}, synchronize_session=False)
             # Rules and answers of the old owner say nothing about the new owner's letters.
             db.query(AssignmentHit).filter(AssignmentHit.file_id == record.id).delete(synchronize_session=False)
+        drop_foreign(db, record)  # the number on the paper belongs to the folders of the Tribe it leaves
         follow_owner(db, record)  # out of the old owner's matter, into one of the new owner
         result.moved_ids.append(int(record.id))
 

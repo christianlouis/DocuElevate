@@ -31,6 +31,7 @@ from app.models import (
     FileRecord,
     MatterDocument,
     MetadataCorrection,
+    PaperOriginal,
     TrashedCopy,
     VersionStamp,
 )
@@ -269,6 +270,7 @@ def delete_permanently(db: Session, records: list[FileRecord], *, with_original:
                     *(() if proof else (ArrivalStamp, VersionStamp, DocumentVersion, DocumentSource)),
                     EmergencyDocument,
                     MatterDocument,
+                    PaperOriginal,
                     DocumentReference,
                     MetadataCorrection,
                     TrashedCopy,

@@ -20,6 +20,8 @@
   <script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
   <link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">
   <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
+  <link rel="stylesheet" href="/static/paper-original.css?v={{ version | urlencode }}">
+  <script src="/static/js/paper-original.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
@@ -270,6 +272,14 @@
       <h2 id="protection-title" class="mr-1 inline font-semibold">{{ _("protection.label") }}:</h2>
       {% include "components/protection_level.html" %}
     </section>
+    {% if paper or can_edit %}
+    <section class="mb-6 text-sm text-gray-800" aria-labelledby="paper-title">
+      <h2 id="paper-title" class="mr-1 inline font-semibold">{{ _("paper.on_paper") }}:</h2>
+      {% if paper %}{{ [_("paper.number_short", number=paper.number), paper.place] | select | join(" · ") }}{% endif %}
+      {% if can_edit %}<button type="button" class="text-blue-600 hover:underline dark:text-blue-400" data-paper-open>{{ _("next.letter.change") if paper else _("paper.give_short") }}</button>{% endif %}
+    </section>
+    {% endif %}
+    {% with keep_class = "mb-6 text-sm text-gray-800", keep_link = "text-blue-600 hover:underline dark:text-blue-400" %}{% include "components/paper_keep.html" %}{% endwith %}
     {% with stamp_class = "mb-6 text-sm text-gray-800", stamp_link = "text-blue-600 hover:underline dark:text-blue-400" %}{% include "components/arrival_stamp.html" %}{% endwith %}
     {% include "components/document_history.html" %}
     {% if current_user_role == "owner" and file.owner_id %}
@@ -445,7 +455,7 @@
       </dl>
     {% endcall %}
   </div>
-  {% if can_edit %}{% include "components/turn_pages.html" %}{% include "components/correct_text.html" %}{% endif %}
+  {% if can_edit %}{% include "components/turn_pages.html" %}{% include "components/correct_text.html" %}{% include "components/paper_original.html" %}{% endif %}
   {% if history %}{% include "components/document_history_dialogs.html" %}{% endif %}
   {% endif %}
 </div>

@@ -11,6 +11,7 @@ import requests
 
 from app.celery_app import celery
 from app.config import settings
+from app.tasks.paper_number import send_number_of
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.paperless_fields import HandoverResult, PaperlessLookup, build_handover, resolve_handover
@@ -553,6 +554,8 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
     log_task_progress(
         task_id, "upload_to_paperless", "success", f"Uploaded to Paperless: Doc ID {doc_id}{note}", file_id=file_id
     )
+
+    send_number_of(file_id, settings.paperless_host, _get_headers(), doc_id)
 
     # Set custom fields if configured and metadata available
     custom_fields_to_set = {}
