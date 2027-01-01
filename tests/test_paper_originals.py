@@ -206,7 +206,7 @@ def test_a_complete_scan_takes_the_number_over(db_session):
 @pytest.mark.parametrize(
     ("typed", "number"),
     [("143", 143), ("#143", 143), ("Nr. 143", 143), ("papier nr. 0143", 143), ("No 7", 7), ("0", None)]
-    + [(other, None) for other in ("143 Euro", "12.50", "Nr", "", None, "1234567", "R143")],
+    + [(other, None) for other in ("143 Euro", "12.50", "Nr", "", None, "1234567", "R143", "12 3", "0" * 9000 + "1")],
 )
 def test_what_counts_as_a_paper_number(typed, number):
     assert service.typed_number(typed) == number

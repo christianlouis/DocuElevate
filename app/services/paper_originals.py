@@ -33,9 +33,10 @@ PLACES_OFFERED = 12
 #: The series of an installation for one person, where letters have no owner.
 ONE_PERSON = "all"
 
-_NUMBER = re.compile(
-    r"(?:(?:papier|paper|nummer|number|nr|no|asn)\b\.?|#)?\s*(?:(?:nr|no)\b\.?|#)?\s*0*(\d{1,6})", re.I
-)
+#: For text whose blanks are single ones. Every part is unambiguous, so a long text takes no long time.
+_NUMBER = re.compile(r"(?:(?:papier|paper|nummer|number|nr|no|asn)\b\.?|#)? ?(?:(?:nr|no)\b\.?|#)? ?([0-9]+)", re.I)
+#: Nobody types a paper number longer than this.
+_LONGEST_TYPED = 40
 
 
 class NumberTaken(Exception):
@@ -236,8 +237,10 @@ def hand_on(db: Session, old_id: int, new_id: int) -> bool:
 
 def typed_number(text: str | None) -> int | None:
     """Return the number when somebody typed nothing but a paper number: ``143``, ``#143``, ``Nr. 143``."""
-    match = _NUMBER.fullmatch((text or "").strip())
-    return int(match.group(1)) or None if match else None
+    typed = " ".join((text or "").split())
+    match = _NUMBER.fullmatch(typed) if len(typed) <= _LONGEST_TYPED else None
+    number = int(match.group(1)) if match else 0
+    return number if 0 < number <= MAX_NUMBER else None
 
 
 def has_paper_number(text: str | None) -> ColumnElement[bool]:
