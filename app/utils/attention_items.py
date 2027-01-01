@@ -24,6 +24,7 @@ from app.models import (
     DocumentFact,
     DocumentReviewItem,
     DocumentSplitProposal,
+    DuplicateCheck,
     EmergencyContact,
     FileProcessingStep,
     FileRecord,
@@ -51,6 +52,7 @@ KIND_MAIL = "mail"
 KIND_EMERGENCY = "emergency"
 KIND_MATTER = "matter"
 KIND_LETTER = "letter"
+KIND_DUPLICATE = "duplicate"
 KINDS = (
     KIND_REVIEW,
     KIND_SPLIT,
@@ -62,6 +64,7 @@ KINDS = (
     KIND_EMERGENCY,
     KIND_MATTER,
     KIND_LETTER,
+    KIND_DUPLICATE,
 )
 
 #: How many open questions a page loads at most.
@@ -243,6 +246,8 @@ def describe(
             ask = _t("question.fact_paid" if to_pay else "question.fact_done", locale)
             when = format_date(fact.due_date, locale or "en")
             return f"{_t(f'question.fact_due_{_when(fact.due_date)}', locale, date=when, **values)} {ask}", options
+    if item.kind == KIND_DUPLICATE:
+        return _duplicate_question(record, context_of(item), locale), options
     if split:
         return _t(f"question.{split['question']}", locale, count=split["count"], **values), options
     if item.kind == KIND_MATTER:
@@ -252,6 +257,18 @@ def describe(
         if other is not None and not is_sensitive(other):
             return _t("question.matter_named", locale, **values, other=document_name(other)), options
     return _t(f"question.{item.kind}", locale, **values), options
+
+
+def _duplicate_question(record: FileRecord, context: dict[str, Any], locale: str | None = None) -> str:
+    arrived = context.get("arrived")
+    when = format_date(dt.date.fromisoformat(arrived), locale or "en") if arrived else ""
+    return _t(
+        "question.duplicate" if arrived else "question.duplicate_undated",
+        locale,
+        title=document_name(record),
+        percent=context.get("percent", 0),
+        date=when,
+    )
 
 
 def _when(day: dt.date) -> str:
@@ -687,6 +704,35 @@ def produce_matter(db: Session, record: FileRecord, context: dict[str, Any]) -> 
         file_id=int(record.id),
         question=_t("question.matter_which" if matters else "question.matter", title=document_name(record)),
         options=[*options, _option("matter_no")],
+        context=context,
+    )
+
+
+def produce_duplicate(db: Session, record: FileRecord, other: FileRecord, check: DuplicateCheck) -> AttentionItem:
+    """A new document has the content of an earlier one and waits before it is filed. The caller commits.
+
+    Assistants may not answer: it decides what is thrown away.
+    """
+    from app.services.duplicate_check import DROP_NEW, HELD, KEEP_BOTH, REPLACE_OLD, check_of
+
+    waiting = check_of(db, int(other.id))
+    keys = [DROP_NEW, REPLACE_OLD, KEEP_BOTH]
+    if waiting is not None and waiting.state == HELD:
+        keys.remove(REPLACE_OLD)  # that one waits for an answer itself
+    context = {
+        "other": int(other.id),
+        "percent": int(check.percent),
+        "arrived": other.created_at.date().isoformat() if other.created_at else None,
+    }
+    return open_item(
+        db,
+        kind=KIND_DUPLICATE,
+        owner_id=record.owner_id,
+        tribe_id=record.tribe_id,
+        file_id=int(record.id),
+        question=_duplicate_question(record, context),
+        options=[_option(key) for key in keys],
+        agent_may_answer=False,
         context=context,
     )
 
@@ -1226,6 +1272,19 @@ def _act_letter(db: Session, item: AttentionItem, key: str, actor: str | None, c
     return {}
 
 
+def _act_duplicate(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """Throw the second copy away, or file it, next to the earlier one or in its place."""
+    from app.services.duplicate_check import DROP_NEW, HELD, check_of, decide
+
+    record = _file_of(db, item)
+    check = check_of(db, int(record.id))
+    if record.owner_id != item.owner_id or check is None or check.state != HELD:
+        raise NotFound(item.id)
+    if key == DROP_NEW and record.legal_hold:
+        raise NotAllowed("a document under legal hold cannot be thrown away")
+    return {"after_commit": decide(db, check, key, actor)}
+
+
 _ACTIONS = {
     KIND_REVIEW: _act_review,
     KIND_SPLIT: _act_split,
@@ -1237,6 +1296,7 @@ _ACTIONS = {
     KIND_EMERGENCY: _act_emergency,
     KIND_MATTER: _act_matter,
     KIND_LETTER: _act_letter,
+    KIND_DUPLICATE: _act_duplicate,
 }
 
 
@@ -1253,6 +1313,8 @@ def is_reversible(item: AttentionItem) -> bool:
         return False
     if item.kind == KIND_SPLIT and item.answer_key == "correct" and (split_at := context_of(item).get("split_at")):
         return can_cancel(split_at)
+    if item.kind == KIND_DUPLICATE and item.answer_key not in LATER_DAYS:
+        return item.answer_key == "drop_new"  # anything else files and delivers the document
     return item.kind in _UNDO or item.answer_key in LATER_DAYS
 
 
@@ -1339,7 +1401,20 @@ def _undo_fact(db: Session, item: AttentionItem) -> bool:
     return True
 
 
+def _undo_duplicate(db: Session, item: AttentionItem) -> bool:
+    """Take the document out of the trash and let it wait again."""
+    from app.services.duplicate_check import check_of, take_back
+
+    check = check_of(db, item.file_id)
+    return check is not None and take_back(db, check)
+
+
 _POSTPONING = frozenset({*LATER_DAYS, "remind_3d"})
-_UNDO = {KIND_REVIEW: _undo_review, KIND_SPLIT: _undo_split, KIND_FACT_DUE: _undo_fact}
+_UNDO = {
+    KIND_REVIEW: _undo_review,
+    KIND_SPLIT: _undo_split,
+    KIND_FACT_DUE: _undo_fact,
+    KIND_DUPLICATE: _undo_duplicate,
+}
 #: Kinds whose every answer can be taken back, so that many may be answered at once (#1931).
-REVERSIBLE_KINDS = frozenset(_UNDO)
+REVERSIBLE_KINDS = frozenset(_UNDO) - {KIND_DUPLICATE}

@@ -18,6 +18,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_DUPLICATE,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_LETTER,
@@ -44,7 +45,9 @@ from app.utils.question_levels import LEVELS
 #: Kinds whose answers are always the same, so that the app can put them on the notification itself.
 CATEGORY_KINDS = frozenset({KIND_REVIEW, KIND_SPLIT, KIND_DELIVERY, KIND_FACT_DUE})
 #: Kinds that no other count of the work-list summary contains.
-UNCOUNTED_KINDS = frozenset({KIND_SPLIT, KIND_ASSIGN, KIND_FACT_DUE, KIND_EMERGENCY, KIND_MATTER, KIND_LETTER})
+UNCOUNTED_KINDS = frozenset(
+    {KIND_SPLIT, KIND_ASSIGN, KIND_FACT_DUE, KIND_EMERGENCY, KIND_MATTER, KIND_LETTER, KIND_DUPLICATE}
+)
 
 
 def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str, Any]:
@@ -140,6 +143,8 @@ def confirmation(
         return say("fact_dropped")
     if item.kind == KIND_MATTER and answer_key == "matter_no":
         return say("matter_no")
+    if item.kind == KIND_DUPLICATE:
+        return say(f"duplicate_{answer_key}")
     return say(item.kind)
 
 

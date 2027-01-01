@@ -249,12 +249,13 @@ Epic: #2070. Open: only the epic.
 
 ### Aktenablage
 
-Epic: #2080. Open: 1 ready, 1 needs concept.
+Epic: #2080. Open: 1 ready, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #2107 | Stamp photos, Office files and mails as they were sent | ready | medium |
 | #2108 | Renew time stamps before their certificates run out | needs concept | low |
+| #2155 | Recognise duplicates without text and in Tribe post | needs concept | low |
 
 ### Geld zurück
 
@@ -309,11 +310,12 @@ Epic: #1603. Open: 2 in progress, 1 ready.
 
 ### Mobile
 
-Epic: #1492. Open: 1 in progress, 2 needs decision.
+Epic: #1492. Open: 1 in progress, 1 ready, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | in progress | medium |
+| #2154 | Show both versions of a duplicate side by side in the iPhone app | ready | medium |
 | #1498 | App: crash and error reporting | needs decision | high |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | needs decision | medium |
 

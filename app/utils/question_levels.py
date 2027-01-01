@@ -2,7 +2,7 @@
 
 Every open question has one of three levels:
 
-* **now**: something happens if nobody answers. It has a date, a person waits for a letter, or a mail is held back.
+* **now**: something happens if nobody answers. It has a date, a person waits for a letter, or a mail or a document is held back.
 * **important**: it is about post that arrived lately, somebody asked it on purpose, or it was put off until today.
 * **wait**: everything else, mostly old documents of an archive and photos without anything to check.
 
@@ -24,6 +24,7 @@ from app.models import AttentionItem, FileRecord
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
+    KIND_DUPLICATE,
     KIND_EMERGENCY,
     KIND_LETTER,
     KIND_MAIL,
@@ -49,7 +50,7 @@ RECENT_LETTER_DAYS = 90
 #: The details of an older letter are not worth a question, even if it was scanned today.
 OLD_LETTER_DAYS = 365
 
-_NOW_KINDS = frozenset({KIND_ASSIGN, KIND_MAIL, KIND_EMERGENCY, KIND_LETTER})
+_NOW_KINDS = frozenset({KIND_ASSIGN, KIND_MAIL, KIND_EMERGENCY, KIND_LETTER, KIND_DUPLICATE})
 _ON_PURPOSE = frozenset({KIND_AGENT_QUESTION, KIND_MATTER})
 
 

@@ -22,6 +22,7 @@ Choose the method that matches your hardware or workflow:
 | [Fujitsu ScanSnap Setup](howto/SnapScanSetup.md) | Set up ScanSnap iX1600/iX1500/iX500 to send scans directly to DocuElevate |
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
+| [Documents you already have](howto/DuplicateDocuments.md) | Be asked before a letter that is in the archive already is filed a second time |
 | [Correct the recognized text of a scan](howto/CorrectText.md) | Put wrongly read lines right in the search and in the PDF |
 | [Edit the pages of a scan](howto/TurnPages.md) | Turn, mirror, crop, move or leave out pages and process the document again |
 | [Original and versions](howto/DocumentVersions.md) | See what was changed on a document, compare versions and go back |

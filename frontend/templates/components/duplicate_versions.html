@@ -1,0 +1,44 @@
+{# Two versions of one document next to each other, on a decision card: the pages, how good each is, and what was
+   compared. Both are turned together (duplicate-versions.js). A click shows a page large, with the other one a tap away. #}
+{% set versions = card.versions %}
+<div class="versions" data-versions>
+  <div class="versions-pages">
+    {% for side in versions.sides %}
+    <figure class="version{% if side.marks and side.marks.better %} is-better{% endif %}">
+      <figcaption>
+        <strong>{{ _("decision_cards.duplicate." ~ side.key) }}</strong>
+        {% if side.marks and side.marks.better %}<span class="decision-best">{{ _("decision_cards.duplicate.better") }}</span>{% endif %}
+      </figcaption>
+      <a class="version-page" href="/files/{{ side.id }}" data-view="{{ side.id }}" data-view-title="{{ _("decision_cards.duplicate." ~ side.key) }}: {{ side.title }}">
+        <img src="/api/files/{{ side.id }}/pages/1/thumbnail?width=800" alt="{{ _("decision_cards.duplicate." ~ side.key) }}: {{ side.title }}" width="600" height="849" loading="lazy" decoding="async">
+        <span class="version-none" hidden>{{ _("decision_cards.duplicate.no_page") }}</span>
+      </a>
+      <p class="version-title">{{ side.title }}</p>
+      <p class="decision-note">{{ [_("decision_cards.duplicate.arrived", date=side.arrived) if side.arrived else "", side.marks.text if side.marks else ""] | select | join(" · ") }}</p>
+      {% if side.marks %}
+      <p class="version-marks"><span>{{ _("decision_cards.duplicate.marks", score=side.marks.score) }}</span><meter min="0" max="100" value="{{ side.marks.score }}" aria-hidden="true"></meter></p>
+      {% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+  <div class="versions-turn" hidden>
+    <button type="button" data-turn="-1" aria-label="{{ _('decision_cards.duplicate.back') }}" disabled>‹</button>
+    <span role="status" data-text="{{ _('decision_cards.duplicate.page') }}">{{ _("decision_cards.duplicate.page", n=1) }}</span>
+    <button type="button" data-turn="1" aria-label="{{ _('decision_cards.duplicate.next') }}">›</button>
+  </div>
+  {% if versions.note %}<p class="decision-opinion">{{ versions.note }}</p>{% endif %}
+  <h3>{{ _("decision_cards.duplicate.why") }}</h3>
+  {% if versions.facts %}
+  <table class="versions-facts">
+    <thead><tr><th scope="col">{{ _("decision_cards.duplicate.detail") }}</th><th scope="col">{{ _("decision_cards.duplicate.new") }}</th><th scope="col">{{ _("decision_cards.duplicate.old") }}</th><th scope="col"><span class="versions-hidden">{{ _("decision_cards.duplicate.compared") }}</span></th></tr></thead>
+    <tbody>
+      {% for row in versions.facts %}
+      <tr class="is-{{ row.state }}"><th scope="row">{{ row.label }}</th><td>{{ row.new or "–" }}</td><td>{{ row.old or "–" }}</td><td><span class="versions-state">{{ row.said }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <ul class="versions-shares">
+    {% for row in versions.shares %}<li class="is-{{ row.state }}"><span>{{ row.label }}</span><strong>{{ row.percent }} %</strong><meter min="0" max="100" value="{{ row.percent }}" aria-hidden="true"></meter></li>{% endfor %}
+  </ul>
+</div>

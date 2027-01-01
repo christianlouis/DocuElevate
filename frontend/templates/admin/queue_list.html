@@ -53,6 +53,7 @@
           <p class="mt-1 text-xs text-gray-500" aria-hidden="true">
             {{ _("progress.phase", current=doc.phase, total=phases | length, name=_("progress.phase_" ~ phases[doc.phase - 1])) }}
           </p>
+          {% if doc.question %}<p class="mt-1">{{ _("progress.held_duplicate") }} <a class="text-blue-600 hover:underline dark:text-blue-400" href="/attention/cards?first={{ doc.question }}">{{ _("progress.held_open") }}</a></p>{% endif %}
           {% if doc.can_restart %}<p class="mt-1">{{ _("progress.stuck_hint") }}</p>{% endif %}
         {% elif doc.status == "failed" %}
           <p class="font-medium">{{ _("progress.failed_at", step=_("file_processing.stage_" ~ doc.stage)) if doc.stage else _("progress.failed") }}</p>

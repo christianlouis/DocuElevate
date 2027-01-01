@@ -4,7 +4,7 @@
     <link rel="stylesheet" href="/static/page-zoom.css?v={{ version | urlencode }}">
     <script src="/static/js/page-zoom.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/decision-cards.js?v={{ version | urlencode }}" defer></script>
-    <script src="/static/js/decision-viewer.js?v={{ version | urlencode }}" defer></script>{% endblock %}
+    <script src="/static/js/decision-viewer.js?v={{ version | urlencode }}" defer></script><script src="/static/js/duplicate-versions.js?v={{ version | urlencode }}" defer></script>{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6">{% include "components/decision_cards.html" %}</div>
 {% endblock %}

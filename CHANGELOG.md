@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.69 (2027-01-01)
+
+### Features
+
+- Ask before a document that is in the archive already is filed again
+  ([#2149](https://github.com/christianlouis/DocuElevate/pull/2149),
+  [`b15b8c0`](https://github.com/christianlouis/DocuElevate/commit/b15b8c064b19ddf8d4c74dcf9be7ab0dec83e8da))
+
+
 ## v0.278.68 (2027-01-01)
 
 ### Bug Fixes

@@ -1743,6 +1743,43 @@ class Matter(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class DuplicateCheck(Base):
+    """What was found when a new document was compared with the archive, and what its owner decided.
+
+    While ``state`` is ``held`` the document is neither filed nor delivered, and ``payload`` keeps what the next step
+    needs. ``details`` is JSON with the compared facts and how good both versions are. The states are in
+    ``app.services.duplicate_check``.
+    """
+
+    __tablename__ = "duplicate_checks"
+    __table_args__ = (UniqueConstraint("file_id", name="uq_duplicate_checks_file_id"),)
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False)
+    other_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    state = Column(String(16), nullable=False, index=True)
+    percent = Column(Integer, nullable=False, default=0, server_default="0")
+    details = Column(Text, nullable=True)
+    payload = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    decided_by = Column(String, nullable=True)
+
+
+class DuplicateKey(Base):
+    """One of the keys under which a document is found when a new one has the same content.
+
+    The keys are checksums of words and numbers (``app.utils.duplicate_rules``). Key 0 only says that the document was
+    read and has nothing to be found by.
+    """
+
+    __tablename__ = "duplicate_keys"
+    __table_args__ = (Index("ix_duplicate_keys_key_file", "key", "file_id"),)
+
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), primary_key=True)
+    key = Column(BigInteger, primary_key=True, autoincrement=False)
+
+
 class MatterDocument(Base):
     """A letter in a matter (#1936). A letter is ``linked`` to one matter at most.
 

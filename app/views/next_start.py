@@ -20,6 +20,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_DUPLICATE,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_LETTER,
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 QUESTION_ORDER = (
     KIND_EMERGENCY,
     KIND_LETTER,
+    KIND_DUPLICATE,
     KIND_ASSIGN,
     KIND_SPLIT,
     KIND_REVIEW,
@@ -60,7 +62,9 @@ QUESTION_ORDER = (
 )
 """Kinds of questions in the order of their cards."""
 
-CARD_KINDS = frozenset({KIND_REVIEW, KIND_AGENT_QUESTION, KIND_MAIL, KIND_FACT_DUE, KIND_MATTER, KIND_LETTER})
+CARD_KINDS = frozenset(
+    {KIND_REVIEW, KIND_AGENT_QUESTION, KIND_MAIL, KIND_FACT_DUE, KIND_MATTER, KIND_LETTER, KIND_DUPLICATE}
+)
 """Kinds whose card leads to the decision cards. The others have a page that does more: names, scissors, all at once."""
 
 LETTERS_PER_COMPARTMENT = 3
@@ -107,7 +111,8 @@ def _question_cards(db: Session, items: list[AttentionItem], mobile_app: bool) -
         }
         for kind in QUESTION_ORDER
         # Apps in use have no text for these cards. Push, mail and the conversation tell about them.
-        if kind in first and not (mobile_app and kind in (KIND_MAIL, KIND_EMERGENCY, KIND_MATTER, KIND_LETTER))
+        if kind in first
+        and not (mobile_app and kind in (KIND_MAIL, KIND_EMERGENCY, KIND_MATTER, KIND_LETTER, KIND_DUPLICATE))
     ]
 
 
