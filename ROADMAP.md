@@ -139,14 +139,9 @@ is.
 |---|---|---|---|
 | #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
-| #1942 | Calculate deadlines by fixed rules and show how | Antworten | high |
 | #1955 | Find five test households and learn where they get stuck | Verbreiten | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
-| #1760 | Roll out the new interface step by step and compare it with the classic one | Neue Oberfläche | medium |
-| #1950 | Advise whether a paper original should be kept | Vollständig | medium |
-| #1989 | Mount the work directory in the Helm chart's maintenance worker | Selbstbetrieb | medium |
-| #2170 | Uploaded files stay in the work directory after their document is deleted for good | Aktenablage | medium |
 | #1953 | Decide whether and for whom refunds are tracked | Geld zurück | low |
 <!-- /generated:waiting -->
 
@@ -207,29 +202,17 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 Epic: #1930. Open: only the epic.
 
-### Allein leben
-
-Epic: #2147. Open: only the epic.
-
 ### Vorgänge
 
 Epic: #1934. Open: only the epic.
 
 ### Vollständig
 
-Epic: #1946. Open: 1 needs decision.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1950 | Advise whether a paper original should be kept | needs decision | medium |
+Epic: #1946. Open: only the epic.
 
 ### Antworten
 
-Epic: #1941. Open: 1 needs decision.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
+Epic: #1941. Open: only the epic.
 
 ### Briefe schreiben
 
@@ -237,11 +220,11 @@ Epic: #2070. Open: only the epic.
 
 ### Aktenablage
 
-Epic: #2080. Open: 1 needs decision.
+Epic: #2080. Open: 1 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #2170 | Uploaded files stay in the work directory after their document is deleted for good | needs decision | medium |
+| #2176 | A working copy of an e-invoice sent under a PDF name can outlive its document | ready | low |
 
 ### Geld zurück
 
@@ -263,12 +246,11 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 1 ready, 1 needs decision.
+Open: 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #2047 | Find out why browser tests in CI stall by chance | ready | medium |
-| #1989 | Mount the work directory in the Helm chart's maintenance worker | needs decision | medium |
+| #2047 | Find out why browser tests in CI stall by chance | blocked | medium |
 
 ### Kontext für Agenten
 
@@ -310,12 +292,11 @@ Epic: #1532. Open: 1 blocked.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 1 blocked, 1 needs decision.
+Epic: #1761. Open: 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
-| #1760 | Roll out the new interface step by step and compare it with the classic one | needs decision | medium |
 
 ### SaaS
 
