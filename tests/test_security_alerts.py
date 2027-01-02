@@ -13,8 +13,10 @@ from app.config import settings
 from app.middleware.request_origin import DEVICE_COOKIE, NEW_DEVICE_KEY, current_request
 from app.models import InAppNotification, LocalUser, LoginDevice, MobileDevice, SecurityEvent, UserSession
 from app.services import security_alerts, security_events
+from app.tasks.security_alerts import send_security_alerts, tend_security_events
 from app.utils import ip_origin
 from app.utils.local_auth import hash_password
+from app.utils.notification import notify_over
 from app.utils.session_manager import revoke_all_sessions
 from app.utils.settings_service import delete_setting_from_db, save_setting_to_db
 
@@ -274,6 +276,42 @@ class TestSettings:
             save_setting_to_db(db_session, key, value)
         urls, _title, body = thread.call_args.kwargs["args"]
         assert urls == ["json://old.example.org"] and key.upper() in body
+
+    def test_letting_admins_in_without_the_provider_is_reported(self, monkeypatch, db_session, outside):
+        monkeypatch.setattr(settings, "admin_requires_sso", True)
+        save_setting_to_db(db_session, "admin_requires_sso", "false")
+        security_alerts.run(db_session)
+        assert "ADMIN_REQUIRES_SSO" in outside.operator.call_args.args[1]
+
+    def test_the_last_warning_goes_only_to_the_given_addresses(self):
+        with patch("app.utils.notification.apprise.Apprise") as apprise:
+            apprise.return_value.notify.return_value = True
+            assert notify_over(["json://old.example.org"], "Title", "Text") is True
+            apprise.return_value.add.assert_called_once_with(["json://old.example.org"])
+            apprise.return_value.notify.side_effect = RuntimeError("down")
+            assert notify_over(["json://old.example.org"], "Title", "Text") is False
+
+
+class TestTasks:
+    @pytest.fixture(autouse=True)
+    def _database(self, monkeypatch, db_session):
+        monkeypatch.setattr("app.tasks.security_alerts.SessionLocal", sessionmaker(bind=db_session.get_bind()))
+
+    def test_new_events_are_sent_once(self, db_session):
+        _login(db_session, user=BUILTIN)
+        assert send_security_alerts()["messages"] == 1
+        assert send_security_alerts()["messages"] == 0
+
+    @pytest.mark.parametrize(("enabled", "renewed"), [(True, True), (False, False)])
+    def test_the_list_of_networks_is_only_loaded_when_switched_on(self, monkeypatch, enabled, renewed):
+        monkeypatch.setattr(settings, "security_alerts_enabled", enabled)
+        with patch.object(ip_origin, "refresh", return_value=True) as refresh:
+            assert tend_security_events() == {"deleted": 0, "renewed": renewed}
+        assert refresh.called is enabled
+
+    def test_a_failed_download_does_not_stop_the_cleaning(self):
+        with patch.object(ip_origin, "refresh", side_effect=OSError("offline")):
+            assert tend_security_events() == {"deleted": 0, "renewed": False}
 
 
 class TestBackups:

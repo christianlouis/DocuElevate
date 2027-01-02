@@ -3911,6 +3911,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "admin_requires_sso": {
+        "category": "Authentication",
+        "description": (
+            "Give admin rights only to people who signed in through the OpenID Connect provider (e.g. Authentik). "
+            "Other ways to sign in still work for normal use. First sign in through the provider and check that you "
+            "are an admin there. While the provider is down, `docuelevate emergency-login` in a shell lets you in."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Storage Providers – S3 (additional)
     # (s3_bucket_name, s3_folder_prefix, s3_storage_class, s3_acl already in Storage Providers above)
     # Paperless – additional

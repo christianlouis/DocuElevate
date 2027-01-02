@@ -389,6 +389,32 @@ def _deletion_fenced(request: Request, user, db=None) -> bool:
             session.close()
 
 
+# Ways to sign in that may carry admin rights while ADMIN_REQUIRES_SSO is on: the provider, and the
+# one-time password an operator creates in a shell for the day the provider is down.
+_ADMIN_SIGN_IN_METHODS = frozenset({"oidc", "emergency"})
+
+
+def _may_be_admin(user: dict) -> bool:
+    """Return whether the way *user* signed in may carry admin rights."""
+    return settings.admin_requires_sso is not True or user.get("auth_method") in _ADMIN_SIGN_IN_METHODS
+
+
+def _limit_admin_rights(user: dict) -> dict:
+    """Return *user*, without admin rights when this way of signing in may not carry them."""
+    if user.get("is_admin") and not _may_be_admin(user):
+        logger.info("[SECURITY] ADMIN_RIGHTS_WITHHELD method=%s", user.get("auth_method") or "unknown")
+        return {**user, "is_admin": False}
+    return user
+
+
+def _needs_provider_for_admin(request: Request, url_path: str) -> bool:
+    """Return whether somebody opens an admin page who did not sign in through the provider."""
+    if request.method != "GET" or not (url_path == "/admin" or url_path.startswith("/admin/")):
+        return False
+    user = request.session.get("user")
+    return OAUTH_CONFIGURED and isinstance(user, dict) and not _may_be_admin(user)
+
+
 def get_current_user(request: Request):
     # Check for Bearer token auth first (API tokens)
     api_user = getattr(request.state, "api_token_user", None)
@@ -437,6 +463,11 @@ def get_current_user(request: Request):
         logger.debug("[AUTH] get_current_user: no user in session or API token")
     if _deletion_fenced(request, session_user):
         return None
+    if isinstance(session_user, dict):
+        limited = _limit_admin_rights(session_user)
+        if limited is not session_user:
+            # Also for code that reads the session itself, and for sessions from before the switch.
+            request.session["user"] = session_user = limited
     return session_user
 
 
@@ -599,6 +630,9 @@ def require_login(func):
         # server-side record is revocable and must be checked on every request.
         if request.session.get("user") and await run_in_threadpool(get_current_user, request):
             logger.debug("[AUTH] require_login: session auth OK for %s", url_path)
+            if _needs_provider_for_admin(request, url_path):
+                request.session["redirect_after_login"] = str(request.url)
+                return RedirectResponse(url="/oauth-login", status_code=status.HTTP_302_FOUND)
             return await call(request, args, kwargs)
 
         # Fall back to Bearer token auth for API endpoints
@@ -1304,6 +1338,7 @@ async def oauth_callback(request: Request, db: Session = Depends(get_db)):
 
             # Set is_admin flag (defaults to False for OAuth users unless they're in admin group)
             user_data["is_admin"] = is_admin
+            user_data["auth_method"] = "oidc"
 
             if _ensure_user_profile(db, user_data, is_admin=is_admin) is True:
                 note_new_sign_in(request, db, user_data)
@@ -1552,13 +1587,13 @@ async def finish_local_login(
         local_user: The active local account.
         method: How the person proved who they are, for the audit log.
     """
-    user_data = _build_session_user(local_user)
+    user_data = _limit_admin_rights(_build_session_user(local_user))
     from app.services.account_lifecycle_lock import async_account_lifecycle_lock
     from app.utils.user_scope import _owner_id_from_user
 
     async with async_account_lifecycle_lock(db, _owner_id_from_user(user_data)):
         try:
-            _ensure_user_profile(db, user_data, is_admin=bool(local_user.is_admin))
+            _ensure_user_profile(db, user_data, is_admin=bool(user_data.get("is_admin")))
         except Exception:
             logger.warning("Unable to verify account eligibility for local login", exc_info=True)
             return RedirectResponse(url="/login?error=Account+unavailable", status_code=302)
@@ -1704,7 +1739,12 @@ async def auth(request: Request, db: Session = Depends(get_db)):
         )
     # Once database-backed local admins exist, the legacy global fallback must
     # be disabled so a placeholder ADMIN_PASSWORD cannot remain a backdoor.
-    admin_configured = bool(settings.admin_username and settings.admin_password) and not local_admin_exists
+    # This account exists only to administrate, so it is closed while that needs the provider.
+    admin_configured = (
+        bool(settings.admin_username and settings.admin_password)
+        and not local_admin_exists
+        and settings.admin_requires_sso is not True
+    )
     logger.debug(
         "[AUTH] Admin credential check: admin_configured=%s username_match=%s multi_user_enabled=%s",
         admin_configured,

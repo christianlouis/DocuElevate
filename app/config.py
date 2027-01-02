@@ -493,6 +493,14 @@ class Settings(BaseSettings):
         description="Time-to-live in seconds for QR login challenges (default: 2 minutes).",
     )
     admin_group_name: str = "admin"
+    admin_requires_sso: bool = Field(
+        default=False,
+        description=(
+            "Give admin rights only to people who signed in through the OpenID Connect provider. Passwords, "
+            "passkeys and social logins still work for normal use. `docuelevate emergency-login` stays as the way in "
+            "while the provider is down."
+        ),
+    )
 
     # Multi-user settings
     multi_user_enabled: bool = Field(

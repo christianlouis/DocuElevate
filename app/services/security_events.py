@@ -48,6 +48,7 @@ _WATCHED = {
     "multi_user_enabled",
     "admin_username",
     "admin_group_name",
+    "admin_requires_sso",
     "authentik_client_id",
     "allow_local_signup",
     "allow_social_signup",
