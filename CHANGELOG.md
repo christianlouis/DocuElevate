@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.82 (2027-01-02)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`aeea8fb`](https://github.com/christianlouis/DocuElevate/commit/aeea8fb216a5e881d2726135fc1a78cfec3a4d0c))
+
+### Features
+
+- **i18n**: Complete the web texts in ten languages
+  ([#2172](https://github.com/christianlouis/DocuElevate/pull/2172),
+  [`572eb1f`](https://github.com/christianlouis/DocuElevate/commit/572eb1f474ef49f28f701f081b45495474f8ea94))
+
+### Testing
+
+- Log network changes beside browser tests, refresh the roadmap
+  ([#2173](https://github.com/christianlouis/DocuElevate/pull/2173),
+  [`b332949`](https://github.com/christianlouis/DocuElevate/commit/b3329495cbed4c0b4f31025768d55dc2e719d74b))
+
+
 ## Unreleased
 
 ### Testing
