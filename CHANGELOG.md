@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Refresh the roadmap tables ([#2178](https://github.com/christianlouis/DocuElevate/pull/2178),
+  [`53896cd`](https://github.com/christianlouis/DocuElevate/commit/53896cd3182ddab205244201887969ceaefdb519))
+
+
 ## v0.279.2 (2027-01-02)
 
 ### Documentation
