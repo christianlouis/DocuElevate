@@ -126,6 +126,16 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
 6. **Replace incomplete PDF inputs**
    A file with a `.pdf` name can contain a truncated PDF or another format. If the primary parser fails on a PDF that passes strict validation, DocuElevate can extract text with Poppler when it reports no errors or warnings. When the end of a PDF is missing, DocuElevate saves the pages that are still in the file and says on the document page that pages are missing (see *Unreadable PDFs* in the configuration guide). When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
 
+   When a file with a `.pdf` name is not a PDF at all, DocuElevate finds out the real type from the content and shows it on the document page as **MIME type**, for example *Web page (text/html)*. What happens next depends on that type:
+
+   | Real type | What DocuElevate does |
+   |---|---|
+   | Word, Excel, PowerPoint, OpenDocument, RTF, images | Converts the file to PDF by itself and processes it |
+   | Text, web page | Stops, because this is mostly an error or sign-in page. **Convert to PDF** on the document page or under **Admin > Queue** converts it |
+   | ZIP archive, XML without an invoice, InDesign, Apple helper file (`._name.pdf`), unknown | Stops. Download the document again and upload it |
+
+   Through the API, `POST /api/files/{id}/reprocess` with `{"convert_content": true}` does the same as the button. The received file is never changed.
+
    DocuElevate checks the staged file type before splitting, repairing or sending a PDF to OCR.
    Recognised formats such as DOCX and JPEG follow their usual conversion path even if the sender labelled
    them as PDFs. The original stays unchanged, including on reprocessing.

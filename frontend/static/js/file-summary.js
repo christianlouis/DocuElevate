@@ -23,16 +23,16 @@ function fileSummary(fileId, initialStatus) {
       controller?.abort();
     },
 
-    async queue(action, qualityLevel) {
+    async queue(action, qualityLevel, convertContent) {
       if (this.busy) return;
       this.busy = true;
       this.failed = this.timedOut = false;
       this.unlockError = '';
       try {
         const options = { method: 'POST' };
-        if (qualityLevel) {
+        if (qualityLevel || convertContent) {
           options.headers = { 'Content-Type': 'application/json' };
-          options.body = JSON.stringify({ quality_level: qualityLevel });
+          options.body = JSON.stringify(convertContent ? { convert_content: true } : { quality_level: qualityLevel });
         }
         const response = await fetch(url + '/' + action, options);
         if (!response.ok) throw new Error();

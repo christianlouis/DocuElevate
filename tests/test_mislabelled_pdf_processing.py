@@ -292,3 +292,62 @@ def test_index_only_defers_conversion_for_a_pdf_typed_invoice(
     worker.convert.assert_called_once()
     assert worker.convert.call_args.kwargs["args"] == [record.local_filename, "bill.xml"]
     assert Path(record.local_filename).read_bytes() == original.read_bytes() == INVOICE.read_bytes()
+
+
+def _word() -> bytes:
+    stream = BytesIO()
+    with ZipFile(stream, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "<w/>")
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize("forced", [False, True])
+@pytest.mark.parametrize(
+    ("payload", "asked", "extension", "mime"),
+    [
+        (_word(), False, ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        (b"\xff\xd8\xff\xe0image", False, ".jpg", "image/jpeg"),
+        (b"Kursliste\n1. Montag\n", True, ".txt", "text/plain"),
+        (b"<html><body>Hello</body></html>", True, ".html", "text/html"),
+    ],
+)
+def test_other_documents_named_pdf_are_converted(
+    worker: MagicMock,
+    db_session: Session,
+    tmp_path: Path,
+    payload: bytes,
+    asked: bool,
+    extension: str,
+    mime: str,
+    forced: bool,
+) -> None:
+    source = tmp_path / "letter.pdf"
+    source.write_bytes(payload)
+    result = process_document.run(str(source), convert_content=asked, force_cloud_ocr=forced)
+    worker.convert.assert_called_once()
+    assert worker.convert.call_args.kwargs["args"] == [result["file"], f"letter{extension}"]
+    assert result["file"].endswith(extension)
+    record = db_session.get(FileRecord, result["file_id"])
+    assert record.mime_type == mime
+    assert record.original_filename == "letter.pdf"
+    assert Path(record.original_file_path).read_bytes() == payload
+    worker.ocr.assert_not_called()
+
+
+@pytest.mark.parametrize("payload", [b"Kursliste\n1. Montag\n", b"<html><body>404</body></html>"])
+def test_text_and_web_pages_wait_for_the_person(
+    worker: MagicMock, db_session: Session, tmp_path: Path, payload: bytes
+) -> None:
+    source = tmp_path / "letter.pdf"
+    source.write_bytes(payload)
+    result = process_document.run(str(source))
+    worker.convert.assert_not_called()
+    record = db_session.get(FileRecord, result["file_id"])
+    assert record.mime_type.startswith("text/")
+
+    # Converted once, it is read again the same way.
+    record.processed_file_path = str(tmp_path / "filed.pdf")
+    db_session.commit()
+    process_document.run(record.original_file_path, original_filename="letter.pdf", file_id=record.id)
+    worker.convert.assert_called_once()

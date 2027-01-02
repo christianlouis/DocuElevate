@@ -69,6 +69,7 @@ from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.document_versions import stored_file
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
+from app.utils.file_kind import conversion_extension, detect_content_type
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
@@ -1163,6 +1164,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession, copi
 
 class ReprocessRequest(BaseModel):
     quality_level: str | None = None
+    #: Turn the text or web page that hides under the name of a PDF into a real one.
+    convert_content: StrictBool = False
 
 
 class BulkReprocessRequest(BaseModel):
@@ -1171,7 +1174,14 @@ class BulkReprocessRequest(BaseModel):
 
 
 def _queue_reprocessing(
-    db: Session, record: FileRecord, path: str, level: str | None, *, bulk: bool = False, work_list: bool = False
+    db: Session,
+    record: FileRecord,
+    path: str,
+    level: str | None,
+    *,
+    bulk: bool = False,
+    work_list: bool = False,
+    convert_content: bool = False,
 ) -> Any:
     """Commit the click before dispatch so even a fast worker can verify the exact level."""
     previous = record.ai_quality_level
@@ -1179,6 +1189,8 @@ def _queue_reprocessing(
     # A retry with an own key must not authorize an instance upgrade if the key disappears while queued.
     if level is not None and len(levels()) > 1:
         kwargs["quality_level"] = level
+    if convert_content:
+        kwargs["convert_content"] = True
     changed = level is not None and previous != level
     if changed:
         record.ai_quality_level = level
@@ -2230,7 +2242,12 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession, body: R
                 detail="File not found on disk (neither the original nor the local copy exists). Cannot reprocess.",
             )
 
-        task = _queue_reprocessing(db, file_record, source_file, None if info["uses_own_key"] else level)
+        convert = body is not None and body.convert_content
+        if convert and not conversion_extension(detect_content_type(source_file), requested=True):
+            raise HTTPException(status_code=409, detail=translate("file_kind.not_convertible", locale))
+        task = _queue_reprocessing(
+            db, file_record, source_file, None if info["uses_own_key"] else level, convert_content=convert
+        )
         invalidate_attention_counts(get_current_owner_id(request))
 
         logger.info(

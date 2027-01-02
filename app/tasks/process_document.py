@@ -47,6 +47,7 @@ from app.utils import (
 )
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
+from app.utils.file_kind import PDF, UNKNOWN, conversion_extension, detect_content_type
 from app.utils.i18n import translate
 from app.utils.page_turns import PageEdits, apply_edits, stored_edits
 from app.utils.pdf_repair import PdfWithoutPagesError, decode_base64_pdf, is_readable_pdf, repair_pdf
@@ -765,6 +766,7 @@ def process_document(
     filing_tribe_id: str | None = None,
     addressee_ids: list[str] | None = None,
     sent_file: str | None = None,
+    convert_content: bool = False,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -794,6 +796,8 @@ def process_document(
                     converted from it. Used to recognise the same file when it is sent again.
         sent_file: The file the user sent, when *original_local_file* is a PDF converted from it. It is kept
                     next to the original and gets a time stamp of its own (#2107).
+        convert_content: A person asked to turn the text or web page that hides under the name of a PDF into a
+                    real one. Office files and images under that name are always converted.
         filing_tribe_id: Tribe the person uploaded the file to. The document moves there after its
                     privacy checks (#1844).
 
@@ -1174,6 +1178,7 @@ def process_document(
         shutil.copy(original_local_file, new_local_path)
         pdf_kind = None
         decoded = False
+        needs_conversion = False
         if is_pdf:
             with open(new_local_path, "rb") as source:
                 pdf_kind = mislabelled_pdf_kind(source)
@@ -1189,6 +1194,26 @@ def process_document(
                 stem = os.path.splitext(new_record.original_filename or original_filename)[0]
                 original_filename = sanitize_filename(stem) + ".xml"
                 is_pdf = False
+                needs_conversion = True
+            else:
+                content_type = detect_content_type(new_local_path) or UNKNOWN
+                if content_type != PDF:
+                    new_record.mime_type = content_type  # shown on the page instead of the type the name claims
+                # Once a person had it converted, reading it again must not stop at the wrong name.
+                requested = convert_content or bool(new_record.processed_file_path)
+                if extension := conversion_extension(content_type, requested=requested):
+                    # Only the working copy gets its true name. The converter returns a PDF under the same file_id.
+                    new_filename = f"{file_uuid}{extension}"
+                    converted_path = os.path.join(tmp_dir, new_filename)
+                    os.replace(new_local_path, converted_path)
+                    new_local_path = converted_path
+                    stem = os.path.splitext(new_record.original_filename or original_filename)[0]
+                    original_filename = sanitize_filename(stem) + extension
+                    is_pdf = False
+                    needs_conversion = True
+                    pdf_kind = None
+        elif (new_record.mime_type or UNKNOWN) == UNKNOWN:
+            new_record.mime_type = detect_content_type(new_local_path) or UNKNOWN
         log_task_progress(
             task_id,
             "copy_file",
@@ -1312,7 +1337,7 @@ def process_document(
 
     # 2. Check for embedded text (outside the DB session to avoid long open transactions)
     # Skip local text extraction if force_cloud_ocr is True
-    if force_cloud_ocr and pdf_kind != "einvoice_xml":
+    if force_cloud_ocr and not needs_conversion:
         if is_pdf:
             try:
                 _read_document_pdf(new_local_path, document_owner, "validate")
