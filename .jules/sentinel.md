@@ -695,3 +695,8 @@ file's provenance header). This removes the finding at its source rather than su
 **Vulnerability:** node-forge 1.4.4 is in the range of GHSA-9qhm-wq3j-j774 (high): `forge.http` compares the host with the certificate's common name only and ignores subjectAltName. The package comes in through Expo's build tooling; the app code does not import it.
 **Learning:** `mobile/package.json` pins node-forge exactly under `overrides`, so a lockfile refresh alone never moves it.
 **Prevention:** Raise the override (now 1.5.0) together with the lockfile and check with `npm ls node-forge`.
+
+## 2027-01-02 - [Admin rights only after a sign-in through the provider]
+**Vulnerability:** Hardening, no defect: with an OpenID Connect provider in place, the password form could still give admin rights, so the provider's second factor and group did not protect the administration.
+**Learning:** The admin flag was the same whichever way somebody signed in. Checking pages alone is not enough, because admin actions also run through `/api`.
+**Prevention:** `ADMIN_REQUIRES_SSO` (off by default). `get_current_user()` takes the admin flag from every session whose `auth_method` is neither `oidc` nor `emergency`, sessions from before the switch included. A new way to sign in must set `auth_method`. Tests: `tests/test_admin_requires_sso.py`.

@@ -126,6 +126,18 @@ For larger deployments or when you need more advanced authentication features, O
 2. You should be redirected to the Authentik login page
 3. After successful authentication, you'll be redirected back to DocuElevate
 
+## Admin rights only through the provider
+
+With `ADMIN_REQUIRES_SSO=true`, only people who signed in through the OpenID Connect provider and are in the group `ADMIN_GROUP_NAME` have admin rights, on the pages as well as in the API. Passwords, passkeys and social logins keep working for normal use, but without admin rights. The account from `ADMIN_USERNAME` and `ADMIN_PASSWORD` cannot sign in at all.
+
+Before you switch it on, sign in through the provider and open `/admin`. If that works, you are in the right group. After switching it on, sign out and in again once: older sessions have no admin rights.
+
+Somebody who opens an admin page after signing in another way is sent to the provider first.
+
+**While the provider is down**, create a one-time password in a shell on the server with `docuelevate emergency-login` (in the Docker image: `python -m app.cli emergency-login`). It is valid for 15 minutes and for one sign-in. See the [CLI Guide](CLIGuide.md).
+
+You can also let your reverse proxy ask the provider before a request reaches DocuElevate. Cover these paths with everything below them, which only administrators use: `/admin`, `/api/admin`, `/api/settings`, `/api/database` and `/api/audit-logs`. Cover `/setup`, `/setup/skip` and `/setup/undo-skip` as exact paths, because every user opens other pages below `/setup`. Do not cover `/api` as a whole, because the mobile app, the browser extension, webhooks and mail intake use it. While the provider is down, take this check out of the proxy before you use the one-time password.
+
 ## Using Other OpenID Connect Providers
 
 DocuElevate can work with any OpenID Connect-compliant provider, not just Authentik:
