@@ -287,6 +287,18 @@ class TestWizardBootstrapBoundary:
         assert [response.headers["location"].startswith("/login") for response in responses] == [True, True]
         save.assert_not_called()
 
+    def test_setup_never_shows_a_stored_secret(self, client):
+        with (
+            patch("app.views.wizard.app_settings.auth_enabled", True),
+            patch("app.views.wizard.app_settings.openai_api_key", "sk-stored-secret"),
+            patch("app.views.wizard.is_setup_required", return_value=True),
+        ):
+            assert client.get("/setup?step=1", follow_redirects=False).status_code == 200
+            response = client.get("/setup?step=3", follow_redirects=False)
+        assert response.status_code == 200
+        assert "sk-stored-secret" not in response.text
+        assert "••••••••" in response.text
+
     def test_non_bootstrap_visitor_cannot_jump_into_setup(self, client):
         with patch("app.views.wizard.app_settings.auth_enabled", True):
             response = client.get("/setup?step=2", follow_redirects=False)

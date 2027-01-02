@@ -118,7 +118,13 @@ async def setup_wizard(request: Request, step: int = 1, db: Session = Depends(ge
             value_source = "none"
         if key == "database_url" and current_value:
             current_value = mask_database_url(str(current_value))
-        enriched_settings.append({**s, "current_value": current_value, "value_source": value_source})
+        # A stored secret is never sent to the browser; an empty field keeps it.
+        has_value = bool(current_value)
+        if s.get("sensitive") and not s.get("bootstrap"):
+            current_value = ""
+        enriched_settings.append(
+            {**s, "current_value": current_value, "has_value": has_value, "value_source": value_source}
+        )
     current_settings = enriched_settings
 
     return templates.TemplateResponse(
