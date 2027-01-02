@@ -51,6 +51,17 @@ spec:
             {{- toYaml .Values.uploadMaintenanceWorker.livenessProbe | nindent 12 }}
           readinessProbe:
             {{- toYaml .Values.uploadMaintenanceWorker.readinessProbe | nindent 12 }}
+          volumeMounts:
+            - name: workdir
+              mountPath: /workdir
+      volumes:
+        - name: workdir
+          {{- if .Values.workdir.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.workdir.persistence.existingClaim | default (printf "%s-workdir" (include "docuelevate.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
       {{- with .Values.uploadMaintenanceWorker.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

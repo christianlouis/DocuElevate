@@ -53,7 +53,7 @@ templates.env.globals["_"] = lambda key, **kwargs: _translate(key, "en", **kwarg
 # Bump these when the legal text changes.  The submitted version is persisted
 # with the account so provider-review evidence is reproducible.
 CURRENT_TERMS_VERSION = "2026-11-01"
-CURRENT_PRIVACY_VERSION = "2026-11-01"
+CURRENT_PRIVACY_VERSION = "2027-01-02"
 
 DbSession = Annotated[Session, Depends(get_db)]
 
