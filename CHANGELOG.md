@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- Log network changes beside browser tests, refresh the roadmap
+  ([#2173](https://github.com/christianlouis/DocuElevate/pull/2173),
+  [`b332949`](https://github.com/christianlouis/DocuElevate/commit/b3329495cbed4c0b4f31025768d55dc2e719d74b))
+
+
 ## v0.278.81 (2027-01-01)
 
 ### Bug Fixes
