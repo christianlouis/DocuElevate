@@ -2,6 +2,9 @@
 
 import logging
 import os
+import shutil
+import subprocess
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -38,10 +41,42 @@ def report_requests(context) -> None:
 
 
 @contextmanager
+def log_network_changes() -> Iterator[None]:
+    """Log every change of an address, link or route of the machine while a browser runs in CI.
+
+    Chrome aborts all requests, also those to 127.0.0.1, with ``net::ERR_NETWORK_CHANGED`` when one happens (#2047).
+    """
+    command = shutil.which("ip")
+    if not os.environ.get("CI") or not command:
+        yield
+        return
+    monitor = subprocess.Popen(  # noqa: S603 - fixed arguments, no shell
+        [command, "-o", "monitor", "link", "address", "route"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+
+    def read() -> None:
+        for line in monitor.stdout:
+            logger.warning("Network of this machine changed: %s", line.strip())
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        yield
+    finally:
+        monitor.terminate()
+        monitor.wait(timeout=5)
+        reader.join(timeout=5)
+        monitor.stdout.close()
+
+
+@contextmanager
 def launch_browser() -> Iterator:
     """Yield a browser. Without one the test is skipped, except in CI, where it must run."""
     sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as playwright:
+    with log_network_changes(), sync_api.sync_playwright() as playwright:
         options = {"executable_path": str(CHROMIUM)} if CHROMIUM.exists() else {"channel": "chrome"}
         try:
             browser = playwright.chromium.launch(**options)
