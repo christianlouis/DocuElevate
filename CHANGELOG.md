@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.1 (2027-01-02)
+
+### Bug Fixes
+
+- **helm**: Mount the work folder in the maintenance worker
+  ([#2168](https://github.com/christianlouis/DocuElevate/pull/2168),
+  [`74a3deb`](https://github.com/christianlouis/DocuElevate/commit/74a3debae754ac2077266eb6497e3ecaa0bc4569))
+
+
 ## v0.279.0 (2027-01-02)
 
 
