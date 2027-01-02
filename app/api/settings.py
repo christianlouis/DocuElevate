@@ -272,6 +272,104 @@ async def export_env_settings(
         )
 
 
+# Fixed paths have to come before "/{key}": FastAPI takes the first route that matches.
+@router.post("/bulk-update")
+async def bulk_update_settings(updates: list[SettingUpdate], request: Request, db: DbSession, admin: AdminUser):
+    """
+    Update multiple settings at once.
+    Admin only.
+    """
+    results = []
+    errors = []
+
+    user = request.session.get("user", {}) if hasattr(request, "session") else {}
+    changed_by = (
+        user.get("preferred_username") or user.get("username") or user.get("email") or user.get("id") or "admin"
+    )
+
+    for update in updates:
+        try:
+            validate_setting_key(update.key)
+            # Validate the setting value
+            if update.value is not None:
+                is_valid, error_message = validate_setting_value(update.key, update.value)
+                if not is_valid:
+                    errors.append({"key": update.key, "error": error_message})
+                    continue
+
+            # Save to database
+            success = save_setting_to_db(db, update.key, update.value, changed_by=changed_by)
+            if success:
+                metadata = get_setting_metadata(update.key)
+                results.append(
+                    {
+                        "key": update.key,
+                        "value": _safe_setting_value(update.key, update.value, metadata),
+                        "status": "success",
+                    }
+                )
+            else:
+                errors.append({"key": update.key, "error": "Failed to save to database"})
+        except HTTPException as exc:
+            errors.append({"key": update.key, "error": str(exc.detail)})
+        except Exception as e:
+            logger.error(f"Error updating setting {update.key}: {e}")
+            errors.append({"key": update.key, "error": "Failed to save to database"})
+
+    if results:
+        notify_settings_updated()
+
+    restart_required = any(get_setting_metadata(result["key"]).get("restart_required", False) for result in results)
+
+    return {
+        "success": len(errors) == 0,
+        "updated": results,
+        "errors": errors,
+        "restart_required": restart_required,
+    }
+
+
+@router.post("/install-ocr-languages")
+async def install_ocr_languages(request: Request, admin: AdminUser):
+    """
+    Trigger on-demand installation of Tesseract language data files and
+    EasyOCR model downloads for the languages currently configured in the
+    application settings.
+
+    This endpoint is useful after changing ``tesseract_language`` or
+    ``easyocr_languages`` so that the required data is available without
+    restarting the container.  The download runs synchronously and may take
+    a few seconds (or minutes for large EasyOCR models).
+
+    Returns a summary of which languages are now available and which could
+    not be installed.
+    Admin only.
+    """
+    from app.utils.ocr_language_manager import ensure_ocr_languages_from_settings  # noqa: PLC0415
+
+    try:
+        result = ensure_ocr_languages_from_settings()
+        tesseract_missing = result.get("tesseract_missing", [])
+        easyocr_failed = result.get("easyocr_failed", [])
+        all_ok = not tesseract_missing and not easyocr_failed
+        return {
+            "success": all_ok,
+            "tesseract_missing": tesseract_missing,
+            "easyocr_failed": easyocr_failed,
+            "message": (
+                "All configured OCR languages are available."
+                if all_ok
+                else f"Some languages could not be installed: tesseract={tesseract_missing}, easyocr={easyocr_failed}"
+            ),
+        }
+    except Exception as e:
+        logger.error(f"Error during OCR language installation: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to install OCR language data",
+        )
+
+
 @router.get("/{key}", response_model=SettingResponse)
 async def get_setting(key: str, request: Request, db: DbSession, admin: AdminUser):
     """
@@ -443,100 +541,6 @@ async def delete_setting(key: str, request: Request, db: DbSession, admin: Admin
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete setting: {key}",
-        )
-
-
-@router.post("/bulk-update")
-async def bulk_update_settings(updates: list[SettingUpdate], request: Request, db: DbSession, admin: AdminUser):
-    """
-    Update multiple settings at once.
-    Admin only.
-    """
-    results = []
-    errors = []
-
-    user = request.session.get("user", {}) if hasattr(request, "session") else {}
-    changed_by = (
-        user.get("preferred_username") or user.get("username") or user.get("email") or user.get("id") or "admin"
-    )
-
-    for update in updates:
-        try:
-            # Validate the setting value
-            if update.value is not None:
-                is_valid, error_message = validate_setting_value(update.key, update.value)
-                if not is_valid:
-                    errors.append({"key": update.key, "error": error_message})
-                    continue
-
-            # Save to database
-            success = save_setting_to_db(db, update.key, update.value, changed_by=changed_by)
-            if success:
-                metadata = get_setting_metadata(update.key)
-                results.append(
-                    {
-                        "key": update.key,
-                        "value": _safe_setting_value(update.key, update.value, metadata),
-                        "status": "success",
-                    }
-                )
-            else:
-                errors.append({"key": update.key, "error": "Failed to save to database"})
-        except Exception as e:
-            logger.error(f"Error updating setting {update.key}: {e}")
-            errors.append({"key": update.key, "error": str(e)})
-
-    if results:
-        notify_settings_updated()
-
-    restart_required = any(get_setting_metadata(result["key"]).get("restart_required", False) for result in results)
-
-    return {
-        "success": len(errors) == 0,
-        "updated": results,
-        "errors": errors,
-        "restart_required": restart_required,
-    }
-
-
-@router.post("/install-ocr-languages")
-async def install_ocr_languages(request: Request, admin: AdminUser):
-    """
-    Trigger on-demand installation of Tesseract language data files and
-    EasyOCR model downloads for the languages currently configured in the
-    application settings.
-
-    This endpoint is useful after changing ``tesseract_language`` or
-    ``easyocr_languages`` so that the required data is available without
-    restarting the container.  The download runs synchronously and may take
-    a few seconds (or minutes for large EasyOCR models).
-
-    Returns a summary of which languages are now available and which could
-    not be installed.
-    Admin only.
-    """
-    from app.utils.ocr_language_manager import ensure_ocr_languages_from_settings  # noqa: PLC0415
-
-    try:
-        result = ensure_ocr_languages_from_settings()
-        tesseract_missing = result.get("tesseract_missing", [])
-        easyocr_failed = result.get("easyocr_failed", [])
-        all_ok = not tesseract_missing and not easyocr_failed
-        return {
-            "success": all_ok,
-            "tesseract_missing": tesseract_missing,
-            "easyocr_failed": easyocr_failed,
-            "message": (
-                "All configured OCR languages are available."
-                if all_ok
-                else f"Some languages could not be installed: tesseract={tesseract_missing}, easyocr={easyocr_failed}"
-            ),
-        }
-    except Exception as e:
-        logger.error(f"Error during OCR language installation: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to install OCR language data",
         )
 
 
