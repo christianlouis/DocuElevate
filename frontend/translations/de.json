@@ -1725,7 +1725,7 @@
   "pdf.without_pages": "Dieses PDF hat keine Seiten. Darin steht nichts, was sich lesen lässt. Scanne das Dokument noch einmal oder lade es neu herunter.",
   "pdf_damage.title": "Von diesem Dokument fehlen Seiten",
   "pdf_damage.counted": "Die Datei kam beschädigt an. {pages} von {expected} Seiten ließen sich retten.",
-  "pdf_damage.uncounted": "Die Datei kam beschädigt an: Ihr Ende fehlt. Die Seiten, die noch darin waren, ließen sich retten.",
+  "pdf_damage.uncounted": "Die Datei kam beschädigt an, das Ende fehlt. Die Seiten, die noch darin waren, ließen sich retten.",
   "pdf_damage.what_to_do": "Wenn du es vollständig brauchst, hol die Datei noch einmal dort, wo sie herkam.",
   "attention.cause_too_complex_title": "Zu komplexe PDFs",
   "attention.cause_too_complex_hint": "Diese PDFs sind zu komplex, um sie sicher zu lesen. Ein neuer Versuch hilft selten. Drucke sie als neue PDFs und lade diese hoch.",
