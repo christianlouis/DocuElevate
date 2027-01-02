@@ -10136,7 +10136,7 @@
   "paper.keep": "Papier aufheben.",
   "paper.file_enough": "Die Datei reicht.",
   "paper.file_original": "Die Datei ist das Original.",
-  "paper.signed": "Sie ist qualifiziert elektronisch signiert, und die Signatur steckt nur in der Datei. Ein Ausdruck ist nur eine Kopie.",
+  "paper.signed": "Nur in ihr steckt die qualifizierte elektronische Signatur. Ein Ausdruck ist nur eine Kopie.",
   "paper.scan_purchase": "Den Kauf kannst du auch mit dem Scan belegen, und der Zeitstempel zeigt, dass ihn seitdem niemand geändert hat. Will ein Hersteller für seine eigene Garantie das Original, heb das Papier auf.",
   "paper.scan_bank": "Zahlungen kannst du auch mit dem Scan belegen. Der Zeitstempel zeigt, dass ihn seitdem niemand geändert hat.",
   "paper.scan_tax": "Das Finanzamt nimmt solche Belege als Foto oder Scan an. Der Zeitstempel zeigt, dass seitdem niemand etwas geändert hat.",
