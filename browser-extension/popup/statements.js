@@ -133,6 +133,7 @@ $('statement-file').addEventListener('change', () => runButton($('statement-file
     await startStep(shown, '');
     const step = statementStep;
     const config = await loadConfig();
+    if (!Pdf.isSafeServer(config.serverUrl)) throw new Error(t('errorInsecureServer'));
     const server = {
         url: config.serverUrl,
         token: config.apiToken,

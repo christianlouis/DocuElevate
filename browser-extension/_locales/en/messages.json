@@ -355,5 +355,14 @@
   },
   "missingNotThere": {
     "message": "Your DocuElevate does not have this list. It comes with a newer version, or it is switched off."
+  },
+  "errorInsecureServer": {
+    "message": "This address is not encrypted. Use https://. Plain http:// works only inside your own network."
+  },
+  "dataNotice": {
+    "message": "The extension sends the PDFs and pages you choose, and PDFs from sites you allow, to this server and nowhere else. They can contain personal and financial data."
+  },
+  "privacyPolicy": {
+    "message": "Privacy policy"
   }
 }

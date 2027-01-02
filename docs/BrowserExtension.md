@@ -41,6 +41,7 @@ Install "DocuElevate – Send PDFs" from the Chrome Web Store (link from your ad
 ### Connect to your server
 1. In DocuElevate, open **API tokens** (`/api-tokens`) and create a token.
 2. Click the extension icon, enter the DocuElevate address and the token, and click **Save and test**. Chrome asks to allow access to that server.
+   The address must start with `https://`. Plain `http://` works only for a server in your own network, such as `localhost`, `192.168.…` or `nas.local`.
 
 The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list, and for `downloads` if downloaded PDFs should be sent too. **Fetch what is missing** asks for `downloads` and for each bank or sender when you open its page.
 
@@ -103,7 +104,8 @@ and the [extension privacy policy](https://github.com/christianlouis/DocuElevate
 1. Bump `version` in `browser-extension/manifest.json`.
 2. Run `./browser-extension/build.sh` and upload the zip from `browser-extension/dist/`.
 3. Paste the texts and privacy answers from `browser-extension/CHROMEWEBSTORE.md`
-   and upload the screenshots from `browser-extension/store/`.
+   and upload the screenshots from `browser-extension/store/`. After a change to the popup, render them again with
+   `node browser-extension/store/screenshots.js`.
 
 ## Limitations
 

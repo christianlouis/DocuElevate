@@ -259,7 +259,7 @@ test('the store text names every permission of the manifest, and no bank is in i
     const manifest = JSON.parse(fs.readFileSync(path.join(base, 'manifest.json'), 'utf8'));
     const store = fs.readFileSync(path.join(base, 'CHROMEWEBSTORE.md'), 'utf8');
     [...manifest.permissions, ...manifest.optional_permissions].forEach((name) => {
-        assert.match(store, new RegExp(`^- (Optional )?\`${name}\``, 'm'), name);
+        assert.match(store, new RegExp(`^\\*\\*\`${name}\`\\*\\*`, 'm'), name);
     });
     assert.deepEqual(manifest.optional_host_permissions, ['https://*/*', 'http://*/*']);
     assert.equal(manifest.host_permissions, undefined);

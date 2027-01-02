@@ -196,6 +196,30 @@
         }
     }
 
+    /**
+     * May documents and the token be sent to this address? https always; plain http only inside the
+     * user's own network (this computer, private addresses, names without a public domain).
+     */
+    function isSafeServer(url) {
+        let u;
+        try {
+            u = new URL(url);
+        } catch (e) {
+            return false;
+        }
+        if (u.protocol === 'https:') return true;
+        if (u.protocol !== 'http:') return false;
+        const host = u.hostname.toLowerCase();
+        if (host.startsWith('[')) return host === '[::1]' || /^\[(f[cd]|fe[89ab])[0-9a-f]{0,2}:/.test(host);
+        const ip = host.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
+        if (ip) {
+            const [a, b] = [Number(ip[1]), Number(ip[2])];
+            return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
+                || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+        }
+        return !host.includes('.') || /\.(localhost|local|lan|home|internal|home\.arpa|fritz\.box)$/.test(host);
+    }
+
     /** Match patterns for the automatic mode: listed domains and their subdomains, or every site. */
     function autoPatterns(config) {
         const cfg = config || {};
@@ -236,6 +260,7 @@
         addHistory,
         MAX_HISTORY,
         originPattern,
+        isSafeServer,
         autoPatterns,
         baseName,
         downloadIsPdf,

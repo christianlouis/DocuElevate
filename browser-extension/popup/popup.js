@@ -33,11 +33,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const serverOk = config.serverUrl
         && await chrome.permissions.contains({ origins: [Pdf.originPattern(config.serverUrl)] });
-    if (config.serverUrl && config.apiToken && serverOk) {
+    const insecure = Boolean(config.serverUrl) && !Pdf.isSafeServer(config.serverUrl);
+    if (config.serverUrl && config.apiToken && serverOk && !insecure) {
         show('main');
     } else {
         show('setup');
-        if (config.serverUrl && config.apiToken) setStatus(t('errorServerAccess'), 'error');
+        if (config.serverUrl && config.apiToken) setStatus(t(insecure ? 'errorInsecureServer' : 'errorServerAccess'), 'error');
     }
     await updateAccessHint();
     await renderHistory();
@@ -114,6 +115,10 @@ $('save-config').addEventListener('click', () => {
     const pattern = Pdf.originPattern(serverUrl);
     if (!pattern) {
         setStatus(t('errorBadUrl'), 'error');
+        return;
+    }
+    if (!Pdf.isSafeServer(serverUrl)) {
+        setStatus(t('errorInsecureServer'), 'error');
         return;
     }
     // Store the settings first: on some systems Chrome closes the popup while its permission
