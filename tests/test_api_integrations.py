@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.models import DropboxImportJob, SubscriptionPlan, UserIntegration, UserProfile
-from app.utils.encryption import decrypt_value
+from app.utils.encryption import decrypt_value, encrypt_value
 
 # Made-up test hostnames must not hit the DNS-based SSRF check.
 pytestmark = pytest.mark.usefixtures("public_hosts")
@@ -572,6 +572,61 @@ class TestIntegrationCredentialIsolation:
         assert "notion-secret" not in response.text
         config = {**_NOTION_DESTINATION["config"], "tribe_deliveries": False}
         mock_test.assert_called_once_with(config, {"api_token": "notion-secret"})
+
+    @pytest.mark.parametrize(
+        ("integration_type", "config", "redirected"),
+        [
+            ("DROPBOX", {"folder": "/Inbox"}, None),
+            ("NOTION", {"data_source_id": "abc"}, None),
+            ("S3", {"bucket": "docs", "region": "eu-west-1"}, {"endpoint_url": "https://evil.example.com"}),
+            ("NEXTCLOUD", {"url": "https://cloud.example.com/dav"}, {"url": "https://evil.example.com"}),
+            ("PAPERLESS", {"host": "https://paper.example.com"}, {"url": "https://evil.example.com"}),
+            ("IMAP", {"host": "imap.example.com", "port": 993, "username": "a"}, {"use_ssl": False}),
+        ],
+    )
+    def test_edit_form_without_new_credentials_uses_the_stored_ones(
+        self, int_client, int_session, integration_type, config, redirected
+    ):
+        """The edit form never receives credentials, so its test uses the saved ones, but only for the saved target."""
+        row = UserIntegration(
+            owner_id=_OWNER,
+            direction="SOURCE" if integration_type == "IMAP" else "DESTINATION",
+            integration_type=integration_type,
+            name="Saved",
+            config=json.dumps(config),
+            credentials=encrypt_value(json.dumps({"token": "stored-secret"})),
+        )
+        other = UserIntegration(
+            owner_id="someone-else",
+            direction=row.direction,
+            integration_type=integration_type,
+            name="Foreign",
+            config=json.dumps(config),
+            credentials=row.credentials,
+        )
+        int_session.add_all([row, other])
+        int_session.commit()
+        tester = unittest.mock.MagicMock(return_value={"success": True, "message": "ok"})
+        body = {"integration_type": integration_type, "integration_id": row.id, "credentials": None}
+        edited = {**config, "folder": "/Changed"}
+
+        with unittest.mock.patch.dict("app.api.integrations._CONNECTION_TESTERS", {integration_type: tester}):
+            resp = int_client.post("/api/integrations/test", json={**body, "config": edited})
+            assert resp.json()["success"] is True
+            assert "stored-secret" not in resp.text
+            tester.assert_called_once_with(edited, {"token": "stored-secret"})
+
+            foreign = {**body, "integration_id": other.id, "config": config}
+            assert int_client.post("/api/integrations/test", json=foreign).status_code == 404
+            if redirected:
+                moved = {**body, "config": {**config, **redirected}}
+                assert int_client.post("/api/integrations/test", json=moved).json()["code"] == "save_first"
+            row.credentials_owner_id = "lender"
+            int_session.commit()
+            with unittest.mock.patch("app.api.integrations.is_borrowed_for", return_value=True):
+                borrowed = int_client.post("/api/integrations/test", json={**body, "config": config})
+            assert borrowed.status_code == 403
+            tester.assert_called_once()
 
 
 @pytest.mark.unit

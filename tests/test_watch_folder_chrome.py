@@ -8,7 +8,7 @@ With Chrome and the dev requirements installed, run from the repository root:
 No network services or real Dropbox credentials are needed.
 """
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -113,4 +113,54 @@ def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
         test_button.click()
         expect(dialog.get_by_role("status")).to_contain_text("The worker checks folder access")
         expect(dialog.get_by_role("status")).not_to_contain_text("Connection successful")
+        browser.close()
+
+
+@pytest.mark.e2e
+def test_edit_window_tests_a_saved_destination_in_chrome(client: TestClient) -> None:
+    """The edit window tests a saved Dropbox destination although it never receives the stored sign-in."""
+
+    def serve_dashboard(route: Route) -> None:
+        """Send Chrome's requests through the app and its isolated test database."""
+        request = route.request
+        if not request.url.startswith("http://localhost/"):
+            route.abort()
+            return
+        response = client.request(
+            request.method, request.url, headers=request.headers, content=request.post_data_buffer
+        )
+        assert b"fake-refresh-grant" not in response.content
+        route.fulfill(
+            status=response.status_code, body=response.content, content_type=response.headers.get("content-type")
+        )
+
+    tester = MagicMock(return_value={"success": True, "message": "Dropbox connection successful"})
+    with (
+        patch("app.auth.get_current_user", return_value={"sub": "destination-owner"}),
+        patch.dict("app.api.integrations._CONNECTION_TESTERS", {"DROPBOX": tester}),
+        sync_playwright() as playwright,
+    ):
+        credentials = {"app_key": "test-key", "app_secret": "test-secret", "refresh_token": "fake-refresh-grant"}
+        created = client.post(
+            "/api/integrations/",
+            json={
+                "direction": "DESTINATION",
+                "integration_type": "DROPBOX",
+                "name": "Archive",
+                "config": {"folder": "/Inbox"},
+                "credentials": credentials,
+            },
+        )
+        assert created.status_code == 201
+
+        browser = playwright.chromium.launch(channel="chrome")
+        page = browser.new_page(locale="en-US")
+        page.route("**/*", serve_dashboard)
+        page.goto("http://localhost/integrations")
+        page.locator("#cookieNoticeAccept").click()
+        page.get_by_role("button", name="Edit Archive").click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("button", name="Test Connection", exact=True).click()
+        expect(dialog.get_by_role("status")).to_contain_text("Dropbox connection successful")
+        assert tester.call_args.args[1] == credentials
         browser.close()

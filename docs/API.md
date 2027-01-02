@@ -2754,6 +2754,9 @@ Test an integration connection without saving. Useful for "Test connection" UI b
 {"success": true, "message": "IMAP connection successful"}
 ```
 
+To test a saved integration with its stored credentials, send its `integration_id` and leave out `credentials`. If the
+server address in `config` differs from the saved one, the answer is `{"success": false, "code": "save_first"}`.
+
 Supported connection tests: `DROPBOX`, `IMAP`, `S3`, `WEBDAV`, `NEXTCLOUD`. Other types return a message that testing is not yet supported.
 
 ### GET /api/integrations/quota/
