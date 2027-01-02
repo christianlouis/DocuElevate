@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord
-from app.utils.attention import CAUSE_GONE, CAUSE_MISSING_FILE, CAUSE_OTHER
+from app.utils.attention import CAUSE_GONE, CAUSE_MISSING_FILE, CAUSE_OTHER, CAUSE_WRONG_TYPE
 from app.utils.decision_cards import CAUSE_UNCERTAIN, delivery_problem
 from app.utils.failure_reasons import (
     AI_SERVICES,
@@ -28,10 +28,11 @@ from app.utils.failure_reasons import (
     ServiceReason,
     explain_failures,
 )
+from app.utils.file_kind import PDF, converts_on_request, kind_label
 from app.utils.i18n import translate
 from app.utils.trash import retention_days
 
-_NEEDS_READING_AGAIN = frozenset({"retry", "retry_after", "step_up"})
+_NEEDS_READING_AGAIN = frozenset({"retry", "retry_after", "step_up", "convert"})
 #: The AI itself is not to blame here, so naming it would mislead.
 _NOT_THE_AI = frozenset({CAUSE_OTHER, CAUSE_MISSING_FILE, CHARACTERS, LOST_COPY, TIMEOUT})
 _SETTINGS = {
@@ -83,6 +84,9 @@ def _way(key: str, record: FileRecord, reason: Reason, quality: dict[str, Any], 
         values["level"] = translate(f"ai_quality.level_{level}", locale)
         send = {"method": "POST", "path": f"{base}/reprocess", "body": {"quality_level": level}}
         target = {"send": send, "done": translate("progress.restarted", locale)}
+    elif key == "convert":
+        send = {"method": "POST", "path": f"{base}/reprocess", "body": {"convert_content": True}}
+        target = {"send": send, "done": translate("progress.restarted", locale)}
     else:
         target = {
             "send": {"method": "POST", "path": f"{base}/reprocess"},
@@ -118,6 +122,10 @@ def processing_problem(
         reason = Reason(CAUSE_MISSING_FILE, reason.area)
     keys = reason.ways
     notes = []
+    if reason.kind == CAUSE_WRONG_TYPE and record.mime_type not in (None, PDF):
+        notes.append(_say("content_is", locale, type=kind_label(record.mime_type, locale)))
+        if readable and converts_on_request(record.mime_type):
+            keys = ("upload", "convert", "trash")
     if _NEEDS_READING_AGAIN & set(keys) and not quality.get("ai_allowed", True):
         # The server refuses to read a document again while AI is switched off for it.
         keys = tuple(key for key in keys if key not in _NEEDS_READING_AGAIN)

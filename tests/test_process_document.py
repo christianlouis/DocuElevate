@@ -631,7 +631,7 @@ def test_process_document_unknown_mime_type(db_session, tmp_path):
     """
     # Create a test file with an unusual extension that will be treated as non-PDF
     test_file = tmp_path / "test.unknownext"
-    test_file.write_bytes(b"some binary content")
+    test_file.write_bytes(b"\x00\x01\x02 no known type")
 
     # Mock environment and dependencies
     with (

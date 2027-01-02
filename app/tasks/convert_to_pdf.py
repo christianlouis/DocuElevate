@@ -21,8 +21,14 @@ from app.tasks.process_document import process_document
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import hash_file, log_task_progress
 from app.utils.ai_quality import quality_kwargs
-from app.utils.allowed_types import LOCAL_IMAGE_EXTENSIONS, LOCAL_IMAGE_FORMATS, LOCAL_IMAGE_MIME_TYPES
+from app.utils.allowed_types import (
+    ALLOWED_EXTENSIONS,
+    LOCAL_IMAGE_EXTENSIONS,
+    LOCAL_IMAGE_FORMATS,
+    LOCAL_IMAGE_MIME_TYPES,
+)
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml, render_invoice_pdf
+from app.utils.file_kind import conversion_extension, detect_content_type
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 
@@ -524,6 +530,13 @@ def convert_to_pdf(
     gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
     mime_type, _ = _detect_mime_type(file_path, original_filename)
     file_ext = _detect_extension(file_path, original_filename, mime_type)
+    if file_ext not in ALLOWED_EXTENSIONS and mime_type in (None, "text/plain", "application/octet-stream"):
+        # Gotenberg goes by the extension and refuses a file without a known one.
+        content_type = detect_content_type(file_path)
+        if extension := conversion_extension(content_type, requested=True):
+            mime_type, file_ext = content_type, extension
+    # LibreOffice in Gotenberg does not open WebP.
+    convert_here = not gotenberg_url or file_ext == ".webp"
     if not gotenberg_url and file_ext not in LOCAL_IMAGE_EXTENSIONS and mime_type not in LOCAL_IMAGE_MIME_TYPES:
         logger.error(f"[{task_id}] Gotenberg URL is not configured in settings.")
         progress("convert_to_pdf", "failure", "Gotenberg URL not configured")
@@ -551,7 +564,7 @@ def convert_to_pdf(
 
     converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
 
-    if not gotenberg_url:
+    if convert_here:
         try:
             converted_file_path = os.path.join(
                 os.path.dirname(file_path), sanitize_filename(os.path.basename(converted_file_path))

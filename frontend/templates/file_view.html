@@ -271,7 +271,7 @@
         </div>
         <div class="info-row">
           <span class="info-key">{{ _("file_processing.f_mime") }}</span>
-          <span class="info-val">{{ file.mime_type or _("common.not_available") }}</span>
+          <span class="info-val">{% import "components/file_kind.html" as file_kind with context %}{{ file_kind.label(file.mime_type) or _("common.not_available") }}</span>
         </div>
         <div class="info-row">
           <span class="info-key">ID</span>

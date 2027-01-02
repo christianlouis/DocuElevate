@@ -1,0 +1,5 @@
+{# The type of a file in plain words with its MIME type. Import it "with context". The names are in app/utils/file_kind.py. #}
+{% macro label(mime_type) -%}
+  {%- set key = file_kind_key(mime_type) -%}
+  {%- if key %}{{ _(key) }} ({{ mime_type }}){% else %}{{ mime_type }}{% endif -%}
+{%- endmacro %}

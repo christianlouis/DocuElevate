@@ -1510,7 +1510,7 @@
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_mime") }}</span>
-        <span class="detail-value">{{ file.mime_type or _("common.not_available") }}</span>
+        <span class="detail-value">{% import "components/file_kind.html" as file_kind with context %}{{ file_kind.label(file.mime_type) or _("common.not_available") }}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_created") }}</span>

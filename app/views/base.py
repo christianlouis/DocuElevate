@@ -23,6 +23,7 @@ from app.models import UserProfile
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, CONVERSION_EXTENSIONS, CONVERSION_MIME_TYPES
 from app.utils.branding import brand_context, brand_for_request, register_brand, show_look_of
 from app.utils.features import feature_availability
+from app.utils.file_kind import converts_on_request, kind_key
 from app.utils.i18n import (
     SUPPORTED_LANGUAGES,
     detect_language,
@@ -91,6 +92,8 @@ templates.env.globals["currency_symbol"] = lambda code: _CURRENCY_SYMBOLS.get(
 templates.env.globals["demo_instance"] = lambda: bool(getattr(settings, "demo_mode", False))
 templates.env.globals["pdf_guess_enabled"] = lambda: bool(getattr(settings, "pdf_password_guess_enabled", False))
 templates.env.globals["local_time"] = local_time
+templates.env.globals["file_kind_key"] = kind_key
+templates.env.globals["converts_on_request"] = converts_on_request
 templates.env.globals["min"] = min
 templates.env.globals["max"] = max
 
