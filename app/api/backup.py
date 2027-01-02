@@ -19,8 +19,9 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.models import BackupRecord
+from app.services.security_events import BACKUP_DOWNLOAD, BACKUP_LIST, BACKUP_RESTORE, note_admin_action
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/backup", tags=["backup"])
@@ -44,10 +45,12 @@ AdminUser = Annotated[dict, Depends(_require_admin)]
 
 @router.get("/")
 async def list_backups(
+    request: Request,
     _admin: AdminUser,
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """Return all backup records, newest first."""
+    note_admin_action(db, request, BACKUP_LIST)
     records = db.query(BackupRecord).order_by(*BackupRecord.newest_first()).all()
     return [
         {
@@ -138,6 +141,7 @@ async def trigger_backup(
 
 @router.get("/{backup_id}/download")
 async def download_backup(
+    request: Request,
     backup_id: int,
     _admin: AdminUser,
     db: Session = Depends(get_db),
@@ -151,15 +155,18 @@ async def download_backup(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Local archive file is not available (may have been pruned)",
         )
+    path, filename = str(rec.local_path), str(rec.filename)
+    note_admin_action(db, request, BACKUP_DOWNLOAD, name=filename)
     return FileResponse(
-        path=rec.local_path,
-        filename=rec.filename,
+        path=path,
+        filename=filename,
         media_type="application/gzip",
     )
 
 
 @router.post("/restore")
 async def restore_backup(
+    request: Request,
     _admin: AdminUser,
     file: UploadFile,
     db: Session = Depends(get_db),
@@ -268,6 +275,9 @@ async def restore_backup(
     finally:
         tmp_path.unlink(missing_ok=True)
 
+    # Written into the restored database; an event from before is gone with the old one.
+    with SessionLocal() as restored:
+        note_admin_action(restored, request, BACKUP_RESTORE, name=file.filename)
     logger.info(f"Database restored from uploaded backup: {file.filename}")
     return {"status": "restored", "filename": file.filename}
 

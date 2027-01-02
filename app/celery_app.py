@@ -118,6 +118,9 @@ celery.conf.task_routes = {
     "app.tasks.duplicate_check.tend_duplicates": {"queue": LONG_JOB_QUEUE},
     "app.tasks.regular_mail.find_missing_mail": {"queue": LONG_JOB_QUEUE},
     "app.tasks.stamp_renewal.renew_stamps": {"queue": LONG_JOB_QUEUE},
+    # A warning must not wait behind documents or long jobs.
+    "app.tasks.security_alerts.send_security_alerts": {"queue": "upload_maintenance"},
+    "app.tasks.security_alerts.tend_security_events": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_export.build_tax_export": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_review.review_tax_suggestions": {"queue": LONG_JOB_QUEUE},
     "app.tasks.tax_review.sort_tax_suggestions": {"queue": LONG_JOB_QUEUE},

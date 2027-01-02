@@ -3512,6 +3512,49 @@ class UserSession(Base):
     revoked_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class LoginDevice(Base):
+    """A browser that has signed in to an account before, known by a random cookie. Only its hash is stored."""
+
+    __tablename__ = "login_devices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    device_hash = Column(String(64), nullable=False)
+    device_info = Column(String(255), nullable=True)
+    first_seen_at = Column(DateTime(timezone=True), nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+    __table_args__ = (UniqueConstraint("owner_id", "device_hash", name="uq_login_device_owner_hash"),)
+
+
+class SecurityEvent(Base):
+    """A sign-in or a change that matters for security, and whether somebody was warned about it.
+
+    Written by app/services/security_events.py, judged and reported by app/services/security_alerts.py.
+    """
+
+    __tablename__ = "security_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    kind = Column(String(40), nullable=False, index=True)
+    # The account that signed in or that made the change; None for a request without sign-in.
+    owner_id = Column(String, nullable=True, index=True)
+    actor = Column(String(255), nullable=True)
+    is_admin = Column(Boolean, nullable=False, default=False)
+    method = Column(String(64), nullable=True)
+    ip_address = Column(String(64), nullable=True)
+    device_info = Column(String(255), nullable=True)
+    known_device = Column(Boolean, nullable=False, default=False)
+    # Who runs the network of the address, and the country that company is registered in.
+    network = Column(String(255), nullable=True)
+    country = Column(String(2), nullable=True)
+    details = Column(Text, nullable=True)  # JSON: what changed; never a secret
+    reasons = Column(Text, nullable=True)  # JSON list: why somebody was warned
+    handled_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    alerted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+
+
 class QRLoginChallenge(Base):
     """Time-limited QR code login challenge for mobile app authentication.
 

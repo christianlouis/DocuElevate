@@ -33,8 +33,8 @@ DocuElevate is designed with privacy-by-design and data-minimization principles 
    advertising networks, or third-party data-collection tools. Scripts, styles, fonts and icons come from
    the installation itself, not from a CDN.
 
-2. **Essential cookies only.** A single server-side session cookie is set. This cookie is strictly necessary
-   for authentication and is exempt from prior-consent requirements under GDPR Art. 5(3) ePrivacy Directive
+2. **Essential cookies only.** A session cookie keeps people signed in, and a random `known_device` cookie tells
+   known browsers from unknown ones for the sign-in warnings. Both are strictly necessary and are exempt from prior-consent requirements under GDPR Art. 5(3) ePrivacy Directive
    and equivalent national laws. A dismissable cookie notice banner informs users of this on first visit.
 
 3. **Purpose limitation.** Documents uploaded by users are processed only for the purposes they initiate
@@ -78,6 +78,7 @@ Passwords use the instance encryption key and participate in key rotation. Autom
 | Cookie / Storage | Classification | Legal Basis | Consent Required? |
 |---|---|---|---|
 | `session` (HTTP Cookie) | Strictly Necessary | Legitimate Interest / Contract Performance | No (ePrivacy Art. 5(3) exemption) |
+| `known_device` (HTTP Cookie, 400 days) | Strictly Necessary (account security) | Legitimate Interest (Art. 6(1)(f) GDPR) | No (ePrivacy Art. 5(3) exemption) |
 | `cookieNoticeDismissed` (localStorage) | Strictly Necessary (UX preference) | Legitimate Interest | No |
 
 ### Cookie Notice Banner

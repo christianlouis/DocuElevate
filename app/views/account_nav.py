@@ -89,6 +89,9 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("profile", "/account/profile", "fas fa-user-circle"),
             AccountNavItem("logins", "/account/logins", "fas fa-right-to-bracket", enabled=logins_available),
             AccountNavItem("security", "/account/security", "fas fa-lock", enabled=local_accounts_available),
+            AccountNavItem(
+                "activity", "/account/activity", "fas fa-shield-halved", enabled=lambda: bool(settings.auth_enabled)
+            ),
             AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),

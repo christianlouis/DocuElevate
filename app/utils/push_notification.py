@@ -102,12 +102,15 @@ def send_push_to_owner(
     body: str,
     data: dict[str, Any] | None = None,
     category_id: str | None = None,
+    *,
+    urgent: bool = False,
 ) -> None:
     """Look up all active push tokens for *owner_id* and send them a notification.
 
     The title starts with the own name of the receiver's instance or Tribe, if there is one.
 
     Nothing is sent to people who switched push off, or during their quiet hours (#1587).
+    An *urgent* message (a security warning) goes out at any hour and to everybody with the app.
 
     This function is safe to call from Celery task workers.  Database errors
     and push failures are logged but never raised so that the caller task is
@@ -118,7 +121,7 @@ def send_push_to_owner(
 
     db = SessionLocal()
     try:
-        if not may_push(db, owner_id):
+        if not urgent and not may_push(db, owner_id):
             return
         devices = (
             db.query(MobileDevice)

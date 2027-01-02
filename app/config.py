@@ -1157,6 +1157,19 @@ class Settings(BaseSettings):
             "Up to three small calls per question; the person still decides."
         ),
     )
+    security_alerts_enabled: bool = Field(
+        default=False,
+        description=(
+            "Warn at once about unusual sign-ins (new device, new country, administrator account, many attempts), new "
+            "administrators, changed security settings and opened database backups."
+        ),
+    )
+    security_alert_failed_logins: int = Field(
+        default=5,
+        ge=3,
+        le=100,
+        description="Warn from this number of failed sign-ins to one account within 15 minutes on.",
+    )
     duplicate_check_enabled: bool = Field(
         default=False,
         description=(

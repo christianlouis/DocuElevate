@@ -1425,6 +1425,13 @@ def _record_login_event(
         db.rollback()
         logger.debug("Failed to write login audit event for user=%s", username, exc_info=True)
 
+    from app.services.security_events import note_failed_login, note_login
+
+    if success:
+        note_login(db, request, request.session.get("user"), method)
+    else:
+        note_failed_login(db, request, username, method)
+
 
 def _create_mobile_redirect(request: Request, db: Session) -> RedirectResponse | None:
     """Generate a mobile API token and return a redirect to the mobile app.

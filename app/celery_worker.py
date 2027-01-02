@@ -105,6 +105,7 @@ from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
 from app.tasks.regular_mail import find_missing_mail  # noqa: F401
 from app.tasks.repair_text import repair_backlog_document  # noqa: F401
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
+from app.tasks.security_alerts import send_security_alerts, tend_security_events  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.signed_letters import check_signed_letter, read_signatures, replace_signed_copy  # noqa: F401
@@ -188,6 +189,18 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.letters.refresh_letters",
         "schedule": crontab(minute="7,37"),
         "options": {"expires": 1500},
+    },
+    # Warn about unusual sign-ins and changed security settings. Without new events this is one small query.
+    "send-security-alerts": {
+        "task": "app.tasks.security_alerts.send_security_alerts",
+        "schedule": 15.0,
+        "options": {"expires": 60},
+    },
+    # Renew the list of networks and delete old events.
+    "tend-security-events": {
+        "task": "app.tasks.security_alerts.tend_security_events",
+        "schedule": crontab(hour=5, minute=10),
+        "options": {"expires": 3600},
     },
     # Links made at Dropbox and other storages end on their last day, also where the service cannot do that itself.
     "end-storage-links": {

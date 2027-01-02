@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import BackupRecord
+from app.services.security_events import BACKUP_LIST, note_admin_action
 from app.views.base import APIRouter, get_db, require_login, templates
 from app.views.settings import require_admin_access
 
@@ -21,6 +22,7 @@ router = APIRouter()
 @require_admin_access
 async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
     """Backup management dashboard – admin only."""
+    note_admin_action(db, request, BACKUP_LIST)
     try:
         records = db.query(BackupRecord).order_by(*BackupRecord.newest_first()).limit(500).all()
 
