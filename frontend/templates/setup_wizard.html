@@ -162,12 +162,12 @@
               name="{{ setting.key }}"
               value="{{ setting.current_value if setting.current_value else '' }}"
               class="wizard-input w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder="{{ _(setting.description_key) if setting.description_key else setting.description }}"
+              placeholder="{% if setting.sensitive and setting.has_value %}••••••••{% else %}{{ _(setting.description_key) if setting.description_key else setting.description }}{% endif %}"
               {% if setting.key == 'admin_username' %}autocomplete="username"
               {% elif setting.key == 'admin_password' %}autocomplete="new-password"
               {% elif setting.sensitive %}autocomplete="off"
               {% endif %}
-              {% if setting.get('required', false) %}required{% endif %}
+              {% if setting.get('required', false) and not (setting.sensitive and setting.has_value) %}required{% endif %}
             />
             {% endif %}
             {% endif %}
