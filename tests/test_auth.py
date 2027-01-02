@@ -1209,9 +1209,14 @@ def test_login_audit_failure_rolls_back_session():
 
     db = MagicMock()
     request = MagicMock(spec=Request)
-    with patch("app.utils.audit_service.record_event", side_effect=RuntimeError("write failed")):
+    with (
+        patch("app.utils.audit_service.record_event", side_effect=RuntimeError("write failed")),
+        patch("app.services.security_events.note_login") as note_login,
+    ):
         _record_login_event(db, request, "alice", success=True)
     db.rollback.assert_called_once()
+    # The sign-in warnings do not depend on the audit log.
+    note_login.assert_called_once()
 
 
 @pytest.mark.unit
