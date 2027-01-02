@@ -58,6 +58,9 @@ fieldset > * + * { margin-top: 8px; }
 .link-btn { background: none; border: 0; color: #2563eb; font: inherit; font-size: 13px; cursor: pointer; padding: 2px 0; }
 .link-btn:hover { text-decoration: underline; }
 
+.data-notice { margin-bottom: 12px; }
+.data-notice a { color: #2563eb; }
+
 .url-display { font-size: 13px; word-break: break-all; color: #374151; }
 
 #status { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; }

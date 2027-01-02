@@ -355,5 +355,14 @@
   },
   "missingNotThere": {
     "message": "Dein DocuElevate hat diese Liste nicht. Sie kommt mit einer neueren Version oder ist ausgeschaltet."
+  },
+  "errorInsecureServer": {
+    "message": "Diese Adresse ist nicht verschlüsselt. Nimm https://. Nur in deinem eigenen Netz geht auch http://."
+  },
+  "dataNotice": {
+    "message": "Die Erweiterung schickt PDFs und Seiten, die du auswählst, und PDFs von Seiten, die du erlaubst, an diesen Server und sonst nirgendwohin. Sie können persönliche und finanzielle Angaben enthalten."
+  },
+  "privacyPolicy": {
+    "message": "Datenschutzhinweis"
   }
 }

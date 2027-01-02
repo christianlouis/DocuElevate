@@ -32,6 +32,7 @@ async function loadConfig() {
 }
 
 function apiUrl(config, path) {
+    if (!Pdf.isSafeServer(config.serverUrl)) throw new Error(chrome.i18n.getMessage('errorInsecureServer'));
     return config.serverUrl.replace(/\/+$/, '') + path;
 }
 
@@ -349,7 +350,7 @@ async function statementServer() {
     const config = await loadConfig();
     if (!config.serverUrl || !config.apiToken) throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
     return {
-        url: config.serverUrl,
+        url: apiUrl(config, ''),
         token: config.apiToken,
         fetch: serverFetch,
         error: async (response) => (response

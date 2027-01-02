@@ -157,3 +157,12 @@ test('pageBlobSites covers the allowed sites only while downloads are sent', () 
     assert.deepEqual(Pdf.pageBlobSites({ ...cfg, autoDownloads: false }).matches, []);
     assert.deepEqual(Pdf.pageBlobSites({ ...cfg, autoSend: false }).matches, []);
 });
+
+test('documents go only to https servers, or to http inside the own network', () => {
+    ['https://docs.example.com', 'http://localhost:8000', 'http://127.0.0.1', 'http://192.168.1.5:8000', 'http://10.0.0.2',
+        'http://172.20.0.3', 'http://nas', 'http://nas.local', 'http://docs.fritz.box', 'http://[::1]:8000', 'http://[fd12::1]']
+        .forEach((url) => assert.equal(Pdf.isSafeServer(url), true, url));
+    ['http://docs.example.com', 'http://8.8.8.8', 'http://172.32.0.1', 'http://10.example.com', 'http://local.example.com',
+        'http://[2001:db8::1]', 'ftp://nas', 'nas', '']
+        .forEach((url) => assert.equal(Pdf.isSafeServer(url), false, url));
+});
