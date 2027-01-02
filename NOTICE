@@ -140,6 +140,9 @@ Simple Icons (CC0 1.0)
 https://github.com/simple-icons/simple-icons
 The logos of storage services are trademarks of their owners. They only name the service.
 
+Sign-in logos of Google and Apple (frontend/static/images/sign-in)
+Taken from Google's and Apple's own design downloads; trademarks of their owners, used only on the sign-in buttons.
+
 # For a complete list of all dependencies and their licenses
 --------------------------------------------------------------------------------
 See the attribution page in the application or run:

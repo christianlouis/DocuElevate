@@ -1079,7 +1079,7 @@
   "auth.return_home": "Return to Home",
   "auth.sign_in": "Sign in",
   "auth.sign_in_sso": "Sign in with SSO",
-  "auth.sign_in_with": "Sign in with",
+  "auth.sign_in_with": "Sign in with {provider}",
   "auth.sign_in_with_username": "Sign in with username",
   "auth.signup": "Sign Up",
   "auth.signup_creating_account": "Creating account…",

@@ -1,3 +1,4 @@
+{% from "components/provider_button.html" import provider_button -%}
 <!DOCTYPE html>
 <html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}" {{ brand.attribute }}>
     <head>
@@ -12,6 +13,7 @@
         <title>{% filter brand_title %}{{ _("app.name") }} - {{ _("auth.signup_title") }}{% endfilter %}</title>
         <link rel="stylesheet" href="/static/styles.css" />
         {% include "components/brand_head.html" %}
+        <link rel="stylesheet" href="/static/provider-buttons.css?v={{ version | urlencode }}">
         <link rel="stylesheet" href="/static/vendor/fontawesome/6.5.1/css/all.min.css" />
         <script defer
                 src="/static/vendor/alpinejs/3.17.6/alpine.min.js"></script>
@@ -147,9 +149,7 @@
             {% if social_providers %}
             <p class="mt-6 mb-2 text-center text-sm text-gray-500">{{ _("auth.or_continue_with") }}</p>
             {% for key, provider in social_providers.items() %}
-            <a href="/social-login/{{ key }}"
-               class="mt-2 w-full flex items-center justify-center py-2 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-               style="min-height:44px">{{ _("auth.signup_with", provider=provider.name) }}</a>
+            {{ provider_button(key, provider, _("auth.signup_with", provider=provider.name), "/social-login/" ~ key) }}
             {% endfor %}
             {% endif %}
             {% endif %}
