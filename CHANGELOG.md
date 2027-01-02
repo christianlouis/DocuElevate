@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.5 (2027-01-02)
+
+### Bug Fixes
+
+- Close the first setup once an installation is in use
+  ([#2180](https://github.com/christianlouis/DocuElevate/pull/2180),
+  [`52d3320`](https://github.com/christianlouis/DocuElevate/commit/52d3320b2086a850237e28840bd2fb0e802605d6))
+
+
 ## v0.279.4 (2027-01-02)
 
 ### Features
