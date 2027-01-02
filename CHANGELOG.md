@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.10 (2027-01-02)
+
+### Bug Fixes
+
+- Save several settings at once again
+  ([#2185](https://github.com/christianlouis/DocuElevate/pull/2185),
+  [`a40c175`](https://github.com/christianlouis/DocuElevate/commit/a40c175bdbe9550008e1a4202937899c76556747))
+
+- **integrations**: Test saved destinations with their stored credentials in the edit window
+  ([#2184](https://github.com/christianlouis/DocuElevate/pull/2184),
+  [`06a9106`](https://github.com/christianlouis/DocuElevate/commit/06a9106651fd112406984e4a47c90334d0b10103))
+
+
 ## v0.279.9 (2027-01-02)
 
 ### Bug Fixes
