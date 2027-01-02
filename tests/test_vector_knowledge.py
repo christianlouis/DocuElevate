@@ -196,7 +196,7 @@ def test_qdrant_request_wraps_transport_and_http_errors():
 
 
 def test_qdrant_collection_creation_and_dimension_guard():
-    from app.utils.vector_index import QdrantVectorIndex, VectorIndexError
+    from app.utils.vector_index import IN_MEMORY_COPY, QdrantVectorIndex, VectorIndexError
 
     missing = SimpleNamespace(status_code=404)
     with patch.object(
@@ -219,7 +219,7 @@ def test_qdrant_collection_creation_and_dimension_guard():
         call(
             "PUT",
             "/collections/docuelevate_documents",
-            {"vectors": {"size": 1536, "distance": "Cosine"}},
+            {"vectors": {"size": 1536, "distance": "Cosine"}, "quantization_config": IN_MEMORY_COPY},
             expected=(200, 201),
         ),
         call(
