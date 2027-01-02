@@ -2279,6 +2279,13 @@ class Settings(BaseSettings):
             "Large documents are split across requests to stay below Qdrant payload limits."
         ),
     )
+    vector_index_in_memory: bool = Field(
+        default=True,
+        description=(
+            "Keep a compressed copy of all document vectors in the memory of Qdrant (about 1.6 KB per text passage), "
+            "so that a search does not read thousands of vectors from disk."
+        ),
+    )
     vector_index_timeout_seconds: float = Field(
         default=30.0,
         gt=0,

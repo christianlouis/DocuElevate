@@ -5398,6 +5398,14 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "vector_index_in_memory": {
+        "category": "Knowledge Bridge",
+        "description": "Keep a compressed copy of all document vectors in the memory of Qdrant, so that searches stay fast on slow or busy disks. Takes about 1.6 KB per text passage. A change is applied when the next document is indexed.",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "vector_index_timeout_seconds": {
         "category": "Knowledge Bridge",
         "description": "Timeout in seconds for Qdrant operations.",

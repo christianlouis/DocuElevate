@@ -69,6 +69,7 @@ secret manager; do not store them in `.env` files committed to source control.
 | `VECTOR_CHUNK_TOKENS` | Target token count per chunk. | `600` |
 | `VECTOR_CHUNK_OVERLAP_TOKENS` | Token overlap between adjacent chunks. | `80` |
 | `VECTOR_EMBEDDING_BATCH_TOKENS` | Maximum aggregate tokens per embedding request; larger documents use multiple ordered requests. | `200000` |
+| `VECTOR_INDEX_IN_MEMORY` | Keep a compressed copy of all vectors in the memory of Qdrant, so that a search does not have to read thousands of vectors from disk. Takes about 1.6 KB per chunk (about 400 MB for 250,000 chunks). A change is applied when the next document is indexed; Qdrant then rebuilds its index in the background and keeps answering. Quantization that you set in Qdrant yourself is left alone. | `true` |
 | `VECTOR_INDEX_TIMEOUT_SECONDS` | Qdrant request timeout. | `30` |
 | `RAG_CHAT_MODEL` | Model used only for source-grounded document chat. This is independent from metadata/OCR model selection and can be changed from database-backed settings without restarting app or workers. | `gpt-5-nano` |
 | `DOCUMENT_INTAKE_SHARED_SECRET` | Optional dedicated secret for the controlled legacy sender. | unset |
