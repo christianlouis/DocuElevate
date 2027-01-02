@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.7 (2027-01-02)
+
+### Features
+
+- Warn at once about unusual sign-ins and changed security settings
+  ([#2181](https://github.com/christianlouis/DocuElevate/pull/2181),
+  [`80651fa`](https://github.com/christianlouis/DocuElevate/commit/80651fa25098119c7d5d2d233ad0981471bd42de))
+
+
 ## v0.279.6 (2027-01-02)
 
 ### Features
