@@ -2190,8 +2190,8 @@ function integrationsDashboard() {
           payload.integration_id = saved.id;
           payload.credentials = null;
         }
-        // Test with the stored password when the form does not hold a new one.
-        if (['FTP', 'SFTP', 'AZURE_STORAGE'].includes(this.form.integration_type) && saved?.has_credentials &&
+        // The form never receives the stored credentials. Without new ones the server tests with what it has saved.
+        if (!['WATCH_FOLDER', 'OUTGOING_WEBHOOK'].includes(this.form.integration_type) && saved?.has_credentials &&
             !Object.values(this.form.credentials).some(Boolean)) {
           payload.integration_id = saved.id;
           payload.credentials = null;

@@ -1702,6 +1702,49 @@ def _test_file_server(request: Request, body: IntegrationTestRequest, db: Sessio
     return check_file_server(body.integration_type, config, credentials, locale)
 
 
+#: Settings that decide where a credential is sent. Stored credentials are never tested against changed values.
+_CREDENTIAL_TARGET_KEYS: dict[str, tuple[str, ...]] = {
+    IntegrationType.IMAP: ("host", "port", "username", "use_ssl"),
+    IntegrationType.S3: ("bucket", "region", "endpoint_url"),
+    IntegrationType.WEBDAV: ("url",),
+    IntegrationType.NEXTCLOUD: ("url",),
+    IntegrationType.PAPERLESS: ("host", "url"),
+}
+
+
+def _test_with_stored_credentials(
+    request: Request, body: IntegrationTestRequest, db: Session, owner_id: str
+) -> dict[str, Any]:
+    """Test the settings in the edit form with the saved credentials, because the form never receives them."""
+    locale = detect_language(request)
+    saved = (
+        db.query(UserIntegration)
+        .filter(
+            UserIntegration.id == body.integration_id,
+            UserIntegration.owner_id == owner_id,
+            UserIntegration.integration_type == body.integration_type,
+        )
+        .first()
+    )
+    if not saved:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    if is_borrowed_for(db, saved, owner_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=translate("integrations.borrowed_locked", locale)
+        )
+    config, stored = body.config or {}, json.loads(str(saved.config or "{}"))
+    target = _CREDENTIAL_TARGET_KEYS.get(body.integration_type, ())
+    if any((config.get(key) or None) != (stored.get(key) or None) for key in target if key != "use_ssl") or (
+        "use_ssl" in target and bool(config.get("use_ssl", True)) != bool(stored.get("use_ssl", True))
+    ):
+        return {
+            "success": False,
+            "code": "save_first",
+            "message": translate("integrations.watch_test_save_first", locale),
+        }
+    return _CONNECTION_TESTERS[body.integration_type](body.config, _decode_credentials(saved.credentials))
+
+
 @router.post("/test", summary="Test an integration connection without saving")
 def test_integration_connection(
     request: Request,
@@ -1764,6 +1807,8 @@ def test_integration_connection(
             "message": f"Connection testing is not yet supported for '{body.integration_type}'. "
             "The integration can still be saved and will be validated on first use.",
         }
+    if body.integration_id is not None and not body.credentials:
+        return _test_with_stored_credentials(request, body, db, owner_id)
 
     return tester(body.config, body.credentials)
 
