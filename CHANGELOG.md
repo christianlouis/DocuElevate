@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.8 (2027-01-02)
+
+### Bug Fixes
+
+- Show the sign-in buttons the way Google and Apple ask for
+  ([#2183](https://github.com/christianlouis/DocuElevate/pull/2183),
+  [`f5fb327`](https://github.com/christianlouis/DocuElevate/commit/f5fb3276d66cffb7b2b4b8b14ef9fbf4eba9590b))
+
+
 ## v0.279.7 (2027-01-02)
 
 ### Features
