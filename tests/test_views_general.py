@@ -30,9 +30,10 @@ class TestGeneralViews:
         response = client.get("/privacy")
         assert response.status_code == 200
         content = response.content.lower()
-        assert b"november 1, 2026" in content
+        assert b"january 2, 2027" in content
         assert b"general-purpose ai" in content
-        assert b"apple sign in" in content
+        assert b"sign in with apple" in content
+        assert b"expo (650 industries" in content
         assert b"limited use" in content
         assert b"developers.google.com/terms/api-services-user-data-policy" in content
 

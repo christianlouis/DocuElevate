@@ -236,7 +236,7 @@ async def serve_self_employed(request: Request):
 @router.get("/privacy", include_in_schema=False, dependencies=[Depends(require_legal_pages)])
 async def serve_privacy(request: Request):
     """Serve the privacy policy page."""
-    return templates.TemplateResponse("privacy.html", {"request": request, "policy_revision": "November 1, 2026"})
+    return templates.TemplateResponse("privacy.html", {"request": request, "policy_revision": "January 2, 2027"})
 
 
 @router.get("/data-processors", include_in_schema=False)

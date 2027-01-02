@@ -100,7 +100,7 @@ def _consent_payload() -> dict[str, object]:
         "accept_terms": True,
         "accept_privacy": True,
         "terms_version": "2026-11-01",
-        "privacy_version": "2026-11-01",
+        "privacy_version": "2027-01-02",
     }
 
 
@@ -559,7 +559,7 @@ class TestOnboardingAPI:
                 "accept_terms": True,
                 "accept_privacy": True,
                 "terms_version": "outdated",
-                "privacy_version": "2026-11-01",
+                "privacy_version": "2027-01-02",
             },
         )
         assert response.status_code == 422
