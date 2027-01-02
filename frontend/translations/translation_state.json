@@ -15524,7 +15524,16 @@
     "next.start.ask.missing_text": "a4b0791e6b84d21b7adf56e90ef4329c",
     "next.start.act.missing": "70d4a329d37dc2df41466a420e983966",
     "document_type.photo": "c03d53b70feba4ea842510abecd6c45e",
-    "integration_catalog.nextcloud_need": "b2110f37116b28af8b7807ff0fbdc73f"
+    "integration_catalog.nextcloud_need": "b2110f37116b28af8b7807ff0fbdc73f",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "pt-br": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -27545,7 +27554,16 @@
     "next.start.ask.missing": "b92103943157ff4aa14c21aad1eda9ce",
     "next.start.ask.missing_text": "a4b0791e6b84d21b7adf56e90ef4329c",
     "next.start.act.missing": "70d4a329d37dc2df41466a420e983966",
-    "document_type.photo": "c03d53b70feba4ea842510abecd6c45e"
+    "document_type.photo": "c03d53b70feba4ea842510abecd6c45e",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "pl": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -37823,7 +37841,16 @@
     "support_page.contact": "bbaff12800505b22a853e8b7f4eb6a22",
     "reply.ai_tone": "fc32b1df568445b2c7d0b811fb85ea54",
     "rules.effect_new": "4d4b117ac57552e1ed410d4c70ea6ba1",
-    "rules.solves": "474cba863ae48218fb87edc8ae423f26"
+    "rules.solves": "474cba863ae48218fb87edc8ae423f26",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "dk": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -59471,7 +59498,16 @@
     "support_page.contact": "bbaff12800505b22a853e8b7f4eb6a22",
     "imap_page.plan": "6ba41f2a510daab21fa4ef6f3f946b52",
     "living.quote": "ecf1f754a75f27a9cbf491971fe39d32",
-    "decision_cards.duplicate.fact_date": "44749712dbec183e983dcd78a7736c41"
+    "decision_cards.duplicate.fact_date": "44749712dbec183e983dcd78a7736c41",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "cy": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -71501,7 +71537,16 @@
     "rules.kind_number": "b2ee912b91d69b435159c7c3f6df7f5f",
     "decision_cards.duplicate.fact_reference": "b2ee912b91d69b435159c7c3f6df7f5f",
     "paper.number_short": "4321ab03335b24e1cae4e170422bc4e7",
-    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f"
+    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "el": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -88774,7 +88819,16 @@
     "missing.more": "16f665a458ea868ccd0ab8f822f93fdd",
     "next.start.ask.missing": "b92103943157ff4aa14c21aad1eda9ce",
     "next.start.ask.missing_text": "a4b0791e6b84d21b7adf56e90ef4329c",
-    "next.start.act.missing": "70d4a329d37dc2df41466a420e983966"
+    "next.start.act.missing": "70d4a329d37dc2df41466a420e983966",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "fr": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -99052,7 +99106,16 @@
     "document_type.list": "4ee29ca12c7d126654bd0e5275de6135",
     "look.template_terrace": "61b398b3fd085a2c46a69244c5de56b5",
     "format.bullets": "4ee29ca12c7d126654bd0e5275de6135",
-    "reply.ai_tone": "fc32b1df568445b2c7d0b811fb85ea54"
+    "reply.ai_tone": "fc32b1df568445b2c7d0b811fb85ea54",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "fy": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -174978,7 +175041,16 @@
     "decision_cards.duplicate.fact_reference": "b2ee912b91d69b435159c7c3f6df7f5f",
     "decision_cards.duplicate.fact_date": "44749712dbec183e983dcd78a7736c41",
     "paper.number_short": "4321ab03335b24e1cae4e170422bc4e7",
-    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f"
+    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "no": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -188756,7 +188828,16 @@
     "next.start.ask.missing": "b92103943157ff4aa14c21aad1eda9ce",
     "next.start.ask.missing_text": "a4b0791e6b84d21b7adf56e90ef4329c",
     "next.start.act.missing": "70d4a329d37dc2df41466a420e983966",
-    "document_type.photo": "c03d53b70feba4ea842510abecd6c45e"
+    "document_type.photo": "c03d53b70feba4ea842510abecd6c45e",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "ro": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
@@ -207740,7 +207821,16 @@
     "decision_cards.duplicate.fact_reference": "b2ee912b91d69b435159c7c3f6df7f5f",
     "decision_cards.duplicate.fact_date": "44749712dbec183e983dcd78a7736c41",
     "paper.number_short": "4321ab03335b24e1cae4e170422bc4e7",
-    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f"
+    "paper.number": "b2ee912b91d69b435159c7c3f6df7f5f",
+    "cli.received_help": "8a24a0ecb5cabf9a422077b0acbb7a31",
+    "cli.received_apply": "c53cbd8ceb3533377df908016a7e0ee5",
+    "cli.received_dry_run": "cde76978896275ecba9f1b1995eec4e4",
+    "cli.received_kept": "949b62b3476cd4a000447e0f92d1f0be",
+    "cli.received_gone": "d1703dcf6d6b0955fcde87872e888516",
+    "cli.received_unknown": "217b10d308670b44eb62d3e064bd09ae",
+    "cli.received_removed": "55c9ca8e4a97427ffb1203fe1bc59542",
+    "cli.received_group": "91f3a2c0e4424c87689525da44c4db11",
+    "cli.received_files": "b2ee912b91d69b435159c7c3f6df7f5f"
   },
   "sw": {
     "about.creator_heading": "b6ea70f32f9c48ef49044451be6f229f",
