@@ -9,7 +9,7 @@ from fastapi import Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_admin_user
 from app.config import settings as app_settings
 from app.utils.settings_service import get_setting_from_db, save_setting_to_db
 from app.utils.settings_sync import notify_settings_updated
@@ -30,8 +30,7 @@ _SKIPPED_SETTING_KEY = "_setup_wizard_skipped"
 
 
 def _is_admin(request: Request) -> bool:
-    user = get_current_user(request)
-    return isinstance(user, dict) and bool(user.get("is_admin"))
+    return get_admin_user(request) is not None
 
 
 def _setup_access_allowed(request: Request, db: Session, *, begin_bootstrap: bool = False) -> bool:
