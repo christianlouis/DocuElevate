@@ -1,6 +1,7 @@
 {# The invitation into a Tribe (#1863); the states are those of app/views/invite.py. Works without JavaScript. #}
 {% extends "next/_visitor.html" %}
 {% import "next/_form.html" as form with context %}
+{% from "components/provider_button.html" import provider_button %}
 {% block title %}{{ _("invite.page_title") }}{% endblock %}
 {% block art %}{% if state != "invalid" %}<img class="art" src="/static/images/art/mail-invite.jpg" alt="" width="1040" height="520">{% endif %}{% endblock %}
 
@@ -27,7 +28,7 @@
 <p class="hint">{{ _("invite.signed_in_as", account=signed_in_as) }}</p>
 {% elif state == "connect" %}
 {% for key, provider in providers.items() %}
-<a class="{{ 'primary' if loop.first else 'outline' }}" href="/invite/with/{{ key }}">{{ _("invite.continue_with", provider=provider.name) }}</a>
+{{ provider_button(key, provider, _("invite.continue_with", provider=provider.name), "/invite/with/" ~ key) }}
 {% endfor %}
 <p class="hint">{{ _("invite.connect_help") }}</p>
 {% elif state == "open_mail" %}

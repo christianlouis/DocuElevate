@@ -1,3 +1,4 @@
+{% from "components/provider_button.html" import provider_button -%}
 <!DOCTYPE html>
 <html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}" {{ brand.attribute }}>
 <head>
@@ -12,6 +13,7 @@
     <title>{% filter brand_title %}{{ _("app.name") }} - {{ _("auth.login_title") }}{% endfilter %}</title>
     <link rel="stylesheet" href="/static/styles.css">
     {% include "components/brand_head.html" %}
+    <link rel="stylesheet" href="/static/provider-buttons.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/vendor/fontawesome/6.5.1/css/all.min.css" />
 </head>
 <body class="bg-gray-100 flex min-h-screen flex-col items-center justify-center px-4 py-8">
@@ -129,15 +131,9 @@
         </div>
         {% endif %}
 
-        <div class="mt-6 grid grid-cols-1 gap-3">
+        <div class="mt-3">
             {% for provider_key, provider in social_providers.items() %}
-            <a href="/social-login/{{ provider_key }}"
-               class="w-full inline-flex items-center justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-               style="min-height:44px; min-width:44px"
-               aria-label="{{ _('auth.sign_in_with') }} {{ provider.name }}">
-                <i class="{{ provider.icon }} mr-2" aria-hidden="true"></i>
-                {{ _("auth.sign_in_with") }} {{ provider.name }}
-            </a>
+            {{ provider_button(provider_key, provider, _("auth.sign_in_with", provider=provider.name), "/social-login/" ~ provider_key) }}
             {% endfor %}
         </div>
         {% endif %}
