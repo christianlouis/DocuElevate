@@ -1,0 +1,42 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.activity") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% macro event_list(rows) %}
+<ul class="divide-y divide-gray-200">
+  {% for row in rows %}
+  <li class="py-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <p class="font-medium text-gray-900 break-words">{{ row.what }}</p>
+      {% if row.why %}{{ ui.badge(_("security_alert.flagged"), tone="warning", icon="fas fa-triangle-exclamation") }}{% endif %}
+    </div>
+    <dl class="mt-1 space-y-1 text-sm text-gray-700">
+      <div class="flex gap-2"><dt class="w-16 shrink-0 font-medium">{{ _("security_alert.when") }}</dt><dd class="min-w-0 break-words">{{ row.when }}</dd></div>
+      {% if row.how %}<div class="flex gap-2"><dt class="w-16 shrink-0 font-medium">{{ _("security_alert.how") }}</dt><dd class="min-w-0 break-words">{{ row.how }}</dd></div>{% endif %}
+      <div class="flex gap-2"><dt class="w-16 shrink-0 font-medium">{{ _("security_alert.where") }}</dt><dd class="min-w-0 break-words">{{ row.where }}</dd></div>
+      {% if row.why %}<div class="flex gap-2"><dt class="w-16 shrink-0 font-medium">{{ _("security_alert.why") }}</dt><dd class="min-w-0 break-words">{{ row.why }}</dd></div>{% endif %}
+    </dl>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+<div class="max-w-3xl space-y-6">
+  {{ ui.page_header(_("account.nav.activity"), subtitle=_("security_alert.page_intro"), icon="fas fa-shield-halved") }}
+  {% if not alerts_enabled %}{{ ui.alert(_("security_alert.page_off"), tone="info") }}{% endif %}
+  {% call ui.card(title=_("security_alert.not_you_title")) %}
+  <p class="text-gray-800">{{ _("security_alert.not_you_text") }}</p>
+  <div class="mt-4">{{ ui.button(_("security_alert.not_you_button"), href="/account/profile#security-heading", variant="secondary") }}</div>
+  {% endcall %}
+  {% call ui.card(title=_("security_alert.own_title")) %}
+  {% if own %}{{ event_list(own) }}{% else %}<p class="text-gray-800">{{ _("security_alert.none") }}</p>{% endif %}
+  {% endcall %}
+  {% if is_admin %}
+  {% call ui.card(title=_("security_alert.instance_title")) %}
+  <p class="mb-2 text-sm text-gray-600">{{ _("security_alert.instance_intro") }}</p>
+  {% if instance %}{{ event_list(instance) }}{% else %}<p class="text-gray-800">{{ _("security_alert.none") }}</p>{% endif %}
+  {% endcall %}
+  {% endif %}
+  <p class="text-sm text-gray-600">{{ _("security_alert.source") }}</p>
+</div>
+{% endblock %}

@@ -12,6 +12,8 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from app.database import SessionLocal
+from app.services.security_events import DATABASE_COPY, address_host, note_admin_action
 from app.utils.db_migrate import migrate_data, preview_migration
 from app.utils.db_wizard import (
     build_connection_string,
@@ -159,6 +161,8 @@ async def execute_migration(body: MigrateRequest, request: Request) -> dict:
             detail=f"Invalid target URL: {tgt_check.get('error', 'unknown')}",
         )
 
+    with SessionLocal() as db:
+        note_admin_action(db, request, DATABASE_COPY, name=address_host(body.target_url))
     result = migrate_data(body.source_url, body.target_url)
     if not result["success"]:
         error_summary = "; ".join(result.get("errors", ["Unknown error"]))

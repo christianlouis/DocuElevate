@@ -696,6 +696,11 @@ file's provenance header). This removes the finding at its source rather than su
 **Learning:** `mobile/package.json` pins node-forge exactly under `overrides`, so a lockfile refresh alone never moves it.
 **Prevention:** Raise the override (now 1.5.0) together with the lockfile and check with `npm ls node-forge`.
 
+## 2027-01-02 - Warn about unusual sign-ins and changed security settings
+**Gap:** Sign-ins, new administrators, changed service addresses and downloads of database backups were recorded in part, but nobody was told about them.
+**Learning:** A record that nobody reads does not stop anything. Hooks at single routes miss the other ways in, so the events are written where all ways meet: `save_setting_to_db`, the `local_users` table and `_record_login_event`.
+**Prevention:** `app/services/security_events.py` writes the events (never a secret, never an unknown user name), `app/services/security_alerts.py` judges and sends them. A change that could silence the warnings is announced over the old addresses first. Write an event for every new way to sign in, to become an administrator or to take the whole database out.
+
 ## 2027-01-02 - [Admin rights only after a sign-in through the provider]
 **Vulnerability:** Hardening, no defect: with an OpenID Connect provider in place, the password form could still give admin rights, so the provider's second factor and group did not protect the administration.
 **Learning:** The admin flag was the same whichever way somebody signed in. Checking pages alone is not enough, because admin actions also run through `/api`.

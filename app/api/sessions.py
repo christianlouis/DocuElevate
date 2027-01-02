@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.middleware.audit_log import get_client_ip
+from app.services.security_events import known_device_hash
 from app.utils.session_manager import (
     get_session_lifetime_days,
     list_user_sessions,
@@ -172,6 +173,7 @@ async def revoke_all(
         db,
         owner_id,
         except_session_id=current_session_id,
+        keep_device=known_device_hash(request),
         revoke_api_tokens=True,
     )
 

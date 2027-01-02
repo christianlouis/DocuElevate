@@ -134,6 +134,18 @@ def send_notification(
         return False
 
 
+def notify_over(urls: list[str], title: str, message: str) -> bool:
+    """Send a warning over exactly these addresses, whatever is configured by now. Never raises."""
+    try:
+        sender = apprise.Apprise()
+        with silent_apprise_setup():
+            sender.add(urls)
+        return bool(sender.notify(title=title, body=message, notify_type=apprise.NotifyType.WARNING))
+    except Exception as exc:
+        logger.error("Could not send a warning (%s)", type(exc).__name__)
+        return False
+
+
 def notify_celery_failure(task_name: str, task_id: str, exc: Exception, args: list, kwargs: dict) -> bool:
     """Send a notification about a failed Celery task"""
     if not settings.notify_on_task_failure:

@@ -34,6 +34,7 @@ from app.middleware.audit_log import AuditLogMiddleware
 from app.middleware.csrf import CSRFMiddleware
 from app.middleware.demo_guard import DemoGuardMiddleware
 from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_handler
+from app.middleware.request_origin import RequestOriginMiddleware
 from app.middleware.request_size_limit import RequestSizeLimitMiddleware
 from app.middleware.scan_app_auth import ScanAppAuthMiddleware, is_scan_app_path
 from app.middleware.security_headers import SecurityHeadersMiddleware
@@ -393,6 +394,9 @@ if settings.cors_enabled:
         allow_methods=settings.cors_allowed_methods,
         allow_headers=settings.cors_allowed_headers,
     )
+
+# 3b) Keeps the current request at hand for security events and hands out the cookie that marks a known browser.
+app.add_middleware(RequestOriginMiddleware)
 
 # 4) Respect the X-Forwarded-* headers from reverse proxy (Traefik, Nginx)
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")

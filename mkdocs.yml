@@ -110,6 +110,7 @@ nav:
   - Configuration:
       - Overview: ConfigurationMaster.md
       - Configuration Guide: ConfigurationGuide.md
+      - Sign-in Warnings: SignInWarnings.md
       - New Interface: NewInterface.md
       - Settings Management: SettingsManagement.md
       - Database: DatabaseConfiguration.md

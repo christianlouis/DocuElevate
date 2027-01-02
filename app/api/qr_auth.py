@@ -37,6 +37,7 @@ from app.database import get_db
 from app.middleware.audit_log import get_client_ip
 from app.middleware.rate_limit import require_auth_rate_limit
 from app.models import QRLoginChallenge
+from app.services.security_events import note_app_login
 from app.utils.session_manager import (
     claim_qr_challenge,
     create_qr_challenge,
@@ -283,5 +284,7 @@ async def claim_challenge(
         )
     except Exception:
         logger.debug("Failed to write QR login audit event", exc_info=True)
+    if not admin_id:  # the member gets an own message above
+        note_app_login(db, request, result["owner_id"], body.device_name)
 
     return result

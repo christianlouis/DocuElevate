@@ -2121,6 +2121,8 @@ no secondary task is queued and the AWS destination is unchanged.
 | `NOTIFY_ON_SHUTDOWN`       | Send notification when system shuts down (`True`/`False`)|
 | `NOTIFY_ON_FILE_PROCESSED` | Send notification when a file is successfully processed (`True`/`False`) |
 | `NOTIFY_ON_USER_SIGNUP`    | Send admin notification when a new user signs up (`True`/`False`, default `True`) |
+| `SECURITY_ALERTS_ENABLED`  | Warn at once about unusual sign-ins and changed security settings (`True`/`False`, default `False`). See [Sign-in warnings](SignInWarnings.md) |
+| `SECURITY_ALERT_FAILED_LOGINS` | Warn from this number of failed sign-ins to one account within 15 minutes on (3 to 100, default `5`) |
 | `NOTIFY_ON_PLAN_CHANGE`    | Send admin notification when a user changes their subscription plan (`True`/`False`, default `True`) |
 | `NOTIFY_ON_PAYMENT_ISSUE`  | Send admin notification when a payment issue is reported for a user (`True`/`False`, default `True`) |
 | `TELEGRAM_ENABLED`         | Enable Telegram bot notifications. | `false` |

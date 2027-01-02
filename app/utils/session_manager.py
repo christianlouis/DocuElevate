@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import ApiToken, QRLoginChallenge, UserSession
+from app.models import ApiToken, LoginDevice, QRLoginChallenge, UserSession
 
 logger = logging.getLogger(__name__)
 
@@ -183,6 +183,7 @@ def revoke_all_sessions(
     *,
     except_session_id: int | None = None,
     revoke_api_tokens: bool = True,
+    keep_device: str | None = None,
 ) -> int:
     """Revoke all active sessions for a user ("log off everywhere").
 
@@ -192,6 +193,7 @@ def revoke_all_sessions(
         except_session_id: If provided, keep this session active (the
             current browser session).
         revoke_api_tokens: If ``True``, also revoke all active API tokens.
+        keep_device: Hash of the one browser that stays known; all others are forgotten.
 
     Returns:
         Number of sessions revoked.
@@ -223,6 +225,12 @@ def revoke_all_sessions(
         for t in tokens:
             t.is_active = False
             t.revoked_at = now
+
+    # Whoever is thrown out must count as a new device when they come back.
+    devices = db.query(LoginDevice).filter(LoginDevice.owner_id == user_id)
+    if keep_device:
+        devices = devices.filter(LoginDevice.device_hash != keep_device)
+    devices.delete(synchronize_session=False)
 
     try:
         db.commit()

@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import ApplicationSettings, SettingsAuditLog
+from app.services.security_events import note_setting_change
 from app.utils.ocr_provider import KNOWN_OCR_PROVIDERS
 
 logger = logging.getLogger(__name__)
@@ -3038,6 +3039,24 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "security_alerts_enabled": {
+        "category": "Notifications",
+        "description_key": "security_alert.setting",
+        "description": "Warn at once about unusual sign-ins, new administrators and changed security settings",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "security_alert_failed_logins": {
+        "category": "Notifications",
+        "description_key": "security_alert.setting_failed",
+        "description": "Warn from this number of failed sign-ins to one account within 15 minutes on (3 to 100)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "notify_on_user_signup": {
         "category": "Notifications",
         "description": "Send admin notifications when a new user signs up",
@@ -5577,8 +5596,10 @@ def save_setting_to_db(db: Session, key: str, value: Optional[str], changed_by: 
             action="update",
         )
         db.add(audit_entry)
+        warn = note_setting_change(db, key, old_storage_value, value, changed_by, is_sensitive)
 
         db.commit()
+        warn()
         logger.info(f"Saved setting {key} to database (changed_by={changed_by})")
         return True
     except SQLAlchemyError as e:
@@ -5646,8 +5667,11 @@ def delete_setting_from_db(db: Session, key: str, changed_by: str = "system") ->
                 action="delete",
             )
             db.add(audit_entry)
+            sensitive = bool(get_setting_metadata(key).get("sensitive", False))
+            warn = note_setting_change(db, key, setting.value, None, changed_by, sensitive)
 
             db.commit()
+            warn()
             logger.info(f"Deleted setting {key} from database (changed_by={changed_by})")
             return True
         return False

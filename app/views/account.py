@@ -161,6 +161,47 @@ def accuracy_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
     return templates.TemplateResponse("account/accuracy.html", context, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/account/activity", include_in_schema=False)
+@require_login
+def activity_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Render the person's own sign-ins and warnings; administrators also see what concerns the instance."""
+    from app.auth import get_admin_user
+    from app.config import settings
+    from app.models import SecurityEvent
+    from app.services import security_alerts as alerts
+    from app.utils.i18n import detect_language
+    from app.utils.user_scope import get_current_owner_id
+
+    locale = detect_language(request)
+    owner_id = get_current_owner_id(request)
+    is_admin = get_admin_user(request) is not None
+    newest = db.query(SecurityEvent).order_by(SecurityEvent.id.desc())
+    own = newest.filter(SecurityEvent.owner_id == owner_id).limit(50).all() if owner_id else []
+    others = (SecurityEvent.owner_id != owner_id) | SecurityEvent.owner_id.is_(None)
+    instance = newest.filter(others, SecurityEvent.reasons.isnot(None)).limit(50).all() if is_admin else []
+
+    def shown(rows: list[SecurityEvent]) -> list[dict[str, str]]:
+        return [
+            {
+                "what": alerts.what_of(row, locale),
+                "when": alerts.when_of(row, locale),
+                "how": alerts.how_of(row, locale),
+                "where": alerts.place_of(row, locale),
+                "why": alerts.why_of([row], locale),
+            }
+            for row in rows
+        ]
+
+    context = {
+        "request": request,
+        "own": shown(own),
+        "instance": shown(instance),
+        "is_admin": is_admin,
+        "alerts_enabled": settings.security_alerts_enabled,
+    }
+    return templates.TemplateResponse("account/activity.html", context, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/account/notifications", include_in_schema=False)
 @require_login
 def notifications_page(request: Request) -> HTMLResponse:
