@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.2 (2027-01-02)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`5ecc996`](https://github.com/christianlouis/DocuElevate/commit/5ecc996d7f998ffea7e01e073c1ebd95008adc24))
+
+- **privacy**: Cover the iPhone app, push, the browser extension and Sign in with Apple
+  ([#2167](https://github.com/christianlouis/DocuElevate/pull/2167),
+  [`6fa7dad`](https://github.com/christianlouis/DocuElevate/commit/6fa7dad3db8bba153364fda7b9390314c3fed97f))
+
+### Features
+
+- **paper**: Say when a stamped or signed file is enough
+  ([#2175](https://github.com/christianlouis/DocuElevate/pull/2175),
+  [`aabe8c6`](https://github.com/christianlouis/DocuElevate/commit/aabe8c62be1cd7a44973f848203bcb3ae48f2e64))
+
+
 ## Unreleased
 
 ### Documentation
