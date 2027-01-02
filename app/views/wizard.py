@@ -9,10 +9,16 @@ from fastapi import Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.auth import get_current_user
 from app.config import settings as app_settings
 from app.utils.settings_service import get_setting_from_db, save_setting_to_db
 from app.utils.settings_sync import notify_settings_updated
-from app.utils.setup_wizard import get_missing_required_settings, get_wizard_steps, is_setup_required
+from app.utils.setup_wizard import (
+    get_missing_required_settings,
+    get_wizard_steps,
+    installation_in_use,
+    is_setup_required,
+)
 from app.views.base import APIRouter, get_db, templates
 
 logger = logging.getLogger(__name__)
@@ -20,20 +26,31 @@ router = APIRouter()
 
 _BOOTSTRAP_SESSION_KEY = "_setup_wizard_bootstrap"
 _COMPLETED_SETTING_KEY = "_setup_wizard_completed"
+_SKIPPED_SETTING_KEY = "_setup_wizard_skipped"
 
 
 def _is_admin(request: Request) -> bool:
-    user = request.session.get("user")
+    user = get_current_user(request)
     return isinstance(user, dict) and bool(user.get("is_admin"))
 
 
 def _setup_access_allowed(request: Request, db: Session, *, begin_bootstrap: bool = False) -> bool:
-    """Allow a genuine first-run browser or an authenticated administrator."""
+    """Allow an authenticated administrator, or the first browser of an installation that nobody uses yet.
+
+    Checked on every request: a browser that began the setup loses access as soon as the installation is in use.
+    """
     if not app_settings.auth_enabled or _is_admin(request):
         return True
+    if (
+        get_setting_from_db(db, _COMPLETED_SETTING_KEY)
+        or get_setting_from_db(db, _SKIPPED_SETTING_KEY)
+        or installation_in_use(db)
+    ):
+        request.session.pop(_BOOTSTRAP_SESSION_KEY, None)
+        return False
     if request.session.get(_BOOTSTRAP_SESSION_KEY) is True:
         return True
-    if begin_bootstrap and not get_setting_from_db(db, _COMPLETED_SETTING_KEY) and is_setup_required():
+    if begin_bootstrap and is_setup_required():
         request.session[_BOOTSTRAP_SESSION_KEY] = True
         return True
     return False

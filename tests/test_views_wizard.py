@@ -1,9 +1,12 @@
 """Tests for app/views/wizard.py module."""
 
 import re
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
+
+from app.models import FileRecord, UserProfile
 
 
 @pytest.mark.integration
@@ -260,6 +263,29 @@ class TestWizardBootstrapBoundary:
         ):
             assert client.get("/setup?step=1", follow_redirects=False).status_code == 200
             assert client.get("/setup?step=2", follow_redirects=False).status_code == 200
+
+    @pytest.mark.parametrize("used_by", ["profile", "trashed document"])
+    def test_setup_closes_for_good_once_the_installation_is_in_use(self, client, db_session, used_by):
+        with (
+            patch("app.views.wizard.app_settings.auth_enabled", True),
+            patch("app.views.wizard.is_setup_required", return_value=True),
+            patch("app.views.wizard.save_setting_to_db") as save,
+        ):
+            assert client.get("/setup?step=1", follow_redirects=False).status_code == 200
+            if used_by == "profile":
+                db_session.add(UserProfile(user_id="alice"))
+            else:
+                db_session.add(
+                    FileRecord(filehash="x", local_filename="x.pdf", file_size=1, deleted_at=datetime.now(timezone.utc))
+                )
+            db_session.commit()
+            # Also for the browser that began the setup before.
+            responses = [
+                client.post("/setup", data={"step": "2", "admin_password": "x" * 20}, follow_redirects=False),
+                client.get("/setup?step=1", follow_redirects=False),
+            ]
+        assert [response.headers["location"].startswith("/login") for response in responses] == [True, True]
+        save.assert_not_called()
 
     def test_non_bootstrap_visitor_cannot_jump_into_setup(self, client):
         with patch("app.views.wizard.app_settings.auth_enabled", True):

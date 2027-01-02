@@ -695,3 +695,8 @@ file's provenance header). This removes the finding at its source rather than su
 **Vulnerability:** node-forge 1.4.4 is in the range of GHSA-9qhm-wq3j-j774 (high): `forge.http` compares the host with the certificate's common name only and ignores subjectAltName. The package comes in through Expo's build tooling; the app code does not import it.
 **Learning:** `mobile/package.json` pins node-forge exactly under `overrides`, so a lockfile refresh alone never moves it.
 **Prevention:** Raise the override (now 1.5.0) together with the lockfile and check with `npm ls node-forge`.
+
+## 2027-01-02 - [First setup stays closed once an installation is in use]
+**Vulnerability:** `/setup` decided from the configuration alone whether the first setup was still open, and a browser that had begun it kept access through its session cookie. The admin check read `request.session["user"]`, which skips session revocation.
+**Learning:** "A required value is missing" does not mean "new installation": with sign-in through a provider there is no administrator password at all.
+**Prevention:** `_setup_access_allowed()` checks on every request that nobody has signed in and no document exists (`installation_in_use()`), and uses `get_current_user()`. Test: `test_setup_closes_for_good_once_the_installation_is_in_use`.
