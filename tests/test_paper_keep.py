@@ -236,7 +236,9 @@ def test_signed_file_and_business_note_on_the_page(client, db_session, monkeypat
     db_session.add(
         TaxItem(file_id=receipt, owner_id="anna", tax_year=2026, category="business_expense", status="confirmed")
     )
-    db_session.query(FileRecord).filter_by(id=letter).update({"signature_level": "qualified", "signature_report": "[]"})
+    db_session.query(FileRecord).filter_by(id=letter).update(
+        {"signature_level": "qualified", "signature_report": '{"signers": []}'}
+    )
     db_session.commit()
     with signed_in(client, "anna", interface=interface):
         page = client.get(f"/files/{letter}").text
