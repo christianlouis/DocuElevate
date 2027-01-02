@@ -337,8 +337,7 @@ class TestSettingsDelete:
 class TestSettingsBulkUpdate:
     """Tests for bulk_update_settings handler.
 
-    The /bulk-update route is defined after /{key} in the router, so FastAPI
-    matches /{key} first. We test the async handler function directly.
+    The handler is called directly here. The route itself is covered by tests/test_settings_fixed_routes.py.
     """
 
     def _make_mock_db(self):
@@ -431,7 +430,7 @@ class TestSettingsBulkUpdate:
             result = await bulk_update_settings(updates, mock_request, mock_db, {"is_admin": True})
             assert result["success"] is False
             assert len(result["errors"]) == 1
-            assert "boom" in result["errors"][0]["error"]
+            assert result["errors"][0]["error"] == "Failed to save to database"
 
     @pytest.mark.unit
     @pytest.mark.asyncio

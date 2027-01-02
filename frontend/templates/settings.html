@@ -905,11 +905,13 @@ function settingsApp() {
 
         const result = await response.json();
 
+        // Some may be saved although others were refused. Keep the value that was sent: the answer masks secrets.
+        for (const updated of result.updated || []) {
+          this.originalData[updated.key] = updates.find(u => u.key === updated.key).value;
+          this.isDbOverride[updated.key] = true;
+        }
+
         if (response.ok && result.success) {
-          for (const updated of result.updated) {
-            this.originalData[updated.key] = updated.value;
-            this.isDbOverride[updated.key] = true;
-          }
           let message = `${result.updated.length} setting(s) updated successfully.`;
           if (result.restart_required) {
             message += ' Please restart the application for changes to take effect.';
