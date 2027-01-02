@@ -1,6 +1,7 @@
 {# Sign-in in the new interface (#1863). Works without JavaScript. #}
 {% extends "next/_visitor.html" %}
 {% import "next/_form.html" as form with context %}
+{% from "components/provider_button.html" import provider_button %}
 {% block title %}{{ _("auth.login_title") }}{% endblock %}
 {% block art %}<img class="art beside" src="/static/images/art/hero.webp" alt="" width="1080" height="720">{% endblock %}
 
@@ -40,7 +41,7 @@
 <p class="or">{{ _("auth.or_continue_with") }}</p>
 {% if show_oauth %}<a class="outline" href="/oauth-login">{{ oauth_provider_name }}</a>{% endif %}
 {% for key, provider in social_providers.items() %}
-<a class="outline" href="/social-login/{{ key }}">{{ _("auth.sign_in_with") }} {{ provider.name }}</a>
+{{ provider_button(key, provider, _("auth.sign_in_with", provider=provider.name), "/social-login/" ~ key) }}
 {% endfor %}
 {% endif %}
 

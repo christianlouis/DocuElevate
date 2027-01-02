@@ -2,6 +2,7 @@
 {% extends "next/_visitor.html" %}
 {% set needs_script = true %}
 {% import "next/_form.html" as form with context %}
+{% from "components/provider_button.html" import provider_button %}
 {% block title %}{{ _("auth.signup_title") }}{% endblock %}
 
 {% block content %}
@@ -40,7 +41,7 @@
 {% if social_providers %}
 <p class="or">{{ _("auth.or_continue_with") }}</p>
 {% for key, provider in social_providers.items() %}
-<a class="outline" href="/social-login/{{ key }}">{{ _("auth.signup_with", provider=provider.name) }}</a>
+{{ provider_button(key, provider, _("auth.signup_with", provider=provider.name), "/social-login/" ~ key) }}
 {% endfor %}
 {% endif %}
 {% endif %}

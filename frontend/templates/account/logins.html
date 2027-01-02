@@ -1,8 +1,11 @@
 {% extends "account/_layout.html" %}
 {% block title %}{{ _("account.nav.logins") }} - DocuElevate{% endblock %}
 
+{% block head_extra %}{{ super() }}<link rel="stylesheet" href="/static/provider-buttons.css?v={{ version | urlencode }}">{% endblock %}
+
 {% block account_content %}
 {% import "components/ui.html" as ui %}
+{% from "components/provider_button.html" import provider_button, provider_mark %}
 <div class="max-w-3xl">
   {{ ui.page_header(_("account.nav.logins"), subtitle=_("logins.intro"), icon="fas fa-right-to-bracket") }}
   {% if result %}
@@ -22,7 +25,7 @@
     <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">
       {% if own_provider %}
       <li class="py-4">
-        <p class="font-semibold text-gray-900"><i class="{{ providers[own_provider].icon }} mr-2" aria-hidden="true"></i>{{ providers[own_provider].name }}</p>
+        <p class="font-semibold text-gray-900">{{ provider_mark(own_provider, providers[own_provider]) }}{{ providers[own_provider].name }}</p>
         <p class="text-sm text-gray-600">{{ _("logins.own") }}</p>
       </li>
       {% endif %}
@@ -31,7 +34,7 @@
       {% set since = format_date_l10n(login.created_at) %}
       <li class="flex flex-wrap items-center justify-between gap-3 py-4">
         <div class="min-w-0">
-          <p class="font-semibold text-gray-900"><i class="{{ provider.icon }} mr-2" aria-hidden="true"></i>{{ provider.name }}</p>
+          <p class="font-semibold text-gray-900">{{ provider_mark(login.provider, provider) }}{{ provider.name }}</p>
           <p class="text-sm text-gray-600">{{ _("logins.since", date=since) }}</p>
         </div>
         <form method="post" action="/account/logins/{{ login.id }}/disconnect">
@@ -50,11 +53,11 @@
 
   {% call ui.card(_("logins.add_title")) %}
     <p class="mt-1 text-sm text-gray-600">{{ _("logins.add_hint") }}</p>
-    <div class="mt-4 flex flex-wrap gap-3">
+    <div class="mt-2 max-w-sm">
       {% for key, provider in providers.items() %}
       <form method="post" action="/account/logins/connect/{{ key }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {{ ui.button(_("logins.connect", provider=provider.name), type="submit", variant="secondary", icon=provider.icon) }}
+        {{ provider_button(key, provider, _("invite.continue_with", provider=provider.name)) }}
       </form>
       {% endfor %}
     </div>

@@ -223,6 +223,7 @@ docker compose restart api worker
 - **Email relay**: Apple offers a "Hide My Email" feature that provides a relay email address (e.g., `abc123@privaterelay.appleid.com`). DocuElevate accepts these addresses
 - **First login only**: Apple sends the user's name only on the very first authorization. If the user revokes and re-authorizes, their name may not be sent again
 - **Developer account required**: You need an Apple Developer account ($99/year) to use Sign In with Apple
+- **Button**: Apple and Google check how their buttons look. Logos, colours and titles in `frontend/static/provider-buttons.css` follow [Apple's](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) and [Google's](https://developers.google.com/identity/branding-guidelines) rules; the logo files in `frontend/static/images/sign-in/` are theirs and must not be redrawn or recoloured
 - **Key rotation**: Apple private keys don't expire, but if you suspect compromise, revoke the key in the Developer Portal and create a new one
 
 ---

@@ -1,0 +1,15 @@
+{# A button that leads to the sign-in of Google, Apple and others, looking the way they ask for. The page has to load
+   /static/provider-buttons.css. Without ``href`` it is the submit button of a form.
+   ``text`` is the finished title; some older translations of it lack the name, which is then added at the end. #}
+{% macro provider_button(key, provider, text, href="") %}
+{% set title = text if provider.name in text else text ~ " " ~ provider.name %}
+{% set mark %}{% if key not in ("google", "apple") %}<i class="{{ provider.icon }}" aria-hidden="true"></i>{% endif %}<span>{{ title }}</span>{% endset %}
+{% if href %}
+<a class="provider-button provider-{{ key }}" href="{{ href }}">{{ mark }}</a>
+{% else %}
+<button type="submit" class="provider-button provider-{{ key }}">{{ mark }}</button>
+{% endif %}
+{% endmacro %}
+
+{# The small logo in front of a provider's name in a list. #}
+{% macro provider_mark(key, provider) %}<i class="{{ 'provider-mark-google' if key == 'google' else provider.icon }} mr-2" aria-hidden="true"></i>{% endmacro %}

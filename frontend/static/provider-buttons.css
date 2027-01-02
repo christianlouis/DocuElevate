@@ -1,0 +1,17 @@
+/* Buttons "Sign in with Apple", "... Google" and so on, in both interfaces.
+   Google: https://developers.google.com/identity/branding-guidelines (coloured G on white, #747775 line, #1f1f1f text).
+   Apple: https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple (black on light pages, white on
+   dark ones, logo file as high as the button, title 43 % of the height). All providers get the same size. */
+.provider-button { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 140px; min-height: 44px; margin: 12px 0 0; padding: 0 8%; border: 0; border-radius: calc(12px * var(--round, 1)); background: #fff; box-shadow: inset 0 0 0 1px #747775; color: #1f1f1f; font: 500 19px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.provider-button:hover { box-shadow: inset 0 0 0 1px #747775, 0 1px 4px rgb(0 0 0 / .3); }
+.provider-button:focus-visible { outline: 3px solid var(--focus, #2563eb); outline-offset: 3px; }
+.provider-button i { margin-right: 11px; }
+
+.provider-google::before, .provider-mark-google { content: ""; flex: none; display: inline-block; width: 22px; height: 22px; background: #fff url("/static/images/sign-in/google.png") center / contain no-repeat; }
+.provider-google::before { margin-right: 11px; }
+.provider-mark-google { vertical-align: middle; }
+
+.provider-apple { background: #000; box-shadow: none; color: #fff; }
+.provider-apple::before { content: ""; flex: none; width: 31px; height: 44px; background: url("/static/images/sign-in/apple-white.svg") center / 31px 44px no-repeat; }
+:root.dark .provider-apple { background: #fff; color: #000; }
+:root.dark .provider-apple::before { background-image: url("/static/images/sign-in/apple-black.svg"); }
