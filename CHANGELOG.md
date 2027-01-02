@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.4 (2027-01-02)
+
+### Features
+
+- Show the real type of files named PDF and convert them by it
+  ([#2179](https://github.com/christianlouis/DocuElevate/pull/2179),
+  [`f4e4214`](https://github.com/christianlouis/DocuElevate/commit/f4e4214fa26f141f9543d7adcba3b64841f25e2b))
+
+
 ## v0.279.3 (2027-01-02)
 
 ### Documentation
