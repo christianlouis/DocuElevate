@@ -700,3 +700,8 @@ file's provenance header). This removes the finding at its source rather than su
 **Vulnerability:** Hardening, no defect: with an OpenID Connect provider in place, the password form could still give admin rights, so the provider's second factor and group did not protect the administration.
 **Learning:** The admin flag was the same whichever way somebody signed in. Checking pages alone is not enough, because admin actions also run through `/api`.
 **Prevention:** `ADMIN_REQUIRES_SSO` (off by default). `get_current_user()` takes the admin flag from every session whose `auth_method` is neither `oidc` nor `emergency`, sessions from before the switch included. A new way to sign in must set `auth_method`. Tests: `tests/test_admin_requires_sso.py`.
+
+## 2027-01-02 - [First setup stays closed once an installation is in use]
+**Vulnerability:** `/setup` decided from the configuration alone whether the first setup was still open, and a browser that had begun it kept access through its session cookie. The admin check read `request.session["user"]`, which skips session revocation.
+**Learning:** "A required value is missing" does not mean "new installation": with sign-in through a provider there is no administrator password at all. The page also filled stored secrets into its password fields, so whoever could open it could read them in the HTML.
+**Prevention:** `_setup_access_allowed()` checks on every request that nobody has signed in and no document exists (`installation_in_use()`), and uses `get_admin_user()`. Stored secrets are never sent to the browser, an empty field keeps them. Tests: `test_setup_closes_for_good_once_the_installation_is_in_use`, `test_setup_never_shows_a_stored_secret`.
