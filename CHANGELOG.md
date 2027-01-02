@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.278.83 (2027-01-02)
+
+### Bug Fixes
+
+- Keep a compressed copy of the document vectors in memory so searches by meaning do not time out
+  ([#2174](https://github.com/christianlouis/DocuElevate/pull/2174),
+  [`7806672`](https://github.com/christianlouis/DocuElevate/commit/78066722e574c77083d40a0bb01f68bc2504c8d2))
+
+
 ## v0.278.82 (2027-01-02)
 
 ### Documentation
