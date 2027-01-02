@@ -124,7 +124,7 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
    Some PDF extractors can return an invisible NUL character (`\x00`) in the OCR text. DocuElevate removes this character before database, search, and translation writes. Deploy the fix, then use the UI's **Retry from this step** action so the original text can be saved safely.
 
 6. **Replace incomplete PDF inputs**
-   A file with a `.pdf` name can contain a truncated PDF or another format. If the primary parser fails on a PDF that passes strict validation, DocuElevate can extract text with Poppler when it reports no errors or warnings. When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
+   A file with a `.pdf` name can contain a truncated PDF or another format. If the primary parser fails on a PDF that passes strict validation, DocuElevate can extract text with Poppler when it reports no errors or warnings. When the end of a PDF is missing, DocuElevate saves the pages that are still in the file and says on the document page that pages are missing (see *Unreadable PDFs* in the configuration guide). When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
 
    DocuElevate checks the staged file type before splitting, repairing or sending a PDF to OCR.
    Recognised formats such as DOCX and JPEG follow their usual conversion path even if the sender labelled

@@ -49,12 +49,16 @@ from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
 from app.utils.i18n import translate
 from app.utils.page_turns import PageEdits, apply_edits, stored_edits
-from app.utils.pdf_repair import decode_base64_pdf, repair_pdf
+from app.utils.pdf_repair import PdfWithoutPagesError, decode_base64_pdf, is_readable_pdf, repair_pdf
 from app.utils.pdf_security import (
+    EMPTY_PDF_ERROR_CODE,
+    EMPTY_PDF_MESSAGE,
     ENCRYPTED_PDF_ERROR_CODE,
     ENCRYPTED_PDF_MESSAGE,
     INVALID_PDF_ERROR_CODE,
     INVALID_PDF_MESSAGE,
+    NOT_A_PDF_ERROR_CODE,
+    NOT_A_PDF_MESSAGE,
     PDF_PARSER_LIMIT_ERROR_CODE,
     PDF_PARSER_LIMIT_MESSAGE,
     XML_PDF_ERROR_CODE,
@@ -63,6 +67,7 @@ from app.utils.pdf_security import (
     ZIP_PDF_MESSAGE,
     EncryptedPdfPasswordRequiredError,
     classify_pdf_input,
+    is_not_a_pdf,
     mislabelled_pdf_kind,
     open_pdf_reader,
     protection_summary,
@@ -154,20 +159,58 @@ def _extract_text_with_strict_pdf_fallback(pdf_path: str) -> str | None:
         return None
 
 
+def _stop_unreadable_pdf(task_id: str, file_id: int, pdf_path: str, diagnostic: str | None) -> dict[str, object]:
+    """Close a PDF that cannot be read or repaired, and say what the file really is."""
+    if _opens_without_pages(pdf_path):
+        return _mark_invalid_pdf(task_id, file_id, error_code=EMPTY_PDF_ERROR_CODE, message=EMPTY_PDF_MESSAGE)
+    if is_not_a_pdf(pdf_path):
+        return _mark_invalid_pdf(
+            task_id, file_id, diagnostic=diagnostic, error_code=NOT_A_PDF_ERROR_CODE, message=NOT_A_PDF_MESSAGE
+        )
+    return _mark_invalid_pdf(task_id, file_id, diagnostic=diagnostic)
+
+
+def _extract_text_from_damaged_pages(pdf_path: str) -> str | None:
+    """Return what Poppler reads from a PDF that opens but has damaged page contents, or None when it does not open.
+
+    An empty text means that the pages have to be read by text recognition, which sees what a PDF viewer shows.
+    """
+    if not is_readable_pdf(pdf_path):
+        return None
+    return _extract_text_with_poppler(pdf_path) or ""
+
+
 def _try_repair_pdf(task_id: str, file_id: int, pdf_path: str) -> bool:
     """Give an unreadable PDF one local repair attempt; the immutable original is never touched."""
     log_task_progress(task_id, "repair_pdf", "in_progress", "PDF unreadable, trying one repair", file_id=file_id)
-    method = repair_pdf(pdf_path)
-    if method is None:
+    try:
+        repair = repair_pdf(pdf_path)
+    except PdfWithoutPagesError:
+        repair = None
+    if repair is None:
         log_task_progress(
             task_id, "repair_pdf", "failure", "PDF could not be repaired", file_id=file_id, detail="repair_failed"
         )
         return False
-    logger.info("[%s] Repaired unreadable PDF with %s", task_id, method)
+    logger.info("[%s] Repaired unreadable PDF with %s", task_id, repair.detail)
+    if repair.incomplete:
+        # The document page reads this: what is filed is not the whole document.
+        message = f"Saved {repair.pages} pages of a PDF whose end is missing"
+        log_task_progress(task_id, "repair_pdf", "warning", message, file_id=file_id, detail=repair.detail)
+        return True
     log_task_progress(
-        task_id, "repair_pdf", "success", f"PDF repaired ({method})", file_id=file_id, detail=f"repaired_{method}"
+        task_id, "repair_pdf", "success", f"PDF repaired ({repair.method})", file_id=file_id, detail=repair.detail
     )
     return True
+
+
+def _opens_without_pages(pdf_path: str) -> bool:
+    """Return whether the PDF can be opened but has no page. Text recognition would only fail on it."""
+    try:
+        with open(pdf_path, "rb") as fh:
+            return len(open_pdf_reader(fh).pages) == 0
+    except Exception:  # noqa: BLE001 - the normal pipeline reports unreadable PDFs
+        return False
 
 
 def _pdf_page_count(pdf_path: str) -> int:
@@ -1221,6 +1264,8 @@ def process_document(
         )
 
     if is_pdf:  # everything else comes back here as a PDF
+        if _opens_without_pages(new_local_path) and not _try_repair_pdf(task_id, file_id, new_local_path):
+            return _stop_unreadable_pdf(task_id, file_id, new_local_path, None)
         book_document(file_id, count_pages(new_local_path))
         if page_edits is not None:
             # Text a scanner read from pages lying on their side is of no use.
@@ -1277,7 +1322,7 @@ def process_document(
             except PdfReadError as exc:
                 if not _try_repair_pdf(task_id, file_id, new_local_path):
                     logger.warning("[%s] Stopped forced OCR for an invalid PDF (%s)", task_id, type(exc).__name__)
-                    return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+                    return _stop_unreadable_pdf(task_id, file_id, new_local_path, getattr(exc, "reason", None))
             except DeprecationError as exc:
                 # pypdf 7 refuses abbreviated filter names such as /Fl that older
                 # PDF writers used. Poppler renders those files fine, so OCR goes on.
@@ -1396,11 +1441,16 @@ def process_document(
                     repair_attempted = True
                     if _try_repair_pdf(task_id, file_id, new_local_path):
                         continue
-                logger.warning("[%s] Stopped processing an invalid PDF (%s)", task_id, type(exc).__name__)
-                return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
-            poppler_text = strict_text
-            text_fallback_detail = "strict_poppler_after_pdf_parser_error"
-            has_text = True
+                damaged_text = _extract_text_from_damaged_pages(new_local_path)
+                if damaged_text is None:
+                    logger.warning("[%s] Stopped processing an invalid PDF (%s)", task_id, type(exc).__name__)
+                    return _stop_unreadable_pdf(task_id, file_id, new_local_path, getattr(exc, "reason", None))
+                poppler_text = damaged_text
+                text_fallback_detail = "poppler_after_damaged_page"
+            else:
+                poppler_text = strict_text
+                text_fallback_detail = "strict_poppler_after_pdf_parser_error"
+            has_text = bool(poppler_text.strip())
         except DeprecationError as exc:
             # pypdf 7 refuses abbreviated filter names (/Fl, /AHx, ...) outside
             # inline images; Poppler still reads these older PDFs.
@@ -1451,6 +1501,10 @@ def process_document(
                 return _mark_encrypted_pdf_password_required(task_id, file_id, error)
             except PdfReadError as exc:
                 strict_text = _extract_text_with_strict_pdf_fallback(new_local_path)
+                text_fallback_detail = "strict_poppler_after_pdf_parser_error"
+                if strict_text is None:
+                    strict_text = _extract_text_from_damaged_pages(new_local_path) or None
+                    text_fallback_detail = "poppler_after_damaged_page"
                 if strict_text is None:
                     logger.warning("[%s] Stopped extracting text from an invalid PDF (%s)", task_id, type(exc).__name__)
                     return _mark_invalid_pdf(
@@ -1458,7 +1512,6 @@ def process_document(
                     )
                 poppler_text = strict_text
                 extracted_text = strict_text
-                text_fallback_detail = "strict_poppler_after_pdf_parser_error"
             except DeprecationError as exc:
                 logger.warning("[%s] Falling back to local Poppler for a PDF pypdf cannot decode: %s", task_id, exc)
                 poppler_text = _extract_text_with_poppler(new_local_path) or ""

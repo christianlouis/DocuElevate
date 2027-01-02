@@ -1,0 +1,7 @@
+{# Pages of this PDF were lost before it arrived, in both interfaces. Needs `pdf_damage` and `warning_icon`. #}
+{% if pdf_damage %}
+<div class="signatures" role="note" data-pdf-damage>
+  <p>{{ warning_icon }} <strong>{{ _("pdf_damage.title") }}</strong></p>
+  <p>{% if pdf_damage.pages and pdf_damage.expected %}{{ _("pdf_damage.counted", pages=pdf_damage.pages, expected=pdf_damage.expected) }}{% else %}{{ _("pdf_damage.uncounted") }}{% endif %} {{ _("pdf_damage.what_to_do") }}</p>
+</div>
+{% endif %}

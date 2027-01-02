@@ -995,6 +995,7 @@ def test_process_document_uses_poppler_when_pypdf_rejects_abbreviated_filter(db_
         patch("app.tasks.process_document.SessionLocal") as mock_session_local,
         patch("app.tasks.process_document.settings") as mock_settings,
         patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document._opens_without_pages", return_value=False),
         patch("app.tasks.process_document.open_pdf_reader", side_effect=side_effect),
         patch("app.tasks.process_document._extract_text_with_poppler", return_value="Poppler text") as poppler,
         patch.object(process_document, "retry") as mock_retry,

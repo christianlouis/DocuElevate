@@ -21,6 +21,11 @@ ZIP_PDF_ERROR_CODE = "zip_instead_of_pdf"
 ZIP_PDF_MESSAGE = translate("pdf.zip_instead_of_pdf")
 XML_PDF_ERROR_CODE = "xml_instead_of_pdf"
 XML_PDF_MESSAGE = translate("pdf.xml_instead_of_pdf")
+#: A web page, an error message or another file that only carries the name of a PDF.
+NOT_A_PDF_ERROR_CODE = "not_a_pdf"
+NOT_A_PDF_MESSAGE = translate("pdf.not_a_pdf")
+EMPTY_PDF_ERROR_CODE = "pdf_without_pages"
+EMPTY_PDF_MESSAGE = translate("pdf.without_pages")
 PDF_PARSER_LIMIT_ERROR_CODE = "pdf_parser_limit"
 PDF_PARSER_LIMIT_MESSAGE = (
     "This PDF exceeded the parser safety limit and could not be processed. "
@@ -34,6 +39,8 @@ PERMANENT_PDF_ERRORS = {
     PDF_PARSER_LIMIT_ERROR_CODE: PDF_PARSER_LIMIT_MESSAGE,
     XML_PDF_ERROR_CODE: XML_PDF_MESSAGE,
     ZIP_PDF_ERROR_CODE: ZIP_PDF_MESSAGE,
+    NOT_A_PDF_ERROR_CODE: NOT_A_PDF_MESSAGE,
+    EMPTY_PDF_ERROR_CODE: EMPTY_PDF_MESSAGE,
 }
 
 _PROBE_BYTES = 8192
@@ -140,6 +147,15 @@ def _prefix_kind(prefix: bytes) -> str | None:
         if match[1].decode("ascii") in ROOTS:
             return "possible_invoice"
     return None
+
+
+def is_not_a_pdf(path: str) -> bool:
+    """Return whether a file named .pdf holds no PDF at all, also not an encoded or wrapped one."""
+    with open(path, "rb") as file_obj:
+        prefix = file_obj.read(_PROBE_BYTES)
+    if b"%pdf-" in prefix.lower() or _prefix_kind(prefix) in ("base64_pdf", "mime_wrapped"):
+        return False
+    return bool(prefix)
 
 
 def classify_pdf_input(file_obj: BinaryIO) -> str | None:
