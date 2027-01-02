@@ -2586,10 +2586,11 @@ waits already keeps its question. After the switch is turned on, a task reads th
 
 | **Variable** | **Description** | **Default** |
 |---|---|---|
-| `PAPER_KEEP_HINT_ENABLED` | Say at a letter whether its paper has to be kept, and until when at least. | `false` |
+| `PAPER_KEEP_HINT_ENABLED` | Say at a letter whether its paper has to be kept, until when at least, or whether the file is enough. | `false` |
 
 Check the [table of rules and sources](howto/PaperOriginals.md#does-the-paper-have-to-be-kept) before you switch it on.
-The hint uses no AI, never changes a document and never says that a paper may go. The numbers on paper work without it.
+The hint uses no AI and never changes a document. It says that the file is enough only for a few everyday papers with a
+qualified time stamp, so `ARRIVAL_STAMP_ENABLED` has to be on for that. The numbers on paper work without it.
 
 ## File Documents as PDF/A
 

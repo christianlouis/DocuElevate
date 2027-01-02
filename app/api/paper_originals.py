@@ -47,9 +47,9 @@ def _shown(db: Session, request: Request, record: FileRecord) -> dict[str, Any]:
         else {
             "answer": hint.answer,
             "until": hint.until.isoformat() if hint.until else None,
-            "reason": translate(hint.reason_key, locale) if hint.reason_key else None,
-            "source": hint.rule.source if hint.rule else None,
-            "source_url": hint.rule.url if hint.rule else None,
+            "reason": " ".join(translate(key, locale) for key in (hint.reason_key, hint.note_key) if key) or None,
+            "source": hint.source[0] if hint.source else None,
+            "source_url": hint.source[1] if hint.source else None,
         },
     }
 
