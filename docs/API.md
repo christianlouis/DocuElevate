@@ -2346,7 +2346,7 @@ otherwise the answer is `404`.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/files/{id}/paper` | `number`, `place`, `paperless` (`sent`, `taken`, `failed` or null) and `keep`, the hint, which is null while it is switched off. |
+| `GET /api/files/{id}/paper` | `number`, `place`, `paperless` (`sent`, `taken`, `failed` or null) and `keep`, the hint, which is null while it is switched off. Its `answer` is `keep`, `until`, `file_enough`, `file_original` or `not_known`. |
 | `PUT /api/files/{id}/paper` | Body `{"number": 143, "place": "Tax folder"}`, both optional. Without `number` the letter keeps its number or gets the next free one. `409` if another paper has it. |
 | `DELETE /api/files/{id}/paper` | Remove the number. It is not given out again. |
 | `GET /api/paper?number=143` | The letters with this number that you may see: `file_id`, `title`, `place`. |

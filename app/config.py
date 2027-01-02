@@ -1175,7 +1175,7 @@ class Settings(BaseSettings):
         default=False,
         description=(
             "Say at a letter whether its paper has to be kept, and until when at least. Only rules with a source, no "
-            "AI. It never says that paper may be thrown away."
+            "AI. For a few everyday papers with a qualified time stamp it says that the file is enough."
         ),
     )
     contract_review_ai_enabled: bool = Field(

@@ -3136,7 +3136,7 @@ SETTING_METADATA = {
     "paper_keep_hint_enabled": {
         "category": "Processing",
         "description_key": "paper.setting_hint",
-        "description": "Say at a letter whether its paper has to be kept, and until when at least",
+        "description": "Say at a letter whether its paper has to be kept, until when, or whether the file is enough",
         "type": "boolean",
         "sensitive": False,
         "required": False,
