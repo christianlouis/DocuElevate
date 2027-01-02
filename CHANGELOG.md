@@ -10,6 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.3 (2027-01-02)
+
+### Documentation
+
+- Refresh the roadmap tables ([#2178](https://github.com/christianlouis/DocuElevate/pull/2178),
+  [`53896cd`](https://github.com/christianlouis/DocuElevate/commit/53896cd3182ddab205244201887969ceaefdb519))
+
+- **changelog**: Update changelog [skip ci]
+  ([`0199e26`](https://github.com/christianlouis/DocuElevate/commit/0199e2689c85ef3c9b192689c73e1cf91a5298d0))
+
+### Features
+
+- **pdf**: Save the pages of PDFs that broke off and read damaged ones
+  ([#2177](https://github.com/christianlouis/DocuElevate/pull/2177),
+  [`30a9e64`](https://github.com/christianlouis/DocuElevate/commit/30a9e64cffa50d7a12270ad7c8a08f39b7d02fde))
+
+
 ## Unreleased
 
 ### Documentation
