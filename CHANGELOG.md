@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **privacy**: Cover the iPhone app, push, the browser extension and Sign in with Apple
+  ([#2167](https://github.com/christianlouis/DocuElevate/pull/2167),
+  [`6fa7dad`](https://github.com/christianlouis/DocuElevate/commit/6fa7dad3db8bba153364fda7b9390314c3fed97f))
+
+
 ## v0.279.1 (2027-01-02)
 
 ### Bug Fixes
