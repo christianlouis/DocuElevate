@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.6 (2027-01-02)
+
+### Features
+
+- Give admin rights only after a sign-in through the provider
+  ([#2182](https://github.com/christianlouis/DocuElevate/pull/2182),
+  [`e8dccd5`](https://github.com/christianlouis/DocuElevate/commit/e8dccd5cf8773979a9faec4dff7f424b56190aeb))
+
+
 ## v0.279.5 (2027-01-02)
 
 ### Bug Fixes
