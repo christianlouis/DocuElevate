@@ -7,7 +7,10 @@ Detects if the system needs initial setup and provides required settings list.
 import logging
 from typing import Any, Dict, List
 
+from sqlalchemy.orm import Session
+
 from app.config import PUBLICLY_KNOWN_SESSION_SECRETS, settings
+from app.models import INCLUDE_TRASHED, FileRecord, LocalUser, UserProfile
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +203,18 @@ def is_setup_required() -> bool:
         # Never expose an installation whose security state could not be
         # determined. The setup boundary must fail closed.
         return True
+
+
+def installation_in_use(db: Session) -> bool:
+    """Return whether anybody has signed in or any document was stored, trashed ones included.
+
+    The first setup is open without a sign-in, so it must never come back on an installation that holds data, for
+    example when sign-in runs through a provider and no administrator password is configured.
+    """
+    return any(
+        db.query(model.id).execution_options(**{INCLUDE_TRASHED: True}).first() is not None
+        for model in (UserProfile, LocalUser, FileRecord)
+    )
 
 
 def get_missing_required_settings() -> List[str]:
