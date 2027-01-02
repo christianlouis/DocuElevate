@@ -69,6 +69,7 @@ secret manager; do not store them in `.env` files committed to source control.
 | `VECTOR_CHUNK_TOKENS` | Target token count per chunk. | `600` |
 | `VECTOR_CHUNK_OVERLAP_TOKENS` | Token overlap between adjacent chunks. | `80` |
 | `VECTOR_EMBEDDING_BATCH_TOKENS` | Maximum aggregate tokens per embedding request; larger documents use multiple ordered requests. | `200000` |
+| `VECTOR_INDEX_IN_MEMORY` | Keep a compressed copy of all vectors in the memory of Qdrant, so that a search does not have to read thousands of vectors from disk. Takes about 1.6 KB per chunk (about 400 MB for 250,000 chunks). A change is applied when the next document is indexed; Qdrant then rebuilds its index in the background and keeps answering. Quantization that you set in Qdrant yourself is left alone. | `true` |
 | `VECTOR_INDEX_TIMEOUT_SECONDS` | Qdrant request timeout. | `30` |
 | `RAG_CHAT_MODEL` | Model used only for source-grounded document chat. This is independent from metadata/OCR model selection and can be changed from database-backed settings without restarting app or workers. | `gpt-5-nano` |
 | `DOCUMENT_INTAKE_SHARED_SECRET` | Optional dedicated secret for the controlled legacy sender. | unset |
@@ -1213,7 +1214,9 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 | `CONTRACT_REVIEW_AI_ENABLED` | Let the AI find the running contracts of a person: after a click on **Look for contracts** in all their letters, then every night for the senders of new ones. It sees title, sender, kind, date, number, amounts and description, never the text of a letter; letters of protection level E and letters where AI is off are left out. One call per about 60 letters at the default quality level; equal monthly letters count once. `docuelevate contracts-review` counts letters and calls first and takes `--sender` for a sample. See [Contracts](UserGuide.md#contracts). | `false` |
 | `TAX_REVIEW_AI_ENABLED` | After every ten answers about tax entries, let the AI look at the open suggestions of that year again, with the person's own answers as examples. It sees title, sender, kind, date, amount and description, never the text of a letter; letters of protection level E and letters where AI is off are left out. One call per 25 open letters at the default quality level, at most 200 letters per run. The person still decides. See [Get the tax year together](howto/NewInterface.md#get-the-tax-year-together). | `false` |
 | `ASSIGNMENT_RULES_AI_ENABLED` | Let the AI turn a sentence such as "whatever goes to Gartenweg 5 is about Grandma" into a rule, after a click. One small call per click at the default quality level, only where AI is allowed for the account. The person checks the rule before it is stored, and letters are compared with rules without AI. Without it, rules are put together by hand. See [Say Whom Letters Are About](howto/AssignmentRules.md). | `false` |
-| `REPLY_AI_ENABLED` | Let the AI write the text of a free reply from the letter and the person's notes, or of a letter about anything from the notes alone, after a click. One call per click at the default quality level, never for documents of protection level E or where AI is off. Cancellations and objections use fixed templates without AI. See [Write a Letter](howto/WriteLetters.md#let-the-ai-write-a-reply). | `false` |
+| `DEADLINE_RULES_ENABLED` | Count the deadline to object to a German tax assessment by the rules of the law and show every step on the page of the letter, instead of taking a date the AI worked out. Any other deadline that starts with the delivery of a letter then appears without a date. Dates printed in a letter stay. Applies to letters read from then on. See [Deadlines That Are Counted](howto/WriteLetters.md#deadlines-that-are-counted). | `false` |
+| `REPLY_AI_ENABLED` | Let the AI write the text of a free reply from the letter and the person's notes, or of a letter about anything from the notes alone, or read which documents a letter asks for, after a click. One call per click at the default quality level, never for documents of protection level E or where AI is off. Cancellations and objections use fixed templates without AI. See [Write a Letter](howto/WriteLetters.md#let-the-ai-write-a-reply). | `false` |
+| `LETTER_DETAILS_AI_ENABLED` | Let the AI read the terms of a contract, or the items of a utility statement, out of a letter after a click. At most three calls per click at the default quality level, never for documents of protection level E or where AI is off. Only values that stand in the letter word for word are shown, and nothing is taken over without a second click. See [Living on your own](howto/LivingOnYourOwn.md). | `false` |
 | `PROJECT_SUGGESTIONS_ENABLED` | Look for addresses in each person's documents once a week (Sunday night) and suggest them as projects. Uses no AI; a project only exists after the person confirms it. See [Projects](howto/Projects.md). | `true` |
 | `PROJECT_AI_ENABLED` | Ask the AI which project a new document belongs to when similar documents give a hint but no clear answer. One small call per such document, never for older ones; the answer is only a suggestion. | `false` |
 | `METADATA_PREFER_EXISTING_NAMES` | Offer existing correspondents, document types and tags to the AI and restore matching spellings. Uses the owner's recent documents in the same Tribe and applicable Paperless destinations. Adds input tokens. See [Prefer existing names](UserGuide.md#prefer-existing-names). | `false` |
@@ -2522,6 +2525,7 @@ What the stamp proves, what it does not prove, and how others check it is explai
 |---|---|---|
 | `ARRIVAL_STAMP_ENABLED` | Give new originals a time stamp. | `false` |
 | `ARRIVAL_STAMP_ARCHIVE_ENABLED` | Also stamp the originals from before the switch. | `false` |
+| `ARRIVAL_STAMP_RENEWAL_ENABLED` | Renew time stamps one year before their certificates run out. | `false` |
 | `ARRIVAL_STAMP_URL` | Address of the time stamping service (RFC 3161, SHA-256, no sign-in). | `http://timestamp.sectigo.com/qualified` |
 | `ARRIVAL_STAMP_PER_RUN` | Time stamps per run, 1 to 50. A run starts every 5 seconds. | `1` |
 
@@ -2548,6 +2552,23 @@ What the stamp proves, what it does not prove, and how others check it is explai
 - The worker with the queue `upload_maintenance` needs `WORKDIR` and access to the service and to the lists
   (`ec.europa.eu` and the addresses named there).
 
+### Renewing time stamps
+
+The certificate behind a time stamp runs out after some years, for the default service in August 2034. A stamp that was
+not renewed before then proves nothing any more. The backup page (`/admin/backup`) shows the date of the first one.
+
+- From one year before, `ARRIVAL_STAMP_RENEWAL_ENABLED` renews the stamps once a day. One new stamp covers up to 20,000
+  old ones, so a whole archive needs one or two requests. The documents and the old stamps are not touched.
+- With the switch off, DocuElevate only counts. The backup page and the worker log warn one year ahead.
+- [`docuelevate renew-stamps`](CLIGuide.md#renew-stamps-renew-time-stamps-before-they-run-out) shows what is due and sends
+  nothing. With `--apply` it renews right away, also while the switch is off.
+- First, the lists of revoked certificates are fetched from the addresses in the certificates and kept (for the default
+  service `crl.sectigo.com`). If that fails, DocuElevate tries again every day, and renews without them only in the last
+  half year. Certificates that name only an OCSP address are renewed without such a list.
+- A new stamp has to last at least half a year longer than the old ones. Otherwise it is thrown away and the log says so.
+  Then the service has no newer certificate yet, or you need another `ARRIVAL_STAMP_URL`.
+- The worker with the queue `knowledge_research` does this. It needs access to the service and to the lists.
+
 The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after processing. It does not check the answer.
 
 ## Ask Before a Duplicate Is Filed
@@ -2560,6 +2581,15 @@ The older setting `PDFA_TIMESTAMP_ENABLED` below stamps the PDF/A copies after p
 The new document waits, unfiled and undelivered, until its owner answers. Turning the switch off stops new questions. What
 waits already keeps its question. After the switch is turned on, a task reads the existing archive in the background every
 15 minutes until it is through. It needs no AI. See [Documents you already have](howto/DuplicateDocuments.md).
+
+## Hint Whether Paper Has to Be Kept
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `PAPER_KEEP_HINT_ENABLED` | Say at a letter whether its paper has to be kept, and until when at least. | `false` |
+
+Check the [table of rules and sources](howto/PaperOriginals.md#does-the-paper-have-to-be-kept) before you switch it on.
+The hint uses no AI, never changes a document and never says that a paper may go. The numbers on paper work without it.
 
 ## File Documents as PDF/A
 

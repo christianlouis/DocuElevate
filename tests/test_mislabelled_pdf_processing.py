@@ -162,7 +162,7 @@ def test_new_and_reprocessed_pdfs_keep_the_original(
     assert again["status"] == "Queued for forced OCR"
     assert record.local_filename != str(first)
     assert Path(record.local_filename).read_bytes() == pdf
-    assert original.read_bytes() == source.read_bytes() == received
+    assert original.read_bytes() == received
     repairs = [c for c in worker.progress.call_args_list if c.args[1] == "repair_pdf"]
     assert len(repairs) == (2 if encoded else 0)
     assert all(c.args[2] == "success" and c.kwargs["detail"] == "repaired_base64" for c in repairs)
@@ -171,7 +171,8 @@ def test_new_and_reprocessed_pdfs_keep_the_original(
 def test_split_worker_receives_the_decoded_pages(worker: MagicMock, db_session: Session, tmp_path: Path) -> None:
     source = tmp_path / "stack.pdf"
     pdf = _pdf(2)
-    source.write_bytes(base64.encodebytes(pdf))
+    received = base64.encodebytes(pdf)
+    source.write_bytes(received)
     result = process_document.run(str(source))
     assert result["status"] == "Queued for split check"
     worker.split.assert_called_once()
@@ -185,7 +186,7 @@ def test_split_worker_receives_the_decoded_pages(worker: MagicMock, db_session: 
     assert analyse.call_args.args[0] == resume.call_args.args[0] == result["file"]
     assert Path(result["file"]).read_bytes() == pdf
     record = db_session.get(FileRecord, result["file_id"])
-    assert Path(record.original_file_path).read_bytes() == source.read_bytes()
+    assert Path(record.original_file_path).read_bytes() == received
 
 
 def test_rerun_checks_the_selected_repair_source(worker: MagicMock, db_session: Session, tmp_path: Path) -> None:
@@ -250,7 +251,7 @@ def test_invoice_conversion_continues_once_on_the_rendered_pdf(
     db_session.refresh(record)
     assert continued["file_id"] == record.id and db_session.query(FileRecord).count() == 1
     assert Path(record.local_filename).read_bytes() == Path(rendered).read_bytes()
-    assert Path(record.original_file_path).read_bytes() == source.read_bytes() == xml
+    assert Path(record.original_file_path).read_bytes() == xml
     worker.convert.assert_called_once()
     downstream = worker.ocr if forced else worker.extract
     downstream.assert_called_once()

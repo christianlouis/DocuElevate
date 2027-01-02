@@ -52,6 +52,7 @@ from app.models import (
     TribeMembership,
 )
 from app.services.matters import follow_owner
+from app.services.paper_originals import follow_letter, has_paper_number
 from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
@@ -66,6 +67,7 @@ from app.utils.attention_items import KIND_REVIEW, close_for_file
 from app.utils.audit_service import record_change
 from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
+from app.utils.document_versions import stored_file
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
@@ -98,6 +100,7 @@ from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.processing_logs import delete_password_logs, visible_processing_logs
 from app.utils.protection import LEVEL_E, LevelNotAllowed, set_manual_level
+from app.utils.sent_files import name_of
 from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.topic_folders import FALLBACK_TOPIC, topics_for_file
 from app.utils.upcoming import invalidate_upcoming_counts
@@ -478,7 +481,13 @@ def list_files_api(
     # Apply search filter
     if search:
         pattern = f"%{search}%"
-        query = query.filter(or_(FileRecord.original_filename.ilike(pattern), FileRecord.document_title.ilike(pattern)))
+        query = query.filter(
+            or_(
+                FileRecord.original_filename.ilike(pattern),
+                FileRecord.document_title.ilike(pattern),
+                has_paper_number(search),
+            )
+        )
 
     # Apply MIME type filter
     if mime_type:
@@ -2991,8 +3000,11 @@ def get_file_preview(
         raise HTTPException(status_code=500, detail=f"Error retrieving file preview: {str(e)}")
 
 
-def _stamped_original(request: Request, db: Session, record: FileRecord) -> Response:
-    """Send the original and its time stamp in one container; the caller has checked that the user may see the file."""
+def _stamped_original(request: Request, db: Session, record: FileRecord, *, sent: bool = False) -> Response:
+    """Send the original, or the file it was made from, and its time stamp in one container.
+
+    The caller has checked that the user may see the file.
+    """
     from fastapi.responses import FileResponse
     from starlette.background import BackgroundTask
 
@@ -3001,7 +3013,9 @@ def _stamped_original(request: Request, db: Session, record: FileRecord) -> Resp
     source = str(record.original_file_path or "")
     # The stored file can have another type than the name the document arrived with.
     name = Path(sanitize_filename(record.original_filename or "document")).stem + Path(source).suffix.lower()
-    stamp = stamp_of(db, record)
+    if sent:
+        name = name_of(record)
+    stamp = stamp_of(db, record, sent=sent)
     container = write_container(stamp, name) if stamp else None
     if container is None:
         raise HTTPException(status_code=404, detail=translate("arrival_stamp.unavailable", _metadata_locale(request)))
@@ -3021,7 +3035,8 @@ def download_file(
     file_id: int,
     db: DbSession,
     version: str = Query(
-        "processed", description="'processed' (default), 'original', 'stamped' or 'scan-archive' (owner only)"
+        "processed",
+        description="'processed' (default), 'original', 'stamped', 'sent', 'sent-stamped' or 'scan-archive' (owner only)",
     ),
 ):
     """
@@ -3030,7 +3045,8 @@ def download_file(
     Args:
         file_id: ID of the file
         version: "processed" (default), "original" for the raw upload, "stamped" for the original together with
-            its time stamp in one ASiC-S container, or "scan-archive" for its owner.
+            its time stamp in one ASiC-S container, "sent" and "sent-stamped" for the photo or Office file that
+            the original was made from, or "scan-archive" for its owner.
 
     Returns:
         File content as attachment download
@@ -3067,8 +3083,19 @@ def download_file(
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
         require_content(request, file_record)
 
-        if version == "stamped":
-            return _stamped_original(request, db, file_record)
+        if version in ("stamped", "sent-stamped"):
+            return _stamped_original(request, db, file_record, sent=version == "sent-stamped")
+
+        if version == "sent":
+            sent = stored_file(file_record.sent_file_path)
+            if sent is None:
+                raise HTTPException(status_code=404, detail="The file as it was sent is not stored")
+            return FileResponse(
+                path=sent,
+                media_type="application/octet-stream",
+                filename=name_of(file_record),
+                headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+            )
 
         if version == "original":
             # Use the stored original_file_path first (persisted copy), then fall back to local_filename (tmp)
@@ -3451,6 +3478,7 @@ def claim_file(request: Request, file_id: int, db: DbSession):
     try:
         delete_password_logs(db, [file_id])
         follow_owner(db, file_record)
+        follow_letter(db, file_record)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -3493,6 +3521,7 @@ def bulk_claim_files(request: Request, file_ids: list[int], db: DbSession):
             rec.tribe_id = tribe_id
             rec.filing_tribe_id = None
             follow_owner(db, rec)
+            follow_letter(db, rec)
             claimed.append(rec.id)
         else:
             skipped.append({"file_id": rec.id, "reason": "already owned"})
@@ -3582,6 +3611,7 @@ def assign_owner(
     for file_record in assignable:
         file_record.owner_id = owner_id
         follow_owner(db, file_record)
+        follow_letter(db, file_record)
     updated = len(assignable)
 
     try:

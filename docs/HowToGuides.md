@@ -23,6 +23,7 @@ Choose the method that matches your hardware or workflow:
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
 | [Documents you already have](howto/DuplicateDocuments.md) | Be asked before a letter that is in the archive already is filed a second time |
+| [Find the paper again](howto/PaperOriginals.md) | Number the papers you keep, and find the letter and its folder by the number |
 | [Correct the recognized text of a scan](howto/CorrectText.md) | Put wrongly read lines right in the search and in the PDF |
 | [Edit the pages of a scan](howto/TurnPages.md) | Turn, mirror, crop, move or leave out pages and process the document again |
 | [Original and versions](howto/DocumentVersions.md) | See what was changed on a document, compare versions and go back |
@@ -43,6 +44,7 @@ Choose the method that matches your hardware or workflow:
 | [Collect Everything About a House in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Keep the Letters of One Matter Together](howto/Matters.md) | See how an invoice and its reminders are linked by their number |
 | [Living on Your Own](howto/LivingOnYourOwn.md) | Work out the last day to cancel a contract, add your own dates, and prepare the first tax return |
+| [See What Is Missing](howto/MissingDocuments.md) | One list of missing statements, bills, tax documents and receipts, and where to fetch them |
 | [Notice Regular Mail That Does Not Arrive](howto/RegularMail.md) | Get one question when a letter that comes every month, quarter or year is missing |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Say Whom Letters Are About](howto/AssignmentRules.md) | Write rules in your own words, see why a letter was assigned, and correct the rule |

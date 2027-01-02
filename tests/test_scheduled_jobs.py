@@ -20,6 +20,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.scheduled_jobs import DEFAULT_JOBS, seed_default_scheduled_jobs
 from app.database import Base, get_db
 from app.models import (
     FileRecord,
@@ -29,6 +30,7 @@ from app.models import (
     SettingsAuditLog,
     SharedLink,
 )
+from app.utils.i18n import translate
 from app.utils.pdf_security import INVALID_PDF_MESSAGE, XML_PDF_MESSAGE, ZIP_PDF_MESSAGE
 
 # ---------------------------------------------------------------------------
@@ -170,6 +172,27 @@ class TestListScheduledJobs:
         assert len(data) == 1
         assert data[0]["name"] == job.name
         assert data[0]["enabled"] is True
+
+    def test_built_in_jobs_are_named_in_the_language_of_the_person(self, sj_client, sj_session):
+        """The table holds English texts; a built-in job is shown translated, a renamed one is not."""
+        seed_default_scheduled_jobs(sj_session)
+        renamed = sj_session.query(ScheduledJob).filter(ScheduledJob.name == "sync-search-index").one()
+        renamed.display_name = "My index"
+        sj_session.commit()
+        jobs = {
+            job["name"]: job
+            for job in sj_client.get("/api/admin/scheduled-jobs", headers={"Accept-Language": "de"}).json()
+        }
+        assert jobs["cleanup-temp-files"]["display_name"] == "Temporäre Dateien aufräumen"
+        assert jobs["cleanup-temp-files"]["description"].startswith("Löscht Dateien")
+        assert jobs["sync-search-index"]["display_name"] == "My index"
+
+    def test_every_built_in_job_has_its_texts(self):
+        """The English catalog says the same as the texts in the table."""
+        for job in DEFAULT_JOBS:
+            key = f"scheduled_jobs.{job['name'].replace('-', '_')}"
+            assert translate(key, "en") == job["display_name"]
+            assert translate(f"{key}_text", "en") == job["description"]
 
     def test_requires_admin(self, sj_client_no_admin):
         """Non-admin request receives 403."""

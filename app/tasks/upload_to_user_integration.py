@@ -585,6 +585,7 @@ def _upload_paperless(
 
     import requests as _requests
 
+    from app.tasks.paper_number import send_number_of
     from app.tasks.upload_to_paperless import (
         _is_duplicate_error,
         file_checksums,
@@ -595,6 +596,7 @@ def _upload_paperless(
         read_task_outcome,
         wait_for_document_by_checksum,
     )
+    from app.utils.paperless_fields import NUMBER_TAKEN
     from app.utils.paperless_versions import rescan_target, send_version, update_fields
 
     # The destination form stores the address as "url"; older configs use "host".
@@ -724,6 +726,9 @@ def _upload_paperless(
         doc_id = version_of
         update_fields(host, headers, doc_id, handover.data)
         notes.append("added as a new version of the replaced scan")
+
+    if send_number_of(file_id, host, headers, doc_id, integration_id) == NUMBER_TAKEN:
+        notes.append("the number of the paper original was not taken over, because it is in use there")
 
     custom_fields = {}
     mapping = cfg.get("custom_fields_mapping")

@@ -365,6 +365,11 @@ day to cancel or withdraw from a contract entered by hand, and the day of a tax 
 subscribed calendar and `due_now()` read them next to the facts. `ref` names where a date comes from and is unique per
 person, so computing it again changes the row instead of adding one. The how-to is [here](howto/LivingOnYourOwn.md).
 
+`app/views/living.py` has the pages for single letters: `/files/{id}/price`, `/files/{id}/statement`, `/purchases` and `/papers`.
+They only read what is there; the items of a statement are kept in the metadata of its letter. The letter page links them
+through `_helps()` in `app/views/next_letter.py`. Every detail the AI reads passes `app/utils/letter_details.py`, which
+drops what does not stand in the letter.
+
 The start page shows at most one tip (`app/services/tips.py`), never next to open tasks. A new tip is one entry in `TIPS`
 with a condition; keep it to things that help right now.
 

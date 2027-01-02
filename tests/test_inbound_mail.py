@@ -665,7 +665,7 @@ def test_mail_is_exempt_from_csrf_and_the_account_api_is_not():
 
 
 def test_migrations_match_the_models(tmp_path):
-    """Migrations 157, 162, 197 and 205 create the tables of the models, may run twice and can be undone."""
+    """Migrations 157, 162, 197, 205 and 221 create the tables of the models, may run twice and can be undone."""
     import importlib.util
 
     import sqlalchemy as sa
@@ -673,7 +673,7 @@ def test_migrations_match_the_models(tmp_path):
     from alembic.operations import Operations
 
     migrations = []
-    for name in ("157_inbound_mail", "162_mail_copies", "197_kept_originals", "205_mail_stamps"):
+    for name in ("157_inbound_mail", "162_mail_copies", "197_kept_originals", "205_mail_stamps", "221_stamp_renewals"):
         path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
         spec = importlib.util.spec_from_file_location(name, path)
         migrations.append(importlib.util.module_from_spec(spec))

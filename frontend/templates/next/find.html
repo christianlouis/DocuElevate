@@ -33,6 +33,18 @@
     <noscript><button type="submit" class="primary">{{ _("common.search") }}</button></noscript>
   </form>
   <div id="results">
+    {% if papers %}
+    <section>
+      <h2>{{ _("paper.found", number=papers[0].number) }}</h2>
+      {% for one in papers %}
+      <a class="row entry" href="/files/{{ one.file_id }}">
+        <span class="paper tiny" data-picture-of="{{ one.file_id }}"></span>
+        <span class="info"><strong>{{ one.place or _("paper.no_place") }}</strong><span>{{ one.title }}</span></span>
+        {{ ui.icon("right", 18) }}
+      </a>
+      {% endfor %}
+    </section>
+    {% endif %}
     <p class="count" role="status">
       {%- if not result.total %}{{ _("next.find.none") if search or person or show else _("next.find.empty") }}
       {%- elif result.total == 1 %}{{ _("next.find.added_one" if show == "added" else "next.find.one") }}

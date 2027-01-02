@@ -22,11 +22,31 @@ the earliest payment or date that is still open. There you can:
 - **Merge with another matter:** its letters move into the matter you are looking at, which keeps its name.
 - **Wait for a reply** until a day, set it to **Done**, or **Open again**.
 
-Every step can be undone for ten seconds. After that a merge cannot be taken apart in one step; you would move the
+Every step above can be undone for ten seconds. After that a merge cannot be taken apart in one step; you would move the
 letters one by one.
 
 **To start a matter yourself,** open one of the letters and choose **Link with another letter**. If a recent matter of
 the same sender may fit, DocuElevate names it there.
+
+## Letters you sent
+
+A letter you sent from DocuElevate shows when and how it went out. What is not certain is not claimed:
+
+| It says | What that means |
+|---|---|
+| Handed over, not posted yet | The letter service has it and prints it |
+| Sent, "Whether it arrived is not known" | It was posted. For an ordinary letter nobody knows more |
+| Registered letter delivered, or comes back | The Deutsche Post reports it; the tracking number is a link |
+| Not sent, with the reason | Nothing was posted. You can send it again |
+
+If you posted a letter yourself, choose **Note a posting** on the page of the matter or of the letter. Enter the day, the
+way and the tracking number, and choose the scanned receipt of the post office. The letter then counts as sent, never as
+delivered. The receipt stays a document of its own, and only you see the note.
+
+As long as nothing has come back after your last letter, the page suggests a day to be reminded, 14 days after you sent
+it. **Wait for a reply** sets the reminder.
+
+A document that shares a number with an earlier letter joins its matter when you send it.
 
 ## When letters are linked
 

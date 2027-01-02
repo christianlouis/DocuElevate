@@ -64,11 +64,14 @@ from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
 from app.api.letter_fonts import router as letter_fonts_router  # Own fonts for letters (#2060)
 from app.api.letter_looks import router as letter_looks_router  # Looks of own letters (#2072)
+from app.api.letter_proofs import router as letter_proofs_router  # Letters posted by hand (#1945)
 from app.api.letter_senders import router as letter_senders_router  # Senders of own letters (#2058)
 from app.api.letter_texts import router as letter_texts_router  # Own texts for letters (#2064)
 from app.api.letters import router as letters_router  # Printed letters
+from app.api.living import router as living_router
 from app.api.logs import router as logs_router
 from app.api.matters import router as matters_router
+from app.api.missing_documents import router as missing_documents_router  # What did not arrive (#1948)
 from app.api.mobile import router as mobile_router
 from app.api.mobile_next import router as mobile_next_router
 from app.api.notifications import router as notifications_router
@@ -78,6 +81,7 @@ from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
 from app.api.outgoing_webhooks import router as outgoing_webhooks_router
 from app.api.page_turns import router as page_turns_router
+from app.api.paper_originals import router as paper_originals_router
 from app.api.paperless_imports import router as paperless_imports_router
 from app.api.pass_on import letter_router
 from app.api.pass_on import router as pass_on_router
@@ -215,10 +219,12 @@ router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(page_turns_router)
 router.include_router(document_text_router)
+router.include_router(paper_originals_router)
 router.include_router(document_versions_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
 router.include_router(matters_router)
+router.include_router(missing_documents_router, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 router.include_router(regular_mail_router, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 router.include_router(projects_router)
 router.include_router(audit_logs_router)
@@ -255,6 +261,7 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(letters_router)
+router.include_router(letter_proofs_router)
 router.include_router(send_documents_router)
 router.include_router(addresses_router)
 router.include_router(signatures_router)
@@ -267,6 +274,7 @@ router.include_router(document_signatures_router)
 router.include_router(letter_texts_router)
 router.include_router(reply_drafts_router)
 router.include_router(guides_router)
+router.include_router(living_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(letter_router)
 router.include_router(assignment_rules_router)

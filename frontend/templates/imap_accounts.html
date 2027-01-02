@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Email Ingestion (IMAP) – DocuElevate{% endblock %}
+{% block title %}{{ _("imap_page.page_title") }}{% endblock %}
 
 {% block content %}
 <div
@@ -12,11 +12,10 @@
     <div>
       <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
         <i class="fas fa-envelope-open-text text-blue-500" aria-hidden="true"></i>
-        Email Ingestion (IMAP)
+        {{ _("imap_page.title") }}
       </h1>
       <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">
-        Configure IMAP mailboxes to automatically ingest document attachments.
-        {{ brand.name }} polls each active account at regular intervals.
+        {{ _("imap_page.intro") }}
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -28,7 +27,7 @@
       style="min-height:44px;"
       :aria-disabled="!canAdd"
     >
-      <i class="fas fa-plus mr-2" aria-hidden="true"></i> Add Account
+      <i class="fas fa-plus mr-2" aria-hidden="true"></i> {{ _("imap_page.add") }}
     </button>
     {% if microsoft_oauth %}
     <button
@@ -62,11 +61,9 @@
       <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3" role="alert">
         <i class="fas fa-lock text-amber-500 mt-0.5" aria-hidden="true"></i>
         <div>
-          <p class="font-semibold text-amber-800">Email ingestion not available on your plan</p>
+          <p class="font-semibold text-amber-800">{{ _("imap_page.not_in_plan") }}</p>
           <p class="text-sm text-amber-700 mt-0.5">
-            The <strong x-text="quota.tier_name"></strong> plan does not include IMAP ingestion.
-            <a href="/account/plan" class="underline hover:text-amber-900">Upgrade your plan</a>
-            to unlock this feature.
+            {% set plan %}<strong x-text="quota.tier_name"></strong>{% endset %}{% set link %}<a href="/account/plan" class="underline hover:text-amber-900">{{ _("imap_page.upgrade") }}</a>{% endset %}{{ (_("imap_page.not_in_plan_text") | e).format(plan=plan, link=link) }}
           </p>
         </div>
       </div>
@@ -77,18 +74,18 @@
         <i class="fas fa-inbox text-blue-400 text-xl" aria-hidden="true"></i>
         <div class="flex-1">
           <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            IMAP accounts:
+            {{ _("imap_page.count") }}
             <strong x-text="quota.current_count"></strong>
             <template x-if="quota.max_mailboxes !== null">
               <span> / <strong x-text="quota.max_mailboxes"></strong></span>
             </template>
             <template x-if="quota.max_mailboxes === null">
-              <span class="text-gray-400"> / unlimited</span>
+              <span class="text-gray-400"> {{ _("imap_page.unlimited") }}</span>
             </template>
           </p>
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-            Plan: <span x-text="quota.tier_name"></span>
-            <a href="/account/plan" class="ml-2 underline hover:text-blue-600">Manage subscription</a>
+            {{ _("imap_page.plan") }} <span x-text="quota.tier_name"></span>
+            <a href="/account/plan" class="ml-2 underline hover:text-blue-600">{{ _("imap_page.manage_plan") }}</a>
           </p>
         </div>
         <!-- Mini usage bar (only when a limit exists) -->
@@ -103,7 +100,7 @@
                 :aria-valuenow="quota.current_count"
                 :aria-valuemin="0"
                 :aria-valuemax="quota.max_mailboxes"
-                :aria-label="`${quota.current_count} of ${quota.max_mailboxes} IMAP accounts used`"
+                :aria-label="{{ _('imap_page.used') | tojson | forceescape }}.replace('{count}', quota.current_count).replace('{limit}', quota.max_mailboxes)"
               ></div>
             </div>
           </div>
@@ -134,7 +131,7 @@
   <template x-if="loading">
     <div class="text-center py-12 text-gray-400">
       <i class="fas fa-spinner fa-spin text-3xl mb-3" aria-hidden="true"></i>
-      <p>Loading accounts…</p>
+      <p>{{ _("imap_page.loading") }}</p>
     </div>
   </template>
 
@@ -142,9 +139,9 @@
   <template x-if="!loading && accounts.length === 0 && quota.max_mailboxes !== 0">
     <div class="text-center py-16 bg-white dark:bg-gray-800 rounded-lg shadow">
       <i class="fas fa-envelope-open-text text-5xl text-gray-300 mb-4" aria-hidden="true"></i>
-      <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">No IMAP accounts yet</h2>
+      <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ _("imap_page.empty") }}</h2>
       <p class="text-gray-500 dark:text-gray-400 mb-6">
-        Add an IMAP account and {{ brand.name }} will automatically pull document attachments from that mailbox.
+        {{ _("imap_page.empty_text") }}
       </p>
       <button
         type="button"
@@ -152,7 +149,7 @@
         class="inline-flex items-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md"
         style="min-height:44px;"
       >
-        <i class="fas fa-plus mr-2" aria-hidden="true"></i> Add Your First Account
+        <i class="fas fa-plus mr-2" aria-hidden="true"></i> {{ _("imap_page.add_first") }}
       </button>
     </div>
   </template>
@@ -170,7 +167,7 @@
                 <i
                   class="fas fa-circle text-xs"
                   :class="acct.is_active ? 'text-green-500' : 'text-gray-300'"
-                  :title="acct.is_active ? 'Active' : 'Paused'"
+                  :title="acct.is_active ? {{ _('common.active') | tojson | forceescape }} : {{ _('common.paused') | tojson | forceescape }}"
                   aria-hidden="true"
                 ></i>
               </div>
@@ -210,12 +207,12 @@
                   </template>
                   <template x-if="!acct.is_active && !acct.needs_choice">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
-                      <i class="fas fa-pause mr-1" aria-hidden="true"></i>Paused
+                      <i class="fas fa-pause mr-1" aria-hidden="true"></i>{{ _("common.paused") }}
                     </span>
                   </template>
                   <template x-if="acct.delete_after_process">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-orange-50 text-orange-700">
-                      <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>Delete after process
+                      <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>{{ _("imap_page.delete_after") }}
                     </span>
                   </template>
                   <template x-if="acct.profile_id">
@@ -225,12 +222,12 @@
                   </template>
                   <template x-if="acct.last_checked_at">
                     <span class="text-gray-400" :title="acct.last_checked_at">
-                      <i class="fas fa-clock mr-1" aria-hidden="true"></i>Last polled: <span x-text="formatDate(acct.last_checked_at)"></span>
+                      <i class="fas fa-clock mr-1" aria-hidden="true"></i>{{ _("imap_page.last_checked") }} <span x-text="formatDate(acct.last_checked_at)"></span>
                     </span>
                   </template>
                   <template x-if="acct.last_error">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-red-50 text-red-700" :title="acct.last_error">
-                      <i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>Error
+                      <i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>{{ _("common.error") }}
                     </span>
                   </template>
                 </div>
@@ -280,7 +277,7 @@
                 :disabled="testingId === acct.id"
                 class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
                 style="min-height:36px;"
-                :aria-label="`Test connection for ${acct.name}`"
+                :aria-label="{{ _('imap_page.test_named') | tojson | forceescape }}.replace('{name}', () => acct.name)"
               >
                 <template x-if="testingId === acct.id">
                   <i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
@@ -288,25 +285,25 @@
                 <template x-if="testingId !== acct.id">
                   <i class="fas fa-plug mr-1" aria-hidden="true"></i>
                 </template>
-                Test
+                {{ _("imap_page.test") }}
               </button>
               <button
                 type="button"
                 @click="openEditModal(acct)"
                 class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 style="min-height:36px;"
-                :aria-label="`Edit ${acct.name}`"
+                :aria-label="{{ _('imap_page.edit_named') | tojson | forceescape }}.replace('{name}', () => acct.name)"
               >
-                <i class="fas fa-edit mr-1" aria-hidden="true"></i>Edit
+                <i class="fas fa-edit mr-1" aria-hidden="true"></i>{{ _("common.edit") }}
               </button>
               <button
                 type="button"
                 @click="confirmDelete(acct)"
                 class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-red-200 text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500"
                 style="min-height:36px;"
-                :aria-label="`Delete ${acct.name}`"
+                :aria-label="{{ _('imap_page.delete_named') | tojson | forceescape }}.replace('{name}', () => acct.name)"
               >
-                <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>Delete
+                <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>{{ _("common.delete") }}
               </button>
             </div>
           </div>
@@ -339,13 +336,13 @@
       <h2
         :id="editingAccount ? 'modal-title-edit' : 'modal-title-create'"
         class="text-lg font-semibold text-gray-900 dark:text-white"
-        x-text="editingAccount ? 'Edit IMAP Account' : 'Add IMAP Account'"
+        x-text="editingAccount ? {{ _('imap_page.edit_title') | tojson | forceescape }} : {{ _('imap_page.add_title') | tojson | forceescape }}"
       ></h2>
       <button
         type="button"
         @click="closeModal()"
         class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-        aria-label="Close modal"
+        aria-label="{{ _('common.close') }}"
       >
         <i class="fas fa-times text-xl" aria-hidden="true"></i>
       </button>
@@ -356,13 +353,13 @@
       <!-- Name -->
       <div>
         <label for="acct-name" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Label <span class="text-red-500" aria-hidden="true">*</span>
+          {{ _("imap_page.label") }} <span class="text-red-500" aria-hidden="true">*</span>
         </label>
         <input
           id="acct-name"
           type="text"
           x-model="form.name"
-          placeholder="e.g. Work Gmail, Scanner inbox"
+          placeholder="{{ _('imap_page.label_example') }}"
           required
           maxlength="255"
           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
@@ -376,7 +373,7 @@
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
           <label for="acct-host" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            IMAP Host <span class="text-red-500" aria-hidden="true">*</span>
+            {{ _("imap_page.host") }} <span class="text-red-500" aria-hidden="true">*</span>
           </label>
           <input
             id="acct-host"
@@ -391,7 +388,7 @@
         </div>
         <div>
           <label for="acct-port" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            Port <span class="text-red-500" aria-hidden="true">*</span>
+            {{ _("imap_page.port") }} <span class="text-red-500" aria-hidden="true">*</span>
           </label>
           <input
             id="acct-port"
@@ -409,7 +406,7 @@
       <!-- Username -->
       <div>
         <label for="acct-username" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Username / Email <span class="text-red-500" aria-hidden="true">*</span>
+          {{ _("imap_page.username") }} <span class="text-red-500" aria-hidden="true">*</span>
         </label>
         <input
           id="acct-username"
@@ -427,8 +424,8 @@
       <!-- Password -->
       <div>
         <label for="acct-password" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Password
-          <span x-show="editingAccount" class="text-xs text-gray-400 font-normal">(leave blank to keep current)</span>
+          {{ _("imap_page.password") }}
+          <span x-show="editingAccount" class="text-xs text-gray-400 font-normal">{{ _("imap_page.password_keep") }}</span>
           <span x-show="!editingAccount" class="text-red-500" aria-hidden="true">*</span>
         </label>
         <div class="relative">
@@ -446,7 +443,7 @@
             type="button"
             @click="showPassword = !showPassword"
             class="absolute inset-y-0 right-0 px-3 text-gray-400 hover:text-gray-600 focus:outline-none"
-            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            :aria-label="showPassword ? {{ _('imap_page.hide_password') | tojson | forceescape }} : {{ _('integrations.show_password') | tojson | forceescape }}"
           >
             <i :class="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true"></i>
           </button>
@@ -469,15 +466,15 @@
       <div class="flex flex-col sm:flex-row gap-4">
         <label class="flex items-center gap-2 cursor-pointer select-none" x-show="!isOAuth">
           <input type="checkbox" x-model="form.use_ssl" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-          <span class="text-sm text-gray-700 dark:text-gray-200">Use SSL/TLS</span>
+          <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("imap_page.use_ssl") }}</span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none" x-show="!isUntouched">
           <input type="checkbox" x-model="form.delete_after_process" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-          <span class="text-sm text-gray-700 dark:text-gray-200">Delete emails after processing</span>
+          <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("integrations.delete_emails_label") }}</span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" x-model="form.is_active" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-          <span class="text-sm text-gray-700 dark:text-gray-200">Active (poll this mailbox)</span>
+          <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("imap_page.active_hint") }}</span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none" x-show="isOAuth">
           <input type="checkbox" x-model="form.ai_processing" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
@@ -495,7 +492,7 @@
       <!-- Attachment filter -->
       <div>
         <label for="acct-profile" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Ingestion Profile
+          {{ _("imap_page.profile") }}
         </label>
         <div class="flex gap-2 items-center">
           <select
@@ -504,9 +501,9 @@
             class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
             aria-describedby="acct-profile-hint"
           >
-            <option :value="null" x-text="isUntouched ? collectText.all_types : 'Use global default'"></option>
+            <option :value="null" x-text="isUntouched ? collectText.all_types : {{ _('imap_page.default_profile') | tojson | forceescape }}"></option>
             <template x-for="profile in profiles" :key="profile.id">
-              <option :value="profile.id" x-text="profile.name + (profile.is_builtin ? '' : ' (custom)')"></option>
+              <option :value="profile.id" x-text="profile.name + (profile.is_builtin ? '' : {{ _('imap_page.own') | tojson | forceescape }})"></option>
             </template>
           </select>
           <button
@@ -514,16 +511,16 @@
             @click="openProfileModal(null)"
             class="inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             style="min-height:40px;"
-            title="Create new profile"
-            aria-label="Create new ingestion profile"
+            title="{{ _('imap_page.new_profile_hint') }}"
+            aria-label="{{ _('imap_page.new_profile_hint') }}"
           >
             <i class="fas fa-plus" aria-hidden="true"></i>
           </button>
         </div>
         <p id="acct-profile-hint" class="mt-1 text-xs text-gray-400 dark:text-gray-500">
-          Controls which attachment types are ingested. Leave blank to use the global default (documents only).
+          {{ _("imap_page.profile_hint") }}
           <button type="button" @click="showProfilesSection = !showProfilesSection" class="underline hover:text-blue-600 focus:outline-none">
-            Manage profiles
+            {{ _("imap_page.manage_profiles") }}
           </button>
         </p>
         <!-- Inline selected profile summary -->
@@ -568,7 +565,7 @@
           <template x-if="!testing">
             <i class="fas fa-plug mr-2" aria-hidden="true"></i>
           </template>
-          Test Connection
+          {{ _("common.test_connection") }}
         </button>
         <div class="flex gap-2">
           <button
@@ -577,7 +574,7 @@
             class="px-4 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             style="min-height:40px;"
           >
-            Cancel
+            {{ _("common.cancel") }}
           </button>
           <button
             type="submit"
@@ -588,7 +585,7 @@
             <template x-if="saving">
               <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
             </template>
-            <span x-text="editingAccount ? 'Save Changes' : 'Add Account'"></span>
+            <span x-text="editingAccount ? {{ _('common.save_changes') | tojson | forceescape }} : {{ _('imap_page.add') | tojson | forceescape }}"></span>
           </button>
         </div>
       </div>
@@ -674,12 +671,10 @@
 >
   <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-sm p-6" @click.stop>
     <h2 id="delete-modal-title" class="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-      Delete IMAP Account?
+      {{ _("imap_page.delete_title") }}
     </h2>
     <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
-      Are you sure you want to delete
-      <strong x-text="accountToDelete ? accountToDelete.name : ''"></strong>?
-      This action cannot be undone.
+      {% set name %}<strong x-text="accountToDelete ? accountToDelete.name : ''"></strong>{% endset %}{{ (_("imap_page.delete_text") | e).format(name=name) }}
     </p>
     <div class="flex justify-end gap-2">
       <button
@@ -688,7 +683,7 @@
         class="px-4 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
         style="min-height:40px;"
       >
-        Cancel
+        {{ _("common.cancel") }}
       </button>
       <button
         type="button"
@@ -700,12 +695,10 @@
         <template x-if="deleting">
           <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
         </template>
-        Delete
+        {{ _("common.delete") }}
       </button>
     </div>
   </div>
-</div>
-
 </div>
 
 <!-- ── Ingestion Profiles panel ─────────────────────────────────────────────── -->
@@ -723,20 +716,20 @@
     <div class="px-6 pt-6 pb-2 flex items-center justify-between">
       <h2 id="profiles-panel-title" class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
         <i class="fas fa-filter text-blue-500" aria-hidden="true"></i>
-        Ingestion Profiles
+        {{ _("imap_page.profiles") }}
       </h2>
       <button
         type="button"
         @click="showProfilesSection = false"
         class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-        aria-label="Close profiles panel"
+        aria-label="{{ _('common.close') }}"
       >
         <i class="fas fa-times text-xl" aria-hidden="true"></i>
       </button>
     </div>
     <div class="px-6 pb-6 pt-2">
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-        Profiles define which attachment types are ingested from emails. Assign a profile to each IMAP account for fine-grained control.
+        {{ _("imap_page.profiles_text") }}
       </p>
 
       <!-- Profile list -->
@@ -747,7 +740,7 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-medium text-sm text-gray-900 dark:text-white" x-text="profile.name"></span>
                 <template x-if="profile.is_builtin">
-                  <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500">built-in</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500">{{ _("imap_page.builtin") }}</span>
                 </template>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5" x-text="profile.description || ''"></p>
@@ -767,8 +760,8 @@
                 :disabled="profile.is_builtin"
                 :class="profile.is_builtin ? 'opacity-40 cursor-not-allowed' : ''"
                 class="p-1.5 text-gray-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-                :aria-label="`Edit profile ${profile.name}`"
-                :title="profile.is_builtin ? 'Built-in profiles cannot be edited' : 'Edit profile'"
+                :aria-label="{{ _('imap_page.edit_profile_named') | tojson | forceescape }}.replace('{name}', () => profile.name)"
+                :title="profile.is_builtin ? {{ _('imap_page.builtin_no_edit') | tojson | forceescape }} : {{ _('imap_page.edit_profile') | tojson | forceescape }}"
               >
                 <i class="fas fa-edit text-sm" aria-hidden="true"></i>
               </button>
@@ -778,8 +771,8 @@
                 :disabled="profile.is_builtin"
                 :class="profile.is_builtin ? 'opacity-40 cursor-not-allowed' : ''"
                 class="p-1.5 text-gray-400 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 rounded"
-                :aria-label="`Delete profile ${profile.name}`"
-                :title="profile.is_builtin ? 'Built-in profiles cannot be deleted' : 'Delete profile'"
+                :aria-label="{{ _('imap_page.delete_profile_named') | tojson | forceescape }}.replace('{name}', () => profile.name)"
+                :title="profile.is_builtin ? {{ _('imap_page.builtin_no_delete') | tojson | forceescape }} : {{ _('imap_page.delete_profile') | tojson | forceescape }}"
               >
                 <i class="fas fa-trash-alt text-sm" aria-hidden="true"></i>
               </button>
@@ -794,7 +787,7 @@
         class="inline-flex items-center px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-700 text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
         style="min-height:40px;"
       >
-        <i class="fas fa-plus mr-2" aria-hidden="true"></i> New Profile
+        <i class="fas fa-plus mr-2" aria-hidden="true"></i> {{ _("imap_page.new_profile") }}
       </button>
     </div>
   </div>
@@ -821,13 +814,13 @@
       <h2
         :id="editingProfile ? 'profile-modal-title-edit' : 'profile-modal-title-create'"
         class="text-lg font-semibold text-gray-900 dark:text-white"
-        x-text="editingProfile ? 'Edit Profile' : 'New Ingestion Profile'"
+        x-text="editingProfile ? {{ _('imap_page.edit_profile') | tojson | forceescape }} : {{ _('imap_page.new_profile') | tojson | forceescape }}"
       ></h2>
       <button
         type="button"
         @click="closeProfileModal()"
         class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-        aria-label="Close modal"
+        aria-label="{{ _('common.close') }}"
       >
         <i class="fas fa-times text-xl" aria-hidden="true"></i>
       </button>
@@ -838,13 +831,13 @@
       <!-- Profile name -->
       <div>
         <label for="profile-name" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Profile Name <span class="text-red-500" aria-hidden="true">*</span>
+          {{ _("imap_page.profile_name") }} <span class="text-red-500" aria-hidden="true">*</span>
         </label>
         <input
           id="profile-name"
           type="text"
           x-model="profileForm.name"
-          placeholder="e.g. Scanner Inbox, Finance Documents"
+          placeholder="{{ _('imap_page.profile_example') }}"
           required
           maxlength="255"
           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
@@ -855,13 +848,13 @@
       <!-- Description -->
       <div>
         <label for="profile-description" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-          Description
+          {{ _("common.description") }}
         </label>
         <input
           id="profile-description"
           type="text"
           x-model="profileForm.description"
-          placeholder="Optional description"
+          placeholder="{{ _('imap_page.description_optional') }}"
           maxlength="500"
           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
         />
@@ -871,7 +864,7 @@
       <div>
         <fieldset>
           <legend class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-            File Type Categories <span class="text-red-500" aria-hidden="true">*</span>
+            {{ _("imap_page.categories") }} <span class="text-red-500" aria-hidden="true">*</span>
           </legend>
           <div class="space-y-2">
             <template x-for="cat in categories" :key="cat.key">
@@ -891,7 +884,7 @@
             </template>
           </div>
           <p x-show="profileForm.allowed_categories.length === 0" class="mt-2 text-xs text-red-600" role="alert">
-            Select at least one category.
+            {{ _("imap_page.choose_category") }}
           </p>
         </fieldset>
       </div>
@@ -909,7 +902,7 @@
           class="px-4 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           style="min-height:40px;"
         >
-          Cancel
+          {{ _("common.cancel") }}
         </button>
         <button
           type="submit"
@@ -920,7 +913,7 @@
           <template x-if="savingProfile">
             <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
           </template>
-          <span x-text="editingProfile ? 'Save Changes' : 'Create Profile'"></span>
+          <span x-text="editingProfile ? {{ _('common.save_changes') | tojson | forceescape }} : {{ _('imap_page.create_profile') | tojson | forceescape }}"></span>
         </button>
       </div>
     </form>
@@ -940,12 +933,10 @@
 >
   <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-sm p-6" @click.stop>
     <h2 id="delete-profile-modal-title" class="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-      Delete Profile?
+      {{ _("imap_page.delete_profile_title") }}
     </h2>
     <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
-      Are you sure you want to delete the profile
-      <strong x-text="profileToDelete ? profileToDelete.name : ''"></strong>?
-      IMAP accounts using this profile will fall back to the global default.
+      {% set name %}<strong x-text="profileToDelete ? profileToDelete.name : ''"></strong>{% endset %}{{ (_("imap_page.delete_profile_text") | e).format(name=name) }}
     </p>
     <div class="flex justify-end gap-2">
       <button
@@ -954,7 +945,7 @@
         class="px-4 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
         style="min-height:40px;"
       >
-        Cancel
+        {{ _("common.cancel") }}
       </button>
       <button
         type="button"
@@ -966,10 +957,12 @@
         <template x-if="deletingProfile">
           <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
         </template>
-        Delete
+        {{ _("common.delete") }}
       </button>
     </div>
   </div>
+</div>
+
 </div>
 
 <script>
@@ -1197,7 +1190,7 @@ function imapAccountsApp() {
 
     profileName(id) {
       const p = this.profileById(id);
-      return p ? p.name : 'Unknown profile';
+      return p ? p.name : {{ _("imap_page.unknown_profile") | tojson }};
     },
 
     profileCategorySummary(id) {
@@ -1283,7 +1276,7 @@ function imapAccountsApp() {
         }
         const data = await resp.json();
         if (!resp.ok) {
-          this.formError = data.detail || 'Failed to save account.';
+          this.formError = data.detail || {{ _("imap_page.save_failed") | tojson }};
           return;
         }
         // Update local list
@@ -1299,9 +1292,9 @@ function imapAccountsApp() {
           }
         }
         this.closeModal();
-        this.showAlert('success', 'Saved', this.editingAccount ? 'Account updated.' : 'Account added successfully.');
+        this.showAlert('success', {{ _("integrations.saved_title") | tojson }}, this.editingAccount ? {{ _("imap_page.updated") | tojson }} : {{ _("imap_page.added") | tojson }});
       } catch (err) {
-        this.formError = `Network error: ${err.message || 'Unknown error'}. Please try again.`;
+        this.formError = {{ _("common.unreachable") | tojson }};
       } finally {
         this.saving = false;
       }
@@ -1336,7 +1329,7 @@ function imapAccountsApp() {
         const data = await resp.json();
         this.testResult = data;
       } catch (err) {
-        this.testResult = { success: false, message: `Network error: ${err.message || 'Unknown error'}` };
+        this.testResult = { success: false, message: {{ _("common.unreachable") | tojson }} };
       } finally {
         this.testing = false;
       }
@@ -1351,12 +1344,12 @@ function imapAccountsApp() {
         });
         const data = await resp.json();
         if (data.success) {
-          this.showAlert('success', `${acct.name}: Connection OK`, data.message);
+          this.showAlert('success', {{ _("imap_page.test_ok") | tojson }}.replace('{name}', () => acct.name), data.message);
         } else {
-          this.showAlert('error', `${acct.name}: Connection Failed`, data.message);
+          this.showAlert('error', {{ _("imap_page.test_bad") | tojson }}.replace('{name}', () => acct.name), data.message);
         }
       } catch (err) {
-        this.showAlert('error', 'Test Failed', `Network error: ${err.message || 'Unknown error'}`);
+        this.showAlert('error', {{ _("integrations.test_failed") | tojson }}, {{ _("common.unreachable") | tojson }});
       } finally {
         this.testingId = null;
       }
@@ -1381,15 +1374,15 @@ function imapAccountsApp() {
           if (this.quota.max_mailboxes !== null && this.quota.max_mailboxes > 0) {
             this.quota.can_add = this.quota.current_count < this.quota.max_mailboxes;
           }
-          this.showAlert('success', 'Deleted', `"${this.accountToDelete.name}" has been removed.`);
+          this.showAlert('success', {{ _("common.deleted") | tojson }}, {{ _("common.removed") | tojson }}.replace('{name}', () => this.accountToDelete.name));
           this.deleteModalOpen = false;
           this.accountToDelete = null;
         } else {
           const data = await resp.json();
-          this.showAlert('error', 'Delete Failed', data.detail || 'Could not delete account.');
+          this.showAlert('error', {{ _("common.delete_failed") | tojson }}, data.detail || {{ _("imap_page.remove_failed") | tojson }});
         }
       } catch (err) {
-        this.showAlert('error', 'Delete Failed', `Network error: ${err.message || 'Unknown error'}`);
+        this.showAlert('error', {{ _("common.delete_failed") | tojson }}, {{ _("common.unreachable") | tojson }});
       } finally {
         this.deleting = false;
       }
@@ -1429,7 +1422,7 @@ function imapAccountsApp() {
 
     async saveProfile() {
       if (this.profileForm.allowed_categories.length === 0) {
-        this.profileFormError = 'Select at least one category.';
+        this.profileFormError = {{ _("imap_page.choose_category") | tojson }};
         return;
       }
       this.profileFormError = null;
@@ -1456,7 +1449,7 @@ function imapAccountsApp() {
         }
         const data = await resp.json();
         if (!resp.ok) {
-          this.profileFormError = data.detail || 'Failed to save profile.';
+          this.profileFormError = data.detail || {{ _("imap_page.profile_save_failed") | tojson }};
           return;
         }
         // Flatten response into the same shape used locally
@@ -1475,9 +1468,9 @@ function imapAccountsApp() {
           this.profiles.push(normalized);
         }
         this.closeProfileModal();
-        this.showAlert('success', 'Saved', this.editingProfile ? 'Profile updated.' : 'Profile created.');
+        this.showAlert('success', {{ _("integrations.saved_title") | tojson }}, this.editingProfile ? {{ _("imap_page.profile_updated") | tojson }} : {{ _("imap_page.profile_created") | tojson }});
       } catch (err) {
-        this.profileFormError = `Network error: ${err.message || 'Unknown error'}. Please try again.`;
+        this.profileFormError = {{ _("common.unreachable") | tojson }};
       } finally {
         this.savingProfile = false;
       }
@@ -1501,15 +1494,15 @@ function imapAccountsApp() {
           this.profiles = this.profiles.filter(p => p.id !== deletedId);
           // Clear profile_id on accounts that referenced this profile
           this.accounts.forEach(a => { if (a.profile_id === deletedId) a.profile_id = null; });
-          this.showAlert('success', 'Deleted', `Profile "${this.profileToDelete.name}" removed.`);
+          this.showAlert('success', {{ _("common.deleted") | tojson }}, {{ _("common.removed") | tojson }}.replace('{name}', () => this.profileToDelete.name));
           this.deleteProfileModalOpen = false;
           this.profileToDelete = null;
         } else {
           const data = await resp.json();
-          this.showAlert('error', 'Delete Failed', data.detail || 'Could not delete profile.');
+          this.showAlert('error', {{ _("common.delete_failed") | tojson }}, data.detail || {{ _("imap_page.profile_remove_failed") | tojson }});
         }
       } catch (err) {
-        this.showAlert('error', 'Delete Failed', `Network error: ${err.message || 'Unknown error'}`);
+        this.showAlert('error', {{ _("common.delete_failed") | tojson }}, {{ _("common.unreachable") | tojson }});
       } finally {
         this.deletingProfile = false;
       }

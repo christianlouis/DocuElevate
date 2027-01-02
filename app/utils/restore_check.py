@@ -20,7 +20,14 @@ from app.utils.pdf_unlock import UNLOCKED_SUFFIX
 logger = logging.getLogger(__name__)
 
 _PAGE_SIZE = 500
-_PATHS = ("original_file_path", "processed_file_path", "original_pdfa_path", "processed_pdfa_path", "scan_archive_path")
+_PATHS = (
+    "original_file_path",
+    "sent_file_path",
+    "processed_file_path",
+    "original_pdfa_path",
+    "processed_pdfa_path",
+    "scan_archive_path",
+)
 _FOLDERS = ("original", "processed")
 
 MATCH, TIME_GAP, DIFFERENT = "match", "time_gap", "different"
@@ -110,7 +117,8 @@ def _file_state(
     if path.stat().st_size == 0 and row.file_size:
         return "empty"
     # The stored hash belongs to the file the person sent. Every other copy has other bytes on purpose.
-    if hashes and column == "original_file_path" and not path.name.endswith(UNLOCKED_SUFFIX):
+    sent = "sent_file_path" if row.sent_file_path else "original_file_path"
+    if hashes and column == sent and not path.name.endswith(UNLOCKED_SUFFIX):
         report.hashes += 1
         if _sha256(path) != row.filehash:
             return "changed"

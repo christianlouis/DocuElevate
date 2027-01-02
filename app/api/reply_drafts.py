@@ -25,7 +25,7 @@ from app.services.letter_fonts import OWN_FONT
 from app.services.letter_layout import LOOKS, look_of, page_count, page_image
 from app.services.letter_pdf import Address, LetterError
 from app.services.reply_letter import LETTER, REPLY
-from app.utils import reply_ai
+from app.utils import asked_documents, reply_ai
 from app.utils.i18n import detect_language, translate
 from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import get_current_owner_id
@@ -402,6 +402,42 @@ def write_draft(request: Request, draft_id: int, body: Notes, db: DbSession) -> 
     draft = own_draft(request, db, draft_id)  # it may have been changed, filed or deleted in the meantime
     try:
         service.replace_text(db, draft, parts[0], by_ai=True, notes=body.notes, check=parts[1])
+    except service.ReplyError as exc:
+        raise refused(request, exc) from exc
+    db.commit()
+    return draft_to_dict(db, draft)
+
+
+@router.post("/reply-drafts/{draft_id}/asked", summary="Find the documents the letter asks for")
+@require_login
+def find_asked(request: Request, draft_id: int, db: DbSession, again: bool = False) -> dict[str, Any]:
+    """Let the AI read which documents the answered letter asks for, and search the caller's own documents for them.
+
+    With ``again`` only the search runs once more, without AI, for example after a missing document was uploaded.
+    Nothing is put behind the letter; that is up to the person.
+    """
+    draft = own_draft(request, db, draft_id)
+    if draft.filed_at is not None:
+        raise refused(request, service.ReplyError("filed"))
+    if draft.kind != REPLY or not draft.file_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a reply answers a letter")
+    record = own_document(request, db, int(draft.file_id))
+    content = service.content_of(draft)
+    asked = content.get("asked") if again else None
+    if asked is None:
+        if not reply_ai.possible(db, record):
+            raise refused(request, service.ReplyError("ai_off"))
+        try:
+            asked = asked_documents.read(db, record, Address(**content["sender"]))
+        except Exception as exc:  # noqa: BLE001 - whatever the provider raises, the draft stays as it was
+            logger.warning("Requested documents not read for draft %s (%s)", draft_id, type(exc).__name__)
+        if asked is None:
+            raise refused(request, service.ReplyError("asked_failed"))
+    db.expire_all()
+    draft = own_draft(request, db, draft_id)  # it may have been changed, filed or deleted in the meantime
+    found = asked_documents.search(db, request, author(request), asked, int(record.id))
+    try:
+        service.keep_asked(db, draft, found)
     except service.ReplyError as exc:
         raise refused(request, exc) from exc
     db.commit()

@@ -1171,6 +1171,13 @@ class Settings(BaseSettings):
         le=99,
         description="Ask about a new document from this certainty on that it is in the archive already, in percent.",
     )
+    paper_keep_hint_enabled: bool = Field(
+        default=False,
+        description=(
+            "Say at a letter whether its paper has to be kept, and until when at least. Only rules with a source, no "
+            "AI. It never says that paper may be thrown away."
+        ),
+    )
     contract_review_ai_enabled: bool = Field(
         default=False,
         description=(
@@ -1194,11 +1201,27 @@ class Settings(BaseSettings):
             "with it without AI."
         ),
     )
+    deadline_rules_enabled: bool = Field(
+        default=False,
+        description=(
+            "Count the deadline to object to a German tax assessment by the rules of the law and show each step, "
+            "instead of taking the date the AI worked out. Other deadlines that start with the delivery of a letter "
+            "then stay without a date."
+        ),
+    )
     reply_ai_enabled: bool = Field(
         default=False,
         description=(
-            "Let the AI write a free reply from the letter and the person's notes, or a letter from notes alone, after a click. "
+            "Let the AI write a free reply from the letter and the person's notes, or a letter from notes alone, or "
+            "read which documents a letter asks for, after a click. "
             "One call per click at the default quality level. Cancellations and objections never use AI."
+        ),
+    )
+    letter_details_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI read the terms of a contract or the items of a utility statement out of a letter, after a "
+            "click. At most three calls per click at the default quality level."
         ),
     )
     project_ai_enabled: bool = Field(
@@ -1491,6 +1514,14 @@ class Settings(BaseSettings):
         description=(
             "Time stamps per run; a run starts every 5 seconds. The default service asks for 15 seconds between "
             "two requests, so raise this only for a service that allows it."
+        ),
+    )
+
+    arrival_stamp_renewal_enabled: bool = Field(
+        default=False,
+        description=(
+            "Renew time stamps one year before their certificates run out: one new stamp covers thousands of old ones. "
+            "Runs once a day. Default: False."
         ),
     )
 
@@ -2246,6 +2277,13 @@ class Settings(BaseSettings):
         description=(
             "Maximum number of Qdrant points sent in one upsert request. "
             "Large documents are split across requests to stay below Qdrant payload limits."
+        ),
+    )
+    vector_index_in_memory: bool = Field(
+        default=True,
+        description=(
+            "Keep a compressed copy of all document vectors in the memory of Qdrant (about 1.6 KB per text passage), "
+            "so that a search does not read thousands of vectors from disk."
         ),
     )
     vector_index_timeout_seconds: float = Field(

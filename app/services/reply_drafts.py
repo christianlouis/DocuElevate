@@ -171,7 +171,8 @@ def contract_of(db: Session, record: FileRecord) -> Contract | None:
     )
 
 
-def _contract_letters(db: Session, contract: Contract) -> list[FileRecord]:
+def contract_letters(db: Session, contract: Contract) -> list[FileRecord]:
+    """Return the newest letters of a contract that belong to the same person."""
     return (
         db.query(FileRecord)
         .join(ContractDocument, ContractDocument.file_id == FileRecord.id)
@@ -332,7 +333,7 @@ def create(
         return known
     letters = [record] if record is not None else []
     if contract is not None:
-        letters += [one for one in _contract_letters(db, contract) if record is None or one.id != record.id]
+        letters += [one for one in contract_letters(db, contract) if record is None or one.id != record.id]
     if record is None and letters:
         record = letters[0]
     if contract is not None:
@@ -491,6 +492,14 @@ def replace_text(db: Session, draft: LetterDraft, parts: dict[str, str], **more:
     before = {f"{name}_before": content.get(name) if name in parts else None for name in ("body", "subject", "closing")}
     content.update(**before, **parts, edited=True, marks=True, **more)
     draft.content = json.dumps(content, ensure_ascii=False)
+    db.flush()
+
+
+def keep_asked(db: Session, draft: LetterDraft, asked: list[dict[str, Any]]) -> None:
+    """Keep the list of documents that the letter asks for (#1944). The caller commits."""
+    if draft.filed_at is not None:
+        raise ReplyError("filed")
+    draft.content = json.dumps({**content_of(draft), "asked": asked}, ensure_ascii=False)
     db.flush()
 
 

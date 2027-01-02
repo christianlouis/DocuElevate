@@ -10,6 +10,123 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.0 (2027-01-02)
+
+
+## v0.278.83 (2027-01-02)
+
+### Bug Fixes
+
+- Keep a compressed copy of the document vectors in memory so searches by meaning do not time out
+  ([#2174](https://github.com/christianlouis/DocuElevate/pull/2174),
+  [`7806672`](https://github.com/christianlouis/DocuElevate/commit/78066722e574c77083d40a0bb01f68bc2504c8d2))
+
+
+## v0.278.82 (2027-01-02)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`aeea8fb`](https://github.com/christianlouis/DocuElevate/commit/aeea8fb216a5e881d2726135fc1a78cfec3a4d0c))
+
+### Features
+
+- **i18n**: Complete the web texts in ten languages
+  ([#2172](https://github.com/christianlouis/DocuElevate/pull/2172),
+  [`572eb1f`](https://github.com/christianlouis/DocuElevate/commit/572eb1f474ef49f28f701f081b45495474f8ea94))
+
+### Testing
+
+- Log network changes beside browser tests, refresh the roadmap
+  ([#2173](https://github.com/christianlouis/DocuElevate/pull/2173),
+  [`b332949`](https://github.com/christianlouis/DocuElevate/commit/b3329495cbed4c0b4f31025768d55dc2e719d74b))
+
+
+## Unreleased
+
+### Testing
+
+- Log network changes beside browser tests, refresh the roadmap
+  ([#2173](https://github.com/christianlouis/DocuElevate/pull/2173),
+  [`b332949`](https://github.com/christianlouis/DocuElevate/commit/b3329495cbed4c0b4f31025768d55dc2e719d74b))
+
+
+## v0.278.81 (2027-01-01)
+
+### Bug Fixes
+
+- **storage**: Remove received files once the original is stored
+  ([#2171](https://github.com/christianlouis/DocuElevate/pull/2171),
+  [`110508c`](https://github.com/christianlouis/DocuElevate/commit/110508c8ff6fb4db3ad8cfc28a6d06dbc33a4c31))
+
+
+## v0.278.80 (2027-01-01)
+
+### Features
+
+- Number paper originals and say which paper has to be kept
+  ([#2163](https://github.com/christianlouis/DocuElevate/pull/2163),
+  [`fc4feec`](https://github.com/christianlouis/DocuElevate/commit/fc4feec22d80839d8c8cf8baec18b5cf0d20edc3))
+
+- Show sent letters, collect requested documents and count objection deadlines
+  ([#2159](https://github.com/christianlouis/DocuElevate/pull/2159),
+  [`f00df97`](https://github.com/christianlouis/DocuElevate/commit/f00df97824a051a0066e901f37275301bccd9989))
+
+
+## v0.278.79 (2027-01-01)
+
+### Features
+
+- Recognise duplicates without text and in Tribe post, compare them in the app
+  ([#2164](https://github.com/christianlouis/DocuElevate/pull/2164),
+  [`46fe756`](https://github.com/christianlouis/DocuElevate/commit/46fe756d37192346ffb1e400065dcf6ccb3b6295))
+
+
+## v0.278.78 (2027-01-01)
+
+### Features
+
+- Time stamps on files as they were sent, and their renewal
+  ([#2161](https://github.com/christianlouis/DocuElevate/pull/2161),
+  [`1c4ed24`](https://github.com/christianlouis/DocuElevate/commit/1c4ed2459c02bcb8600840e44ac64541eafd5738))
+
+
+## v0.278.77 (2027-01-01)
+
+### Bug Fixes
+
+- Translate the pages that still had fixed English texts
+  ([#2156](https://github.com/christianlouis/DocuElevate/pull/2156),
+  [`bba54ac`](https://github.com/christianlouis/DocuElevate/commit/bba54ace4078d3123dd5b80bd7488ef20af284f3))
+
+
+## v0.278.76 (2027-01-01)
+
+### Features
+
+- Help with contracts, prices, utility statements, receipts and papers
+  ([#2162](https://github.com/christianlouis/DocuElevate/pull/2162),
+  [`9dfa75e`](https://github.com/christianlouis/DocuElevate/commit/9dfa75e18c149c2954c7b85751a488a8d3227eba))
+
+
+## v0.278.75 (2027-01-01)
+
+### Features
+
+- List everything that is missing and fetch it from portals
+  ([#2165](https://github.com/christianlouis/DocuElevate/pull/2165),
+  [`7cd3d26`](https://github.com/christianlouis/DocuElevate/commit/7cd3d26a9feab1a7bbfa525fb1e2114dc714e012))
+
+
+## v0.278.74 (2027-01-01)
+
+### Bug Fixes
+
+- Make each scheduled dump once, add home server templates
+  ([#2166](https://github.com/christianlouis/DocuElevate/pull/2166),
+  [`3da0d1f`](https://github.com/christianlouis/DocuElevate/commit/3da0d1feca52377930f6f464ac2dd87c9f6eedab))
+
+
 ## v0.278.73 (2027-01-01)
 
 ### Features

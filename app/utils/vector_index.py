@@ -210,6 +210,12 @@ def _embedding_batches(chunks: list[TextChunk], token_budget: int) -> Iterable[l
         yield batch
 
 
+# One byte instead of four per dimension, always in memory. Without it Qdrant reads the vectors it compares from
+# disk, a few KB at a time, as soon as the operating system needs the memory for something else. The original
+# vectors stay on disk, so the copy can be dropped again at any time.
+IN_MEMORY_COPY = {"scalar": {"type": "int8", "quantile": 0.99, "always_ram": True}}
+
+
 class QdrantVectorIndex:
     """Small HTTP client covering the Qdrant operations DocuElevate needs."""
 
@@ -254,17 +260,22 @@ class QdrantVectorIndex:
             self._request(
                 "PUT",
                 f"/collections/{self.collection}",
-                {"vectors": {"size": dimensions, "distance": "Cosine"}},
+                {
+                    "vectors": {"size": dimensions, "distance": "Cosine"},
+                    **({"quantization_config": IN_MEMORY_COPY} if settings.vector_index_in_memory else {}),
+                },
                 expected=(200, 201),
             )
         else:
-            config = response.json().get("result", {}).get("config", {}).get("params", {}).get("vectors", {})
+            collection_config = response.json().get("result", {}).get("config", {})
+            config = collection_config.get("params", {}).get("vectors", {})
             current_size = config.get("size") if isinstance(config, dict) else None
             if current_size is not None and int(current_size) != dimensions:
                 raise VectorIndexError(
                     f"Collection {self.collection!r} uses {current_size} dimensions, but "
                     f"{embedding_signature()!r} returned {dimensions}"
                 )
+            self._apply_in_memory_copy(collection_config)
 
         # Qdrant needs payload indexes to evaluate tenant and document filters
         # before vector ranking without scanning the whole shared collection.
@@ -282,6 +293,27 @@ class QdrantVectorIndex:
                 {"field_name": field_name, "field_schema": field_schema},
                 expected=(200, 201),
             )
+
+    def _apply_in_memory_copy(self, collection_config: dict[str, Any]) -> None:
+        """Add or drop the compressed copy of an existing collection when the setting asks for it.
+
+        Qdrant rebuilds its segments in the background and keeps answering from the old ones. Quantization that
+        an operator set up differently is left alone. A failure only costs speed, so it never stops the indexing.
+        """
+        if "quantization_config" not in collection_config:
+            return
+        current = collection_config["quantization_config"]
+        if settings.vector_index_in_memory and current is None:
+            wanted: dict[str, Any] | str = IN_MEMORY_COPY
+        elif not settings.vector_index_in_memory and current == IN_MEMORY_COPY:
+            wanted = "Disabled"
+        else:
+            return
+        try:
+            self._request("PATCH", f"/collections/{self.collection}", {"quantization_config": wanted})
+            logger.info("Changed the in-memory copy of collection %s: %s", self.collection, wanted)
+        except VectorIndexError as exc:
+            logger.warning("Could not change the in-memory copy of collection %s: %s", self.collection, exc)
 
     @staticmethod
     def _owner_condition(owner_id: str | None) -> dict[str, Any]:

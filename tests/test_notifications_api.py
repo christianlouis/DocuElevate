@@ -581,6 +581,20 @@ class TestPreferences:
             _cleanup(app)
 
     @pytest.mark.unit
+    def test_event_labels_are_in_the_language_of_the_person(self, notif_engine):
+        """Every event has a text of its own in the translations."""
+        from app.main import app
+
+        client = _make_client(notif_engine)
+        try:
+            resp = client.get("/api/user-notifications/preferences", headers={"Accept-Language": "de"})
+            labels = resp.json()["event_labels"]
+            assert labels["document.processed"] == "Dokument ist fertig"
+            assert not [label for label in labels.values() if label.startswith("notifications.")]
+        finally:
+            _cleanup(app)
+
+    @pytest.mark.unit
     def test_update_preferences(self, notif_engine, notif_session):
         """Updating preferences should persist the changes."""
         from app.main import app

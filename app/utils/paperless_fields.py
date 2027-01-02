@@ -315,3 +315,45 @@ def resolve_handover(
     if tag_ids:
         data["tags"] = tag_ids
     return HandoverResult(data=data, skipped=skipped)
+
+
+NUMBER_SENT = "sent"
+NUMBER_TAKEN = "taken"
+NUMBER_FAILED = "failed"
+
+
+def set_archive_number(
+    host: str,
+    headers: dict[str, str],
+    document_id: int,
+    number: int | None,
+    previous: int | None = None,
+    timeout: float = 30,
+) -> str:
+    """Write the number of the paper original into the archive serial number of a Paperless document (#1949).
+
+    A number that somebody gave the document in Paperless stays. Only *previous*, the number DocuElevate sent before, is
+    replaced. ``None`` as *number* takes it away.
+
+    Returns:
+        ``sent``, or ``taken`` when the document has another number or another document has this one.
+
+    Raises:
+        requests.RequestException: When Paperless does not answer or refuses for another reason.
+    """
+    url = f"{host.rstrip('/')}/api/documents/{document_id}/"
+    response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+    response.raise_for_status()
+    document = response.json()
+    present = document.get("archive_serial_number") if isinstance(document, dict) else None
+    if present == number:
+        return NUMBER_SENT
+    if present is not None and present != previous:
+        return NUMBER_TAKEN
+    response = requests.patch(
+        url, headers=headers, json={"archive_serial_number": number}, timeout=timeout, allow_redirects=False
+    )
+    if response.status_code == 400:  # the number has to be unique there, also among documents in its trash
+        return NUMBER_TAKEN
+    response.raise_for_status()
+    return NUMBER_SENT

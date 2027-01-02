@@ -832,6 +832,72 @@ def relink_files_command(
     )
 
 
+@cli.command("renew-stamps", help=translate("cli.renew_help"))
+@click.option("--json-output", is_flag=True, help=translate("cli.relink_json"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.renew_apply"))
+@click.pass_context
+def renew_stamps_command(ctx: click.Context, json_output: bool, apply_: bool) -> None:
+    """Show which time stamps run out within a year, and renew them with --apply (#2108)."""
+    from app import database
+    from app.utils import stamp_renewal
+
+    json_output = json_output or ctx.obj["fmt"] == "json"
+    covered, problem = 0, None
+    if apply_:
+        stamp_renewal.note_expiry()
+        try:
+            for _ in range(stamp_renewal.MAX_TREES):
+                if not (done := stamp_renewal.renew()):
+                    break
+                covered += done
+        except stamp_renewal.NotRenewed as exc:
+            problem = str(exc)
+    with database.SessionLocal() as db:
+        status = stamp_renewal.status(db)
+    first = status["first_expiry"]
+    report = {"dry_run": not apply_, "covered_now": covered, **status, "first_expiry": first and first.isoformat()}
+    if json_output:
+        _output(report, "json")
+    else:
+        if not apply_:
+            click.echo(translate("cli.renew_dry_run"))
+        for name in ("stamps", "renewed", "unread", "due", "lost", "requests"):
+            click.echo(f"{translate(f'cli.renew_{name}')}: {status[name]}")
+        click.echo(f"{translate('cli.renew_first')}: {first.date() if first else '-'}")
+        if apply_:
+            click.echo(f"{translate('cli.renew_covered')}: {covered}")
+    if problem:
+        raise click.ClickException(problem)
+
+
+@cli.command("received-files", help=translate("cli.received_help"))
+@click.option("--json-output", is_flag=True, help=translate("cli.relink_json"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.received_apply"))
+@click.pass_context
+def received_files_command(ctx: click.Context, json_output: bool, apply_: bool) -> None:
+    """Show uploaded files that were left in the work directory, and remove the useless ones with --apply (#2170)."""
+    from app import database
+    from app.utils.received_files import leftovers
+
+    with database.SessionLocal() as db:
+        report = leftovers(db, apply=apply_)
+    if json_output or ctx.obj["fmt"] == "json":
+        _output({"dry_run": not apply_, **report}, "json")
+        return
+    if not apply_:
+        click.echo(translate("cli.received_dry_run"))
+    _print_table(
+        [
+            {
+                translate("cli.received_group"): translate(f"cli.received_{name}"),
+                translate("cli.received_files"): counts["files"],
+                "MB": round(counts["bytes"] / 1_000_000, 1),
+            }
+            for name, counts in report.items()
+        ]
+    )
+
+
 @cli.command("restore-check", help=translate("cli.restore_help"))
 @click.option("--database-at", required=True, metavar="TIME", help=translate("cli.restore_database_at"))
 @click.option("--files-from", required=True, metavar="TIME", help=translate("cli.restore_files_from"))

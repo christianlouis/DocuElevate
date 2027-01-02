@@ -3133,6 +3133,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paper_keep_hint_enabled": {
+        "category": "Processing",
+        "description_key": "paper.setting_hint",
+        "description": "Say at a letter whether its paper has to be kept, and until when at least",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "contract_review_ai_enabled": {
         "category": "Processing",
         "description_key": "contracts.setting_review_ai",
@@ -3160,10 +3169,28 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "deadline_rules_enabled": {
+        "category": "Processing",
+        "description_key": "deadline_rule.setting",
+        "description": "Count the deadline to object to a German tax assessment by rules and show the steps",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "reply_ai_enabled": {
         "category": "Processing",
         "description_key": "reply.setting_ai",
         "description": "Let the AI write the text of a free reply or letter from a few notes, after a click",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "letter_details_ai_enabled": {
+        "category": "Processing",
+        "description_key": "letter_details.setting_ai",
+        "description": "Let the AI read contract terms and the items of a utility statement out of a letter, after a click",
         "type": "boolean",
         "sensitive": False,
         "required": False,
@@ -4096,6 +4123,17 @@ SETTING_METADATA = {
             "asks for 15 seconds between two requests."
         ),
         "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "arrival_stamp_renewal_enabled": {
+        "category": "PDF/A Archival",
+        "description": (
+            "Renew time stamps one year before their certificates run out. One new stamp covers thousands of old ones. "
+            "The backup page shows when the first ones run out."
+        ),
+        "type": "boolean",
         "sensitive": False,
         "required": False,
         "restart_required": False,
@@ -5356,6 +5394,14 @@ SETTING_METADATA = {
         "type": "integer",
         "min": 1,
         "max": 1000,
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "vector_index_in_memory": {
+        "category": "Knowledge Bridge",
+        "description": "Keep a compressed copy of all document vectors in the memory of Qdrant, so that searches stay fast on slow or busy disks. Takes about 1.6 KB per text passage. A change is applied when the next document is indexed.",
+        "type": "boolean",
         "sensitive": False,
         "required": False,
         "restart_required": False,

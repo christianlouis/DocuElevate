@@ -101,6 +101,7 @@ def test_image_upload_without_gotenberg(client: TestClient, tmp_path: Path, file
         owner_id=queued.call_args.kwargs["owner_id"],
         # The uploaded image, not the generated PDF, identifies the document for the duplicate check.
         source_filehash=hashlib.sha256(data.getvalue()).hexdigest(),
+        sent_file=queued.call_args.args[0],
     )
 
 

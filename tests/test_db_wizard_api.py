@@ -233,13 +233,13 @@ class TestDatabaseWizardView:
         """Test that the wizard page contains expected content."""
         response = client.get("/database-wizard")
         assert response.status_code == 200
-        assert "Database Configuration Wizard" in response.text
+        assert "Database assistant" in response.text
 
     def test_database_wizard_contains_tabs(self, client):
         """Test that the wizard page contains configure and migrate tabs."""
         response = client.get("/database-wizard")
-        assert "Configure Database" in response.text
-        assert "Migrate Data" in response.text
+        assert "Set up database" in response.text
+        assert "Move data" in response.text
 
     def test_database_wizard_has_skip_link(self, client):
         """Test that the wizard page includes a skip-to-content link."""

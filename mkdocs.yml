@@ -59,6 +59,7 @@ nav:
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Documents You Already Have: howto/DuplicateDocuments.md
+      - Find the Paper Again: howto/PaperOriginals.md
       - Edit the Pages of a Scan: howto/TurnPages.md
       - Correct the Recognized Text of a Scan: howto/CorrectText.md
       - Original and Versions: howto/DocumentVersions.md
@@ -89,6 +90,7 @@ nav:
       - Transactions of an Account: howto/BankLines.md
       - Payments and Receipts: howto/PaymentsAndReceipts.md
       - Reminders to Change a Standing Order: howto/StandingOrders.md
+      - What Is Missing: howto/MissingDocuments.md
       - Regular Mail That Does Not Arrive: howto/RegularMail.md
       - Print a Year as a Binder: howto/YearBinder.md
       - Start Your Assistant on a Property Year: howto/PropertyYearFile.md

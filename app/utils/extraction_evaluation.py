@@ -31,6 +31,7 @@ from urllib.parse import parse_qsl
 from app.models import MetadataCorrection
 from app.utils import metadata_learning
 from app.utils.ai_provider import estimate_message_tokens
+from app.utils.deadline_rules import settle
 from app.utils.document_facts import facts_allowed, parse_facts
 from app.utils.i18n import translate
 from app.utils.known_names import KnownNames
@@ -403,6 +404,7 @@ def extract_for_case(
     usage: dict[str, Any] | None = None,
     corrections: str = "",
     known_names_section: str = "",
+    deadline_rules: bool = False,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Ask one model for metadata with the production prompt.
 
@@ -410,7 +412,9 @@ def extract_for_case(
     model wrote it, before placeholder dates were removed. When ``usage`` is given, the token counts and cost
     of every request (including a re-ask) are added to it.
     """
-    messages = build_metadata_messages(text, corrections=corrections, known_names_section=known_names_section)
+    messages = build_metadata_messages(
+        text, corrections=corrections, known_names_section=known_names_section, deadline_rules=deadline_rules
+    )
     metadata: dict[str, Any] | None = None
     for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
         answer = chat(messages, model)
@@ -430,28 +434,61 @@ def extract_for_case(
     if metadata is None:
         return None, None
     raw_filename = metadata.get("filename") if isinstance(metadata.get("filename"), str) else None
-    return normalize_metadata(metadata, text), raw_filename
+    normalize_metadata(metadata, text)
+    if deadline_rules:
+        facts = settle(metadata.get("facts"), metadata, text)
+        if isinstance(facts, list):  # the answers are saved as JSON, and only dates are scored
+            facts = [{k: v for k, v in one.items() if k != "basis"} if isinstance(one, dict) else one for one in facts]
+        metadata["facts"] = facts
+    return metadata, raw_filename
+
+
+#: Parameter of a model specification that is meant for the evaluation and never sent to the model.
+_BY_RULE = "deadline_rules"
+
+
+def _expected(case: dict[str, Any], by_rule: bool) -> dict[str, Any]:
+    expected = dict(case.get("expected", {}))
+    if by_rule and expected.get("facts"):
+        expected["facts"] = [
+            {**one, "due_date": one.get("due_date_by_rule", one["due_date"])} for one in expected["facts"]
+        ]
+    return expected
 
 
 def run_model(
     chat: ChatFn, model: str, cases: Iterable[dict[str, Any]], corrections: str = "", known_names_section: str = ""
 ) -> list[dict[str, Any]]:
-    """Run cases with optional prompt sections and return the answers, raw filenames and latency."""
+    """Run cases with optional prompt sections and return the answers, raw filenames and latency.
+
+    ``deadline_rules=true`` in the model specification runs with ``DEADLINE_RULES_ENABLED`` (#1942): the gold date of a
+    deadline is then its ``due_date_by_rule``, where a case has one.
+    """
     results: list[dict[str, Any]] = []
+    by_rule = f"{_BY_RULE}=true" in model.partition("?")[2].split("&")
+    if by_rule:
+        name, _, query = model.partition("?")
+        model = "?".join(part for part in (name, "&".join(p for p in query.split("&") if _BY_RULE not in p)) if part)
     for case in cases:
         started = time.perf_counter()
         error: str | None = None
         usage: dict[str, Any] = {}
         try:
             actual, raw_filename = extract_for_case(
-                chat, model, case["text"], usage, corrections=corrections, known_names_section=known_names_section
+                chat,
+                model,
+                case["text"],
+                usage,
+                corrections=corrections,
+                known_names_section=known_names_section,
+                deadline_rules=by_rule,
             )
         except Exception as exc:  # noqa: BLE001 - one failing case must not stop the run
             logger.warning("Case %s failed for model %s: %s", case.get("id"), model, type(exc).__name__)
             actual, raw_filename, error = None, None, f"{type(exc).__name__}: {exc}"
         result = {
             "id": case.get("id"),
-            "expected": case.get("expected", {}),
+            "expected": _expected(case, by_rule),
             "actual": actual,
             "raw_filename": raw_filename,
             "text": case["text"],

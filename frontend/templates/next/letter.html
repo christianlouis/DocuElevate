@@ -2,13 +2,15 @@
    correction and then takes the parts marked with data-fresh from the new page. #}
 {% extends "next/_layout.html" %}
 {% import "next/_brands.html" as brands with context %}
+{% import "next/_posted.html" as posted with context %}
 {% block title %}{{ fields.title.shown }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">
     <link rel="stylesheet" href="/static/next/matters.css?v={{ version | urlencode }}">
     {% if signatures %}<link rel="stylesheet" href="/static/signatures.css?v={{ version | urlencode }}">{% endif %}
     {% if can_delete %}<link rel="stylesheet" href="/static/delete-document.css?v={{ version | urlencode }}">{% endif %}
     {% if can_edit or history %}<link rel="stylesheet" href="/static/turn-pages.css?v={{ version | urlencode }}">{% endif %}
-    {% if can_edit %}<link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">{% endif %}
+    {% if can_edit %}<link rel="stylesheet" href="/static/correct-text.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/paper-original.css?v={{ version | urlencode }}">{% endif %}
     {% if history %}<link rel="stylesheet" href="/static/versions.css?v={{ version | urlencode }}">{% endif %}{% endblock %}
 {% set multi = receivers or copies.having or copies.takers or (persons and not persons[0].is_self) or can_bring_back or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
@@ -49,6 +51,16 @@
           <li data-task="{{ one.id }}" data-label="{{ one.label }}">
             <div class="info"><strong>{{ one.label }}</strong>
               <span{% if one.late %} class="late"{% endif %}>{{ [one.amount, format_date_l10n(one.due) if one.due else "", _("upcoming.group_overdue") if one.late else ""] | select | join(" · ") }}</span></div>
+            {% if one.steps %}
+            <details class="counted">
+              <summary>{{ _("deadline_rule.how") if one.due else _("deadline_rule.no_date") }}</summary>
+              {% if one.evidence %}<blockquote>{{ one.evidence }}</blockquote>{% endif %}
+              {% if one.due %}<ol>{% for step in one.steps %}<li>{{ _("deadline_rule." ~ step.key, **step["values"]) }}</li>{% endfor %}</ol>
+              <p>{{ _("deadline_rule.check") }}</p>
+              <p>{% for number in (122, 108, 355) %}<a href="https://www.gesetze-im-internet.de/ao_1977/__{{ number }}.html" target="_blank" rel="noopener">§ {{ number }} AO</a> {% endfor %}</p>
+              {% else %}<p>{{ _("deadline_rule.unknown") }}</p>{% endif %}
+            </details>
+            {% endif %}
             {% if one.can_pay or can_edit %}
             <span class="acts">
               {% if one.can_pay %}<a class="textbtn" href="/upcoming?pay={{ one.id }}" aria-label="{{ _('next.upcoming.pay') }}: {{ one.label }}">{{ _("next.upcoming.pay") }}</a>{% endif %}
@@ -64,6 +76,7 @@
         </ul>
       </section>
       {% endif %}
+      {% for one in helps if one.key != "receipt" %}<p class="state"><a href="{{ one.path }}">{{ _("living.help_" ~ one.key) }}</a></p>{% endfor %}
       <div class="fields">
         {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
         {% if multi %}
@@ -82,6 +95,11 @@
           {%- if not (place.topic or place.copies) %}{{ _("next.letter.only_here") }}{% endif %}</b>
           <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}
         </button>
+        {% endif %}
+        {% if paper or can_edit %}
+        {% if can_edit %}<button type="button" class="field" data-paper-open>{% else %}<div class="field">{% endif %}
+          <span>{{ _("paper.on_paper") }}</span><b{% if not paper %} class="blank"{% endif %}>{{ [_("paper.number_short", number=paper.number), paper.place] | select | join(" · ") if paper else _("paper.give_short") }}</b>
+        {% if can_edit %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("folder", 16) }}</button>{% else %}</div>{% endif %}
         {% endif %}
         {% if scan %}
         <a class="field" href="/files/splits?scan={{ scan.id }}"><span>{{ _("next.letter.scan_letters") if scan.whole else _("next.letter.scan") }}</span><b>{{ _("next.stack.letters_many", count=scan.letters) if scan.whole else scan.title }}</b>{{ ui.icon("right", 16) }}</a>
@@ -105,15 +123,18 @@
       </div>
       {% if place.failed %}<p class="state">{{ _("next.letter.failed", names=place.failed | map(attribute="label") | join(", ")) }} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a></p>{% endif %}
       {% if place.outdated %}<p class="state">{{ _("next.letter.outdated") }} <button type="button" class="textbtn" data-refile>{{ _("next.letter.refile") }}</button></p>{% endif %}
+      {% with keep_class = "state" %}{% include "components/paper_keep.html" %}{% endwith %}
       {% with stamp_class = "state" %}{% include "components/arrival_stamp.html" %}{% endwith %}
       {% include "components/document_history.html" %}
       <div class="actions">
         <a class="outline" href="/api/files/{{ file.id }}/download?version={{ 'processed' if file.processed_file_path else 'original' }}">{{ _("next.letter.download") }}</a>
         {% if can_edit and file.processed_file_path %}<button type="button" class="textbtn" data-turn-pages>{{ _("turn_pages.button") }}</button>
         <button type="button" class="textbtn" data-correct-text>{{ _("correct_text.button") }}</button>{% endif %}
+        {% for one in helps if one.key == "receipt" %}<a class="textbtn" href="{{ one.path }}">{{ _("living.help_receipt") }}</a>{% endfor %}
         {% if can_reply %}<a class="textbtn" href="/files/{{ file.id }}/reply">{{ _("reply.write") }}</a>{% endif %}
         {% if can_send %}<a class="textbtn" href="/files/{{ file.id }}/send">{{ _("send.button") }}</a>{% endif %}
         {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
+        {% if can_post %}<button type="button" class="textbtn" data-open="posted">{{ _("posted.add") }}</button>{% endif %}
         {% if can_delete %}<button type="button" class="textbtn" data-remove>{{ _("next.letter.delete") }}</button>{% endif %}
         <a class="textbtn" href="?ui=classic">{{ _("next.letter.classic") }}</a>
       </div>
@@ -143,6 +164,7 @@
 {% if can_edit %}
 {% include "components/turn_pages.html" %}
 {% include "components/correct_text.html" %}
+{% include "components/paper_original.html" %}
 {% call ui.dialog("edit", "") %}
 <form id="edit-form" novalidate>
   <input id="edit-value" name="value" maxlength="300" autocomplete="off" aria-labelledby="edit-title" aria-describedby="edit-hint">
@@ -177,6 +199,7 @@
 </div>
 {% endcall %}
 {% endif %}
+{% if can_post %}{{ posted.dialog([{"id": file.id, "title": file.document_title or file.original_filename}], today) }}{% endif %}
 {% if matter.can_place %}
 {% call ui.dialog("letters", _("next.matters.choose")) %}
 {% if matter.hint %}
@@ -235,9 +258,11 @@
 {% endblock %}
 {% block js %}{% if signatures and can_edit %}<script src="/static/js/signatures.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_split %}<script src="/static/js/split-document.js?v={{ version | urlencode }}" defer></script>
-    {% endif %}{% if matter.can_place %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if can_post %}<script src="/static/next/posted.js?v={{ version | urlencode }}" defer></script>
+    {% endif %}{% if matter.can_place or can_post %}<script src="/static/next/letter-picker.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_edit %}<script src="/static/js/turn-pages.js?v={{ version | urlencode }}" defer></script>
     <script src="/static/js/correct-text.js?v={{ version | urlencode }}" defer></script>
+    <script src="/static/js/paper-original.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if can_delete %}<script src="/static/js/delete-document.js?v={{ version | urlencode }}" defer></script>
     {% endif %}{% if history %}<script src="/static/js/versions.js?v={{ version | urlencode }}" defer></script>
     {% endif %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}

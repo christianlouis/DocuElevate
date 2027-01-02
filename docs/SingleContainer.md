@@ -99,7 +99,8 @@ Images are published for **linux/amd64** and **linux/arm64** (one tag, Docker pi
 | Raspberry Pi 3 / Zero 2 W | not recommended | 1 GB RAM / 512 MB is too little |
 | 32-bit ARM (armv7: Pi OS 32-bit, older NAS) | **no** | Several Python dependencies have no 32-bit ARM builds. |
 | Proxmox | yes | Docker in a VM or in an unprivileged LXC container with `nesting=1` |
-| Unraid, TrueNAS SCALE, Portainer | yes | plain Docker container with one volume |
+| Unraid, TrueNAS SCALE, CasaOS / ZimaOS | yes | with a [template](#templates-for-unraid-truenas-and-casaos) |
+| Portainer | yes | plain Docker container with one volume |
 
 The image has three content layers: system, Python packages and app. An update that only changes the app downloads the
 last one, about 15 MB; updated Python packages or system packages add about 190 MB and 120 MB. PostgreSQL client tools
@@ -108,6 +109,32 @@ are not included, because lite stores its data in SQLite.
 Measured on amd64 (December 2026): about 330 MB to download, about 1 GB on disk, about **0.8 GB RAM** after start with `LITE_WORKER_CONCURRENCY=2`.
 
 Lite is designed for one household with up to about 10,000 documents. Beyond that, or for many users at once, use the full setup with PostgreSQL.
+
+## Templates for Unraid, TrueNAS and CasaOS
+
+DocuElevate is not in the app stores of these systems yet. You can use the templates from the repository. Each one runs
+the lite image with one folder for all data.
+
+In every template, set `EXTERNAL_HOSTNAME` to the address and port you type in your browser, for example
+`192.168.1.20:8000`. Any other address is refused with `Invalid host header`. The first password is in
+`secrets/admin_password` inside the data folder; sign in as `admin`.
+
+| System | Template | How to install it | Data folder |
+|---|---|---|---|
+| Unraid | [`examples/unraid/docuelevate.xml`](https://github.com/christianlouis/DocuElevate/blob/main/examples/unraid/docuelevate.xml) | Save the file as `/boot/config/plugins/dockerMan/templates-user/my-docuelevate.xml`. Then open **Docker → Add Container** and choose it under **Template**. | `/mnt/user/appdata/docuelevate` |
+| TrueNAS (24.10 or newer) | [`examples/truenas/docker-compose.yaml`](https://github.com/christianlouis/DocuElevate/blob/main/examples/truenas/docker-compose.yaml) | Create a dataset. Then open **Apps → Discover Apps**, the menu with the three dots, **Install via YAML**, paste the file and change the two marked lines. | your dataset |
+| CasaOS, ZimaOS | [`examples/casaos/docker-compose.yml`](https://github.com/christianlouis/DocuElevate/blob/main/examples/casaos/docker-compose.yml) | Open **App Store → Custom Install → Import** and paste the file. | `/DATA/AppData/docuelevate` |
+
+**Update.** Unraid: **Docker → Check for Updates**, then **Apply update**. TrueNAS: pull the image again and restart the
+app. CasaOS: open the settings of the app and check for an update. The documents stay in the data folder; the database
+is brought up to date at the start. Make a backup first.
+
+**Backup.** Stop the app, copy the whole data folder, start it again. Documents, database and the key for stored
+credentials belong together, see [the `/data` volume](#the-data-volume).
+
+**What was tested (January 2027).** The settings of each template were started with Docker on Linux: first start,
+sign-in, one processed document, a restart with the document still there. Nobody has tried the templates on a real
+Unraid, TrueNAS or CasaOS system yet, so menu names may differ. Please report what does not fit.
 
 ## Local AI
 

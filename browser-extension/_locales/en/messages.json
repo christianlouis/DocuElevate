@@ -231,13 +231,13 @@
     "message": "This page cannot be captured (only normal web pages work)."
   },
   "statementsTitle": {
-    "message": "Fetch statements"
+    "message": "Fetch what is missing"
   },
   "statementsIntro": {
-    "message": "Shows which bank statements are missing in DocuElevate and leads you from account to account. You sign in and click at the bank yourself."
+    "message": "Shows which bank statements and other documents are missing in DocuElevate and leads you from page to page. You sign in and click there yourself."
   },
   "statementsMonth": {
-    "message": "Month"
+    "message": "Statements for"
   },
   "statementsLoad": {
     "message": "Show"
@@ -311,10 +311,10 @@
     "message": "Without the permission the extension cannot notice your download. Choose the PDF here after downloading it."
   },
   "statementNoStep": {
-    "message": "Open the page of an account first."
+    "message": "Open a page from the list first."
   },
   "notifyStatementTitle": {
-    "message": "Statement sent"
+    "message": "Sent to DocuElevate"
   },
   "notifyManySent": {
     "message": "$COUNT$ PDFs sent",
@@ -334,5 +334,26 @@
         "content": "$2"
       }
     }
+  },
+  "missingLoad": {
+    "message": "Show other missing documents"
+  },
+  "missingNone": {
+    "message": "Apart from statements, nothing is missing."
+  },
+  "missingNoPage": {
+    "message": "No web address is stored for this sender. Enter one in DocuElevate under \"What is missing\", or choose the PDF below."
+  },
+  "missingTab": {
+    "message": "It is the PDF in this tab"
+  },
+  "missingSkip": {
+    "message": "Skip"
+  },
+  "missingNotAllowed": {
+    "message": "Your API token may not read this list. Create a token in DocuElevate that may read and upload."
+  },
+  "missingNotThere": {
+    "message": "Your DocuElevate does not have this list. It comes with a newer version, or it is switched off."
   }
 }

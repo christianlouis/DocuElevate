@@ -239,10 +239,12 @@ def list_attention_items(
     """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585).
 
     ``ways`` of a failed delivery are the ways out that can help, each with the request that takes it; ``null`` when
-    several storages are concerned.
+    several storages are concerned. ``versions`` of a duplicate are the new document and the one in the archive, or
+    ``null`` when the reader may not see both.
     """
     from app.utils.attention_feed import feed_entry, in_order
-    from app.utils.attention_items import KIND_DELIVERY, visible_items
+    from app.utils.attention_items import KIND_DELIVERY, KIND_DUPLICATE, visible_items
+    from app.utils.duplicate_card import both_versions
     from app.utils.question_levels import LEVEL_WAIT, ROUND_SIZE, asked, rank_questions
     from app.views.decision_delivery import ways_out
 
@@ -262,6 +264,8 @@ def list_attention_items(
         entry = {**feed_entry(db, item, locale), "level": levels[int(item.id)]}
         if item.kind == KIND_DELIVERY:
             entry["ways"] = ways_out(db, request, item, entry["problems"], locale)
+        if item.kind == KIND_DUPLICATE:
+            entry["versions"] = both_versions(db, request, item, locale)
         entries.append(entry)
     return {"total": len(items), "can_wait": len(can_wait), "items": entries}
 

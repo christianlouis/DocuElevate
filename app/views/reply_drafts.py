@@ -18,6 +18,7 @@ from app.services import (
     letter_enclosures,
     letter_fonts,
     letter_looks,
+    letter_proofs,
     letter_proxy,
     letter_requests,
     letter_senders,
@@ -42,8 +43,8 @@ from app.services.reply_letter import (
     look_in,
     marked,
 )
+from app.utils import asked_documents, reply_ai
 from app.utils import letter_reading as reading
-from app.utils import reply_ai
 from app.utils.attention_items import document_name
 from app.utils.fact_reminders import instance_now
 from app.utils.i18n import detect_language, format_date, translate
@@ -125,6 +126,15 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         "wish": letter_requests.wish_of(draft),
         "gaps": service.gaps_of(db, draft, content),
         "enclosures": content.get("enclosures") or [],
+        "asked": asked_documents.shown(
+            db,
+            request,
+            str(draft.owner_id),
+            content["asked"],
+            [one["file_id"] for one in content.get("enclosures") or []],
+        )
+        if draft.filed_at is None and content.get("asked") is not None
+        else None,
         "lost_enclosures": letter_enclosures.lost(db, str(draft.owner_id), content.get("enclosures") or []),
         "proof": letter_proxy.state(
             letter_senders.find(db, str(draft.owner_id), content.get("sender_id")) if draft.filed_at is None else None,
@@ -150,6 +160,9 @@ def _draft_context(request: Request, db: Session, draft: LetterDraft) -> dict[st
         # A new address for a new content, so that the browser does not show the picture it already has.
         "print_key": print_key,
         "sent_letters": sent_as(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), []) if filed else [],
+        "posted_letters": letter_proofs.proofs_of(db, str(draft.owner_id), [int(filed.id)]).get(int(filed.id), [])
+        if filed
+        else [],
         "written_on": day_text(service.day_of(draft).isoformat()),
         "sources": {name: _source_text(db, request, content, name, contract) for name in names},
         "labels": {OBJECTION: reading.OBJECTION_LABELS, CANCELLATION: reading.CANCELLATION_LABELS}.get(

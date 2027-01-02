@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Comments & Annotations - {{ file.original_filename or 'Document' }} - DocuElevate{% endblock %}
+{% block title %}{{ _("file_view.annotations_title") }} - {{ file.original_filename or _("file_view.document") }} - {{ brand.name }}{% endblock %}
 
 {% block head_extra %}
   <script src="/static/js/list-return.js" defer></script>
@@ -570,7 +570,7 @@
 <div class="annotations-container">
 
   {% if error %}
-  <div class="error-box"><strong>Error:</strong> {{ error }}</div>
+  <div class="error-box"><strong>{{ _("common.error") }}:</strong> {{ error }}</div>
   {% elif file %}
 
   <!-- ── Back + header ── -->
@@ -579,8 +579,8 @@
        class="inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
       <i class="fas fa-list" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
     </a>
-    <a href="/files/{{ file.id }}" style="display:inline-flex;align-items:center;gap:0.4rem;color:#3b82f6;font-weight:600;text-decoration:none;" aria-label="Back to File Summary">
-      <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to File Summary
+    <a href="/files/{{ file.id }}" style="display:inline-flex;align-items:center;gap:0.4rem;color:#3b82f6;font-weight:600;text-decoration:none;" aria-label="{{ _('file_view.back') }}">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ _("file_view.back") }}
     </a>
   </div>
 
@@ -588,7 +588,7 @@
     <div>
       <div class="annotations-title">
         <i class="fas fa-comments" aria-hidden="true" style="color:#10b981;margin-right:0.4rem;"></i>
-        Comments &amp; Annotations
+        {{ _("file_view.annotations_title") }}
       </div>
       <div class="annotations-subtitle">{{ file.original_filename }}</div>
       {% if multi_user_enabled %}
@@ -616,9 +616,9 @@
   <div class="pdf-viewer-card">
     <div class="pdf-viewer-card-header">
       <i class="fas fa-file-pdf" aria-hidden="true" style="color:#ef4444;"></i>
-      Document Viewer
+      {{ _("file_view.viewer") }}
     </div>
-    <div id="embedpdf-viewer" aria-label="PDF document viewer"></div>
+    <div id="embedpdf-viewer" aria-label="{{ _('file_view.viewer') }}"></div>
   </div>
   {% endif %}
 
@@ -678,7 +678,7 @@
               </div>
               <div class="form-group">
                 <label for="annotation-type-input">{{ _("annotations.type") }}</label>
-                <select id="annotation-type-input" aria-label="Annotation type">
+                <select id="annotation-type-input" aria-label="{{ _('file_view.annotation_type') }}">
                   <option value="note">{{ _("annotations.type_note") }}</option>
                   <option value="highlight">{{ _("annotations.type_highlight") }}</option>
                   <option value="underline">{{ _("annotations.type_underline") }}</option>
@@ -750,7 +750,7 @@
 
   {% else %}
   <!-- file is None without error -->
-  <div class="error-box">Document not found.</div>
+  <div class="error-box">{{ _("metadata.not_found") }}</div>
   {% endif %}
 
 </div>

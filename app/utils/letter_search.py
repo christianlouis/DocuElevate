@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, load_only
 from app.config import settings
 from app.models import DocumentFact, DocumentRecipient, FileRecord, FileShare
 from app.services.duplicate_check import is_held
+from app.services.paper_originals import has_paper_number
 from app.utils.attention_items import KIND_EMERGENCY, KIND_MAIL, visible_items
 from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
@@ -197,7 +198,7 @@ def find_letters(
     if words:
         match = and_(*(_word(db, word, people) for word in words))
         ids = fulltext_match_ids(db, request, search.strip())
-        query = query.filter(or_(match, FileRecord.id.in_(ids)) if ids else match)
+        query = query.filter(or_(match, FileRecord.id.in_(ids), has_paper_number(search)))
     questions = open_questions(db, request)
     newness = novelty(db)
     limits = {

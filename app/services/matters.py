@@ -27,6 +27,7 @@ from app.models import (
     DocumentReference,
     FileRecord,
     LetterDraft,
+    LetterProof,
     Matter,
     MatterDocument,
     SentLetter,
@@ -138,9 +139,10 @@ def _retire_stack(db: Session, stack_id: int) -> None:
 
 
 def direction_of(db: Session, file_id: int) -> str:
-    """Return ``out`` for a letter that was written here (#1943) or posted from DocuElevate, else ``in``."""
-    if db.query(LetterDraft.id).filter(LetterDraft.filed_file_id == file_id).first() is not None:
-        return "out"
+    """Return ``out`` for a letter that was written here (#1943) or posted, from here or by hand, else ``in``."""
+    for column in (LetterDraft.filed_file_id, LetterProof.file_id):
+        if db.query(column).filter(column == file_id).first() is not None:
+            return "out"
     sent = db.query(SentLetter.id).filter(
         SentLetter.file_id == file_id, SentLetter.is_test.is_(False), SentLetter.status.in_(_SENT_STATES)
     )
@@ -484,6 +486,28 @@ def linked_matter(db: Session, file_id: int) -> Matter | None:
         .filter(MatterDocument.file_id == file_id, MatterDocument.status == LINKED)
         .first()
     )
+
+
+def follow_sending(db: Session, record: FileRecord) -> None:
+    """After a letter was posted, or turned out not to be: correct its direction, and look for its matter (#1945).
+
+    Its recipient is the other side now, so a letter that is in no matter may share a number with an earlier one. Safe
+    to repeat. The caller commits.
+    """
+    db.flush()
+    direction = direction_of(db, int(record.id))
+    db.query(MatterDocument).filter(MatterDocument.file_id == record.id, MatterDocument.direction != direction).update(
+        {MatterDocument.direction: direction}, synchronize_session="fetch"
+    )
+    if direction == "out" and linked_matter(db, int(record.id)) is None:
+        attach_safely(db, record)
+
+
+def ask_again_on(sent: Iterable[dt.date | None], today: dt.date) -> dt.date:
+    """Return the day to suggest for asking again: counted from the last posting, or from today once that is over."""
+    last = max((day for day in sent if day is not None), default=today)
+    day = last + dt.timedelta(days=WAIT_DAYS)
+    return day if day > today else today + dt.timedelta(days=WAIT_DAYS)
 
 
 def wait_for_reply(db: Session, record: FileRecord, until: dt.date) -> Matter:

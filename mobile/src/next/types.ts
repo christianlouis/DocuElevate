@@ -43,6 +43,49 @@ export interface StartData {
     letters: { file_id: number; is_new: boolean }[];
   }[];
   cards: StartCard[];
+  /** Whether the server has dates and contracts to show. Missing on older servers. */
+  upcoming?: boolean;
+}
+
+/** A task of "What is coming up". `own` is the number of a date without a letter, `id` that of one from a letter. */
+export interface Due {
+  id: number | null;
+  own: number | null;
+  label: string;
+  day: string | null;
+  amount: string;
+  payment: boolean;
+  note: string;
+  file_id: number | null;
+  path: string | null;
+}
+
+export type DueGroup = "overdue" | "this_week" | "this_month" | "later" | "undated" | "info";
+
+export interface UpcomingData {
+  contracts: { count: number; monthly: string };
+  /** Whether the web page has further tasks that are not in here. */
+  more: boolean;
+  groups: { key: DueGroup; items: Due[] }[];
+}
+
+/** One contract of GET /api/contracts, which the web page uses too; only what the app shows. */
+export interface ContractRow {
+  id: number;
+  provider: string;
+  name: string | null;
+  status: string;
+  price_cents: number | null;
+  currency: string | null;
+  period: string | null;
+  cancel_by: string | null;
+  cancelled_on: string | null;
+  income?: boolean;
+}
+
+export interface ContractsData {
+  contracts: ContractRow[];
+  monthly_total_cents: number | null;
 }
 
 export interface WhoQuestion {

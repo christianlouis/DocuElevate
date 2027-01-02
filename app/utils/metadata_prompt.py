@@ -16,6 +16,26 @@ from app.utils.postage import apply_postage
 
 METADATA_SYSTEM_PROMPT = "You are an intelligent document classifier."
 
+#: Replaces the sentence on relative deadlines when the program counts them itself (#1942, app.utils.deadline_rules).
+RELATIVE_DEADLINE = (
+    'Resolve a relative deadline (for example "within one month of notification") from the document date and give it a '
+    "lower confidence. "
+)
+DEADLINE_RULE = (
+    "Resolve a relative date from the document date and give it a lower confidence. Exception: a deadline that starts "
+    "with the delivery, receipt or notification of the letter and whose last day is not printed. Never calculate that "
+    'one: keep the entry with "due_date" null, quote the sentence in "evidence" and add "rule": {"period": integer, '
+    '"unit": "day", "week", "month" or "year"}. '
+)
+
+
+def deadline_sentence(by_rule: bool | None = None) -> str:
+    """Return how the AI handles relative deadlines; by default as the operator set it."""
+    from app.config import settings
+
+    return DEADLINE_RULE if (settings.deadline_rules_enabled if by_rule is None else by_rule) else RELATIVE_DEADLINE
+
+
 # Shared by the metadata prompt and the classification of existing documents (#1577).
 PROTECTION_LEVEL_RULE = (
     'How sensitive the document is for the person it concerns. One of: "A" (published anyway), "B" (everyday: '
@@ -59,13 +79,15 @@ def build_metadata_prompt(
     corrections: str = "",
     known_names_section: str = "",
     business_section: str = "",
+    deadline_rules: bool | None = None,
 ) -> str:
     """Return the user prompt that asks the AI provider for document metadata as JSON.
 
     With *topics* (#1609) the model also picks one topic folder from that list. With *filing* (a
     :class:`app.utils.default_tree.FilingConfig` that is enabled, #1617) it also places the document in the
     recommended structure. *business_section* is the rule for self-employed people
-    (:mod:`app.utils.business_receipts`), empty for everybody else.
+    (:mod:`app.utils.business_receipts`), empty for everybody else. *deadline_rules* replaces
+    ``DEADLINE_RULES_ENABLED``, for the evaluation.
     """
     from app.utils.default_tree import prompt_rule as filing_rule
     from app.utils.topic_folders import prompt_rule
@@ -142,9 +164,9 @@ def build_metadata_prompt(
         "address is.\n"
         "- **Document Parties**: Extract sender and recipient only from document-level authorship or "
         "addressing. Do not use a report title, scope, or arbitrary person from a table as a party.\n"
-        "- **Facts**: Only include facts the text states. Write dates as YYYY-MM-DD. Resolve a relative "
-        'deadline (for example "within one month of notification") from the document date and give it a lower '
-        "confidence. Never invent a date or an IBAN. Advertising and newsletters have no facts.\n"
+        "- **Facts**: Only include facts the text states. Write dates as YYYY-MM-DD. "
+        f"{deadline_sentence(deadline_rules)}"
+        "Never invent a date or an IBAN. Advertising and newsletters have no facts.\n"
         "- **Tax**: The year is the year the cost or income belongs to (usually the invoice or statement year), "
         'never the scan date. When unsure, answer {"relevant": false}. Advertising and newsletters are never '
         "tax relevant. This is a hint for the reader, not tax advice.\n"
@@ -163,13 +185,16 @@ def build_metadata_messages(
     corrections: str = "",
     known_names_section: str = "",
     business_section: str = "",
+    deadline_rules: bool | None = None,
 ) -> list[dict[str, str]]:
     """Build the extraction messages with optional corrections and existing names for this document."""
     return [
         {"role": "system", "content": METADATA_SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": build_metadata_prompt(text, topics, filing, corrections, known_names_section, business_section),
+            "content": build_metadata_prompt(
+                text, topics, filing, corrections, known_names_section, business_section, deadline_rules
+            ),
         },
     ]
 

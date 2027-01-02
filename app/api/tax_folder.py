@@ -12,6 +12,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, TaxExport, TaxItem
+from app.services.missing_documents import tax_hints
 from app.tasks.tax_export import build_tax_export
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.tax_folder import (
@@ -21,7 +22,6 @@ from app.utils.tax_folder import (
     datev_receipts,
     download_name,
     folder_for,
-    hints_for,
     person_key,
     persons_of,
     share_export,
@@ -109,7 +109,7 @@ def get_folder(
     names = names_by_key(db, keys)
     persons = [{**one, **names.get(one["key"], {"association": False})} for one in persons]
     data = folder_for(rows, year, person, purpose=purpose)
-    data.update({"years": years, "persons": persons, "hints": hints_for(rows, year, person), "me": me})
+    data.update({"years": years, "persons": persons, "hints": tax_hints(db, me, rows, year, person), "me": me})
     return data
 
 

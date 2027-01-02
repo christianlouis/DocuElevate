@@ -460,6 +460,9 @@ class FileRecord(Base):
     # Immutable original copy path (e.g. /workdir/original/<uuid>.pdf)
     # This is the first copy made when the file is ingested
     original_file_path = Column(String)
+    # The photo, Office file or mail text as it was sent, when the original is the PDF made from it
+    # (app.utils.sent_files). NULL = the original is what was sent, or the document is older than this column.
+    sent_file_path = Column(String, nullable=True)
 
     # Processed copy path (e.g. /workdir/processed/2024-01-01_Invoice.pdf)
     # This is the final file with embedded metadata before upload
@@ -1526,6 +1529,8 @@ class DocumentFact(Base):
     payment_reference = Column(String(200), nullable=True)
     label = Column(String(200), nullable=False)
     evidence = Column(String(300), nullable=True)
+    #: How a deadline that starts with the delivery was counted, as JSON (app.utils.deadline_rules).
+    basis = Column(Text, nullable=True)
     confidence = Column(Integer, nullable=True)
     status = Column(String(12), nullable=False, default="open", index=True)
     source = Column(String(4), nullable=False, default="ai")
@@ -1673,6 +1678,35 @@ class OwnDate(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class PaperOriginal(Base):
+    """The paper of a document that a person keeps: the number written on it, and where it lies (#1949).
+
+    ``series`` is the Tribe or person whose folders count together, see :mod:`app.services.paper_originals`. A number
+    is there only once per series. ``paperless_state`` says what Paperless-ngx did with it: ``sent``, ``taken`` (it has
+    another number there, or another document has this one) or ``failed``; ``None`` when nothing was sent.
+    """
+
+    __tablename__ = "paper_originals"
+    __table_args__ = (UniqueConstraint("series", "number", name="uq_paper_originals_series_number"),)
+
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    series = Column(String(64), nullable=False)
+    number = Column(Integer, nullable=False, index=True)
+    place = Column(String(200), nullable=False, default="", server_default="")
+    paperless_state = Column(String(8), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class PaperSeries(Base):
+    """The highest paper number a Tribe or person ever used. It never goes down: the number may still be on a paper."""
+
+    __tablename__ = "paper_series"
+
+    series = Column(String(64), primary_key=True)
+    last_number = Column(Integer, nullable=False, default=0, server_default="0")
+
+
 class GuideState(Base):
     """What a person answered on the guided pages: so far which tips they saw (#2142).
 
@@ -1799,6 +1833,20 @@ class DuplicateKey(Base):
     key = Column(BigInteger, primary_key=True, autoincrement=False)
 
 
+class DuplicateLook(Base):
+    """How the first page of a document without text looks, so that a second picture of the same thing is found.
+
+    ``small`` is the page drawn very small and ``coarse`` smaller still, for a quick first choice. Both are empty for a
+    page that says too little, such as an icon or an empty sheet (``app.utils.duplicate_look``).
+    """
+
+    __tablename__ = "duplicate_looks"
+
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    coarse = Column(LargeBinary, nullable=True)
+    small = Column(LargeBinary, nullable=True)
+
+
 class MatterDocument(Base):
     """A letter in a matter (#1936). A letter is ``linked`` to one matter at most.
 
@@ -1859,6 +1907,40 @@ class RegularMailHint(Base):
     #: The day of the daily mail that named the hint; empty while no mail did.
     mailed_on = Column(Date, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class MissingDocumentNote(Base):
+    """What a person said about a document that is missing (#1948), where its source has no place for that itself.
+
+    ``state`` is ``not_needed``, ``there`` or ``uploaded``: a file with ``upload_hash`` was fetched for the entry and is
+    still being processed (#1951).
+    """
+
+    __tablename__ = "missing_document_notes"
+    __table_args__ = (UniqueConstraint("owner_id", "entry", name="uq_missing_document_notes_entry"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False)
+    #: The key of the entry, see :mod:`app.services.missing_documents`.
+    entry = Column(String(200), nullable=False)
+    state = Column(String(12), nullable=False)
+    upload_hash = Column(String(64), nullable=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class SenderPortal(Base):
+    """The page where a person downloads the letters of one sender (#1951): only the address, never a password."""
+
+    __tablename__ = "sender_portals"
+    __table_args__ = (UniqueConstraint("owner_id", "sender_key", name="uq_sender_portals_sender"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False)
+    sender_key = Column(String(200), nullable=False)
+    sender = Column(String(200), nullable=False)
+    url = Column(String(500), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
@@ -4161,6 +4243,29 @@ class OriginalCopy(Base):
     copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class StampRenewal(Base):
+    """One new time stamp that keeps many older ones valid (#2108), see ``app.utils.stamp_renewal``.
+
+    ``sha256`` is the root of a hash tree over the older stamps, and ``token`` the time stamp on it. ``lists`` holds the
+    revocation lists of the certificates behind the older stamps. A renewal is itself renewed like any other stamp.
+    """
+
+    __tablename__ = "stamp_renewals"
+
+    id = Column(Integer, primary_key=True)
+    sha256 = Column(String(64), nullable=False)
+    token = Column(LargeBinary, nullable=False)
+    stamped_at = Column(DateTime(timezone=True), nullable=False)
+    authority = Column(String(255), nullable=False)
+    issuer_state = Column(String(12), nullable=False, index=True)
+    #: How many stamps the tree was built over.
+    covered = Column(Integer, nullable=False)
+    lists = Column(LargeBinary, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
+
+
 class ArrivalStamp(Base):
     """A time stamp on the original of a document: proof that this file existed then and was not changed since.
 
@@ -4180,6 +4285,11 @@ class ArrivalStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_arrival_stamps_renewal_id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class MailStamp(Base):
@@ -4194,6 +4304,11 @@ class MailStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_mail_stamps_renewal_id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class DocumentVersion(Base):
@@ -4247,6 +4362,11 @@ class VersionStamp(Base):
     stamped_at = Column(DateTime(timezone=True), nullable=False)
     authority = Column(String(255), nullable=False)
     issuer_state = Column(String(12), nullable=False, index=True)
+    #: When the first certificate behind the stamp runs out. NULL until it was read from the stamp.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    #: The newer time stamp that covers this one, and the way to its checksum: 32 bytes for each step.
+    renewal_id = Column(Integer, ForeignKey("stamp_renewals.id", name="fk_version_stamps_renewal_id"), nullable=True)
+    renewal_way = Column(LargeBinary, nullable=True)
 
 
 class DocumentSource(Base):
@@ -4361,6 +4481,26 @@ class SentLetter(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     checked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class LetterProof(Base):
+    """A letter that a person posted without DocuElevate, as they noted it (#1945).
+
+    ``proof_file_id`` is the scanned receipt, a document of its own. Nobody checks these details, so they never say
+    that the letter arrived.
+    """
+
+    __tablename__ = "letter_proofs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    proof_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    #: letter, drop or hand (registered), fax, or person (handed in)
+    way = Column(String(8), nullable=False)
+    sent_on = Column(Date, nullable=False)
+    tracking_code = Column(String(40), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class SentMail(Base):

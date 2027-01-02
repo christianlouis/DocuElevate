@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Database Configuration Wizard - DocuElevate{% endblock %}
+{% block title %}{{ _("db_wizard.title") }} – {{ brand.name }}{% endblock %}
 
 {% block head_extra %}
 <style>
@@ -34,26 +34,26 @@
     <div class="text-center mb-8">
       <h1 class="text-4xl font-bold text-gray-900 mb-2">
         <i class="fas fa-database text-indigo-600" aria-hidden="true"></i>
-        Database Configuration Wizard
+        {{ _("db_wizard.title") }}
       </h1>
       <p class="text-lg text-gray-600">
-        Configure a new database connection or migrate your data to an external database.
+        {{ _("db_wizard.intro") }}
       </p>
     </div>
 
     {# ── Tab Navigation ── #}
-    <div class="flex justify-center mb-8 space-x-4" role="tablist" aria-label="Wizard tabs">
+    <div class="flex justify-center mb-8 space-x-4" role="tablist" aria-label="{{ _('db_wizard.tabs') }}">
       <button type="button" @click="activeTab='configure'"
               :class="activeTab==='configure' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'"
               class="px-6 py-3 rounded-lg font-semibold shadow transition"
               role="tab" :aria-selected="activeTab==='configure'" id="tab-configure" aria-controls="panel-configure">
-        <i class="fas fa-cog mr-2" aria-hidden="true"></i> Configure Database
+        <i class="fas fa-cog mr-2" aria-hidden="true"></i> {{ _("db_wizard.tab_configure") }}
       </button>
       <button type="button" @click="activeTab='migrate'"
               :class="activeTab==='migrate' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'"
               class="px-6 py-3 rounded-lg font-semibold shadow transition"
               role="tab" :aria-selected="activeTab==='migrate'" id="tab-migrate" aria-controls="panel-migrate">
-        <i class="fas fa-exchange-alt mr-2" aria-hidden="true"></i> Migrate Data
+        <i class="fas fa-exchange-alt mr-2" aria-hidden="true"></i> {{ _("db_wizard.tab_migrate") }}
       </button>
     </div>
 
@@ -66,9 +66,9 @@
         {# Step indicator #}
         <div class="bg-indigo-600 px-6 py-4">
           <h2 class="text-2xl font-bold text-white">
-            <span x-show="cfgStep===1"><i class="fas fa-server mr-2" aria-hidden="true"></i> Step 1: Choose Database Type</span>
-            <span x-show="cfgStep===2"><i class="fas fa-plug mr-2" aria-hidden="true"></i> Step 2: Connection Details</span>
-            <span x-show="cfgStep===3"><i class="fas fa-check-circle mr-2" aria-hidden="true"></i> Step 3: Test &amp; Apply</span>
+            <span x-show="cfgStep===1"><i class="fas fa-server mr-2" aria-hidden="true"></i> {{ _("db_wizard.step_1") }}</span>
+            <span x-show="cfgStep===2"><i class="fas fa-plug mr-2" aria-hidden="true"></i> {{ _("db_wizard.step_2") }}</span>
+            <span x-show="cfgStep===3"><i class="fas fa-check-circle mr-2" aria-hidden="true"></i> {{ _("db_wizard.step_3") }}</span>
           </h2>
           <div class="flex mt-3 space-x-2">
             <template x-for="s in [1,2,3]" :key="s">
@@ -82,35 +82,35 @@
 
           {# ── Step 1: Choose backend ── #}
           <div x-show="cfgStep===1">
-            <p class="text-gray-600 mb-6">Select the database engine you want to use.</p>
+            <p class="text-gray-600 mb-6">{{ _("db_wizard.choose") }}</p>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
               <button type="button" @click="selectBackend('sqlite')"
                       :class="form.backend==='sqlite' ? 'selected' : ''"
                       class="db-card border-2 rounded-lg p-6 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      aria-label="Select SQLite">
+                      aria-label="{{ _('db_wizard.select', name='SQLite') }}">
                 <div class="text-3xl mb-2 text-yellow-600"><i class="fas fa-file-alt" aria-hidden="true"></i></div>
                 <h3 class="font-bold text-lg">SQLite</h3>
-                <p class="text-sm text-gray-500 mt-1">File-based. Best for development &amp; single-user setups.</p>
+                <p class="text-sm text-gray-500 mt-1">{{ _("db_wizard.sqlite") }}</p>
               </button>
 
               <button type="button" @click="selectBackend('postgresql')"
                       :class="form.backend==='postgresql' ? 'selected' : ''"
                       class="db-card border-2 rounded-lg p-6 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      aria-label="Select PostgreSQL">
+                      aria-label="{{ _('db_wizard.select', name='PostgreSQL') }}">
                 <div class="text-3xl mb-2 text-blue-600"><i class="fas fa-elephant" aria-hidden="true"></i></div>
                 <h3 class="font-bold text-lg">PostgreSQL</h3>
-                <p class="text-sm text-gray-500 mt-1">Recommended for production. Full feature support.</p>
-                <span class="inline-block mt-2 px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded font-semibold">Recommended</span>
+                <p class="text-sm text-gray-500 mt-1">{{ _("db_wizard.postgresql") }}</p>
+                <span class="inline-block mt-2 px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded font-semibold">{{ _("db_wizard.recommended") }}</span>
               </button>
 
               <button type="button" @click="selectBackend('mysql')"
                       :class="form.backend==='mysql' ? 'selected' : ''"
                       class="db-card border-2 rounded-lg p-6 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      aria-label="Select MySQL / MariaDB">
+                      aria-label="{{ _('db_wizard.select', name='MySQL / MariaDB') }}">
                 <div class="text-3xl mb-2 text-orange-600"><i class="fas fa-database" aria-hidden="true"></i></div>
                 <h3 class="font-bold text-lg">MySQL / MariaDB</h3>
-                <p class="text-sm text-gray-500 mt-1">Popular alternative. Requires pymysql driver.</p>
+                <p class="text-sm text-gray-500 mt-1">{{ _("db_wizard.mysql") }}</p>
               </button>
 
             </div>
@@ -118,7 +118,7 @@
             <div class="flex justify-end mt-8">
               <button type="button" @click="cfgStep=2" :disabled="!form.backend"
                       class="px-6 py-3 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                Next <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+                {{ _("db_wizard.next") }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -129,12 +129,12 @@
             {# SQLite path #}
             <template x-if="form.backend==='sqlite'">
               <div class="space-y-4">
-                <label for="sqlite_path" class="block text-sm font-medium text-gray-700">Database File Path</label>
+                <label for="sqlite_path" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.file_path") }}</label>
                 <input id="sqlite_path" x-model="form.sqlite_path" type="text"
                        class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                        placeholder="./app/database.db"
                        aria-describedby="sqlite_path_help" />
-                <p id="sqlite_path_help" class="text-xs text-gray-500">Leave blank to use the default path <code>./app/database.db</code>.</p>
+                <p id="sqlite_path_help" class="text-xs text-gray-500">{% set path %}<code>./app/database.db</code>{% endset %}{{ (_("db_wizard.file_path_help") | e).format(path=path) }}</p>
               </div>
             </template>
 
@@ -143,67 +143,67 @@
               <div class="space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label for="db_host" class="block text-sm font-medium text-gray-700">Host <span class="text-red-600">*</span></label>
+                    <label for="db_host" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.host") }} <span class="text-red-600">*</span></label>
                     <input id="db_host" x-model="form.host" type="text"
                            class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
-                           placeholder="localhost or my-db.rds.amazonaws.com" required />
+                           placeholder="localhost" required />
                   </div>
                   <div>
-                    <label for="db_port" class="block text-sm font-medium text-gray-700">Port</label>
+                    <label for="db_port" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.port") }}</label>
                     <input id="db_port" x-model.number="form.port" type="number"
                            class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                            :placeholder="form.backend==='postgresql' ? '5432' : '3306'" />
                   </div>
                 </div>
                 <div>
-                  <label for="db_name" class="block text-sm font-medium text-gray-700">Database Name <span class="text-red-600">*</span></label>
+                  <label for="db_name" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.database_name") }} <span class="text-red-600">*</span></label>
                   <input id="db_name" x-model="form.database" type="text"
                          class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                          placeholder="docuelevate" required />
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label for="db_user" class="block text-sm font-medium text-gray-700">Username <span class="text-red-600">*</span></label>
+                    <label for="db_user" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.username") }} <span class="text-red-600">*</span></label>
                     <input id="db_user" x-model="form.username" type="text"
                            class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                            placeholder="docuelevate" required />
                   </div>
                   <div>
-                    <label for="db_pass" class="block text-sm font-medium text-gray-700">Password</label>
+                    <label for="db_pass" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.password") }}</label>
                     <input id="db_pass" x-model="form.password" type="password"
                            class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                            placeholder="••••••••" />
                   </div>
                 </div>
                 <div x-show="form.backend==='postgresql'">
-                  <label for="ssl_mode" class="block text-sm font-medium text-gray-700">SSL Mode</label>
+                  <label for="ssl_mode" class="block text-sm font-medium text-gray-700">{{ _("db_wizard.ssl") }}</label>
                   <select id="ssl_mode" x-model="form.ssl_mode"
                           class="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                           aria-describedby="ssl_mode_help">
-                    <option value="">None (disable)</option>
+                    <option value="">{{ _("db_wizard.ssl_none") }}</option>
                     <option value="require">require</option>
                     <option value="verify-ca">verify-ca</option>
                     <option value="verify-full">verify-full</option>
                   </select>
-                  <p id="ssl_mode_help" class="text-xs text-gray-500 mt-1">Use <code>require</code> for managed cloud databases (AWS RDS, Supabase, etc.).</p>
+                  <p id="ssl_mode_help" class="text-xs text-gray-500 mt-1">{% set value %}<code>require</code>{% endset %}{{ (_("db_wizard.ssl_help") | e).format(value=value) }}</p>
                 </div>
               </div>
             </template>
 
             {# Live preview of the URL #}
             <div class="mt-6 p-4 bg-gray-50 rounded-lg border">
-              <label class="block text-sm font-medium text-gray-700 mb-1">Generated Connection String</label>
-              <code class="block text-sm break-all text-indigo-700" x-text="builtUrl || '(fill in details above)'"></code>
+              <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("db_wizard.url") }}</label>
+              <code class="block text-sm break-all text-indigo-700" x-text="builtUrl || {{ _('db_wizard.url_missing') | tojson | forceescape }}"></code>
             </div>
 
             <div class="flex justify-between mt-8">
               <button type="button" @click="cfgStep=1"
                       class="px-6 py-3 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back
+                <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("common.back") }}
               </button>
               <button type="button" @click="cfgStep=3; buildUrl()"
                       class="px-6 py-3 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                Next <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+                {{ _("db_wizard.next") }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -212,7 +212,7 @@
           <div x-show="cfgStep===3">
 
             <div class="mb-6 p-4 bg-gray-50 rounded-lg border">
-              <label class="block text-sm font-medium text-gray-700 mb-1">Connection String</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("db_wizard.url") }}</label>
               <code class="block text-sm break-all text-indigo-700" x-text="builtUrl"></code>
             </div>
 
@@ -222,13 +222,13 @@
                       :disabled="testLoading"
                       class="px-6 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
                 <i class="fas fa-plug mr-2" aria-hidden="true"></i>
-                <span x-text="testLoading ? 'Testing…' : 'Test Connection'"></span>
+                <span x-text="testLoading ? {{ _('db_wizard.testing') | tojson | forceescape }} : {{ _('common.test_connection') | tojson | forceescape }}"></span>
               </button>
               <div x-show="testResult" class="flex-1">
                 <div x-show="testResult?.success" class="bg-green-100 border-l-4 border-green-500 text-green-800 p-3 rounded" role="status">
                   <i class="fas fa-check-circle mr-1" aria-hidden="true"></i>
-                  <span x-text="testResult?.message"></span>
-                  <span x-show="testResult?.server_version" class="block text-xs mt-1" x-text="'Server: ' + testResult?.server_version"></span>
+                  <span>{{ _("db_wizard.connected") }}</span>
+                  <span x-show="testResult?.server_version" class="block text-xs mt-1" x-text="{{ _('db_wizard.server') | tojson | forceescape }}.replace('{version}', () => testResult?.server_version)"></span>
                 </div>
                 <div x-show="!testResult?.success" class="bg-red-100 border-l-4 border-red-500 text-red-800 p-3 rounded" role="alert">
                   <i class="fas fa-times-circle mr-1" aria-hidden="true"></i>
@@ -241,15 +241,13 @@
             <div class="bg-amber-50 border-l-4 border-amber-400 p-4 mb-6">
               <p class="text-sm text-amber-800">
                 <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
-                <strong>To use this database</strong>, set the <code>DATABASE_URL</code> environment variable
-                (in your <code>.env</code> file or Docker Compose config) to the connection string above,
-                then restart DocuElevate.
+                {{ _("db_wizard.apply") }}
               </p>
             </div>
 
             <div class="p-4 border rounded-lg bg-gray-50">
               <label for="env_snippet" class="block text-sm font-medium text-gray-700 mb-2">
-                Copy this into your <code>.env</code> file:
+                {% set file %}<code>.env</code>{% endset %}{{ (_("db_wizard.env_copy") | e).format(file=file) }}
               </label>
               <div class="flex items-center">
                 <input id="env_snippet" type="text" readonly
@@ -257,23 +255,23 @@
                        class="mono-input flex-1 px-4 py-3 border border-gray-300 rounded-l-md bg-white text-sm" />
                 <button type="button" @click="copyToClipboard('DATABASE_URL=' + builtUrl)"
                         class="px-4 py-3 bg-indigo-600 text-white rounded-r-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                        aria-label="Copy to clipboard">
+                        aria-label="{{ _('db_wizard.copy') }}">
                   <i class="fas fa-copy" aria-hidden="true"></i>
                 </button>
               </div>
               <p x-show="copied" x-transition class="text-xs text-green-600 mt-1" role="status">
-                <i class="fas fa-check" aria-hidden="true"></i> Copied!
+                <i class="fas fa-check" aria-hidden="true"></i> {{ _("common.copied") }}
               </p>
             </div>
 
             <div class="flex justify-between mt-8">
               <button type="button" @click="cfgStep=2"
                       class="px-6 py-3 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> Back
+                <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> {{ _("common.back") }}
               </button>
               <a href="/admin/settings"
                  class="px-6 py-3 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 inline-flex items-center">
-                Go to Settings <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+                {{ _("db_wizard.settings") }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
               </a>
             </div>
           </div>
@@ -291,10 +289,10 @@
         <div class="bg-indigo-600 px-6 py-4">
           <h2 class="text-2xl font-bold text-white">
             <i class="fas fa-exchange-alt mr-2" aria-hidden="true"></i>
-            Migrate Data Between Databases
+            {{ _("db_wizard.migrate_title") }}
           </h2>
           <p class="text-indigo-100 mt-1">
-            Copy all your data from one database to another (e.g. SQLite → PostgreSQL).
+            {{ _("db_wizard.migrate_intro") }}
           </p>
         </div>
 
@@ -303,34 +301,34 @@
           {# Source URL #}
           <div>
             <label for="mig_source" class="block text-sm font-medium text-gray-700 mb-1">
-              Source Database URL
+              {{ _("db_wizard.source_url") }}
             </label>
             <input id="mig_source" x-model="migrate.source" type="text"
                    class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                    :placeholder="currentDbUrl || 'sqlite:///./app/database.db'"
                    aria-describedby="mig_source_help" />
             <p id="mig_source_help" class="text-xs text-gray-500 mt-1">
-              Re-enter the source credentials. The current database is shown only as a masked placeholder.
+              {{ _("db_wizard.source_help") }}
             </p>
           </div>
 
           {# Target URL #}
           <div>
             <label for="mig_target" class="block text-sm font-medium text-gray-700 mb-1">
-              Target Database URL
+              {{ _("db_wizard.target_url") }}
             </label>
             <input id="mig_target" x-model="migrate.target" type="text"
                    class="mono-input w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500"
                    placeholder="postgresql://user:pass@host:5432/docuelevate"
                    aria-describedby="mig_target_help" />
             <p id="mig_target_help" class="text-xs text-gray-500 mt-1">
-              The new database to copy data into. Must be empty (schema will be created automatically).
+              {{ _("db_wizard.target_help") }}
             </p>
             <button @click="if(builtUrl) migrate.target = builtUrl"
                     x-show="builtUrl"
                     class="mt-1 text-xs text-indigo-600 hover:underline focus:outline-none"
                     type="button">
-              <i class="fas fa-magic mr-1" aria-hidden="true"></i> Use URL from Configure tab
+              <i class="fas fa-magic mr-1" aria-hidden="true"></i> {{ _("db_wizard.use_url") }}
             </button>
           </div>
 
@@ -339,17 +337,17 @@
             <button type="button" @click="testMigrateConnection('source')"
                     :disabled="!migrate.source || migrateLoading"
                     class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 disabled:opacity-50 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500">
-              <i class="fas fa-plug mr-1" aria-hidden="true"></i> Test Source
+              <i class="fas fa-plug mr-1" aria-hidden="true"></i> {{ _("db_wizard.test_source") }}
             </button>
             <button type="button" @click="testMigrateConnection('target')"
                     :disabled="!migrate.target || migrateLoading"
                     class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 disabled:opacity-50 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500">
-              <i class="fas fa-plug mr-1" aria-hidden="true"></i> Test Target
+              <i class="fas fa-plug mr-1" aria-hidden="true"></i> {{ _("db_wizard.test_target") }}
             </button>
             <button type="button" @click="previewMigration()"
                     :disabled="!migrate.source || migrateLoading"
                     class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-              <i class="fas fa-search mr-1" aria-hidden="true"></i> Preview Migration
+              <i class="fas fa-search mr-1" aria-hidden="true"></i> {{ _("db_wizard.preview") }}
             </button>
           </div>
 
@@ -357,13 +355,13 @@
           <div x-show="migrate.sourceTest" class="text-sm" role="status">
             <span :class="migrate.sourceTest?.success ? 'text-green-700' : 'text-red-700'">
               <i :class="migrate.sourceTest?.success ? 'fas fa-check-circle' : 'fas fa-times-circle'" aria-hidden="true"></i>
-              Source: <span x-text="migrate.sourceTest?.message"></span>
+              {{ _("db_wizard.source") }} <span x-text="migrate.sourceTest?.success ? {{ _('db_wizard.connected') | tojson | forceescape }} : migrate.sourceTest?.message"></span>
             </span>
           </div>
           <div x-show="migrate.targetTest" class="text-sm" role="status">
             <span :class="migrate.targetTest?.success ? 'text-green-700' : 'text-red-700'">
               <i :class="migrate.targetTest?.success ? 'fas fa-check-circle' : 'fas fa-times-circle'" aria-hidden="true"></i>
-              Target: <span x-text="migrate.targetTest?.message"></span>
+              {{ _("db_wizard.target") }} <span x-text="migrate.targetTest?.success ? {{ _('db_wizard.connected') | tojson | forceescape }} : migrate.targetTest?.message"></span>
             </span>
           </div>
 
@@ -372,8 +370,8 @@
             <table class="migration-table w-full text-sm">
               <thead class="bg-gray-100">
                 <tr>
-                  <th scope="col">Table</th>
-                  <th scope="col" class="text-right">Rows</th>
+                  <th scope="col">{{ _("db_wizard.table") }}</th>
+                  <th scope="col" class="text-right">{{ _("db_wizard.rows") }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -384,7 +382,7 @@
                   </tr>
                 </template>
                 <tr class="border-t font-bold bg-gray-50">
-                  <td>Total</td>
+                  <td>{{ _("db_wizard.total") }}</td>
                   <td class="text-right" x-text="(migrate.preview?.total_rows || 0).toLocaleString()"></td>
                 </tr>
               </tbody>
@@ -396,14 +394,13 @@
             <div class="bg-amber-50 border-l-4 border-amber-400 p-4 mb-4">
               <p class="text-sm text-amber-800">
                 <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
-                <strong>Warning:</strong> This will copy all data to the target database.
-                The target must be empty. This operation cannot be undone.
+                {{ _("db_wizard.warning") }}
               </p>
             </div>
 
             <label class="inline-flex items-center mb-4">
               <input type="checkbox" x-model="migrate.confirmed" class="form-checkbox text-indigo-600 rounded" />
-              <span class="ml-2 text-sm">I understand and want to proceed with the migration</span>
+              <span class="ml-2 text-sm">{{ _("db_wizard.confirm") }}</span>
             </label>
 
             <div>
@@ -411,32 +408,31 @@
                       :disabled="!migrate.confirmed || migrateLoading"
                       class="px-6 py-3 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
                 <i class="fas fa-play mr-2" aria-hidden="true"></i>
-                <span x-text="migrateLoading ? 'Migrating…' : 'Start Migration'"></span>
+                <span x-text="migrateLoading ? {{ _('db_wizard.migrating') | tojson | forceescape }} : {{ _('db_wizard.start') | tojson | forceescape }}"></span>
               </button>
             </div>
           </div>
 
           {# Migration progress / result #}
           <div x-show="migrateLoading" class="mt-4" role="status" aria-live="polite">
-            <div class="w-full bg-gray-200 rounded-full h-3" role="progressbar" aria-label="Migration in progress" aria-valuetext="Migrating data">
+            <div class="w-full bg-gray-200 rounded-full h-3" role="progressbar" aria-label="{{ _('db_wizard.progress_label') }}" aria-valuetext="{{ _('db_wizard.progress_label') }}">
               <div class="bg-indigo-600 h-3 rounded-full animate-pulse-bar" style="width:100%"></div>
             </div>
-            <p class="text-sm text-gray-600 mt-2">Migration in progress — please do not close this page…</p>
+            <p class="text-sm text-gray-600 mt-2">{{ _("db_wizard.progress") }}</p>
           </div>
 
           <div x-show="migrate.result" class="mt-4" role="status" aria-live="polite">
             <div x-show="migrate.result?.success" class="bg-green-100 border-l-4 border-green-500 text-green-800 p-4 rounded">
-              <p class="font-bold"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Migration Successful</p>
+              <p class="font-bold"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> {{ _("db_wizard.success") }}</p>
               <p class="text-sm mt-1">
-                Copied <strong x-text="migrate.result?.rows_copied?.toLocaleString()"></strong> rows
-                across <strong x-text="migrate.result?.tables_copied"></strong> tables.
+                {% set rows %}<strong x-text="migrate.result?.rows_copied?.toLocaleString()"></strong>{% endset %}{% set tables %}<strong x-text="migrate.result?.tables_copied"></strong>{% endset %}{{ (_("db_wizard.copied") | e).format(rows=rows, tables=tables) }}
               </p>
               <p class="text-sm mt-2">
-                Update your <code>DATABASE_URL</code> environment variable to the target URL and restart DocuElevate.
+                {% set variable %}<code>DATABASE_URL</code>{% endset %}{{ (_("db_wizard.after") | e).format(variable=variable) }}
               </p>
             </div>
             <div x-show="!migrate.result?.success" class="bg-red-100 border-l-4 border-red-500 text-red-800 p-4 rounded">
-              <p class="font-bold"><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Migration Failed</p>
+              <p class="font-bold"><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> {{ _("db_wizard.failed") }}</p>
               <template x-for="err in migrate.result?.errors || migrate.result?.detail?.errors || []" :key="err">
                 <p class="text-sm mt-1" x-text="err"></p>
               </template>
@@ -452,7 +448,7 @@
     <div class="mt-6 text-center">
       <p class="text-sm text-gray-600">
         <i class="fas fa-book mr-1" aria-hidden="true"></i>
-        See the <a href="/docs/DatabaseConfiguration" class="text-indigo-600 hover:underline">Database Configuration Guide</a> for more details.
+        <a href="/docs/DatabaseConfiguration" class="text-indigo-600 hover:underline">{{ _("db_wizard.guide") }}</a>
       </p>
     </div>
 
@@ -544,7 +540,7 @@ function dbWizard() {
         });
         this.testResult = await res.json();
       } catch (e) {
-        this.testResult = {success: false, message: 'Request failed: ' + e.message};
+        this.testResult = {success: false, message: {{ _("common.unreachable") | tojson }}};
       }
       this.testLoading = false;
     },
@@ -562,7 +558,7 @@ function dbWizard() {
         if (which === 'source') this.migrate.sourceTest = data;
         else this.migrate.targetTest = data;
       } catch (e) {
-        const err = {success: false, message: 'Request failed: ' + e.message};
+        const err = {success: false, message: {{ _("common.unreachable") | tojson }}};
         if (which === 'source') this.migrate.sourceTest = err;
         else this.migrate.targetTest = err;
       }
@@ -596,7 +592,7 @@ function dbWizard() {
         });
         this.migrate.result = await res.json();
       } catch (e) {
-        this.migrate.result = {success: false, errors: ['Request failed: ' + e.message]};
+        this.migrate.result = {success: false, errors: [{{ _("common.unreachable") | tojson }}]};
       }
       this.migrateLoading = false;
     },

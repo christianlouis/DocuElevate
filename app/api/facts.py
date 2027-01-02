@@ -90,6 +90,8 @@ def _apply(fact: DocumentFact, body: FactBody) -> None:
         fact.resolved_at = dt.datetime.now(dt.timezone.utc) if status != "open" else None
     if data:
         fact.source = "user"
+    if "due_date" in data or "kind" in data:
+        fact.basis = None  # the person's own date, no longer the one that was counted
 
 
 def _changed(request: Request, record_owner: str | None) -> None:

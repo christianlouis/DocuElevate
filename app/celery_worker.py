@@ -85,6 +85,7 @@ from app.tasks.original_copy import copy_new_originals  # noqa: F401
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.outgoing_webhook import purge_webhook_calls, send_tribe_webhook, send_waiting_webhooks  # noqa: F401
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
+from app.tasks.paper_number import send_paper_number  # noqa: F401
 from app.tasks.paperless_import import run_paperless_import  # noqa: F401
 from app.tasks.payment_matching import match_payments  # noqa: F401
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
@@ -108,6 +109,7 @@ from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.signed_letters import check_signed_letter, read_signatures, replace_signed_copy  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
+from app.tasks.stamp_renewal import renew_stamps  # noqa: F401
 from app.tasks.storage_copies import queue_storage_copies  # noqa: F401
 from app.tasks.storage_links import end_storage_links  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
@@ -301,6 +303,12 @@ celery.conf.beat_schedule = {
         "schedule": crontab(minute="25", hour="3"),
         "options": {"expires": 7200},
     },
+    # When time stamps run out; renews them only with ARRIVAL_STAMP_RENEWAL_ENABLED (#2108)
+    "renew-stamps": {
+        "task": "app.tasks.stamp_renewal.renew_stamps",
+        "schedule": crontab(minute="40", hour="5"),
+        "options": {"expires": 7200},
+    },
     # Does nothing unless MATTERS_AI_ENABLED is on
     "judge-matter-questions": {
         "task": "app.tasks.matters.judge_matter_questions",
@@ -464,7 +472,7 @@ celery.conf.beat_schedule = {
         {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour=DAILY_BACKUP_AT[0], minute=DAILY_BACKUP_AT[1]),
-            "kwargs": {"backup_type": "daily"},
+            "kwargs": {"backup_type": "daily", "scheduled": True},
             # An hourly dump of a large database can block the worker for over an hour.
             "options": {"expires": 6 * 3600},
         }
@@ -477,7 +485,7 @@ celery.conf.beat_schedule = {
         {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour=WEEKLY_BACKUP_AT[0], minute=WEEKLY_BACKUP_AT[1], day_of_week="0"),
-            "kwargs": {"backup_type": "weekly"},
+            "kwargs": {"backup_type": "weekly", "scheduled": True},
             # An hourly dump of a large database can block the worker for over an hour.
             "options": {"expires": 6 * 3600},
         }

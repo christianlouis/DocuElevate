@@ -12,9 +12,12 @@ from fastapi.responses import RedirectResponse
 
 
 @pytest.fixture(autouse=True)
-def _no_original_copies():
-    """The handler tests use a mock database; the numbers are tested in test_original_copy.py."""
-    with patch("app.utils.original_copy.copy_status", return_value={}):
+def _no_numbers():
+    """The handler tests use a mock database; test_original_copy.py and test_stamp_renewal.py check the numbers."""
+    with (
+        patch("app.utils.original_copy.copy_status", return_value={}),
+        patch("app.utils.stamp_renewal.status", return_value={}),
+    ):
         yield
 
 

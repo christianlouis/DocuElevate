@@ -491,4 +491,4 @@ class TestFileViewNoFile:
         db_session.refresh(rec)
 
         html = client.get(f"/files/{rec.id}/detail").text
-        assert "No file available for preview" in html
+        assert "There is no preview for this document" in html

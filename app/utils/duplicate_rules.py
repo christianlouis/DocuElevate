@@ -23,6 +23,9 @@ from datetime import date
 MAX_TEXT = 200_000
 #: With less text than this a document can only be recognised by its look.
 MIN_TEXT = 60
+#: Measured on 450 real pictures: different ones reached 0.91 (a nearly empty frame 0.94), the same one photographed or
+#: scanned again, turned by up to 2 degrees, mostly 0.93 and more.
+_SAME_LOOK = 0.93
 #: From this percentage on a person is asked.
 ASK_FROM = 80
 
@@ -105,10 +108,11 @@ class Comparison:
     kind: str
     facts: tuple[Fact, ...] = field(default=())
     #: Share of the words and of the numbers of the new document that the earlier one has as well, 0 to 100.
-    words: int = 0
+    #: ``None`` for documents that were compared by their look alone.
+    words: int | None = 0
     numbers: int | None = None
     #: The other way round: how much of the earlier document is in the new one.
-    words_back: int = 0
+    words_back: int | None = 0
 
 
 def plain(text: str) -> str:
@@ -171,6 +175,14 @@ def search_keys(text: str) -> set[int]:
 def has_text(text: str | None) -> bool:
     """Whether there is enough text to compare."""
     return sum(map(str.isalnum, (text or "")[:5000])) >= MIN_TEXT
+
+
+def compare_looks(look: float) -> Comparison:
+    """Say how sure it is that two documents without text are the same, from how much their pages look alike."""
+    sure = ASK_FROM + (99 - ASK_FROM) * (look - _SAME_LOOK) / (1 - _SAME_LOOK)
+    below = ASK_FROM * look / _SAME_LOOK - 1
+    percent = sure if look >= _SAME_LOOK else max(0.0, below)
+    return Comparison(percent=min(99, round(percent)), kind=KIND_SAME, words=None, words_back=None)
 
 
 # ---------------------------------------------------------------------------
