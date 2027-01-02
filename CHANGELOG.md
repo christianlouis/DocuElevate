@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.279.9 (2027-01-02)
+
+### Bug Fixes
+
+- **extension**: Require an encrypted server address and refresh the store entry
+  ([#2186](https://github.com/christianlouis/DocuElevate/pull/2186),
+  [`078b92e`](https://github.com/christianlouis/DocuElevate/commit/078b92e936ad1f1eb1e1d5c7ca7f3bb1272ba369))
+
+
 ## v0.279.8 (2027-01-02)
 
 ### Bug Fixes
