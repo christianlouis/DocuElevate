@@ -1695,11 +1695,13 @@ TESSERACT_LANGUAGE=eng+deu
 
 #### Unreadable PDFs
 
-When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it is marked as invalid: first qpdf (via pikepdf) rebuilds the cross-reference table, then Ghostscript re-writes the file. Only the working copy is changed; the immutable original stays as it was. A repaired file is processed normally. No AI call is made for a file that stays unreadable.
+When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it is marked as invalid: first qpdf (via pikepdf) rebuilds the cross-reference table, then Ghostscript re-writes the file. When the end of the file is lost, for example after a download that broke off, both give up; DocuElevate then collects the pages that are still in the file and builds a new PDF from them. The document page says how many pages could be saved, because the filed copy is not complete. Only the working copy is changed; the immutable original stays as it was. A repaired file is processed normally. No AI call is made for a file that stays unreadable.
+
+A PDF that opens but has damaged page contents is not rejected: its text comes from Poppler or from text recognition. A file that only has the name of a PDF (a saved web page or error message) and a PDF without pages are reported as such.
 
 | **Variable**                      | **Description**                                                                                                                                     | **Default** |
 |-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
-| `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, then Ghostscript) before marking an unparseable PDF as invalid.                                                          | `true`      |
+| `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, Ghostscript, then saving the surviving pages) before marking an unparseable PDF as invalid. | `true`      |
 | `PDF_RASTERIZE_FALLBACK_ENABLED`  | If the repair fails, render the pages that are still readable to images (Poppler, 200 dpi, at most 200 pages) and continue with OCR. Costs an OCR run per page. | `false`     |
 | `SPLIT_PAGE_OCR_ENABLED`          | When a PDF has no text layer, read each page with Tesseract before looking for document boundaries (multi-document scans). | `true`      |
 | `SPLIT_SEPARATOR_CODES_ENABLED`   | Look for DocuElevate separator sheets (QR code, printed from **Account → Separator sheets**) on every page of a scan and split exactly at them. Local, no AI. | `true`      |

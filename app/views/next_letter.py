@@ -17,6 +17,7 @@ from app.services.letters import sent_as
 from app.services.matters import direction_of
 from app.services.paper_originals import known_places, paper_of
 from app.services.payment_reminders import replaced_payments
+from app.services.pdf_damage import damage_of
 from app.tasks.document_split import _is_pdf
 from app.utils import pass_on
 from app.utils.arrival_stamp import stamp_of
@@ -305,6 +306,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "ask_path": ASK_PATH,
         "state": state,
         "signatures": report_of(record),
+        "pdf_damage": damage_of(db, record),
         "sent_letters": sent_as(db, owner_id or "default", [int(record.id)]).get(int(record.id), [])
         if role == "owner"
         else [],

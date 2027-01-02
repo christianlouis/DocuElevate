@@ -1965,7 +1965,7 @@ class Settings(BaseSettings):
     pdf_repair_enabled: bool = Field(
         default=True,
         description=(
-            "Give a PDF that cannot be parsed one local repair attempt (qpdf, then Ghostscript) "
+            "Give a PDF that cannot be parsed one local repair attempt (qpdf, Ghostscript, then saving the surviving pages) "
             "before it is marked as invalid. Default: True."
         ),
     )

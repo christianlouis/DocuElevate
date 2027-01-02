@@ -5,7 +5,10 @@ The repair runs local tools in subprocesses sharing a single deadline.
 1. ``pikepdf`` (qpdf) with recovery: rebuilds a broken xref table or trailer.
 2. Ghostscript ``pdfwrite``: re-renders the document into a new PDF and
    copes with many truncated or damaged content streams.
-3. Optional (``PDF_RASTERIZE_FALLBACK_ENABLED``): Poppler renders every page
+3. ``pdf_rebuild_worker``: when the end of the file with the page tree is lost
+   (a download or mail that broke off), collects the pages that are still there
+   and gives them a new page tree. The result may have fewer pages.
+4. Optional (``PDF_RASTERIZE_FALLBACK_ENABLED``): Poppler renders every page
    that is still readable to an image, and the images become a new PDF. That
    PDF has no text layer, so the normal OCR step reads it afterwards. This
    saves the content of badly damaged scans at the cost of an OCR run.
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import logging
 import os
 import re
@@ -25,6 +29,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 from app.config import settings
 
@@ -35,11 +41,15 @@ RASTERIZE_DPI = 200
 RASTERIZE_MAX_PAGES = 200
 _BASE64_CHUNK_SIZE = 64 * 1024
 
+_REBUILD_SCRIPT = str(Path(__file__).with_name("pdf_rebuild_worker.py"))
+#: Exit code of the qpdf step for an intact file whose page list is empty.
+_NO_PAGES_EXIT_CODE = 3
+
 _PIKEPDF_REPAIR_SCRIPT = (
     "import pikepdf, sys; "
     "pdf = pikepdf.Pdf.open(sys.argv[1], attempt_recovery=True); "
     "pdf.save(sys.argv[2]); "
-    "sys.exit(0 if len(pdf.pages) else 3)"
+    "sys.exit(0 if len(pdf.pages) else %d)" % _NO_PAGES_EXIT_CODE
 )
 
 _IMAGES_TO_PDF_SCRIPT = (
@@ -48,6 +58,37 @@ _IMAGES_TO_PDF_SCRIPT = (
     "imgs = [Image.open(p).convert('RGB') for p in paths]; "
     "imgs[0].save(sys.argv[1], save_all=True, append_images=imgs[1:], resolution=float(%d))" % RASTERIZE_DPI
 )
+
+
+@dataclass(frozen=True)
+class PdfRepair:
+    """How a PDF was repaired, and whether pages are missing from the result."""
+
+    method: str
+    pages: int | None = None
+    expected: int | None = None
+
+    @property
+    def incomplete(self) -> bool:
+        """The end of the file is lost, so the document is not complete even when no page count is known."""
+        return self.method == "rebuild"
+
+    @property
+    def detail(self) -> str:
+        """Return the code for the processing log; :func:`rescued_pages` reads the numbers back."""
+        if not self.incomplete:
+            return f"repaired_{self.method}"
+        return f"repaired_{self.method}:{self.pages or 0}/{self.expected or 0}"
+
+
+class PdfWithoutPagesError(Exception):
+    """The PDF is intact but has no page, so there is nothing to repair."""
+
+
+def rescued_pages(detail: str | None) -> tuple[int | None, int | None]:
+    """Return the rescued and the former page count from a log detail; None for what is not known."""
+    match = re.fullmatch(r"repaired_rebuild:(\d+)/(\d+)", detail or "")
+    return (int(match[1]) or None, int(match[2]) or None) if match else (None, None)
 
 
 # First character that ends the payload, and the only endings that are accepted: padding (also too much of it),
@@ -154,7 +195,29 @@ def is_readable_pdf(path: str) -> bool:
 
 
 def _repair_with_pikepdf(src: str, dst: str, timeout: float) -> bool:
-    return _run([sys.executable, "-c", _PIKEPDF_REPAIR_SCRIPT, src, dst], timeout)
+    """Raise :class:`PdfWithoutPagesError` when qpdf reads the file without trouble but finds no page."""
+    try:
+        code = run_pdf_tool([sys.executable, "-c", _PIKEPDF_REPAIR_SCRIPT, src, dst], timeout).returncode
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.info("PDF repair with qpdf did not finish: %s", type(exc).__name__)
+        return False
+    if code == _NO_PAGES_EXIT_CODE:
+        raise PdfWithoutPagesError
+    return code == 0
+
+
+def _rebuild_pages(src: str, dst: str, timeout: float) -> PdfRepair | None:
+    """Save the surviving pages of a file that broke off. The child process gets no settings or credentials."""
+    env = {"PATH": os.environ.get("PATH", ""), "LANG": "C.UTF-8"}
+    try:
+        result = run_pdf_tool([sys.executable, "-I", _REBUILD_SCRIPT, src, dst], timeout, env=env, capture=True)
+        if result.returncode != 0:
+            return None
+        counts = json.loads(result.stdout)
+        return PdfRepair("rebuild", int(counts["pages"]), counts["expected"])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
+        logger.info("Rebuilding the pages of a PDF did not finish: %s", type(exc).__name__)
+        return None
 
 
 def _repair_with_ghostscript(src: str, dst: str, timeout: float) -> bool:
@@ -181,12 +244,13 @@ def _rasterize(src: str, dst: str, timeout: float, work_dir: str) -> bool:
     return left > 0 and _run([sys.executable, "-c", _IMAGES_TO_PDF_SCRIPT, dst, *pages], left)
 
 
-def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> str | None:
+def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> PdfRepair | None:
     """Try to repair the PDF at *path* in place, once.
 
-    Returns the name of the method that worked (``"pikepdf"``,
-    ``"ghostscript"`` or ``"rasterize"``), or ``None`` when no method produced
-    a readable PDF. On failure *path* is left untouched.
+    Returns what worked (``"pikepdf"``, ``"ghostscript"``, ``"rebuild"`` or
+    ``"rasterize"``), or ``None`` when no method produced a readable PDF. On
+    failure *path* is left untouched. Raises :class:`PdfWithoutPagesError` for
+    an intact PDF without pages; Ghostscript would turn it into a blank page.
     """
     if not getattr(settings, "pdf_repair_enabled", True):
         return None
@@ -203,7 +267,13 @@ def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> str | None
                 return None
             if method(path, candidate, left) and is_readable_pdf(candidate):
                 os.replace(candidate, path)
-                return name
+                return PdfRepair(name)
+        candidate = os.path.join(work_dir, "repaired-rebuild.pdf")
+        left = deadline - time.monotonic()
+        rebuilt = _rebuild_pages(path, candidate, left) if left > 0 else None
+        if rebuilt and is_readable_pdf(candidate):
+            os.replace(candidate, path)
+            return rebuilt
         if getattr(settings, "pdf_rasterize_fallback_enabled", False) is True:
             pages_dir = os.path.join(work_dir, "pages")
             os.mkdir(pages_dir)
@@ -211,5 +281,5 @@ def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> str | None
             left = deadline - time.monotonic()
             if left > 0 and _rasterize(path, candidate, left, pages_dir) and is_readable_pdf(candidate):
                 os.replace(candidate, path)
-                return "rasterize"
+                return PdfRepair("rasterize")
     return None

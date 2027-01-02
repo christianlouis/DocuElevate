@@ -4177,7 +4177,7 @@ SETTING_METADATA = {
     "pdf_repair_enabled": {
         "category": "Processing",
         "description": (
-            "Give a PDF that cannot be parsed one local repair attempt (qpdf, then Ghostscript) "
+            "Give a PDF that cannot be parsed one local repair attempt (qpdf, Ghostscript, then saving the surviving pages) "
             "before it is marked as invalid. Default: True."
         ),
         "type": "boolean",

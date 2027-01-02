@@ -15,6 +15,10 @@ from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_I
 from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
 from app.utils.pdf_security import (
+    EMPTY_PDF_ERROR_CODE,
+    EMPTY_PDF_MESSAGE,
+    NOT_A_PDF_ERROR_CODE,
+    NOT_A_PDF_MESSAGE,
     PAGE_TOO_LARGE_MESSAGE,
     XML_PDF_ERROR_CODE,
     XML_PDF_MESSAGE,
@@ -45,13 +49,17 @@ _PROCESSING_MARKERS = {
     CAUSE_WRONG_TYPE: (
         ZIP_PDF_ERROR_CODE,
         XML_PDF_ERROR_CODE,
+        NOT_A_PDF_ERROR_CODE,
         ZIP_PDF_MESSAGE.casefold(),
+        NOT_A_PDF_MESSAGE.casefold(),
         XML_PDF_MESSAGE.casefold(),
         "zip_payload",
     ),
     CAUSE_DAMAGED: (
         "incomplete or malformed",
         "invalid_pdf_stream",
+        EMPTY_PDF_ERROR_CODE,
+        EMPTY_PDF_MESSAGE.casefold(),
         "html_or_xml_payload",
         "mime_wrapped_payload",
         "base64_encoded_pdf",

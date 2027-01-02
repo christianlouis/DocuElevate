@@ -2,14 +2,14 @@
 
 import base64
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pikepdf
 import pytest
 
 from app.tasks.process_document import process_document
 from app.utils import pdf_repair
-from app.utils.pdf_repair import decode_base64_pdf, is_readable_pdf, repair_pdf
+from app.utils.pdf_repair import PdfRepair, decode_base64_pdf, is_readable_pdf, repair_pdf
 
 
 def _write_valid_pdf(path) -> None:
@@ -115,10 +115,10 @@ class TestRepairPdf:
         path.write_bytes(b"%PDF-1.4\n")
         with (
             patch.object(pdf_repair, "time") as clock,
-            patch.object(pdf_repair, "_run", return_value=False) as run,
+            patch.object(pdf_repair, "run_pdf_tool", return_value=MagicMock(returncode=1)) as run,
             patch.object(pdf_repair.settings, "pdf_rasterize_fallback_enabled", True),
         ):
-            clock.monotonic.side_effect = [0, 0, 11, 20]
+            clock.monotonic.side_effect = [0, 0, 11, 20, 20]
             assert repair_pdf(str(path), timeout=20) is None
         assert run.call_count == 2
         assert run.call_args_list[0].args[1] == 20
@@ -136,7 +136,7 @@ class TestRepairPdf:
         path = tmp_path / "damaged.pdf"
         path.write_bytes(damaged)
 
-        assert repair_pdf(str(path)) == "pikepdf"
+        assert repair_pdf(str(path)) == PdfRepair("pikepdf")
         assert is_readable_pdf(str(path))
         assert path.read_bytes() != damaged
 
@@ -176,7 +176,7 @@ class TestRepairPdf:
             rasterize.assert_not_called()
 
             mock_settings.pdf_rasterize_fallback_enabled = True
-            assert repair_pdf(str(path)) == "rasterize"
+            assert repair_pdf(str(path)) == PdfRepair("rasterize")
             assert is_readable_pdf(str(path))
 
     def test_rasterize_without_rendered_pages_fails(self, tmp_path):
@@ -195,7 +195,7 @@ def test_process_document_continues_after_successful_repair(db_session, tmp_path
 
     def fake_repair(path):
         _write_valid_pdf(path)
-        return "ghostscript"
+        return PdfRepair("ghostscript")
 
     with (
         patch("app.tasks.process_document.SessionLocal") as mock_session_local,

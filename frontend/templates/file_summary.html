@@ -69,7 +69,7 @@
     {% endif %}
 
     {% with signature_icon = '<i class="fas fa-signature" aria-hidden="true"></i>' | safe, warning_icon = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' | safe %}
-    {% include "components/signatures.html" %}
+    {% include "components/pdf_damage.html" %}{% include "components/signatures.html" %}
     {% endwith %}
 
     {% if failure and state == "failed" %}
